@@ -81,7 +81,7 @@
     catch (e) { if (e && e.name === 'AbortError') throw new Error('انتهت المهلة (90 ثانية) ولم يرد الذكاء الاصطناعي'); throw e; }
     finally { clearTimeout(t); }
   }
-  const geminiModel = () => ls('ins_ai_model_gemini') || 'gemini-2.5-flash';
+  const geminiModel = () => ls('ins_ai_model_gemini') || 'gemini-3.5-flash-lite';
   async function geminiAi(o) {
     const key = String((o && o.key) || '').trim();
     const model = String((o && o.model) || geminiModel());
@@ -124,5 +124,55 @@
   if (!window.desk.ai) window.desk.ai = amanAiCall;
   /* شاشة إعداد الذكاء الاصطناعي: نفس شاشة index.html مع إضافة Gemini أولًا.
      تستخدم LS/aiProv/form/toast العمومية من index.html عند الاستدعاء. */
-  window.aiKeyM = function () { form('إعداد الذكاء الاصطناعي', [{ k: 'prov', l: 'المصدر', o: [['gemini', 'Gemini (مجاني — Google AI Studio)'], ['openai', 'ChatGPT (OpenAI)'], ['claude', 'Claude (Anthropic)']], v: aiProv(), f: 1 }, { k: 'mg', l: 'نموذج Gemini', v: LS('ins_ai_model_gemini', 'gemini-2.5-flash') }, { k: 'kg', l: 'مفتاح Gemini API', t: 'password', v: LS('ins_ai_key_gemini', '') }, { k: 'mo', l: 'نموذج ChatGPT', v: LS('ins_ai_model_openai', 'gpt-4o-mini') }, { k: 'ko', l: 'مفتاح OpenAI API', t: 'password', v: (window.amanAiVault && amanAiVault.st.openai) ? amanAiVault.MARK : LS('ins_ai_key_openai', '') }, { k: 'mc', l: 'نموذج Claude', v: LS('ins_ai_model_claude', 'claude-sonnet-5-5') }, { k: 'kc', l: 'مفتاح Claude API', t: 'password', v: (window.amanAiVault && amanAiVault.st.claude) ? amanAiVault.MARK : LS('ins_ai_key_claude', LS('ins_ai_key', '')) }], v => { try { localStorage.setItem('ins_ai_prov', v.prov); localStorage.setItem('ins_ai_model_gemini', v.mg || 'gemini-2.5-flash'); localStorage.setItem('ins_ai_key_gemini', v.kg || ''); localStorage.setItem('ins_ai_model_openai', v.mo || 'gpt-4o-mini'); localStorage.setItem('ins_ai_model_claude', v.mc || 'claude-sonnet-5-5'); if (window.amanAiSave) { amanAiSave('openai', v.ko); amanAiSave('claude', v.kc); } else { localStorage.setItem('ins_ai_key_openai', v.ko || ''); localStorage.setItem('ins_ai_key_claude', v.kc || ''); } } catch (e) { } toast('تم حفظ الإعداد على هذا الجهاز فقط', 1); }, 560); };
+  window.aiKeyM = function () { form('إعداد الذكاء الاصطناعي', [{ k: 'prov', l: 'المصدر', o: [['gemini', 'Gemini (مجاني — Google AI Studio)'], ['openai', 'ChatGPT (OpenAI)'], ['claude', 'Claude (Anthropic)']], v: aiProv(), f: 1 }, { k: 'mg', l: 'نموذج Gemini', v: LS('ins_ai_model_gemini', 'gemini-3.5-flash-lite') }, { k: 'kg', l: 'مفتاح Gemini API', t: 'password', v: LS('ins_ai_key_gemini', '') }, { k: 'mo', l: 'نموذج ChatGPT', v: LS('ins_ai_model_openai', 'gpt-4o-mini') }, { k: 'ko', l: 'مفتاح OpenAI API', t: 'password', v: (window.amanAiVault && amanAiVault.st.openai) ? amanAiVault.MARK : LS('ins_ai_key_openai', '') }, { k: 'mc', l: 'نموذج Claude', v: LS('ins_ai_model_claude', 'claude-sonnet-5-5') }, { k: 'kc', l: 'مفتاح Claude API', t: 'password', v: (window.amanAiVault && amanAiVault.st.claude) ? amanAiVault.MARK : LS('ins_ai_key_claude', LS('ins_ai_key', '')) }], v => { try { localStorage.setItem('ins_ai_prov', v.prov); localStorage.setItem('ins_ai_model_gemini', v.mg || 'gemini-3.5-flash-lite'); localStorage.setItem('ins_ai_key_gemini', v.kg || ''); localStorage.setItem('ins_ai_model_openai', v.mo || 'gpt-4o-mini'); localStorage.setItem('ins_ai_model_claude', v.mc || 'claude-sonnet-5-5'); if (window.amanAiSave) { amanAiSave('openai', v.ko); amanAiSave('claude', v.kc); } else { localStorage.setItem('ins_ai_key_openai', v.ko || ''); localStorage.setItem('ins_ai_key_claude', v.kc || ''); } } catch (e) { } toast('تم حفظ الإعداد على هذا الجهاز فقط', 1); }, 560); };
+
+  /* ===== سياق كامل للمساعد: aiCtx الأصلي يرسل ملخصًا فقط (عدد المؤمن عليهم والمهام
+     والسيارات)، فالمساعد لا يرى تفاصيل الموظفين مثل التليفونات. هذا الغلاف يضيف كل
+     البيانات مضغوطة سطرًا لكل سجل، فيقرأها المساعد مع كل سؤال. رقم شغل صاحب البرنامج
+     01201087984 لا يُنسب لأي موظف. يُركَّب بعد تحميل index.html (مع إعادة محاولة). */
+  var WORK_PHONE = '01201087984';
+  function amanFullCtx() {
+    var base = '';
+    try { base = _aiCtxOrig(); } catch (e) { base = ''; }
+    try {
+      var s = null;
+      try { s = (typeof S !== 'undefined' && S) || null; } catch (e) { s = null; }
+      if (!s) { try { s = JSON.parse(localStorage.getItem('ins_sys_v1') || '{}'); } catch (e) { s = {}; } }
+      if (s && s.data) s = s.data;
+      s = s || {};
+      var comp = {};
+      (s.companies || []).forEach(function (c) { comp[c.id] = c.name; });
+      var lines = [];
+      lines.push('--- كل بيانات البرنامج (سياق كامل) ---');
+      (s.companies || []).forEach(function (c) { lines.push('شركة: ' + (c.name || '') + ' | id=' + (c.id || '')); });
+      (s.emps || []).forEach(function (e) {
+        var ph = String(e.phone || '').trim();
+        var phone = (ph && ph !== WORK_PHONE) ? (' | تليفون: ' + ph) : '';
+        lines.push('موظف: ' + (e.name || '') + ' | كود: ' + (e.code || '') + ' | شركة: ' + (comp[e.cid] || e.cid || '') + ' | وظيفة: ' + (e.job || '') + ' | حالة: ' + (e.status || '') + ' | رقم تأميني: ' + (e.insno || '') + ' | قومي: ' + (e.nid || '') + ' | بداية: ' + (e.start || '') + ' | نهاية: ' + (e.end || '') + ' | أجر: ' + (e.wage || '') + phone);
+      });
+      lines.push('ملحوظة: رقم ' + WORK_PHONE + ' هو رقم شغل صاحب البرنامج وليس رقم أي موظف.');
+      (s.reqs || []).slice(0, 200).forEach(function (r) { lines.push('طلب دخول: ' + JSON.stringify(r)); });
+      (s.cars || []).forEach(function (c) { lines.push('سيارة: ' + (c.plate || '') + ' | رخصة: ' + (c.licExp || '') + ' | تأمين: ' + (c.insExp || '') + ' | فحص: ' + (c.inspExp || '')); });
+      (s.tasks || []).forEach(function (t) { lines.push('مهمة: ' + (t.title || '') + ' | موعد: ' + (t.due || '') + ' ' + (t.time || '') + ' | أولوية: ' + (t.pri || '') + ' | منجزة: ' + (t.done ? 'نعم' : 'لا')); });
+      (s.pay || []).slice(0, 100).forEach(function (p) { lines.push('كشف مرتبات: ' + JSON.stringify(p)); });
+      var out = base + '\n' + lines.join('\n');
+      if (out.length > 150000) out = out.slice(0, 150000) + '\n[تم اختصار باقي البيانات لطولها]';
+      return out;
+    } catch (e) { return base; }
+  }
+  var _aiCtxOrig = null;
+  function installFullCtx(attempt) {
+    try {
+      if (typeof window.aiCtx === 'function' && !window.aiCtx._amanFull) {
+        _aiCtxOrig = window.aiCtx;
+        var wrapped = function () { return amanFullCtx(); };
+        wrapped._amanFull = true;
+        window.aiCtx = wrapped;
+        return;
+      }
+      if (window.aiCtx && window.aiCtx._amanFull) return;
+    } catch (e) { /* أعد المحاولة */ }
+    if ((attempt || 0) < 20) setTimeout(function () { installFullCtx((attempt || 0) + 1); }, 500);
+  }
+  installFullCtx(0);
 })();
