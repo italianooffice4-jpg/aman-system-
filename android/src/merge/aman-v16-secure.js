@@ -56,4 +56,39 @@
     w.onerror = (ev) => fin(reject, new Error(ev.message || 'خطأ في العامل'));
     w.postMessage({ buf }, [buf]);
   });
+
+  /* ===== Gemini (مجاني) — مساعد مدمج على أندرويد بدون window.desk =====
+     الفكرة: هذا الملف محمّل أصلًا في android/index.html، فلا حاجة لتعديله.
+     - نكلم Gemini من نقطة OpenAI المتوافقة (نفس طلب/رد OpenAI).
+     - نعرّف window.desk.ai كجسر، فتمر بوابتا aiAsk/chatSend الموجودتان أصلًا.
+     - باقي خصائص desk (printHtml/refocus/scan/...) تبقى غير معرّفة، فسلوكها لا يتغير.
+     - مفتاح Gemini يُحفظ كنص عادي في localStorage (مثل المفاتيح الحالية على أندرويد).
+     لم يُجرَّب طلب فعلي بعد — أول اختبار بعد البناء هو الفيصل (CORS في WebView). */
+  const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+  const geminiModel = () => ls('ins_ai_model_gemini') || 'gemini-2.5-flash';
+  async function geminiAi(o) {
+    const key = String((o && o.key) || '').trim();
+    const model = String((o && o.model) || geminiModel());
+    if (!key) return { err: 'لم يتم إدخال مفتاح Gemini بعد. اضغط زر الإعداد أعلى المحادثة لإدخاله.' };
+    try {
+      const r = await fetch(GEMINI_URL, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages: [{ role: 'system', content: o.system }, ...((o && o.messages) || [])] }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return { err: (j.error && j.error.message) || ('HTTP ' + r.status) };
+      return { text: (j.choices && j.choices[0] && j.choices[0].message.content) || '' };
+    } catch (e) { return { err: String(e.message || e) }; }
+  }
+  async function amanAiCall(o) {
+    if (o && o.prov === 'gemini') return geminiAi({ key: o.key, model: geminiModel(), system: o.system, messages: o.messages });
+    return { err: 'هذا المصدر متاح في نسخة سطح المكتب (exe) فقط. اختر Gemini (مجاني) من إعداد الذكاء الاصطناعي.' };
+  }
+  window.amanAiCall = amanAiCall;
+  /* مفتاح Gemini: من localStorage، وباقي المزودين يمرون للخزنة الأصلية */
+  const _amanAiKeyOrig = window.amanAiKey;
+  window.amanAiKey = (prov) => (prov === 'gemini' ? ls('ins_ai_key_gemini') : _amanAiKeyOrig(prov));
+  /* جسر desk.ai — يُعرَّف فقط إن لم يكن موجودًا (سطح المكتب له desk حقيقي، وهذا الملف أندرويد فقط) */
+  if (!window.desk) window.desk = {};
+  if (!window.desk.ai) window.desk.ai = amanAiCall;
+  /* شاشة إعداد الذكاء الاصطناعي: نفس شاشة index.html مع إضافة Gemini أولًا.
+     تستخدم LS/aiProv/form/toast العمومية من index.html عند الاستدعاء. */
+  window.aiKeyM = function () { form('إعداد الذكاء الاصطناعي', [{ k: 'prov', l: 'المصدر', o: [['gemini', 'Gemini (مجاني — Google AI Studio)'], ['openai', 'ChatGPT (OpenAI)'], ['claude', 'Claude (Anthropic)']], v: aiProv(), f: 1 }, { k: 'mg', l: 'نموذج Gemini', v: LS('ins_ai_model_gemini', 'gemini-2.5-flash') }, { k: 'kg', l: 'مفتاح Gemini API', t: 'password', v: LS('ins_ai_key_gemini', '') }, { k: 'mo', l: 'نموذج ChatGPT', v: LS('ins_ai_model_openai', 'gpt-4o-mini') }, { k: 'ko', l: 'مفتاح OpenAI API', t: 'password', v: (window.amanAiVault && amanAiVault.st.openai) ? amanAiVault.MARK : LS('ins_ai_key_openai', '') }, { k: 'mc', l: 'نموذج Claude', v: LS('ins_ai_model_claude', 'claude-sonnet-5-5') }, { k: 'kc', l: 'مفتاح Claude API', t: 'password', v: (window.amanAiVault && amanAiVault.st.claude) ? amanAiVault.MARK : LS('ins_ai_key_claude', LS('ins_ai_key', '')) }], v => { try { localStorage.setItem('ins_ai_prov', v.prov); localStorage.setItem('ins_ai_model_gemini', v.mg || 'gemini-2.5-flash'); localStorage.setItem('ins_ai_key_gemini', v.kg || ''); localStorage.setItem('ins_ai_model_openai', v.mo || 'gpt-4o-mini'); localStorage.setItem('ins_ai_model_claude', v.mc || 'claude-sonnet-5-5'); if (window.amanAiSave) { amanAiSave('openai', v.ko); amanAiSave('claude', v.kc); } else { localStorage.setItem('ins_ai_key_openai', v.ko || ''); localStorage.setItem('ins_ai_key_claude', v.kc || ''); } } catch (e) { } toast('تم حفظ الإعداد على هذا الجهاز فقط', 1); }, 560); };
 })();
