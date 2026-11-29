@@ -63,18 +63,45 @@
      - نعرّف window.desk.ai كجسر، فتمر بوابتا aiAsk/chatSend الموجودتان أصلًا.
      - باقي خصائص desk (printHtml/refocus/scan/...) تبقى غير معرّفة، فسلوكها لا يتغير.
      - مفتاح Gemini يُحفظ كنص عادي في localStorage (مثل المفاتيح الحالية على أندرويد).
-     لم يُجرَّب طلب فعلي بعد — أول اختبار بعد البناء هو الفيصل (CORS في WebView). */
+     أول اختبار بعد البناء رجّع HTTP 404 على نقطة OpenAI حتى مع gemini-2.0-flash،
+     فأضيف بديل: عند 404 أو فشل الاتصال تُستدعى نقطة generateContent الأصلية (?key=).
+     كما يُفك خطأ Gemini عندما يأتي داخل مصفوفة، لتظهر رسالته الحقيقية. */
   const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+  const GEMINI_NATIVE = 'https://generativelanguage.googleapis.com/v1beta/models/';
+  /* Gemini يرجع الخطأ أحيانًا داخل مصفوفة [{error:{...}}]، ففكها قبل القراءة */
+  function geminiErrText(j, status) {
+    const e = Array.isArray(j) ? (j[0] && j[0].error) : (j && j.error);
+    return (e && e.message) || ('HTTP ' + status);
+  }
   const geminiModel = () => ls('ins_ai_model_gemini') || 'gemini-2.5-flash';
   async function geminiAi(o) {
     const key = String((o && o.key) || '').trim();
     const model = String((o && o.model) || geminiModel());
     if (!key) return { err: 'لم يتم إدخال مفتاح Gemini بعد. اضغط زر الإعداد أعلى المحادثة لإدخاله.' };
+    const msgs = [{ role: 'system', content: o.system }, ...((o && o.messages) || [])];
+    /* 1) نقطة OpenAI المتوافقة (كما كانت) */
     try {
-      const r = await fetch(GEMINI_URL, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages: [{ role: 'system', content: o.system }, ...((o && o.messages) || [])] }) });
+      const r = await fetch(GEMINI_URL, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages: msgs }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) return { err: (j.error && j.error.message) || ('HTTP ' + r.status) };
-      return { text: (j.choices && j.choices[0] && j.choices[0].message.content) || '' };
+      if (r.ok) {
+        const t = (j.choices && j.choices[0] && j.choices[0].message.content) || '';
+        if (t) return { text: t };
+      } else if (r.status !== 404) {
+        return { err: geminiErrText(j, r.status) };
+      }
+      /* 404 = الموديل غير موجود على هذه النقطة: جرّب نقطة Gemini الأصلية */
+    } catch (e) { /* فشل الاتصال: جرّب نقطة Gemini الأصلية */ }
+    /* 2) نقطة Gemini الأصلية generateContent — المفتاح في ?key= */
+    try {
+      const sys = (msgs.find((m) => m.role === 'system') || {}).content || '';
+      const contents = msgs.filter((m) => m.role !== 'system').map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content || '') }] }));
+      const body = { contents };
+      if (sys) body.systemInstruction = { parts: [{ text: sys }] };
+      const r = await fetch(GEMINI_NATIVE + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return { err: geminiErrText(j, r.status) };
+      const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+      return { text: parts.map((p) => p.text || '').join('') };
     } catch (e) { return { err: String(e.message || e) }; }
   }
   async function amanAiCall(o) {
