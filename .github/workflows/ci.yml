@@ -1,0 +1,87 @@
+# يشغّل كل اختبارات المشروع تلقائيًا عند كل دفع وطلب دمج (Chromium + Electron الحقيقي تحت Xvfb)، ويبني المثبّت على ويندوز للتأكد أن التعبئة سليمة.
+# يفترض أن جذر المستودع هو المجلد الذي بداخله desktop (كما في release.yml).
+name: ci
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  APP_DIR: desktop
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ env.APP_DIR }}/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install (npm)
+        working-directory: ${{ env.APP_DIR }}
+        run: npm ci
+      - name: Electron binary
+        working-directory: ${{ env.APP_DIR }}
+        run: node node_modules/electron/install.js
+      - name: Build UI (lint + vite)
+        working-directory: ${{ env.APP_DIR }}
+        run: npm run ui:build
+      - name: Playwright (python + node) + Chromium
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          pip install playwright
+          npm i --no-save playwright esbuild
+          npx playwright install --with-deps chromium
+          python -m playwright install chromium
+      - name: All tests
+        working-directory: ${{ env.APP_DIR }}
+        run: xvfb-run -a bash tests/run-all.sh
+      - name: Built UI is committed and up to date
+        run: git diff --exit-code -- ${{ env.APP_DIR }}/src/ui || echo "::warning::src/ui مختلف عن بناء المصدر — ابنِ الواجهة وادفعها"
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: npm audit (runtime deps)
+        working-directory: ${{ env.APP_DIR }}
+        # xlsx 0.18.5 على npm فيه ثغرات معروفة بلا إصلاح منشور؛ القراءة معزولة في عامل (انظر SECURITY_NOTES.md) فنُبقي الفحص تحذيريًا حتى الاستبدال
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
+  package-windows:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    needs: test
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ env.APP_DIR }}/package-lock.json
+      - name: Install
+        working-directory: ${{ env.APP_DIR }}
+        run: npm ci
+      - name: Build UI
+        working-directory: ${{ env.APP_DIR }}
+        run: npm run ui:build
+      - name: Package (unsigned, Windows)
+        working-directory: ${{ env.APP_DIR }}
+        run: npx electron-builder --win nsis --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aman-installer-unsigned
+          path: ${{ env.APP_DIR }}/dist/*.exe
+          retention-days: 7

@@ -10,6 +10,10 @@ try {
 } catch (e) {}
 
 contextBridge.exposeInMainWorld('desk', {
+  sandboxed: !!process.sandboxed,          // للتحقق الآلي أن النافذة تعمل في وضع sandbox
+  secretStatus: () => ipcRenderer.invoke('desk:secretStatus'),
+  secretSet: (name, value) => ipcRenderer.invoke('desk:secretSet', name, value),
+  secretDelete: (name) => ipcRenderer.invoke('desk:secretDelete', name),
   printers: () => ipcRenderer.invoke('desk:printers'),
   scanners: () => ipcRenderer.invoke('desk:scanners'),
   cfgGet: () => ipcRenderer.invoke('desk:cfgGet'),

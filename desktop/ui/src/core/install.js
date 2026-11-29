@@ -98,7 +98,7 @@ export function installAll() {
     const _enter = window.enter;
     window.enter = function () {
       const r = _enter.apply(this, arguments);
-      setTimeout(() => { try { if (host.ready) host.maybeSummary(); } catch (e) { console.error('[AmanUI]', e); } }, 900);
+      setTimeout(() => { try { if (host.ready) host.maybeSummary(); else host.wantSummary = true; } catch (e) { console.error('[AmanUI]', e); } }, 900);   // لو التطبيق العام لم يجهز بعد (تركيبه مؤجَّل لما بعد أول رسم) يُعرض الملخص فور جاهزيته
       return r;
     };
   });

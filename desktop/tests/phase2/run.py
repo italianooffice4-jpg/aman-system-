@@ -99,6 +99,7 @@ with sync_playwright() as p:
     chk('إيقاف التحديث يُحفظ', pg.evaluate("JSON.parse(localStorage.ins_ui_prefs).dash.auto") is False)
     pg.locator('.dv-sw input').check()
     # تفاعل الرسم: ضغط على الرسم يفتح تفاصيل الشهر
+    pg.locator('.aman-dash .dv-chart canvas').scroll_into_view_if_needed()   # الرسم قد يقع خارج الشاشة بعد إضافة بطاقات أعلى منه
     box = pg.locator('.aman-dash .dv-chart canvas').bounding_box()
     pg.mouse.move(box['x'] + box['width'] * 0.6, box['y'] + box['height'] * 0.5); pg.wait_for_timeout(300)
     pg.mouse.click(box['x'] + box['width'] * 0.6, box['y'] + box['height'] * 0.5); pg.wait_for_timeout(600)

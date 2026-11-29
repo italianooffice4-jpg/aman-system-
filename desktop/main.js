@@ -1,5 +1,5 @@
 // غلاف سطح المكتب (Electron) لنظام Aman — يوفّر الواجهة window.desk التي تتوقعها الصفحة.
-const { app, BrowserWindow, protocol, ipcMain, dialog, shell, Menu } = require('electron');
+const { app, BrowserWindow, protocol, ipcMain, dialog, shell, Menu, session, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -8,6 +8,8 @@ const { Library } = require('./library');
 const { Updater } = require('./updater');
 const { DataStore } = require('./datastore');
 const SW = require('./scanwatch');
+const SEC = require('./security');
+const { Vault, electronBackend } = require('./secrets');
 
 const ROOT = app.getAppPath();
 const SCHEME = 'app';
@@ -26,6 +28,17 @@ const MIME = {
 };
 
 let win = null;
+// كل قنوات IPC تتحقق من مصدر الرسالة (صفحات التطبيق app://aman فقط). أي إطار/صفحة أخرى تُرفض وتُسجَّل.
+const secLogFile = () => path.join(app.getPath('userData'), 'security.log');
+const secLog = (m) => { try { fs.appendFileSync(secLogFile(), new Date().toISOString() + ' ' + m + '\n'); } catch (e) { /* لا شيء */ } };
+const senderUrl = (e) => { try { return (e.senderFrame && e.senderFrame.url) || (e.sender && e.sender.getURL && e.sender.getURL()) || ''; } catch (x) { return ''; } };
+function H(channel, fn) {
+  ipcMain.handle(channel, (e, ...a) => {
+    if (!SEC.trustedSender(senderUrl(e))) { secLog('IPC rejected ' + channel + ' from ' + senderUrl(e)); throw new Error('untrusted sender'); }
+    return fn(e, ...a);
+  });
+}
+let VAULT = null;   // خزنة الأسرار (secrets.js) — تُنشأ بعد جاهزية التطبيق
 let UPD = null;   // نظام التحديث (انظر updater.js) — يُنشأ في app.whenReady
 
 function createWindow() {
@@ -34,7 +47,7 @@ function createWindow() {
     title: 'Aman System', backgroundColor: '#12101a',
     icon: path.join(ROOT, 'icon-512.png'),
     autoHideMenuBar: true,
-    webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false }
+    webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, allowRunningInsecureContent: false, webviewTag: false }
   });
   Menu.setApplicationMenu(null);
   win.maximize();
@@ -49,13 +62,32 @@ function createWindow() {
 
   // الروابط الخارجية تُفتح بالمتصفح، وبقية النوافذ (معاينة/طباعة) داخل البرنامج
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/i.test(url)) { shell.openExternal(url); return { action: 'deny' }; }
-    return { action: 'allow' };
+    const d = SEC.navDecision(url);
+    if (d === 'external') { shell.openExternal(url); return { action: 'deny' }; }
+    return d === 'allow' ? { action: 'allow' } : { action: 'deny' };
   });
   win.on('closed', () => { win = null; });
 }
 
+// تقوية كل webContents (النافذة الرئيسية ونوافذ المعاينة): لا تنقل خارج التطبيق، لا webview، لا أذونات غير لازمة
+app.on('web-contents-created', (_e, wc) => {
+  const guard = (ev, url) => {
+    const d = SEC.navDecision(url);
+    if (d === 'allow') return;
+    ev.preventDefault();
+    if (d === 'external') { try { shell.openExternal(url); } catch (x) { /* لا شيء */ } }
+    else secLog('navigation blocked ' + String(url).slice(0, 120));
+  };
+  wc.on('will-navigate', guard);
+  wc.on('will-redirect', guard);
+  wc.on('will-attach-webview', (ev) => ev.preventDefault());
+});
+
 app.whenReady().then(async () => {
+  session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(SEC.permAllowed(perm)));
+  session.defaultSession.setPermissionCheckHandler((_wc, perm) => SEC.permAllowed(perm));
+  if (session.defaultSession.setDevicePermissionHandler) session.defaultSession.setDevicePermissionHandler(() => false);
+  VAULT = new Vault(path.join(app.getPath('userData'), 'secrets.json'), electronBackend(safeStorage));
   initUpdater();
   protocol.handle(SCHEME, (req) => {
     try {
@@ -65,10 +97,13 @@ app.whenReady().then(async () => {
       if (rel.startsWith('..')) return new Response('forbidden', { status: 403 });
       // الواجهة (index.html + src/**) تُقرأ من التحديث المنزَّل إن وُجد، وإلا من الملفات المثبّتة
       const file = (UPD && UPD.resolve(rel)) || path.normalize(path.join(ROOT, rel));
-      if (!file.startsWith(ROOT) && !(UPD && file.startsWith(UPD.dir))) return new Response('forbidden', { status: 403 });
+      if (!SEC.within(ROOT, file) && !(UPD && SEC.within(UPD.dir, file))) return new Response('forbidden', { status: 403 });
       if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return new Response('not found', { status: 404 });
       const buf = fs.readFileSync(file);
-      return new Response(buf, { headers: { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream' } });
+      const ext = path.extname(file).toLowerCase();
+      const headers = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff' };
+      if (ext === '.html') { headers['Content-Security-Policy'] = SEC.CSP; headers['Referrer-Policy'] = 'no-referrer'; }
+      return new Response(buf, { headers });
     } catch (e) { return new Response('error: ' + e.message, { status: 500 }); }
   });
   await firstRunLibrary();
@@ -87,7 +122,7 @@ const mimeOf = (n) => /\.pdf$/i.test(n) ? 'application/pdf' : /\.png$/i.test(n) 
 const tmpDir = () => { const d = path.join(os.tmpdir(), 'aman-system'); fs.mkdirSync(d, { recursive: true }); return d; };
 
 // ---------- refocus: إصلاح فقدان التركيز بعد confirm()/اختيار الملفات ----------
-ipcMain.handle('desk:refocus', () => {
+H('desk:refocus', () => {
   if (!win) return;
   try { win.blur(); win.focus(); win.webContents.focus(); } catch (e) {}
 });
@@ -95,7 +130,7 @@ ipcMain.handle('desk:refocus', () => {
 // ---------- الطباعة (تحفظ الطابعة والإعدادات ولا تسأل كل مرة) ----------
 const jsToast = (msg) => { try { if (win) win.webContents.executeJavaScript(`typeof toast==='function'&&toast(${JSON.stringify(msg)},1)`); } catch (e) {} };
 
-ipcMain.handle('desk:printHtml', async (_e, html, opts = {}) => {
+H('desk:printHtml', async (_e, html, opts = {}) => {
   const f = path.join(tmpDir(), 'print-' + Date.now() + '.html');
   fs.writeFileSync(f, html, 'utf8');
   const pw = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
@@ -123,7 +158,7 @@ ipcMain.handle('desk:printHtml', async (_e, html, opts = {}) => {
 });
 
 // المرحلة 6 (76): تصدير PDF مباشر بدون نافذة الطباعة. يحتاج مثبّتًا مبنيًا من هذا الإصدار؛ الواجهة تعود لنافذة الطباعة لو لم يوجد desk.pdf.
-ipcMain.handle('desk:pdf', async (_e, html, opts = {}) => {
+H('desk:pdf', async (_e, html, opts = {}) => {
   const f = path.join(tmpDir(), 'pdf-' + Date.now() + '.html');
   fs.writeFileSync(f, html, 'utf8');
   const pw = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
@@ -141,12 +176,12 @@ ipcMain.handle('desk:pdf', async (_e, html, opts = {}) => {
   finally { try { pw.close(); } catch (e) {} setTimeout(() => { try { fs.unlinkSync(f); } catch (e) {} }, 60000); }
 });
 
-ipcMain.handle('desk:printers', async () => {
+H('desk:printers', async () => {
   try { const l = await (win || BrowserWindow.getAllWindows()[0]).webContents.getPrintersAsync(); return l.map(p => ({ name: p.name, label: p.displayName || p.name, isDefault: !!p.isDefault })); }
   catch (e) { return []; }
 });
-ipcMain.handle('desk:cfgGet', () => { const c = readCfg(); return { print: c.print || {}, scan: c.scan || {} }; });
-ipcMain.handle('desk:cfgSet', (_e, patch = {}) => {
+H('desk:cfgGet', () => { const c = readCfg(); return { print: c.print || {}, scan: c.scan || {} }; });
+H('desk:cfgSet', (_e, patch = {}) => {
   const c = readCfg();
   for (const k of ['print', 'scan']) if (patch[k]) c[k] = { ...(c[k] || {}), ...patch[k] };
   writeCfg(c);
@@ -154,10 +189,11 @@ ipcMain.handle('desk:cfgSet', (_e, patch = {}) => {
 });
 
 // ---------- فتح مستند بالبرنامج الافتراضي ----------
-ipcMain.handle('desk:openDoc', async (_e, name, dataUrl) => {
+H('desk:openDoc', async (_e, name, dataUrl) => {
   try {
-    const safe = String(name || 'document').replace(/[\\/:*?"<>|]/g, '_');
-    const f = path.join(tmpDir(), Date.now() + '-' + safe);
+    const sd = SEC.safeDocName(name);
+    if (!sd.ok) { secLog('openDoc refused: ' + String(name).slice(0, 80)); return { ok: false, err: sd.err }; }
+    const f = path.join(tmpDir(), Date.now() + '-' + sd.name);
     fs.writeFileSync(f, Buffer.from(String(dataUrl).split(',')[1] || '', 'base64'));
     const err = await shell.openPath(f);
     return err ? { ok: false, err } : { ok: true };
@@ -165,7 +201,7 @@ ipcMain.handle('desk:openDoc', async (_e, name, dataUrl) => {
 });
 
 // ---------- آخر ملف ممسوح من مجلد ----------
-ipcMain.handle('desk:latestScan', async (_e, dir) => {
+H('desk:latestScan', async (_e, dir) => {
   try {
     if (!dir || !fs.existsSync(dir)) {
       const def = path.join(app.getPath('documents'), 'Scanned Documents');
@@ -203,17 +239,17 @@ async function listScanners() {
   const r = await runPS(['-Mode', 'list'], 20000);
   try { const j = JSON.parse(r.out || '[]'); return Array.isArray(j) ? j : [j]; } catch (e) { return []; }
 }
-ipcMain.handle('desk:scanners', () => listScanners());
+H('desk:scanners', () => listScanners());
 
 // قفل المسح: عملية واحدة فقط، وتتحرر دائمًا في finally (حتى مع الخطأ/المهلة/الإلغاء) — لا يبقى «جارٍ مسح آخر» للأبد
 let scanning = 0, scanCancelled = false;
-ipcMain.handle('desk:scanCancel', () => {
+H('desk:scanCancel', () => {
   scanCancelled = true;
   try { if (psChild) psChild.kill(); } catch (e) { /* لا شيء */ }
   logScan('cancel requested by user');
   return { ok: true, wasBusy: !!scanning };
 });
-ipcMain.handle('desk:scan', async (_e, opts = {}) => {
+H('desk:scan', async (_e, opts = {}) => {
   if (process.platform !== 'win32') return { err: 'المسح الضوئي المباشر يعمل على Windows فقط' };
   if (scanning && Date.now() - scanning < 6 * 60 * 1000) return { err: 'يوجد مسح جارٍ الآن. انتظر انتهاءه أو اضغط «إلغاء المسح السابق».', busy: true };
   scanning = Date.now(); scanCancelled = false;
@@ -274,8 +310,8 @@ function startScanWatch(dir) {
   scanWatcher = w; scanWatchDir = dir; logScan('watch start ' + dir);
   return { ok: true, dir };
 }
-ipcMain.handle('desk:scanWatchState', () => ({ dir: scanWatchDir, on: !!scanWatcher, saved: ((readCfg().scan || {}).watchDir) || '' }));
-ipcMain.handle('desk:scanWatchChoose', async () => {
+H('desk:scanWatchState', () => ({ dir: scanWatchDir, on: !!scanWatcher, saved: ((readCfg().scan || {}).watchDir) || '' }));
+H('desk:scanWatchChoose', async () => {
   const def = path.join(app.getPath('documents'), 'Scanned Documents');
   const r = await dialog.showOpenDialog(win, { title: 'اختر المجلد الذي يحفظ فيه الماسح (HP Scan وغيره) ملفاته', properties: ['openDirectory'], defaultPath: fs.existsSync(def) ? def : app.getPath('documents') });
   if (r.canceled || !r.filePaths[0]) return { cancel: true };
@@ -283,14 +319,23 @@ ipcMain.handle('desk:scanWatchChoose', async () => {
   if (res.ok) { const c = readCfg(); writeCfg({ ...c, scan: { ...(c.scan || {}), watchDir: r.filePaths[0] } }); }
   return res;
 });
-ipcMain.handle('desk:scanWatchStop', () => { stopScanWatch(); const c = readCfg(); writeCfg({ ...c, scan: { ...(c.scan || {}), watchDir: '' } }); return { ok: true }; });
-ipcMain.handle('desk:scanWatchRead', (_e, name) => SW.readIncoming(scanWatchDir, name));
+H('desk:scanWatchStop', () => { stopScanWatch(); const c = readCfg(); writeCfg({ ...c, scan: { ...(c.scan || {}), watchDir: '' } }); return { ok: true }; });
+H('desk:scanWatchRead', (_e, name) => SW.readIncoming(scanWatchDir, name));
 app.on('will-quit', () => { stopScanWatch(); try { if (DS) { DS.flush(); DS.close(); } } catch (e) { /* لا شيء */ } });
 
+// ---------- خزنة الأسرار (الواجهة تكتب/تحذف/تسأل «موجود؟» فقط ولا تقرأ القيمة أبدًا) ----------
+H('desk:secretStatus', async () => VAULT ? { ...(await VAULT.status()), names: ['ai.claude', 'ai.openai'].filter((n) => VAULT.has(n)) } : { available: false, count: 0, names: [] });
+H('desk:secretSet', async (_e, name, value) => (VAULT ? VAULT.set(name, value) : { ok: false, err: 'غير جاهز' }));
+H('desk:secretDelete', async (_e, name) => (VAULT ? VAULT.delete(name) : { ok: false }));
+
 // ---------- الذكاء الاصطناعي (OpenAI / Claude / Ollama) ----------
-ipcMain.handle('desk:ai', async (_e, o = {}) => {
-  const { prov, url, key, model, system, messages = [] } = o;
+H('desk:ai', async (_e, o = {}) => {
+  const { prov, url, model, system, messages = [] } = o;
   try {
+    if (!['claude', 'openai', 'ollama'].includes(prov)) return { err: 'مصدر غير معروف' };
+    // المفتاح يأتي من الخزنة المشفّرة؛ ويقبل المفتاح النصي القديم القادم من الواجهة فقط لو لم يُخزَّن بالخزنة (توافق)
+    let key = typeof o.key === 'string' && o.key !== '__vault__' ? o.key : '';
+    if (!key && prov !== 'ollama' && VAULT) key = await VAULT.get('ai.' + prov);
     let r, j;
     if (prov === 'claude') {
       r = await fetch('https://api.anthropic.com/v1/messages', {
@@ -303,7 +348,8 @@ ipcMain.handle('desk:ai', async (_e, o = {}) => {
       return { text: (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n') };
     }
     if (prov === 'ollama') {
-      const base = String(url || 'http://localhost:11434').replace(/\/+$/, '');
+      const base = SEC.cleanServiceUrl(url, 'http://localhost:11434');
+      if (!base) return { err: 'عنوان Ollama غير صالح (http/https فقط)' };
       r = await fetch(base + '/api/chat', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ model, stream: false, messages: [{ role: 'system', content: system }, ...messages] })
@@ -356,15 +402,15 @@ async function firstRunLibrary() {
   writeCfg({ ...c, libraryDir: dir });
 }
 
-ipcMain.handle('desk:libInfo', () => ({ on: true, dir: lib().dir }));
-ipcMain.handle('desk:libStats', () => { try { return { ok: true, dir: lib().dir, ...lib().stats() }; } catch (e) { return { ok: false, err: String(e.message || e) }; } });
-ipcMain.handle('desk:libSave', (_e, o) => { try { return lib().save(o); } catch (e) { return { ok: false, err: String(e.message || e) }; } });
-ipcMain.handle('desk:libGet', (_e, id) => { try { return lib().get(id); } catch (e) { return null; } });
-ipcMain.handle('desk:libDelete', (_e, id) => { try { return lib().remove(id); } catch (e) { return { ok: false, err: String(e.message || e) }; } });
-ipcMain.handle('desk:libOpenFolder', () => shell.openPath(lib().dir));
+H('desk:libInfo', () => ({ on: true, dir: lib().dir }));
+H('desk:libStats', () => { try { return { ok: true, dir: lib().dir, ...lib().stats() }; } catch (e) { return { ok: false, err: String(e.message || e) }; } });
+H('desk:libSave', (_e, o) => { try { return lib().save(o); } catch (e) { return { ok: false, err: String(e.message || e) }; } });
+H('desk:libGet', (_e, id) => { try { return lib().get(id); } catch (e) { return null; } });
+H('desk:libDelete', (_e, id) => { try { return lib().remove(id); } catch (e) { return { ok: false, err: String(e.message || e) }; } });
+H('desk:libOpenFolder', () => shell.openPath(lib().dir));
 
 // تغيير مكان المكتبة (يُنسخ المحتوى الحالي للمكان الجديد، والقديم يبقى كما هو)
-ipcMain.handle('desk:libChoose', async () => {
+H('desk:libChoose', async () => {
   const p = await dialog.showOpenDialog(win, { title: 'اختر مجلد المكتبة الجديد', properties: ['openDirectory', 'createDirectory'], defaultPath: lib().dir });
   if (p.canceled || !p.filePaths[0]) return { cancel: true };
   const nd = p.filePaths[0], old = lib().dir;
@@ -387,10 +433,11 @@ ipcMain.handle('desk:libChoose', async () => {
 });
 
 // نسخة البيانات
-ipcMain.handle('desk:libSaveData', (_e, json) => { try { return lib().writeData(String(json)); } catch (e) { return { ok: false, err: String(e.message || e) }; } });
-ipcMain.handle('desk:libLoadData', () => lib().readData());
-ipcMain.handle('desk:libSnapshot', () => { try { return { ok: true, path: lib().snapshotNow() }; } catch (e) { return { ok: false, err: String(e.message || e) }; } });
+H('desk:libSaveData', (_e, json) => { try { return lib().writeData(String(json)); } catch (e) { return { ok: false, err: String(e.message || e) }; } });
+H('desk:libLoadData', () => lib().readData());
+H('desk:libSnapshot', () => { try { return { ok: true, path: lib().snapshotNow() }; } catch (e) { return { ok: false, err: String(e.message || e) }; } });
 ipcMain.on('desk:loadDataSync', (e) => {
+  if (!SEC.trustedSender(senderUrl(e))) { secLog('IPC rejected desk:loadDataSync from ' + senderUrl(e)); e.returnValue = null; return; }
   let raw = null; try { raw = lib().readData(); } catch (x) { raw = null; }
   // المرحلة 7: لو ملف النسخة مفقود أو تالف نرجع للقاعدة (SQLite) بدلًا منه
   let ok = false; try { const o = JSON.parse(raw); ok = !!(o && o.ls && o.ls.ins_sys_v1); } catch (x) { ok = false; }
@@ -414,15 +461,15 @@ function scheduleDbBackups() {
 }
 const noDb = { ok: false, err: 'قاعدة البيانات غير متاحة في هذا التثبيت (محرك SQLite غير محمّل)' };
 const dbw = (fn) => async (_e, ...a) => { if (!DS) return noDb; try { return await fn(...a); } catch (e) { return { ok: false, err: String(e.message || e) }; } };
-ipcMain.handle('desk:dbStatus', async () => { if (!DS) return noDb; try { return { ok: true, ...DS.status(), settings: DS.settings(), backups: DS.listBackups(), libDir: lib().dir }; } catch (e) { return { ok: false, err: String(e.message || e) }; } });
-ipcMain.handle('desk:dbSave', dbw((o) => DS.saveS(String(o.main), o.kv || {})));
-ipcMain.handle('desk:dbMigrate', dbw((o) => DS.migrate(String(o.main), o.kv || {})));
-ipcMain.handle('desk:dbVerify', dbw((o) => DS.verify(String(o.main))));
-ipcMain.handle('desk:dbSearch', dbw((q, lim) => ({ ok: true, rows: DS.search(String(q || ''), { limit: lim || 50 }) })));
-ipcMain.handle('desk:dbBackupNow', dbw(() => ({ ok: true, name: DS.backup('يدوي') })));
-ipcMain.handle('desk:dbSettings', dbw((p) => ({ ok: true, settings: p ? DS.setSettings(p) : DS.settings() })));
-ipcMain.handle('desk:dbReadBackup', dbw((name) => { const r = DS.readBackup(name); if (!r.ok) return r; DS.backup('قبل-الاسترجاع'); return r; }));
-ipcMain.handle('desk:dbExport', dbw(async (o) => {
+H('desk:dbStatus', async () => { if (!DS) return noDb; try { return { ok: true, ...DS.status(), settings: DS.settings(), backups: DS.listBackups(), libDir: lib().dir }; } catch (e) { return { ok: false, err: String(e.message || e) }; } });
+H('desk:dbSave', dbw((o) => DS.saveS(String(o.main), o.kv || {})));
+H('desk:dbMigrate', dbw((o) => DS.migrate(String(o.main), o.kv || {})));
+H('desk:dbVerify', dbw((o) => DS.verify(String(o.main))));
+H('desk:dbSearch', dbw((q, lim) => ({ ok: true, rows: DS.search(String(q || ''), { limit: lim || 50 }) })));
+H('desk:dbBackupNow', dbw(() => ({ ok: true, name: DS.backup('يدوي') })));
+H('desk:dbSettings', dbw((p) => ({ ok: true, settings: p ? DS.setSettings(p) : DS.settings() })));
+H('desk:dbReadBackup', dbw((name) => { const r = DS.readBackup(name); if (!r.ok) return r; DS.backup('قبل-الاسترجاع'); return r; }));
+H('desk:dbExport', dbw(async (o) => {
   const zip = o.kind === 'zip', d = new Date(), n = 'aman-' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
   const r = await dialog.showSaveDialog(win, { title: 'تصدير البيانات', defaultPath: path.join(app.getPath('documents'), n + (zip ? '.zip' : '.json')), filters: [zip ? { name: 'ZIP', extensions: ['zip'] } : { name: 'JSON', extensions: ['json'] }] });
   if (r.canceled || !r.filePath) return { ok: false, cancel: true };
@@ -430,21 +477,21 @@ ipcMain.handle('desk:dbExport', dbw(async (o) => {
   try { shell.showItemInFolder(r.filePath); } catch (e) { /* لا شيء */ }
   return { ...res, path: r.filePath };
 }));
-ipcMain.handle('desk:dbImportPick', dbw(async () => {
+H('desk:dbImportPick', dbw(async () => {
   const r = await dialog.showOpenDialog(win, { title: 'اختر ملف تصدير أمان', properties: ['openFile'], filters: [{ name: 'تصدير أمان', extensions: ['zip', 'json'] }] });
   if (r.canceled || !r.filePaths[0]) return { ok: false, cancel: true };
   const pkg = DS.readPackage(r.filePaths[0]); if (!pkg.ok) return pkg;
   PENDING = { file: r.filePaths[0], pkg };
   return { ok: true, file: r.filePaths[0], counts: pkg.counts, docs: pkg.docs, at: pkg.at, kind: pkg.kind };
 }));
-ipcMain.handle('desk:dbImportApply', dbw((o) => {
+H('desk:dbImportApply', dbw((o) => {
   if (!PENDING) return { ok: false, err: 'لا يوجد ملف مختار' };
   const { file, pkg } = PENDING; PENDING = null;
   const bk = DS.backup('قبل-الاستيراد'); let docs = null;
   if (o && o.docs && pkg.kind === 'zip') { docs = DS.extractDocs(file, lib().dir); lib().rebuild(); }
   return { ok: true, main: pkg.main, kv: pkg.kv, counts: pkg.counts, docs, backup: bk };
 }));
-ipcMain.handle('desk:docsAudit', (_e, ids) => { try { return { ok: true, ...lib().audit(Array.isArray(ids) ? ids : []) }; } catch (e) { return { ok: false, err: String(e.message || e) }; } });
+H('desk:docsAudit', (_e, ids) => { try { return { ok: true, ...lib().audit(Array.isArray(ids) ? ids : []) }; } catch (e) { return { ok: false, err: String(e.message || e) }; } });
 
 
 // ======================================================================
@@ -477,9 +524,9 @@ function scheduleUpdateChecks() {
   setInterval(run, 6 * 60 * 60 * 1000);
 }
 const noUpd = { status: 'error', message: 'نظام التحديث غير متاح' };
-ipcMain.handle('desk:updInfo', () => UPD ? UPD.info() : null);
-ipcMain.handle('desk:updCheck', () => UPD ? UPD.check({ force: true }) : noUpd);
-ipcMain.handle('desk:updInstall', async (_e, o = {}) => {
+H('desk:updInfo', () => UPD ? UPD.info() : null);
+H('desk:updCheck', () => UPD ? UPD.check({ force: true }) : noUpd);
+H('desk:updInstall', async (_e, o = {}) => {
   if (!UPD) return noUpd;
   try {
     await UPD.stage();
@@ -489,7 +536,7 @@ ipcMain.handle('desk:updInstall', async (_e, o = {}) => {
     return { ok: true, when: 'now', version: v };
   } catch (e) { return { ok: false, err: String(e.message || e) }; }
 });
-ipcMain.handle('desk:updOk', () => UPD ? UPD.markOk() : false);
-ipcMain.handle('desk:updAck', () => { if (UPD) UPD.ackJustUpdated(); return true; });
-ipcMain.handle('desk:updSkip', (_e, v) => { if (UPD) UPD.skip(String(v || '')); return true; });
-ipcMain.handle('desk:updAuto', (_e, on) => { if (UPD) UPD.setAuto(on); return true; });
+H('desk:updOk', () => UPD ? UPD.markOk() : false);
+H('desk:updAck', () => { if (UPD) UPD.ackJustUpdated(); return true; });
+H('desk:updSkip', (_e, v) => { if (UPD) UPD.skip(String(v || '')); return true; });
+H('desk:updAuto', (_e, on) => { if (UPD) UPD.setAuto(on); return true; });

@@ -1,6 +1,6 @@
 /* ==========================================================================
    Aman v16 — تأثيرات الواجهة
-   1) شاشة الدخول المتحركة   2) شريط الإجراءات السريعة (Dock) في الشاشة الرئيسية
+   1) شاشة الدخول المتحركة   2) شريط الإجراءات السريعة (Navbar) أعلى الشاشة
    3) زر الرفع               4) زر الحذف
    - ملف مستقل (لا يحتاج إعادة بناء Vue): يغلّف showLogin ويراقب الـ DOM.
    - لا يغيّر أي منطق في البرنامج: الدخول/التسجيل/الحذف/الرفع تعمل بنفس الدوال القديمة.
@@ -71,7 +71,11 @@
   })();
 
   /* ======================================================================
-     2) شريط الإجراءات السريعة (Dock)
+     2) شريط الإجراءات السريعة (Navbar) — أعلى الشاشة بدل مربع البحث العام
+        - مطوي (أيقونات فقط) ويتوسع عند مرور الماوس أو التركيز بلوحة المفاتيح
+        - كل أيقونة تضيء بلونها عند مرور الماوس
+        - خانة بحث بجوار الأزرار (Enter أو بعد التوقف عن الكتابة يفتح البحث السريع بالنص)
+        - Ctrl+K ما زال يعمل كما هو
      ====================================================================== */
   const ACT = [
     { l: 'موظف جديد', i: 'uplus', c: '#6ee7ff', f: () => editE() },
@@ -79,99 +83,70 @@
     { l: 'رفع كشوف مرتبات', i: 'up', c: '#f472b6', f: () => impP() },
     { l: 'تقرير سريع', i: 'sheet', c: '#fbbf24', f: () => nv('fin') }
   ];
+  const SEARCH_C = '#34d399';
 
-  function buildDock() {
-    const wrap = document.createElement('div');
-    wrap.className = 'fxdock-wrap noprint';
-    wrap.innerHTML = '<nav class="fxdock" role="tablist" aria-label="إجراءات سريعة"><span class="fxd-line"></span><span class="fxd-refl"></span>' +
-      ACT.map((a, i) => '<button type="button" role="tab" class="fxd-it" data-i="' + i + '" style="--acc:' + a.c + '"><span class="fxd-ic">' + safe(() => ic(a.i, 22), '') + '</span><span class="fxd-lb">' + a.l + '</span></button>').join('') +
-      '<span class="fxd-light"><i class="fxd-ring"></i></span></nav><p class="fxd-hint">اضغط على أي زر — أو <b>اسحب الضوء</b> على الشريط</p>';
-    wireDock(wrap);
-    return wrap;
+  /* يفتح نافذة البحث السريع (Vue أو القديمة) ويضع فيها النص */
+  function openQuickSearch(txt) {
+    try { window.gs(); } catch (e) { console.error('[AmanFX]', e); return; }
+    setTimeout(() => {
+      const q = document.querySelector('.at-qs input, #gq'); if (!q) return;
+      q.value = txt || '';
+      q.dispatchEvent(new Event('input', { bubbles: true }));
+      q.focus();
+      try { q.setSelectionRange(q.value.length, q.value.length); } catch (e) {}
+    }, 60);
   }
 
-  function wireDock(wrap) {
-    const bar = wrap.querySelector('.fxdock'), items = [...bar.querySelectorAll('.fxd-it')];
-    const light = bar.querySelector('.fxd-light'), ring = light.firstElementChild;
-    const line = bar.querySelector('.fxd-line'), refl = bar.querySelector('.fxd-refl');
-    let active = clamp(window.__fxDockIdx || 0, 0, items.length - 1);
-    let H = 0, T = 0, hv = 0, tv = 0, to = 0, from = 0, raf = 0, last = 0, dragging = false, moved = false, sx = 0, hover = -1, ready = false;
-
-    const D = () => light.offsetHeight || 46;
-    const cx = (i) => { const b = bar.getBoundingClientRect(), r = items[i].getBoundingClientRect(); return r.left + r.width / 2 - b.left; };
-    const xs = () => items.map((_, i) => cx(i));
-    const nearest = (x) => { const a = xs(); let k = 0; a.forEach((v, i) => { if (Math.abs(v - x) < Math.abs(a[k] - x)) k = i; }); return k; };
-
-    function paint() {
-      const d = D(), st = Math.abs(H - T), l = Math.min(H, T) - d / 2, w = st + d, f = Math.min(1, st / 170);
-      light.style.transform = 'translateX(' + l + 'px)'; light.style.width = w + 'px';
-      ring.style.borderWidth = Math.max(1.1, 2 - 0.9 * f) + 'px'; ring.style.opacity = String(1 - 0.35 * f);
-      const mid = (H + T) / 2; line.style.left = (mid - w * 0.9) + 'px'; line.style.width = (w * 1.8) + 'px';
-      refl.style.left = l + 'px'; refl.style.width = w + 'px';
-    }
-    function step(t) {
-      const dt = Math.min(0.033, (t - last) / 1000 || 0.016); last = t;
-      const trip = Math.max(1, Math.abs(to - from)), home = 1 - Math.min(1, Math.abs(T - to) / trip);
-      const KB = 62 + 155 * home, CB = 2 * Math.sqrt(KB) * 0.9;           /* رأس سريع/مرتد، وذيل ناعم يلحق به */
-      hv += (-235 * (H - to) - 22 * hv) * dt; H += hv * dt;
-      tv += (-KB * (T - to) - CB * tv) * dt; T += tv * dt;
-      paint();
-      if (Math.abs(H - to) < 0.25 && Math.abs(T - to) < 0.25 && Math.abs(hv) < 4 && Math.abs(tv) < 4) { H = T = to; hv = tv = 0; paint(); raf = 0; return; }
-      raf = requestAnimationFrame(step);
-    }
-    function moveTo(x) {
-      from = H; to = x;
-      if (RM) { H = T = x; paint(); return; }
-      if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); }
-    }
-    function setActive(i) {
-      active = i; hover = -1; window.__fxDockIdx = i;
-      items.forEach((it, k) => { it.classList.toggle('on', k === i); it.setAttribute('aria-selected', k === i ? 'true' : 'false'); });
-      bar.style.setProperty('--acc', ACT[i].c);
-    }
-    function select(i) {
-      setActive(i); moveTo(cx(i));
-      setTimeout(() => { try { ACT[i].f(); } catch (e) { console.error('[AmanFX]', e); } }, RM ? 0 : 380);
-    }
-    items.forEach((it, i) => it.addEventListener('click', () => select(i)));
-
-    /* سحب الضوء */
-    light.addEventListener('pointerdown', (e) => {
-      if (e.button > 0) return; dragging = true; moved = false; sx = e.clientX; light.classList.add('drag');
-      try { light.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault();
-    });
-    light.addEventListener('pointermove', (e) => {
-      if (!dragging) return; if (Math.abs(e.clientX - sx) > 4) moved = true; if (!moved) return;
-      const a = xs(), b = bar.getBoundingClientRect(); const x = clamp(e.clientX - b.left, Math.min(...a), Math.max(...a));
-      from = H; to = x; if (RM) { H = T = x; paint(); } else if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); }
-      const n = nearest(x);
-      if (n !== hover) { hover = n; bar.style.setProperty('--acc', ACT[n].c); items.forEach((it, k) => it.classList.toggle('on', k === n)); }
-    });
-    const end = (e) => {
-      if (!dragging) return; dragging = false; light.classList.remove('drag');
-      try { light.releasePointerCapture(e.pointerId); } catch (x) {}
-      select(moved ? nearest(to) : active);
-    };
-    light.addEventListener('pointerup', end); light.addEventListener('pointercancel', end);
-
-    /* القياس والتموضع الأولي */
-    const place = () => { if (!bar.offsetWidth) return false; H = T = to = from = cx(active); hv = tv = 0; paint(); ready = true; return true; };
-    setActive(active);
-    if (window.ResizeObserver) new ResizeObserver(() => { if (!dragging && !raf) place(); }).observe(bar);
-    let tries = 0; const init = () => { if (!place() && tries++ < 40) requestAnimationFrame(init); }; requestAnimationFrame(init);
-    wrap.__fx = { select };
+  function buildNav() {
+    const slot = document.createElement('div');
+    slot.className = 'fxnav-slot noprint';
+    slot.innerHTML = '<nav class="fxnav" aria-label="إجراءات سريعة">' +
+      ACT.map((a, i) => '<button type="button" class="fxn-it" data-i="' + i + '" title="' + a.l + '" style="--acc:' + a.c + '"><span class="fxn-ic">' +
+        safe(() => ic(a.i, 22), '') + '</span><span class="fxn-lb">' + a.l + '</span></button>').join('') +
+      '<div class="fxn-it fxn-search" title="بحث (Ctrl K)" style="--acc:' + SEARCH_C + '"><span class="fxn-ic" role="button" tabindex="-1">' +
+      safe(() => ic('search', 22), '') + '</span><span class="fxn-lb fxn-sw"><input class="fxn-in" type="text" placeholder="بحث…" autocomplete="off" aria-label="بحث" /></span></div>' +
+      '</nav>';
+    wireNav(slot);
+    return slot;
   }
 
+  function wireNav(slot) {
+    const nav = slot.querySelector('.fxnav'), inp = nav.querySelector('.fxn-in');
+    const touchy = () => !!(window.matchMedia && matchMedia('(hover: none)').matches) && getComputedStyle(nav).position === 'absolute';
+    nav.querySelectorAll('button.fxn-it').forEach((b) => b.addEventListener('click', (e) => {
+      if (touchy() && !nav.classList.contains('open')) { e.preventDefault(); e.stopPropagation(); nav.classList.add('open'); return; }
+      nav.classList.remove('open');
+      try { ACT[+b.dataset.i].f(); } catch (x) { console.error('[AmanFX]', x); }
+    }));
+    nav.querySelector('.fxn-search .fxn-ic').addEventListener('click', () => {
+      if (touchy() && !nav.classList.contains('open')) nav.classList.add('open');
+      inp.focus();
+    });
+    let t = 0;
+    const go = () => { clearTimeout(t); const v = inp.value.trim(); if (!v) return; inp.value = ''; inp.blur(); nav.classList.remove('open'); openQuickSearch(v); };
+    inp.addEventListener('input', () => { clearTimeout(t); if (inp.value.trim()) t = setTimeout(go, 450); });
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); if (inp.value.trim()) go(); else openQuickSearch(''); }
+      else if (e.key === 'Escape') { inp.value = ''; inp.blur(); }
+    });
+    document.addEventListener('pointerdown', (e) => { if (!slot.contains(e.target)) nav.classList.remove('open'); }, true);
+  }
+
+  /* يستبدل زر «بحث سريع…» في الهيدر بالشريط (الزر القديم يبقى مخفياً) */
+  function mountNav() {
+    const top = document.querySelector('header.top');
+    if (!top || top.dataset.fxn) return;
+    const gsb = top.querySelector('.gsb'); if (!gsb) return;
+    top.dataset.fxn = '1'; gsb.classList.add('fxn-hide');
+    gsb.parentNode.insertBefore(buildNav(), gsb);
+  }
+
+  /* أزرار الإجراءات السريعة القديمة داخل لوحة التحكم: تُخفى فقط (الشريط صار في الأعلى) */
   function mountDock(root) {
     const sel = '.dq-grid,.hq,.dv-quick', list = [];
     if (root.matches && root.matches(sel)) list.push(root);
     if (root.querySelectorAll) list.push(...root.querySelectorAll(sel));
-    list.forEach((g) => {
-      if (g.dataset.fxd) return;
-      if (!g.parentNode || g.closest('#login,#modal,#drawer')) return;
-      g.dataset.fxd = '1';
-      g.parentNode.insertBefore(buildDock(), g);
-    });
+    list.forEach((g) => { if (!g.closest('#login,#modal,#drawer')) g.dataset.fxd = '1'; });
   }
 
   /* ======================================================================
@@ -187,7 +162,7 @@
   function isUp(el) {
     if (el.classList.contains('fx-up') || el.classList.contains('fx-del')) return false;
     if (!el.matches('button,label.btn,a.btn')) return false;
-    if (el.closest('.fxdock,#login,[data-fxd]')) return false;
+    if (el.closest('.fxnav,#login,[data-fxd]')) return false;
     const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
     return t.length >= 3 && t.length <= 26 && el.innerHTML.indexOf(UP_SIG) >= 0;
   }
@@ -266,7 +241,7 @@
   function isDel(el) {
     if (el.classList.contains('fx-del') || el.classList.contains('fx-up')) return false;
     if (!el.matches('button,.p-button,a.btn')) return false;
-    if (el.closest('.fxdock,#login,[data-fxd]')) return false;
+    if (el.closest('.fxnav,#login,[data-fxd]')) return false;
     if (el.matches('.ef-lnk,.at-link,.at-chx,.at-sgx,.dp-b,.dpx')) return false;
     return looksDel(el);
   }
@@ -304,7 +279,7 @@
   function scanNode(n) {
     if (n.nodeType !== 1 || !n.isConnected) return;
     if (n.closest && n.closest('#login')) return;
-    mountDock(n);
+    mountDock(n); mountNav();
     const files = n.matches('input[type=file]') ? [n] : [...n.querySelectorAll('input[type=file]')];
     files.forEach(wrapFile);
     const els = n.matches('button,label,a,.p-button') ? [n] : []; els.push(...n.querySelectorAll('button,label.btn,a.btn,.p-button'));
@@ -313,12 +288,12 @@
   function flush() { sched = false; const a = [...queue]; queue.clear(); a.forEach(scanNode); }
   function boot() {
     new MutationObserver((ms) => {
-      for (const m of ms) m.addedNodes.forEach((n) => { if (n.nodeType === 1 && !(n.classList && (n.classList.contains('fxdl') || n.classList.contains('fxu') || n.classList.contains('fxdock-wrap')))) queue.add(n); });
+      for (const m of ms) m.addedNodes.forEach((n) => { if (n.nodeType === 1 && !(n.classList && (n.classList.contains('fxdl') || n.classList.contains('fxu') || n.classList.contains('fxnav-slot')))) queue.add(n); });
       if (queue.size && !sched) { sched = true; requestAnimationFrame(flush); }
     }).observe(document.body, { childList: true, subtree: true });
     scanNode(document.body);
   }
   if (document.body) boot(); else document.addEventListener('DOMContentLoaded', boot);
 
-  window.AmanFX = { version: '16.0', off() { try { localStorage.setItem('ins_ui_fx', '0'); } catch (e) {} location.reload(); } };
+  window.AmanFX = { version: '16.1', off() { try { localStorage.setItem('ins_ui_fx', '0'); } catch (e) {} location.reload(); } };
 })();
