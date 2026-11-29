@@ -151,6 +151,17 @@
         lines.push('موظف: ' + (e.name || '') + ' | كود: ' + (e.code || '') + ' | شركة: ' + (comp[e.cid] || e.cid || '') + ' | وظيفة: ' + (e.job || '') + ' | حالة: ' + (e.status || '') + ' | رقم تأميني: ' + (e.insno || '') + ' | قومي: ' + (e.nid || '') + ' | بداية: ' + (e.start || '') + ' | نهاية: ' + (e.end || '') + ' | أجر: ' + (e.wage || '') + phone);
       });
       lines.push('ملحوظة: رقم ' + WORK_PHONE + ' هو رقم شغل صاحب البرنامج وليس رقم أي موظف.');
+      /* أحدث التغييرات: سؤال "آخر تحديث" لا يجد إجابة في سطور الموظفين وحدها،
+         فالموديل كان يبحث عن موظف بهذا الاسم. نضيف أحدث الإضافات والطلبات صراحة. */
+      try {
+        var byStart = (s.emps || []).slice().sort(function (a, b) { return String(b.start || '').localeCompare(String(a.start || '')); }).slice(0, 5);
+        lines.push('--- أحدث التغييرات على الموظفين ---');
+        byStart.forEach(function (e) { lines.push('أحدث إضافة حسب تاريخ البداية: ' + (e.name || '') + ' | بداية: ' + (e.start || '') + ' | شركة: ' + (comp[e.cid] || e.cid || '') + ' | حالة: ' + (e.status || '')); });
+        var byIn = (s.emps || []).filter(function (e) { return e.reqInDate; }).sort(function (a, b) { return String(b.reqInDate).localeCompare(String(a.reqInDate)); }).slice(0, 5);
+        byIn.forEach(function (e) { lines.push('أحدث طلب دخول: ' + (e.name || '') + ' | تاريخ الدخول: ' + (e.reqInDate || '') + ' | نوع الطلب: ' + (e.rtype || '')); });
+        var byOut = (s.emps || []).filter(function (e) { return e.reqOutDate; }).sort(function (a, b) { return String(b.reqOutDate).localeCompare(String(a.reqOutDate)); }).slice(0, 5);
+        byOut.forEach(function (e) { lines.push('أحدث طلب خروج: ' + (e.name || '') + ' | تاريخ الخروج: ' + (e.reqOutDate || '')); });
+      } catch (e) { /* تجاهل */ }
       (s.reqs || []).slice(0, 200).forEach(function (r) { lines.push('طلب دخول: ' + JSON.stringify(r)); });
       (s.cars || []).forEach(function (c) { lines.push('سيارة: ' + (c.plate || '') + ' | رخصة: ' + (c.licExp || '') + ' | تأمين: ' + (c.insExp || '') + ' | فحص: ' + (c.inspExp || '')); });
       (s.tasks || []).forEach(function (t) { lines.push('مهمة: ' + (t.title || '') + ' | موعد: ' + (t.due || '') + ' ' + (t.time || '') + ' | أولوية: ' + (t.pri || '') + ' | منجزة: ' + (t.done ? 'نعم' : 'لا')); });
