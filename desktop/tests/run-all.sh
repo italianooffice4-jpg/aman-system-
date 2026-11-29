@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# يشغّل كل اختبارات المشروع (مرحلة بعد مرحلة) ويطبع ملخصًا. التشغيل من مجلد desktop:  bash tests/run-all.sh
+# المتطلبات: npm ci • pip install playwright && playwright install chromium • (لاختبار Electron) node node_modules/electron/install.js + Xvfb على لينكس
+cd "$(dirname "$0")/.." || exit 1
+fail=0; ok=0
+run() { local name="$1"; shift; if "$@" > "/tmp/aman-test.$$.log" 2>&1; then ok=$((ok+1)); echo "✔ $name"; else fail=$((fail+1)); echo "✘ $name"; tail -15 "/tmp/aman-test.$$.log"; fi; }
+run "library" node tests/library.test.js
+run "updater" node tests/update/updater.test.mjs
+run "phase1 (Vue lint/forms)" node tests/phase1/run.mjs
+run "phase2" python3 tests/phase2/run.py
+run "phase3" python3 tests/phase3/run.py
+run "phase4" python3 tests/phase4/run.py
+run "phase4 scan" python3 tests/phase4/scan.py
+run "phase5" python3 tests/phase5/run.py
+run "phase5 fixes" python3 tests/phase5/fixes.py
+run "phase5 scanwatch" node tests/phase5/scanwatch.test.mjs
+run "phase6" python3 tests/phase6/run.py
+run "phase7 datastore" node tests/phase7/datastore.test.mjs
+run "phase7 sqljs-shim" node tests/phase7/sqljs-shim.test.mjs
+run "phase7 page" python3 tests/phase7/run.py
+run "phase9 lock" python3 tests/phase9/lock.py
+run "phase9 sync" python3 tests/phase9/sync.py
+run "recover" node tests/recover/recover.test.mjs
+run "recover page" python3 tests/recover/page.py
+run "security: secrets vault" node tests/sec/secrets.test.mjs
+run "security: rules" node tests/sec/security.test.mjs
+if [ -x node_modules/electron/dist/electron ] && { [ -n "$DISPLAY" ] || command -v xvfb-run >/dev/null; }; then
+  if [ -n "$DISPLAY" ]; then run "security: Electron smoke" python3 tests/sec/electron-smoke.py; else run "security: Electron smoke" xvfb-run -a python3 tests/sec/electron-smoke.py; fi
+else echo "- تخطّي اختبار Electron (لا ملف Electron أو لا شاشة)"; fi
+echo "== نجح $ok • فشل $fail"; exit $((fail>0))

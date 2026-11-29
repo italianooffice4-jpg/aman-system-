@@ -1,0 +1,12 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /desktop
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      electron: { patterns: ["electron", "electron-builder", "@electron/*"] }
+      vue-ui: { patterns: ["vue", "primevue", "@primeuix/*", "vite", "@vitejs/*"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
