@@ -145,15 +145,24 @@
       var lines = [];
       lines.push('--- كل بيانات البرنامج (سياق كامل) ---');
       (s.companies || []).forEach(function (c) { lines.push('شركة: ' + (c.name || '') + ' | id=' + (c.id || '')); });
+      function updStr(u) {
+        if (!u) return '';
+        var d = new Date(+u);
+        if (isNaN(d)) return '';
+        var p = function (n) { return String(n).padStart(2, '0'); };
+        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+      }
       (s.emps || []).forEach(function (e) {
         var ph = String(e.phone || '').trim();
         var phone = (ph && ph !== WORK_PHONE) ? (' | تليفون: ' + ph) : '';
-        lines.push('موظف: ' + (e.name || '') + ' | كود: ' + (e.code || '') + ' | شركة: ' + (comp[e.cid] || e.cid || '') + ' | وظيفة: ' + (e.job || '') + ' | حالة: ' + (e.status || '') + ' | رقم تأميني: ' + (e.insno || '') + ' | قومي: ' + (e.nid || '') + ' | بداية: ' + (e.start || '') + ' | نهاية: ' + (e.end || '') + ' | أجر: ' + (e.wage || '') + phone);
+        lines.push('موظف: ' + (e.name || '') + ' | كود: ' + (e.code || '') + ' | شركة: ' + (comp[e.cid] || e.cid || '') + ' | وظيفة: ' + (e.job || '') + ' | حالة: ' + (e.status || '') + ' | رقم تأميني: ' + (e.insno || '') + ' | قومي: ' + (e.nid || '') + ' | بداية: ' + (e.start || '') + ' | نهاية: ' + (e.end || '') + ' | أجر: ' + (e.wage || '') + ' | آخر تحديث: ' + updStr(e._u) + phone);
       });
       lines.push('ملحوظة: رقم ' + WORK_PHONE + ' هو رقم شغل صاحب البرنامج وليس رقم أي موظف.');
       /* أحدث التغييرات: سؤال "آخر تحديث" لا يجد إجابة في سطور الموظفين وحدها،
          فالموديل كان يبحث عن موظف بهذا الاسم. نضيف أحدث الإضافات والطلبات صراحة. */
       try {
+        var byU = (s.emps || []).filter(function (e) { return e._u; }).sort(function (a, b) { return (+b._u) - (+a._u); }).slice(0, 5);
+        byU.forEach(function (e) { lines.push('أحدث تحديث على موظف: ' + (e.name || '') + ' | آخر تحديث: ' + updStr(e._u) + ' | شركة: ' + (comp[e.cid] || e.cid || '') + ' | حالة: ' + (e.status || '')); });
         var byStart = (s.emps || []).slice().sort(function (a, b) { return String(b.start || '').localeCompare(String(a.start || '')); }).slice(0, 5);
         lines.push('--- أحدث التغييرات على الموظفين ---');
         byStart.forEach(function (e) { lines.push('أحدث إضافة حسب تاريخ البداية: ' + (e.name || '') + ' | بداية: ' + (e.start || '') + ' | شركة: ' + (comp[e.cid] || e.cid || '') + ' | حالة: ' + (e.status || '')); });
