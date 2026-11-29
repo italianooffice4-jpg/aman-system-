@@ -1,11 +1,11 @@
 {
   "name": "aman-system-android",
-  "version": "15.9.0",
+  "version": "15.10.0",
   "private": true,
   "scripts": {
     "setup-ocr": "node scripts/setup-ocr.mjs",
     "postinstall": "node scripts/setup-ocr.mjs || echo OCR setup skipped",
-    "prepare-www": "npm run ui:build && node scripts/prepare-www.mjs",
+    "prepare-www": "node scripts/prepare-www.mjs",
     "android:init": "node scripts/android-init.mjs",
     "android:sync": "npm run prepare-www && npx cap sync android",
     "ui:build": "node scripts/lint-vue.mjs && vite build --config ui/vite.config.js"
@@ -18,8 +18,7 @@
     "tesseract.js": "5.1.1",
     "tesseract.js-core": "5.1.0",
     "xlsx": "0.18.5",
-    "chart.js": "^4.6.2",
-    "@capacitor/app": "^7.0.0"
+    "chart.js": "^4.6.2"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",

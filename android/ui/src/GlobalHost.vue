@@ -69,6 +69,7 @@ onMounted(() => {
   host.openDocs = openDocs;
   host.openReport = openReport;
   host.ready = true;
+  if (host.wantSummary) { host.wantSummary = false; setTimeout(() => { try { host.maybeSummary(); } catch (e) { console.error('[AmanUI]', e); } }, 200); }
   offSeq = onSeq((v) => { seq.value = v; });
   document.addEventListener('mousedown', onDoc, true);
   document.addEventListener('keydown', onKey);

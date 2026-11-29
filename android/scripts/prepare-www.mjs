@@ -17,9 +17,12 @@ mkdirSync(join(www, 'node_modules', 'xlsx', 'dist'), { recursive: true });
 cpSync(xl, join(www, 'node_modules', 'xlsx', 'dist', 'xlsx.full.min.js'));
 
 let html = readFileSync(join(root, 'index.html'), 'utf8');
-const tag = ['<script async src="node_modules/xlsx/dist/xlsx.full.min.js"></script>', '<script src="node_modules/xlsx/dist/xlsx.full.min.js"></script>'].find((t) => html.includes(t));
-if (!tag) { console.error('لم أجد وسم xlsx في index.html'); process.exit(1); }
-html = html.replace(tag, '<script src="android-shim.js"></script>\n' + tag);
-if (!existsSync(join(root, 'src', 'ui', 'aman-ui.js'))) { console.error('واجهة Vue لم تُبنَ — شغّل npm run ui:build'); process.exit(1); }
+const m = html.match(/<script(?:\s+async)?\s+src="node_modules\/xlsx\/dist\/xlsx\.full\.min\.js"><\/script>/);
+if (!m) { console.error('لم أجد وسم xlsx في index.html'); process.exit(1); }
+html = html.replace(m[0], '<script src="android-shim.js"></script>\n' + m[0]);
+// تأكد أن ملفات الواجهة المهمة موجودة في www (فشل مبكر بدل شاشة بيضاء على الجهاز)
+for (const f of ['src/ui/aman-ui.js', 'src/ui/aman-ui.css', 'src/forms/forms-data.js', 'src/merge/xlsx-worker.js', 'src/merge/aman-v17-lock.js']) {
+  if (!existsSync(join(www, f))) { console.error('ناقص ملف في www: ' + f); process.exit(1); }
+}
 writeFileSync(join(www, 'index.html'), html);
 console.log('www جاهز');

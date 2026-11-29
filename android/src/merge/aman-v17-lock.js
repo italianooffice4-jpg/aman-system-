@@ -146,7 +146,7 @@
     if (!r.ok) return;
     const c = cfg(); saveCfg({ ...c, on: false, salt: '', hash: '', len: 0 }); T('تم إيقاف القفل', 1); go('set');
   }
-  function patch(p) { saveCfg({ ...cfg(), ...p }); }
+  function patch(p) { saveCfg({ ...cfg(), ...p }); try { paintChips(); } catch (e) { /* قبل إنشاء الأزرار */ } }   // يُحدَّث زر القفل فور التفعيل لا بعد 3 ثوانٍ
   function patchK(p) { const c = cfg(); saveCfg({ ...c, kiosk: { ...c.kiosk, ...p } }); }
 
   /* ---- Kiosk ---- */
