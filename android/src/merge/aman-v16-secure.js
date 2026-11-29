@@ -73,6 +73,14 @@
     const e = Array.isArray(j) ? (j[0] && j[0].error) : (j && j.error);
     return (e && e.message) || ('HTTP ' + status);
   }
+  /* مهلة 90 ثانية لكل طلب: بدل ما يفضل معلق دقايق وفي الآخر يفشل بلا رسالة */
+  async function fetchTimeout(url, opts, ms) {
+    const c = new AbortController();
+    const t = setTimeout(() => c.abort(), ms || 90000);
+    try { return await fetch(url, Object.assign({}, opts, { signal: c.signal })); }
+    catch (e) { if (e && e.name === 'AbortError') throw new Error('انتهت المهلة (90 ثانية) ولم يرد الذكاء الاصطناعي'); throw e; }
+    finally { clearTimeout(t); }
+  }
   const geminiModel = () => ls('ins_ai_model_gemini') || 'gemini-2.5-flash';
   async function geminiAi(o) {
     const key = String((o && o.key) || '').trim();
@@ -83,9 +91,9 @@
     try {
       const sys = (msgs.find((m) => m.role === 'system') || {}).content || '';
       const contents = msgs.filter((m) => m.role !== 'system').map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content || '') }] }));
-      const body = { contents };
+      const body = { contents, generationConfig: { thinkingConfig: { thinkingLevel: 'low' }, maxOutputTokens: 1024 } };
       if (sys) body.systemInstruction = { parts: [{ text: sys }] };
-      const r = await fetch(GEMINI_NATIVE + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const r = await fetchTimeout(GEMINI_NATIVE + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({}));
       if (r.ok) {
         const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
@@ -97,7 +105,7 @@
     } catch (e) { var nativeErr = String(e.message || e); }
     /* 2) نقطة OpenAI المتوافقة كبديل فقط */
     try {
-      const r = await fetch(GEMINI_URL, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages: msgs }) });
+      const r = await fetchTimeout(GEMINI_URL, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages: msgs }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) return { err: (typeof nativeErr !== 'undefined' && nativeErr) || geminiErrText(j, r.status) };
       return { text: (j.choices && j.choices[0] && j.choices[0].message.content) || '' };
