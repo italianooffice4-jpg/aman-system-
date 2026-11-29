@@ -79,19 +79,7 @@
     const model = String((o && o.model) || geminiModel());
     if (!key) return { err: 'لم يتم إدخال مفتاح Gemini بعد. اضغط زر الإعداد أعلى المحادثة لإدخاله.' };
     const msgs = [{ role: 'system', content: o.system }, ...((o && o.messages) || [])];
-    /* 1) نقطة OpenAI المتوافقة (كما كانت) */
-    try {
-      const r = await fetch(GEMINI_URL, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages: msgs }) });
-      const j = await r.json().catch(() => ({}));
-      if (r.ok) {
-        const t = (j.choices && j.choices[0] && j.choices[0].message.content) || '';
-        if (t) return { text: t };
-      } else if (r.status !== 404) {
-        return { err: geminiErrText(j, r.status) };
-      }
-      /* 404 = الموديل غير موجود على هذه النقطة: جرّب نقطة Gemini الأصلية */
-    } catch (e) { /* فشل الاتصال: جرّب نقطة Gemini الأصلية */ }
-    /* 2) نقطة Gemini الأصلية generateContent — المفتاح في ?key= */
+    /* 1) نقطة Gemini الأصلية أولًا — هي الطريق الأساسي، لأن OpenAI وClaude بلا مفاتيح أصلًا */
     try {
       const sys = (msgs.find((m) => m.role === 'system') || {}).content || '';
       const contents = msgs.filter((m) => m.role !== 'system').map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content || '') }] }));
@@ -99,10 +87,21 @@
       if (sys) body.systemInstruction = { parts: [{ text: sys }] };
       const r = await fetch(GEMINI_NATIVE + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) return { err: geminiErrText(j, r.status) };
-      const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
-      return { text: parts.map((p) => p.text || '').join('') };
-    } catch (e) { return { err: String(e.message || e) }; }
+      if (r.ok) {
+        const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+        const t = parts.map((p) => p.text || '').join('');
+        if (t) return { text: t };
+      } else {
+        var nativeErr = geminiErrText(j, r.status);
+      }
+    } catch (e) { var nativeErr = String(e.message || e); }
+    /* 2) نقطة OpenAI المتوافقة كبديل فقط */
+    try {
+      const r = await fetch(GEMINI_URL, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages: msgs }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return { err: (typeof nativeErr !== 'undefined' && nativeErr) || geminiErrText(j, r.status) };
+      return { text: (j.choices && j.choices[0] && j.choices[0].message.content) || '' };
+    } catch (e) { return { err: (typeof nativeErr !== 'undefined' && nativeErr) || String(e.message || e) }; }
   }
   async function amanAiCall(o) {
     if (o && o.prov === 'gemini') return geminiAi({ key: o.key, model: geminiModel(), system: o.system, messages: o.messages });
