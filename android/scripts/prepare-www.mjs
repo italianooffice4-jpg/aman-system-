@@ -19,7 +19,11 @@ cpSync(xl, join(www, 'node_modules', 'xlsx', 'dist', 'xlsx.full.min.js'));
 let html = readFileSync(join(root, 'index.html'), 'utf8');
 const m = html.match(/<script(?:\s+async)?\s+src="node_modules\/xlsx\/dist\/xlsx\.full\.min\.js"><\/script>/);
 if (!m) { console.error('لم أجد وسم xlsx في index.html'); process.exit(1); }
-html = html.replace(m[0], '<script src="android-shim.js"></script>\n' + m[0]);
+html = html.replace(m[0], '<script src="src/merge/aman-app-version.js"></script>\n<script src="android-shim.js"></script>\n' + m[0]);
+// إصدار التطبيق ومستودع التحديثات (في GitHub Actions يأتي المستودع تلقائيًا من GITHUB_REPOSITORY)
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+const repo = process.env.GITHUB_REPOSITORY || pkg.amanRepo || '';
+writeFileSync(join(www, 'src', 'merge', 'aman-app-version.js'), 'window.AMAN_APP=' + JSON.stringify({ version: pkg.version, repo }) + ';\n');
 // تأكد أن ملفات الواجهة المهمة موجودة في www (فشل مبكر بدل شاشة بيضاء على الجهاز)
 for (const f of ['src/ui/aman-ui.js', 'src/ui/aman-ui.css', 'src/forms/forms-data.js', 'src/merge/xlsx-worker.js', 'src/merge/aman-v17-lock.js']) {
   if (!existsSync(join(www, f))) { console.error('ناقص ملف في www: ' + f); process.exit(1); }

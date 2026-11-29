@@ -1,11 +1,25 @@
+# يبني APK الأندرويد من مجلد android. تشغيل يدوي فقط: Actions ← Build APK ← Run workflow.
+# - بدون «publish»: يبني ويرفع الـAPK في Artifacts للتجربة فقط.
+# - مع «publish»: ينشر إصدارًا باسم android-vX.Y.Z (علامة prerelease حتى لا يختلط بتحديثات سطح المكتب) والتطبيق يكتشفه ويعرض التحديث.
+# رقم X.Y.Z يؤخذ من android/package.json — ارفعه قبل كل إصدار جديد.
+# للتحديث فوق النسخة المثبّتة بدون مسح البيانات لازم توقيع ثابت: أضف الأسرار الأربعة (راجع التعليمات)، وإلا يُبنى APK debug بتوقيع عشوائي.
 name: Build APK
 on:
   workflow_dispatch:
-  push:
-    branches: [main, master]
+    inputs:
+      publish:
+        description: 'انشر كإصدار على GitHub (يصل للتطبيق كتحديث)'
+        type: boolean
+        default: false
+permissions:
+  contents: write
+defaults:
+  run:
+    working-directory: android
 jobs:
   apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,8 +29,43 @@ jobs:
       - uses: android-actions/setup-android@v3
       - run: npm install
       - run: npm run android:init
-      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - name: Build + sign
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -e
+          VER=$(node -p "require('./package.json').version")
+          cd android && chmod +x gradlew
+          if [ -n "$KS_B64" ]; then
+            ./gradlew assembleRelease
+            BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/aman.jks"
+            UNSIGNED=$(ls app/build/outputs/apk/release/*.apk | head -1)
+            "$BT/zipalign" -f -p 4 "$UNSIGNED" "$RUNNER_TEMP/aligned.apk"
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/aman.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out "$GITHUB_WORKSPACE/AmanSystem-v$VER.apk" "$RUNNER_TEMP/aligned.apk"
+            "$BT/apksigner" verify "$GITHUB_WORKSPACE/AmanSystem-v$VER.apk"
+            rm -f "$RUNNER_TEMP/aman.jks"
+          else
+            echo "::warning::لا يوجد توقيع ثابت (الأسرار غير مضافة): تم بناء APK debug. لن يُثبَّت كتحديث فوق نسخة موقّعة بمفتاح آخر."
+            ./gradlew assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/AmanSystem-v$VER.apk"
+          fi
+          echo "VER=$VER" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
           name: AmanSystem-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: AmanSystem-v${{ env.VER }}.apk
+      - name: Publish release
+        if: ${{ inputs.publish }}
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="android-v$VER"
+          NOTES="RELEASES/$TAG.md"
+          [ -f "$NOTES" ] || { printf 'إصدار أندرويد %s' "$VER" > "$RUNNER_TEMP/notes.md"; NOTES="$RUNNER_TEMP/notes.md"; }
+          gh release create "$TAG" "AmanSystem-v$VER.apk" --target "$GITHUB_SHA" --prerelease --title "Android v$VER" --notes-file "$NOTES"
