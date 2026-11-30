@@ -10,6 +10,7 @@ import CompPage from './CompPage.vue';
 import ReqPage from './ReqPage.vue';
 import FinPage from './FinPage.vue';
 import LogPage from './LogPage.vue';
+import CarsPage from './CarsPage.vue';
 import GlobalHost from './GlobalHost.vue';
 import { installAll } from './core/install.js';
 import { host } from './core/host.js';
@@ -67,6 +68,8 @@ const mountComp = (el) => mount(CompPage, el, 'amanCompFail');
 const mountReq = (el) => mount(ReqPage, el, 'amanReqFail');
 const mountFin = (el) => mount(FinPage, el, 'amanFinFail');
 const mountLog = (el) => mount(LogPage, el, 'amanLogFail');
+// الموجة 3، PR 3-1: تراخيص السيارات (أول شاشة جديدة). معالج الفشل يعيد الشكل القديم (انظر aman-v13-ui.js)
+const mountCars = (el) => mount(CarsPage, el, 'amanCarsFail');
 // لو فشلت بطاقات الإعدادات الجديدة تُترك الإعدادات القديمة كما هي
 window.amanSetFail = () => { unmount(); const el = document.getElementById('vue-set'); if (el) el.innerHTML = ''; };
 
@@ -85,7 +88,7 @@ function mountGlobal() {
 }
 
 window.AmanUI = {
-  mountEmp, mountDash, mountSettings, mountComp, mountReq, mountFin, mountLog, mountGlobal, unmount,
+  mountEmp, mountDash, mountSettings, mountComp, mountReq, mountFin, mountLog, mountCars, mountGlobal, unmount,
   hostReady: () => !!host.ready,
   openEmpForm: (id, o) => { if (!host.openEmpForm) throw new Error('empform host not ready'); host.openEmpForm(id, o); },
   openEmpFile: (id, tab) => { if (!host.openEmpFile) throw new Error('empfile host not ready'); host.openEmpFile(id, tab); },

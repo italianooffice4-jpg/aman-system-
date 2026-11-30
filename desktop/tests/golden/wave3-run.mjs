@@ -15,6 +15,7 @@ import * as core from '../../../packages/aman-core/src/index.js';
 import { parseTokens, generateTheme } from '../../../packages/aman-ui/scripts/gen-theme.mjs';
 import { dataVersion, notifySave } from '../../ui/src/core/store.js';
 import { loadUiState, saveUiState, sanitizeUiState } from '../../ui/src/core/ui-state.js';
+import { getViewMode, setViewMode } from '../../ui/src/core/prefs.js';
 import { createPinia, setActivePinia } from 'pinia';
 import { useUiStore, usePrefsStore, useViewsStore } from '../../ui/src/core/stores.js';
 
@@ -311,6 +312,88 @@ console.log('\n— W3-5: فصل ins_ui_state —');
   const views = useViewsStore();
   views.refresh('req');
   check('W3-5.5h: useViewsStore بلا عروض محفوظة', Array.isArray(views.views) && views.views.length === 0, String(views.views.length));
+}
+
+// ================= W3-6: شاشة السيارات (PR 3-1) =================
+console.log('\n— W3-6: شاشة السيارات —');
+{
+  // W3-6.1: استخراج منطق السيارات حرفياً من index.html المنصتين (على نمط
+  // حزمة المطابقة — الدوال نفسها التي تعرضها الشاشة القديمة وقت التشغيل).
+  const mustFindCars = (src, re, what) => {
+    const m = src.match(re);
+    if (!m) throw new Error(`تعذّر استخراج ${what} من index.html — تغيّر شكل الكود؟`);
+    return m[0];
+  };
+  const extractCars = (html) => ({
+    fm: mustFindCars(html, /const fm=n=>[^;]+,mny=n=>[^;]+,m2=n=>[^;]+;/, 'fm'),
+    dst: mustFindCars(html, /function dst\(d\)\{[^\n]*\n/, 'dst'),
+    cworst: mustFindCars(html, /const cworst=c=>\{[^\n]*\n/, 'cworst'),
+    cdays: mustFindCars(html, /const cdays=d=>[^;]+;/, 'cdays'),
+    crow: mustFindCars(html, /function crow\(l,d\)\{[^\n]*\n/, 'crow'),
+  });
+  const deskHtml = readFileSync(path.join(ROOT, 'desktop', 'index.html'), 'utf8');
+  const andrHtml = readFileSync(path.join(ROOT, 'android', 'index.html'), 'utf8');
+  const dParts = extractCars(deskHtml);
+  const aParts = extractCars(andrHtml);
+  check('W3-6.1: منطق السيارات المستخرج متطابق بين المنصتين', JSON.stringify(dParts) === JSON.stringify(aParts));
+  const carsSrc = [dParts.fm, dParts.dst, dParts.cworst, dParts.cdays, dParts.crow].join('\n');
+  const carsFactory = new Function('today', `${carsSrc}\n;return { dst, cworst, cdays, crow, fm };`);
+  const F = carsFactory(() => cases.cars.today);
+  const cars = cases.cars.list;
+
+  // W3-6.2: القيم المحسوبة تطابق المتوقع (نصوص الحالات + الأسوأ + المؤشرات
+  // + ترتيب الأحدث + الأيام المتبقية + أشرطة تقدم crow).
+  const actual = { today: cases.cars.today, dst: {}, worst: {}, kpis: { total: 0, r: 0, w: 0, a: 0 }, byRecent: [], cdays: {}, crow: {} };
+  for (const d of Object.keys(expected.cars.dst)) actual.dst[d] = F.dst(d);
+  for (const c of cars) actual.worst[c.id] = F.cworst(c);
+  actual.kpis = { total: cars.length, r: cars.filter((c) => F.cworst(c) === 'r').length, w: cars.filter((c) => F.cworst(c) === 'w').length, a: cars.filter((c) => F.cworst(c) === 'a').length };
+  const byRecentCars = (a) => a.map((x, i) => [x, i]).sort((p, q) => ((q[0]._u || 0) - (p[0]._u || 0)) || (q[1] - p[1])).map((x) => x[0]);
+  actual.byRecent = byRecentCars(cars.slice()).map((c) => c.id);
+  for (const d of Object.keys(expected.cars.cdays)) actual.cdays[d] = F.cdays(d);
+  for (const d of Object.keys(expected.cars.crow)) {
+    const h = F.crow('X', d);
+    actual.crow[d] = { width: parseFloat(/width:([0-9.]+)%/.exec(h)[1]), cls: /class='tag ([^']*)'/.exec(h)[1] };
+  }
+  const dCars = [];
+  diffs(actual, expected.cars, 'cars', dCars);
+  check('W3-6.2: منطق السيارات المستخرج يطابق المتوقع (dst/cworst/KPIs/الترتيب/cdays/crow)', dCars.length === 0, dCars.join(' | '));
+
+  // W3-6.3: عقد الخنق في aman-v13-ui.js (المنصتان).
+  for (const plat of ['desktop', 'android']) {
+    const v13 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
+    check(`W3-6.3a: التغليف (${plat}) يضم cars في amanVuePages`, /amanVuePages = \[[^\]]*'cars'[^\]]*\]/.test(v13));
+    check(`W3-6.3b: التغليف (${plat}) يعرّف cars بمفتاح افتراضي مغلق (false)`, /cars: \['Cars', 'mountCars', 'تراخيص السيارات', false\]/.test(v13));
+    check(`W3-6.3c: التغليف (${plat}) يفرّق الافتراضي (مغلق ← '1' فقط)`, /defOn \? v !== '0' : v === '1'/.test(v13));
+    check(`W3-6.3d: التغليف (${plat}) يعرّف معالج الفشل وزر التبديل لكل صفحة`, /window\['aman' \+ N \+ 'Fail'\]/.test(v13) && /window\['amanSwitch' \+ N\]/.test(v13));
+  }
+
+  // W3-6.4: main.js يصدّر mountCars (المنصتان).
+  for (const plat of ['desktop', 'android']) {
+    const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
+    check(`W3-6.4: main.js (${plat}) يستورد CarsPage ويصدّر mountCars`, main.includes("import CarsPage from './CarsPage.vue';") && main.includes("const mountCars = (el) => mount(CarsPage, el, 'amanCarsFail');") && main.includes('mountCars, mountGlobal'));
+  }
+
+  // W3-6.5: CarsPage.vue — الوجود والتطابق والمحتوى.
+  const sfcD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'CarsPage.vue'), 'utf8');
+  const sfcA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'CarsPage.vue'), 'utf8');
+  check('W3-6.5a: CarsPage.vue متطابق بايتاً بين المنصتين', sfcD === sfcA);
+  check('W3-6.5b: السكربت <script setup lang="ts">', /<script setup lang="ts">/.test(sfcD));
+  const need = ['عدد السيارات', 'بها مستند منتهٍ', 'تنتهي خلال 30 يومًا', 'سارية', 'اللوحة', 'السيارة', 'المالك / الجهة', 'الرخصة', 'التأمين الإجباري', 'الفحص الفني', 'الكل', 'منتهية', 'تنتهي قريبًا', 'بطاقات', 'جدول', 'الشكل القديم', 'لا توجد سيارات. اضغط «سيارة جديدة» لإضافة أول سيارة.', 'لا توجد سيارات. اضغط «سيارة جديدة».'];
+  const missing = need.filter((t) => !sfcD.includes(t));
+  check('W3-6.5c: الصفحة تحمل نصوص القديم نفسها (مؤشرات/أعمدة/مرشحات/تبديل/فراغ)', missing.length === 0, missing.join('، '));
+  check('W3-6.5d: الصفحة تستدعي إجراءات القديم عبر مغلفات (editCar/delCar/carP)', sfcD.includes('editCar(id)') && sfcD.includes('delCar(id)') && sfcD.includes('carP(id)') && sfcD.includes('amanSwitchCars(false)'));
+  check("W3-6.5e: الصفحة تستخدم وضع العرض من prefs (getViewMode/setViewMode)", sfcD.includes("getViewMode('cars')") && sfcD.includes("setViewMode('cars', m)"));
+  check('W3-6.5f: الصفحة تعرّف refresh للواجهة', sfcD.includes('defineExpose({ refresh })'));
+  check('W3-6.5g: لا لون حرفي سداسي في CarsPage.vue إطلاقاً', !/#[0-9a-fA-F]{6}/.test(sfcD));
+
+  // W3-6.6: وضع العرض — الافتراضي بطاقات، والمرفوض يُرفض.
+  check("W3-6.6a: getViewMode('cars') افتراضياً فارغ (→ بطاقات في الصفحة)", getViewMode('cars') === '');
+  setViewMode('cars', 'table');
+  check("W3-6.6b: setViewMode يقبل 'table'", getViewMode('cars') === 'table');
+  setViewMode('cars', 'bogus');
+  check("W3-6.6c: setViewMode يرفض قيمة غير قانونية", getViewMode('cars') === 'table');
+  setViewMode('cars', 'cards');
+  check("W3-6.6d: setViewMode يقبل 'cards'", getViewMode('cars') === 'cards');
 }
 
 // ================= التحديث والخلاصة =================
