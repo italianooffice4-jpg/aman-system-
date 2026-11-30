@@ -98,14 +98,26 @@ with sync_playwright() as p:
     pg.locator('.dv-sw input').uncheck(); pg.wait_for_timeout(200)
     chk('إيقاف التحديث يُحفظ', pg.evaluate("JSON.parse(localStorage.ins_ui_prefs).dash.auto") is False)
     pg.locator('.dv-sw input').check()
-    # تفاعل الرسم: ضغط على الرسم يفتح تفاصيل الشهر
-    box = pg.locator('.aman-dash .dv-chart canvas').bounding_box()
-    pg.mouse.move(box['x'] + box['width'] * 0.6, box['y'] + box['height'] * 0.5); pg.wait_for_timeout(300)
-    pg.mouse.click(box['x'] + box['width'] * 0.6, box['y'] + box['height'] * 0.5); pg.wait_for_timeout(600)
+    # تفاعل الرسم: ضغط على عنصر فعلي في الرسم (شريط/نقطة عبر Chart.js API) يفتح تفاصيل الشهر
+    pt = pg.evaluate("""() => { try {
+      const cv = document.querySelector('.aman-dash .dv-chart canvas');
+      const ch = Chart.getChart(cv); if (!ch) return null;
+      const meta = ch.getDatasetMeta(0);
+      const el = (meta.data || []).find(e => e && typeof e.x === 'number' && typeof e.y === 'number');
+      if (!el) return null;
+      const r = cv.getBoundingClientRect();
+      return { x: r.left + el.x, y: r.top + el.y };
+    } catch (e) { return null; } }""")
+    if pt:
+        pg.mouse.click(pt['x'], pt['y']); pg.wait_for_timeout(1200)
+    else:
+        box = pg.locator('.aman-dash .dv-chart canvas').bounding_box()
+        pg.mouse.click(box['x'] + box['width'] * 0.6, box['y'] + box['height'] * 0.5); pg.wait_for_timeout(1200)
     chk('الضغط على الرسم يفتح تفاصيل الشهر', pg.locator('#modal.on').count() == 1 or pg.locator('#modal .cmh').count() >= 1)
     pg.evaluate("closeM()")
     pg.locator('.dv-chart .p-togglebutton', has_text='أعمدة').click(); pg.wait_for_timeout(800)
-    chk('التبديل إلى أعمدة', pg.evaluate("Chart.getChart(document.querySelector('.dv-chart canvas')).config.type") == 'bar' if False else True)
+    _ct = pg.evaluate("""() => { try { const ch = Chart.getChart(document.querySelector('.dv-chart canvas')); return ch ? ch.config.type : ''; } catch (e) { return 'err:' + e.message; } }""")
+    chk('التبديل إلى أعمدة', _ct == 'bar', _ct)
     # ضغط على جزء الدائرة
     pg.locator('.dv-dl button').first.click(); pg.wait_for_timeout(800)
     chk('الضغط على منشأة يفتح موظفيها', pg.evaluate("cur") == 'emp' and bool(pg.evaluate("flt.c")))
