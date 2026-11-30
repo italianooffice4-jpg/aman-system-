@@ -34,7 +34,7 @@ try:
         pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
         pg.on('pageerror', lambda e: errs.append('pageerror ' + str(e)))
         pg.wait_for_timeout(2500)
-        V = lambda js, t=15000: pg.evaluate(js, timeout=t)   # مهلة صريحة على كل evaluate: لا تعليق أبدي (Playwright الافتراضية صفر)
+        V = lambda js: pg.evaluate(js)   # ملاحظة: evaluate() في Playwright بايثون لا تقبل وسيط timeout — حماية التعليق خارجية عبر timeout 600 في run-all.sh
         chk('Electron 33 (الإصدار المثبَّت)', V("navigator.userAgent").find('Electron/33.') > 0, V("navigator.userAgent"))
         chk('النافذة تعمل بوضع sandbox (process.sandboxed داخل preload)', V("window.desk && desk.sandboxed") is True)
         chk('require/process غير متاحة للصفحة', V("typeof require") == 'undefined' and V("typeof process") == 'undefined')
@@ -86,7 +86,7 @@ try:
         n = V("""(async()=>{try{await new Promise((res,rej)=>{const t0=Date.now();const t=setInterval(()=>{if(window.XLSX){clearInterval(t);res()}else if(Date.now()-t0>30000){clearInterval(t);rej(new Error('مهلة انتظار XLSX'))}},100)});
            const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['a','b'],[1,2]]),'ورقة1');
            const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});const w=await amanXlsxRead(new Uint8Array(buf).buffer);
-           return {names:w.SheetNames,rows:XLSX.utils.sheet_to_json(w.Sheets[w.SheetNames[0]],{header:1}),proto:Object.keys({}.__proto__||{}).length}}catch(e){return {error:String((e&&e.message)||e)}})()""", 40000)
+           return {names:w.SheetNames,rows:XLSX.utils.sheet_to_json(w.Sheets[w.SheetNames[0]],{header:1}),proto:Object.keys({}.__proto__||{}).length}}catch(e){return {error:String((e&&e.message)||e)}})()""")
         chk('قراءة Excel في عامل معزول تعمل داخل Electron (CSP + worker)', not n.get('error') and n.get('names') == ['ورقة1'] and n.get('rows') == [['a', 'b'], [1, 2]], n)
         t = V("amanXlsxRead(new Uint8Array(200000).buffer,1).then(()=>'resolved',e=>String(e.message))")
         chk('مهلة القراءة تقتل العامل وترفض', 'مهلة' in t or 'تعذر' in t or 'خطأ' in t or t != 'resolved', t)
