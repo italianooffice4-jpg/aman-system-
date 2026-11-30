@@ -112,7 +112,7 @@ with sync_playwright() as p:
         pg.mouse.click(pt['x'], pt['y']); pg.wait_for_timeout(1200)
     else:
         box = pg.locator('.aman-dash .dv-chart canvas').bounding_box()
-        pg.mouse.click(box['x'] + box['width'] * 0.6, box['y'] + box['height'] * 0.5); pg.wait_for_timeout(1200)
+        pg.locator('.aman-dash .dv-chart canvas').click(position={'x': box['width'] * 0.6, 'y': box['height'] * 0.5}); pg.wait_for_timeout(1200)
     chk('الضغط على الرسم يفتح تفاصيل الشهر', pg.locator('#modal.on').count() == 1 or pg.locator('#modal .cmh').count() >= 1)
     pg.evaluate("closeM()")
     pg.locator('.dv-chart .p-togglebutton', has_text='أعمدة').click(); pg.wait_for_timeout(800)
