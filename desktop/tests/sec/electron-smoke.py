@@ -35,7 +35,7 @@ try:
         pg.on('pageerror', lambda e: errs.append('pageerror ' + str(e)))
         pg.wait_for_timeout(2500)
         V = lambda js: pg.evaluate(js)   # ملاحظة: evaluate() في Playwright بايثون لا تقبل وسيط timeout — حماية التعليق خارجية عبر timeout 600 في run-all.sh
-        chk('Electron 34 (الإصدار المثبَّت)', V("navigator.userAgent").find('Electron/34.') > 0, V("navigator.userAgent"))
+        chk('Electron 44 (الإصدار المثبَّت)', V("navigator.userAgent").find('Electron/44.') > 0, V("navigator.userAgent"))
         chk('النافذة تعمل بوضع sandbox (process.sandboxed داخل preload)', V("window.desk && desk.sandboxed") is True)
         chk('require/process غير متاحة للصفحة', V("typeof require") == 'undefined' and V("typeof process") == 'undefined')
         hdr = V("fetch(location.href).then(r=>r.headers.get('content-security-policy')||'')")

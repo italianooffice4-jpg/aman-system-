@@ -12,7 +12,7 @@
 |---|---|---|
 | Windows | 10/11 | المسح الضوئي يعتمد على WIA + Windows PowerShell 5.1 (مدمج) |
 | Node.js (+npm) | LTS **20.x أو 22.x** | في بيئتي استُخدم v22 فقط لاختبارات الصياغة |
-| Electron | `^34.5.8` | يُنزَّل بـ `npm install` |
+| Electron | `^44.11.6` | يُنزَّل بـ `npm install` |
 | electron-builder | `^25.1.8` | لبناء المثبّت |
 | Vite / @vitejs/plugin-vue | `^6.0.0` / `^5.2.0` | لبناء واجهة Vue (تجربة) |
 | Vue / PrimeVue / @primeuix/themes / Pinia | `^3.5.13` / `^4.3.0` / `^1.0.0` / `^2.3.1` | للتجربة فقط (devDependencies) — Pinia لحالة الواجهة فقط (الموجة 3) |
@@ -26,7 +26,7 @@
 | `xlsx` | `0.18.5` | تشغيل |
 | `tesseract.js` | `7.0.0` | تشغيل |
 | `tesseract.js-core` | `7.0.0` | تشغيل |
-| `electron` | `^34.5.8` | تطوير/بناء |
+| `electron` | `^44.11.6` | تطوير/بناء |
 | `electron-builder` | `^25.1.8` | تطوير/بناء |
 | `vite` | `^6.0.0` | تطوير/بناء |
 | `@vitejs/plugin-vue` | `^5.2.0` | تطوير/بناء |
