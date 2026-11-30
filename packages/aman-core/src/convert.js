@@ -71,7 +71,13 @@ function empToRow(e) {
   };
 }
 
-function empFromRow(r) {
+// ---------- رجوعاً: صف ← كائن S (الموجة 2ج) ----------
+// هذه الدوال هي العكس الحرفي لتعيينات toJSON: نفس الحقول ونفس
+// القيم الافتراضية ('' للنصوص، null/0 للمال، !! للمنطقي).
+// تُستخدم في read-sql.js (القراءة من الجديد) وفي mirror.js
+// (حساب search_text)، وتتحقق منها الحزمة الذهبية wave2c (C-1)
+// بمقارنة fromRow(toRows(S)) مع toJSON(toRows(S)).
+export function empFromRow(r) {
   const e = {
     id: r.id,
     code: r.code ?? '',
@@ -81,7 +87,7 @@ function empFromRow(r) {
     insno: r.insno ?? '',
     nid: r.nid ?? '',
     start: r.start_date ?? '',
-    wage: (r.wage_piasters ?? 0) / 100,
+    wage: r.wage_piasters ? r.wage_piasters / 100 : '',
     status: r.status ?? '',
     end: r.end_date ?? '',
     reqIn: r.req_in ?? '',
@@ -112,6 +118,131 @@ function empFromRow(r) {
   };
   if (r.updated_at_ms !== null && r.updated_at_ms !== undefined) e._u = r.updated_at_ms;
   return e;
+}
+
+export function companyFromRow(c) {
+  const out = { id: c.id, name: c.name ?? '', no: c.no ?? '', sector: c.sector ?? '', addr: c.addr ?? '' };
+  if (c.updated_at_ms !== null && c.updated_at_ms !== undefined) out._u = c.updated_at_ms;
+  return out;
+}
+
+export function requestFromRow(q) {
+  const out = {
+    id: q.id,
+    name: q.name ?? '',
+    code: q.code ?? '',
+    job: q.job ?? '',
+    hdate: q.hdate ?? '',
+    cname: q.cname ?? '',
+    cid: q.company_id ?? '',
+    status: q.status ?? '',
+  };
+  if (q.updated_at_ms !== null && q.updated_at_ms !== undefined) out._u = q.updated_at_ms;
+  return out;
+}
+
+export function itemFromRow(p) {
+  return {
+    nid: p.nid ?? '',
+    code: p.code ?? '',
+    name: p.name ?? '',
+    wage: p.wage_piasters === null || p.wage_piasters === undefined ? '' : p.wage_piasters / 100,
+    ded: (p.ded_piasters ?? 0) / 100,
+  };
+}
+
+export function runFromRow(b, items) {
+  return {
+    id: b.id,
+    month: b.month ?? '',
+    file: b.file_name ?? '',
+    lbl: b.label ?? '',
+    cid: b.company_id ?? '',
+    rows: (items || []).map(itemFromRow),
+  };
+}
+
+export function vehicleFromRow(c) {
+  const out = {
+    id: c.id,
+    plate: c.plate ?? '',
+    type: c.type ?? '',
+    model: c.model ?? '',
+    color: c.color ?? '',
+    owner: c.owner ?? '',
+    chassis: c.chassis ?? '',
+    licNo: c.lic_no ?? '',
+    licIssue: c.lic_issue ?? '',
+    licExp: c.licence_exp ?? '',
+    insExp: c.insurance_exp ?? '',
+    inspExp: c.inspection_exp ?? '',
+    office: c.office ?? '',
+    notes: c.notes ?? '',
+  };
+  if (c.updated_at_ms !== null && c.updated_at_ms !== undefined) out._u = c.updated_at_ms;
+  return out;
+}
+
+export function taskFromRow(x) {
+  const out = {
+    id: x.id,
+    title: x.title ?? '',
+    notes: x.notes ?? '',
+    due: x.due_date ?? '',
+    time: x.time ?? '',
+    pri: x.priority ?? '',
+    rem: x.rem ?? '',
+    rep: x.rep ?? '',
+    done: !!x.done,
+  };
+  if (x.updated_at_ms !== null && x.updated_at_ms !== undefined) out._u = x.updated_at_ms;
+  return out;
+}
+
+// صف قاعدة مؤرخة كما هو (ruleAt يقرأ effective_from/to مباشرةً).
+export function ruleFromRow(r) {
+  return {
+    id: r.id,
+    effective_from: r.effective_from ?? '',
+    effective_to: r.effective_to ?? null,
+    min_piasters: r.min_piasters ?? 0,
+    max_piasters: r.max_piasters ?? 0,
+    emp_bp: r.emp_bp ?? 0,
+    er_bp: r.er_bp ?? 0,
+    note: r.note ?? '',
+    created_at_ms: r.created_at_ms ?? null,
+  };
+}
+
+// حركة نقل موظف — نفس تعيين toJSON.
+export function moveFromRow(mv) {
+  return {
+    id: mv.id,
+    t: mv.created_at_ms,
+    date: mv.move_date ?? '',
+    from: mv.from_company_id ?? '',
+    to: mv.to_company_id ?? '',
+    fromName: mv.from_name ?? '',
+    toName: mv.to_name ?? '',
+    note: mv.note ?? '',
+    u: mv.by_user ?? '',
+  };
+}
+
+// مدخل تدقيق ← شكل S.log ({t, a, d, eid, u}) — التفصيل في meta.d
+// (buildAuditEntry). meta قد يصل نصًا (sql.js) أو كائنًا (readRows).
+export function auditFromRow(a) {
+  let meta = a.meta;
+  if (typeof meta === 'string' && meta) {
+    try { meta = JSON.parse(meta); } catch { meta = null; }
+  }
+  return {
+    t: a.ts ?? 0,
+    a: a.action ?? '',
+    d: (meta && typeof meta === 'object' ? meta.d : '') ?? '',
+    eid: a.entity_id ?? null,
+    u: a.actor_name ?? '',
+  };
 }
 
 // ---------- ذهاباً: S ← صفوف ----------
@@ -288,17 +419,7 @@ export function toJSON(rows) {
     const e = empFromRow(r);
     const mvs = movesByEmp.get(r.id) || [];
     if (mvs.length) {
-      e.moves = mvs.map((mv) => ({
-        id: mv.id,
-        t: mv.created_at_ms,
-        date: mv.move_date ?? '',
-        from: mv.from_company_id ?? '',
-        to: mv.to_company_id ?? '',
-        fromName: mv.from_name ?? '',
-        toName: mv.to_name ?? '',
-        note: mv.note ?? '',
-        u: mv.by_user ?? '',
-      }));
+      e.moves = mvs.map(moveFromRow);
     }
     return e;
   });
@@ -308,59 +429,12 @@ export function toJSON(rows) {
     : { emp: 11, er: 18.75, min: 2700, max: 16700 };
   return {
     cfg,
-    companies: live(rows.companies || []).map((c) => ({ id: c.id, name: c.name ?? '', no: c.no ?? '', sector: c.sector ?? '', addr: c.addr ?? '' })),
+    companies: live(rows.companies || []).map(companyFromRow),
     emps,
-    reqs: live(rows.entry_requests || []).map((q) => ({
-      id: q.id,
-      name: q.name ?? '',
-      code: q.code ?? '',
-      job: q.job ?? '',
-      hdate: q.hdate ?? '',
-      cname: q.cname ?? '',
-      cid: q.company_id ?? '',
-      status: q.status ?? '',
-    })),
-    pay: live(rows.payroll_runs || []).map((b) => ({
-      id: b.id,
-      month: b.month ?? '',
-      file: b.file_name ?? '',
-      lbl: b.label ?? '',
-      cid: b.company_id ?? '',
-      rows: (byRun.get(b.id) || []).map((p) => ({
-        nid: p.nid ?? '',
-        code: p.code ?? '',
-        name: p.name ?? '',
-        wage: p.wage_piasters === null || p.wage_piasters === undefined ? '' : p.wage_piasters / 100,
-        ded: (p.ded_piasters ?? 0) / 100,
-      })),
-    })),
-    tasks: live(rows.tasks || []).map((x) => ({
-      id: x.id,
-      title: x.title ?? '',
-      notes: x.notes ?? '',
-      due: x.due_date ?? '',
-      time: x.time ?? '',
-      pri: x.priority ?? '',
-      rem: x.rem ?? '',
-      rep: x.rep ?? '',
-      done: !!x.done,
-    })),
-    cars: live(rows.vehicles || []).map((c) => ({
-      id: c.id,
-      plate: c.plate ?? '',
-      type: c.type ?? '',
-      model: c.model ?? '',
-      color: c.color ?? '',
-      owner: c.owner ?? '',
-      chassis: c.chassis ?? '',
-      licNo: c.lic_no ?? '',
-      licIssue: c.lic_issue ?? '',
-      licExp: c.licence_exp ?? '',
-      insExp: c.insurance_exp ?? '',
-      inspExp: c.inspection_exp ?? '',
-      office: c.office ?? '',
-      notes: c.notes ?? '',
-    })),
+    reqs: live(rows.entry_requests || []).map(requestFromRow),
+    pay: live(rows.payroll_runs || []).map((b) => runFromRow(b, byRun.get(b.id) || [])),
+    tasks: live(rows.tasks || []).map(taskFromRow),
+    cars: live(rows.vehicles || []).map(vehicleFromRow),
     log: [],
   };
 }

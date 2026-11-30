@@ -29,6 +29,13 @@
       "when": 1796051096232,
       "tag": "0003_mysterious_norrin_radd",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796054435904,
+      "tag": "0004_rainy_talkback",
+      "breakpoints": true
     }
   ]
 }

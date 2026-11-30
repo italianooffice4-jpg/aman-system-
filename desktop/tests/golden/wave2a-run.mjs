@@ -201,9 +201,14 @@ const freshExpected = {};
 
 // ملفات الهجرة لكل لهجة (مرتبة بالاسم: 0000 ثم 0001…) — تُقرأ كلها
 // متسلسلة: من الموجة 2ب صار لكل لهجة أكثر من ملف هجرة واحد.
+// تُستثنى الهجرات اليدوية التي تحمل العلامة `aman:requires-fts5`
+// (الموجة 2ج، 0005): فهي ليست DDL مولَّداً من Drizzle، وعقد
+// هذه الحزمة هو «المخطط المولَّد = المخطط المؤلَّف»؛ و0005
+// تُختبَر في حزمة wave2c (C-6) لا هنا.
 function migrationSql(dialect) {
   const dir = path.join(ROOT, 'packages', 'aman-core', 'drizzle', dialect);
-  const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+  const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()
+    .filter((f) => !readFileSync(path.join(dir, f), 'utf8').includes('aman:requires-fts5'));
   if (!files.length) throw new Error(`لا توجد ملفات هجرة في drizzle/${dialect}`);
   return files.map((f) => readFileSync(path.join(dir, f), 'utf8')).join('\n--> statement-breakpoint\n');
 }

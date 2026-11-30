@@ -195,6 +195,19 @@ export function ruleFromCfg(cfg) {
   };
 }
 
+// قاعدة مؤرخة (صف insurance_rules) ← قواعد calc بالجنيه
+// {emp, er, min, max} — العكس الحرفي لـ ruleFromCfg. تُستخدم في
+// read-sql.js (الموجة 2ج): القاعدة تُقرأ من القاعدة لا من S.cfg.
+export function ruleRowToCalc(r) {
+  if (!r) return { ...DEFAULT_RULES };
+  return {
+    emp: (r.emp_bp ?? 1100) / 100,
+    er: (r.er_bp ?? 1875) / 100,
+    min: (r.min_piasters ?? 270000) / 100,
+    max: (r.max_piasters ?? 1670000) / 100,
+  };
+}
+
 // التحقق من سلامة مجموعة قواعد مؤرخة: صف مفتوح واحد بالضبط، وبلا
 // تداخل بين الفترات، وبلا فجوة بين صف مغلق والتالي. يعيد قائمة مشاكل.
 export function validateRules(rules) {
