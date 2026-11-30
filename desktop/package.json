@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@primeuix/themes": "^1.0.0",
-    "@vitejs/plugin-vue": "^5.2.0",
+    "@vitejs/plugin-vue": "^6.0.11",
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8",
     "primevue": "^4.3.0",
