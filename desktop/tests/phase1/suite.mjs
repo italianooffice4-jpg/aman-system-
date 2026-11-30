@@ -290,6 +290,12 @@ console.log('\n[20/46] طرق العرض والبحث الفوري في الصف
   // بحث فوري في طلبات الدخول (كان ينتظر Enter/الخروج من الحقل ويفقد التركيز)
   await page.evaluate(() => { S.reqs = S.reqs || []; ['منى سعيد', 'خالد نور', 'سارة فؤاد'].forEach((n, i) => (S.reqs.push({ id: 'rq' + i, name: n, status: QS[0], cid: S.companies[0].id, code: '' }))); save(); nv('req'); });
   await sleep(page, 200);
+  // الملخص اليومي يفتح تلقائيًا بعد الدخول (~900ms) ويغطي الصفحة فيعترض النقر: نغلقه أولاً (كما في phase2)
+  await page.waitForSelector('.aman-ui.dv-modal', { timeout: 3000 }).catch(() => null);
+  if (await page.locator('.aman-ui.dv-modal').count()) {
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.aman-ui.dv-modal', { state: 'detached', timeout: 3000 }).catch(() => null);
+  }
   const inp = page.locator('#view input[placeholder^="بحث بالاسم"]').first();
   await inp.click(); await inp.pressSequentially('خالد', { delay: 40 });
   await sleep(page, 700);
