@@ -11,6 +11,7 @@ import { debounce } from './util.js';
 import { install as installAlerts } from './alerts.js';
 import { install as installAssist } from './assist.js';
 import { install as installIncoming } from './incoming.js';
+import { useUiStore } from './stores.js';
 
 const safe = (name, fn) => { try { fn(); } catch (e) { console.error('[AmanUI] install:' + name, e); } };
 
@@ -98,7 +99,7 @@ export function installAll() {
     const _enter = window.enter;
     window.enter = function () {
       const r = _enter.apply(this, arguments);
-      setTimeout(() => { try { if (host.ready) host.maybeSummary(); } catch (e) { console.error('[AmanUI]', e); } }, 900);
+      setTimeout(() => { try { if (host.ready) host.maybeSummary(); else host.wantSummary = true; } catch (e) { console.error('[AmanUI]', e); } }, 900);   // لو التطبيق العام لم يجهز بعد (تركيبه مؤجَّل لما بعد أول رسم) يُعرض الملخص فور جاهزيته
       return r;
     };
   });
@@ -117,6 +118,7 @@ export function installAll() {
       const r = _go.apply(this, arguments);
       safe('go-post', () => {
         rememberPage(v);
+        try { useUiStore().setPage(v); } catch (e) { /* بلا Pinia نشطة (حزمة اختبار) يتحول إلى لا-عمل */ }
         if (v === 'req' && typeof qm !== 'undefined') setViewMode('req', qm);
         if (v === 'cars' && typeof cm !== 'undefined') setViewMode('cars', cm);
         tidyNav(); restoreFocus(f);

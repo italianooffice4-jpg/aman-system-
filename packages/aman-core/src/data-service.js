@@ -140,13 +140,22 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
 
   // ---- نقاط الخنق الثلاث (§3.3) ----
   // save(): JSON أولاً، ثم المرآة. فشل المرآة لا يرمي.
+  // الموجة 3 §6.3: بعد كل حفظ ناجح يُطلق حدث 'saved' عبر onEvent —
+  // الغراء يحوّله إلى store.notifySave() فيُحدِث الواجهة بلا انتظار
+  // كتابة localStorage (التي يوقفها العقد). الإعلان لا يُسقط الحفظة
+  // أبداً، ولا يُطلق عند رمي الخطأ قبل الكتابة؛ ومسارات الرجوع المبكر
+  // بلا مرآة تُعلن أيضاً لأن JSON كُتبت فعلاً (قبلها في نفس السطر).
+  function emitSaved() {
+    try { emit({ type: 'saved', at: now() }); } catch (e) { /* الإعلان لا يُسقط الحفظة */ }
+  }
   function save() {
     if (typeof hooks.save === 'function') hooks.save();
     if (!mirror) {
-      if (legacyForm) return { json: true, mirror: { ok: false, skipped: 'no-mirror' } };
+      if (legacyForm) { emitSaved(); return { json: true, mirror: { ok: false, skipped: 'no-mirror' } }; }
       throw new Error('DataService.save: المرآة غير مهيأة');
     }
     const m = mirror.mirrorSave(getStore, getUsers);
+    emitSaved();
     return { json: true, mirror: m };
   }
   // lg(): السجل القديم كما هو (S.log في الذاكرة) + تجميع التدقيق الجديد.
@@ -169,19 +178,24 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
   // localStorage)، فالتعديل على مصفوفة عابرة يضيع.
   function saveUsers(users) {
     if (typeof hooks.saveUsers === 'function') hooks.saveUsers(users);
-    if (!mirror) return { users: true, mirror: { ok: false, skipped: 'no-mirror' } };
+    if (!mirror) { emitSaved(); return { users: true, mirror: { ok: false, skipped: 'no-mirror' } }; }
     const m = mirror.mirrorSave(getStore, getUsers);
+    emitSaved();
     return { users: true, mirror: m };
   }
   // كتابة مدخلات التدقيق المجمَّعة وحدها (مؤقت 1500ms في الغراء).
   function flushAudit() {
-    return needMirror().mirrorSave(getStore, getUsers);
+    const r = needMirror().mirrorSave(getStore, getUsers);
+    emitSaved();
+    return r;
   }
   // mirrorSaveOnly: المرآة وحدها بلا كتابة JSON — هذا ما يستدعيه خطاف
   // save() في index.html (JSON كُتبت قبله في نفس السطر).
   function mirrorSaveOnly() {
-    if (!mirror) return { ok: false, skipped: 'no-mirror' };
-    return mirror.mirrorSave(getStore, getUsers);
+    if (!mirror) { emitSaved(); return { ok: false, skipped: 'no-mirror' }; }
+    const r = mirror.mirrorSave(getStore, getUsers);
+    emitSaved();
+    return r;
   }
   // stageLog: تجميع مدخل تدقيق فقط (بلا كتابة S.log — lg() في
   // index.html كتبها قبله في نفس السطر).

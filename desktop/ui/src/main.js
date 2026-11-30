@@ -1,8 +1,8 @@
 // نقطة الدخول: تُعرّف window.AmanUI التي يستخدمها src/merge/aman-v13-ui.js
 import { createApp } from 'vue';
 import PrimeVue from 'primevue/config';
-import { definePreset } from '@primeuix/themes';
-import Aura from '@primeuix/themes/aura';
+import { createPinia, setActivePinia } from 'pinia';
+import { Plum } from './core/theme.js';
 import EmpPage from './EmpPage.vue';
 import DashPage from './DashPage.vue';
 import SettingsExtra from './SettingsExtra.vue';
@@ -19,10 +19,11 @@ import * as notify from './core/notify.js';
 import * as search from './core/search.js';
 import * as incoming from './core/incoming.js';
 import * as shortcuts from './core/shortcuts.js';
+import * as stores from './core/stores.js';
 import './style.css';
 
-// لون الواجهة الأساسي = البنفسجي الحالي للبرنامج (#714b67)
-const Plum = definePreset(Aura, { semantic: { primary: {"50": "#f4f1f3", "100": "#e5dfe4", "200": "#cfc2cb", "300": "#b5a1b0", "400": "#967a8f", "500": "#714b67", "600": "#63425b", "700": "#51364a", "800": "#3f2a3a", "900": "#2f202b", "950": "#20151d"} } });
+// تهيئة Plum مولَّدة من design-assets/theme-tokens.css (المصدر الواحد) —
+// انظر core/theme.js؛ لا تعرّف مقياساً يدوياً هنا (الموجة 3 §5.1).
 
 const ar = {
   emptyMessage: 'لا توجد نتائج',
@@ -32,6 +33,11 @@ const ar = {
 };
 
 let app = null, vm = null;
+
+// مثيل Pinia واحد على مستوى الوحدة يشارك مخازن حالة الواجهة بين تطبيق
+// الصفحة والتطبيق العام (الموجة 3 §6.1 — حالة واجهة فقط، لا بيانات).
+const pinia = createPinia();
+setActivePinia(pinia);
 
 function unmount() {
   if (app) { try { app.unmount(); } catch (e) {} }
@@ -50,6 +56,7 @@ function mount(comp, el, failName) {
     if (typeof window[failName] === 'function') window[failName]();
   };
   app.use(PrimeVue, { theme: { preset: Plum, options: { darkModeSelector: '[data-theme="dark"]' } }, locale: ar });
+  app.use(pinia);
   vm = app.mount(el);
 }
 const mountEmp = (el) => mount(EmpPage, el, 'amanUIFail');
@@ -71,6 +78,7 @@ function mountGlobal() {
   if (!el) { el = document.createElement('div'); el.id = 'aman-global'; document.body.appendChild(el); }
   try {
     gapp = createApp(GlobalHost);
+    gapp.use(pinia);
     gapp.config.errorHandler = (err) => { console.error('[AmanUI] global', err); host.ready = false; };
     gapp.mount(el);
   } catch (e) { console.error('[AmanUI] global mount', e); gapp = null; host.ready = false; }
@@ -86,7 +94,7 @@ window.AmanUI = {
   refresh: () => { if (vm && vm.refresh) vm.refresh(); },
   active: () => !!app
 };
-window.AmanCore = { store, prefs, notify, search, shortcuts, host, incoming };   // للفحص والاختبار من وحدة التحكم
+window.AmanCore = { store, prefs, notify, search, shortcuts, host, incoming, stores };   // للفحص والاختبار من وحدة التحكم
 
 installAll();    // تغليف الدوال القديمة (toast، الجرس، البحث، EL، الدخول…) — كل جزء معزول ويعود للأصل عند الفشل
 // تركيب التطبيق العام (إشعارات/جرس/بحث) يُؤجَّل لما بعد أول رسم لشاشة الدخول: بناء ثيم PrimeVue ثقيل ويجمّد الشعار.
