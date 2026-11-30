@@ -45,7 +45,12 @@ ok('frmFor() من ملف الموظف يفتح صفحة الاستمارة بع�
 const p4 = await open(browser, { core: false });
 await p4.page.route('**/forms-data.js', r => r.abort());
 await p4.page.evaluate(() => nv('frm')); await p4.page.waitForTimeout(600);
-ok('فشل تحميل الملف ⇒ رسالة خطأ وتبقى الصفحة حيّة', await p4.page.evaluate(() => /تعذر تحميل ملف الاستمارات/.test(document.getElementById('toast').textContent) && typeof go === 'function'));
+ok('فشل تحميل الملف ⇒ رسالة خطأ وتبقى الصفحة حيّة', await p4.page.evaluate(() => {
+  const m = /تعذر تحميل ملف الاستمارات/;
+  const viaToast = m.test(document.getElementById('toast').textContent);
+  const viaNotify = !!(window.AmanCore && AmanCore.notify.getHistory().length && m.test(AmanCore.notify.getHistory()[0].msg));
+  return (viaToast || viaNotify) && typeof go === 'function';
+}));
 await p4.page.unroute('**/forms-data.js');
 await p4.page.evaluate(() => { nv('dash'); nv('frm'); }); await p4.page.waitForTimeout(600);
 ok('إعادة المحاولة بعد الفشل تنجح', await p4.page.evaluate(() => !!FSPEC));

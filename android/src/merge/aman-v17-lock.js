@@ -136,7 +136,7 @@
         if (n1 !== n2) return E('تأكيد الـ PIN غير مطابق');
         if (/^(\d)\1+$/.test(n1) || '0123456789'.includes(n1) || '9876543210'.includes(n1)) return E('اختر PIN أقوى (ليس أرقامًا متكررة أو متسلسلة)');
         const salt = rndSalt(), hash = await derive(n1, salt, c.iters || DEF.iters);
-        saveCfg({ ...cfg(), on: true, salt, hash, len: n1.length, iters: c.iters || DEF.iters });
+        saveCfg({ ...cfg(), on: true, salt, hash, len: n1.length, iters: c.iters || DEF.iters }); paintChips();
         closeM(); T('تم حفظ الـ PIN وتفعيل القفل', 1); go('set');
       } catch (e) { E('تعذر الحفظ: ' + (e.message || e)); }
     };
@@ -144,7 +144,7 @@
   async function disablePin() {
     const r = await prompt({ title: 'إيقاف القفل', sub: 'أدخل الـ PIN للتأكيد', cancelable: true });
     if (!r.ok) return;
-    const c = cfg(); saveCfg({ ...c, on: false, salt: '', hash: '', len: 0 }); T('تم إيقاف القفل', 1); go('set');
+    const c = cfg(); saveCfg({ ...c, on: false, salt: '', hash: '', len: 0 }); paintChips(); T('تم إيقاف القفل', 1); go('set');
   }
   function patch(p) { saveCfg({ ...cfg(), ...p }); try { paintChips(); } catch (e) { /* قبل إنشاء الأزرار */ } }   // يُحدَّث زر القفل فور التفعيل لا بعد 3 ثوانٍ
   function patchK(p) { const c = cfg(); saveCfg({ ...c, kiosk: { ...c.kiosk, ...p } }); }
