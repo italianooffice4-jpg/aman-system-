@@ -127,6 +127,7 @@ export function installAll() {
 
   /* (14/15/16/17/21) بطاقات الإعدادات الجديدة تُركَّب داخل صفحة الإعدادات القديمة */
   safe('settings', () => {
+    if (R.set.__amanSettingsWrapped) return;   // installAll يُستدعى مرتين (حزمة الاختبار + الإنتاجية): تغليف واحد يكفي وإلا رُكّبت vue-set مرتين
     const _set = R.set;
     R.set = function () {
       const h = _set.apply(this, arguments);
@@ -135,6 +136,7 @@ export function installAll() {
       const i = h.lastIndexOf('</div>');
       return i < 0 ? h : h.slice(0, i) + '<div id="vue-set" style="grid-column:1/-1"></div>' + h.slice(i);
     };
+    R.set.__amanSettingsWrapped = true;
   });
 
   /* (46) بحث فوري في الصفحات التي كانت تنتظر Enter/الخروج من الحقل (طلبات الدخول، المهام) */
