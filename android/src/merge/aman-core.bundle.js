@@ -1,4 +1,4 @@
-/* aman-core bundle — built from packages/aman-core (MIGRATIONS_SOURCE_HASH=5fb0b694310e0058, 4 migrations: 0000_nice_dormammu.sql, 0001_tricky_micromax.sql, 0002_wakeful_thanos.sql, 0003_mysterious_norrin_radd.sql) — DO NOT EDIT BY HAND; run: npm run build:bundle */
+/* aman-core bundle — built from packages/aman-core (MIGRATIONS_SOURCE_HASH=0d8e30b9d4ec5b24, 6 migrations: 0000_nice_dormammu.sql, 0001_tricky_micromax.sql, 0002_wakeful_thanos.sql, 0003_mysterious_norrin_radd.sql, 0004_rainy_talkback.sql, 0005_fts5_trigram.sql) — DO NOT EDIT BY HAND; run: npm run build:bundle */
 var amanCore = (() => {
   var __defProp = Object.defineProperty;
   var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -22,16 +22,25 @@ var amanCore = (() => {
   var bundle_entry_exports = {};
   __export(bundle_entry_exports, {
     ACTION_MAP: () => ACTION_MAP,
+    BY_RECENT_ORDER: () => BY_RECENT_ORDER,
     CFS: () => CFS,
     DEFAULT_RULES: () => DEFAULT_RULES,
     DRIFT_LIMIT: () => DRIFT_LIMIT,
+    DX_EXPORTED: () => DX_EXPORTED,
+    DX_FUNCTIONS: () => DX_FUNCTIONS,
     EXCLUDED_FROM_VERIFY: () => EXCLUDED_FROM_VERIFY,
+    FTS_TABLES: () => FTS_TABLES,
     GOOD: () => GOOD,
     LATEST_MIGRATION_TAG: () => LATEST_MIGRATION_TAG,
     MIGRATIONS: () => MIGRATIONS,
     MIGRATIONS_SOURCE_HASH: () => MIGRATIONS_SOURCE_HASH,
     MIRROR_GROUPS: () => MIRROR_GROUPS,
+    SEARCHABLE_TABLES: () => SEARCHABLE_TABLES,
+    SEARCH_SKIP_KEYS: () => SEARCH_SKIP_KEYS,
+    SEARCH_TEXT_FLAG: () => SEARCH_TEXT_FLAG,
     SEED_RULE_ROW: () => SEED_RULE_ROW,
+    SHADOW_SCREENS: () => SHADOW_SCREENS,
+    S_ORDER: () => S_ORDER,
     TOL: () => TOL,
     TT: () => TT,
     addCompany: () => addCompany,
@@ -40,6 +49,7 @@ var amanCore = (() => {
     addTask: () => addTask,
     addVehicle: () => addVehicle,
     appendAudit: () => appendAudit,
+    auditFromRow: () => auditFromRow,
     auditHash: () => auditHash,
     buildAuditEntry: () => buildAuditEntry,
     calc: () => calc,
@@ -47,13 +57,20 @@ var amanCore = (() => {
     canonicalEntry: () => canonicalEntry,
     canonicalRowsHash: () => canonicalRowsHash,
     cfOf: () => cfOf,
+    cfRank: () => cfRank,
     chk: () => chk,
     clampW: () => clampW,
     clearPayrollMonth: () => clearPayrollMonth,
+    companyFromRow: () => companyFromRow,
     companyName: () => companyName,
+    compareOutputs: () => compareOutputs,
+    compatSnapshot: () => compatSnapshot,
     convertLog: () => convertLog,
     createDataService: () => createDataService,
+    createDx: () => createDx,
     createMirror: () => createMirror,
+    createShadowReport: () => createShadowReport,
+    createSqlReader: () => createSqlReader,
     createUser: () => createUser,
     deleteCompany: () => deleteCompany,
     deleteEmployee: () => deleteEmployee,
@@ -61,30 +78,58 @@ var amanCore = (() => {
     deleteTask: () => deleteTask,
     deleteUser: () => deleteUser,
     deleteVehicle: () => deleteVehicle,
+    dmy: () => dmy,
+    empFromRow: () => empFromRow,
+    fileNumberMap: () => fileNumberMap,
+    fileNumberTotal: () => fileNumberTotal,
+    flipKey: () => flipKey,
+    fm: () => fmDefault,
+    fts5Available: () => fts5Available,
+    fts5MatchExpr: () => fts5MatchExpr,
     hasProblem: () => hasProblem,
+    hayText: () => hayText,
     importPayroll: () => importPayroll,
     inScope: () => inScope,
     inferEntityType: () => inferEntityType,
     insIn: () => insIn,
     inventoryS: () => inventoryS,
+    itemFromRow: () => itemFromRow,
     mapAction: () => mapAction,
     maskNid: () => maskNid,
     maskNidInText: () => maskNidInText,
+    mny: () => mnyDefault,
+    moveFromRow: () => moveFromRow,
     nm: () => nm,
     normalizeS: () => normalizeS,
+    normalizeSearchText: () => normalizeSearchText,
+    parseFileQuery: () => parseFileQuery,
+    readFlip: () => readFlip,
     reconAll: () => reconAll,
+    requestFromRow: () => requestFromRow,
     resignEmployee: () => resignEmployee,
     restoreRow: () => restoreRow,
     roundHalfUp: () => roundHalfUp,
     ruleAt: () => ruleAt,
     ruleFromCfg: () => ruleFromCfg,
+    ruleFromRow: () => ruleFromRow,
+    ruleRowToCalc: () => ruleRowToCalc,
+    runFromRow: () => runFromRow,
+    searchCondition: () => searchCondition,
+    searchTextForCompanyRow: () => searchTextForCompanyRow,
+    searchTextForEmployeeRow: () => searchTextForEmployeeRow,
+    searchTextForRequestRow: () => searchTextForRequestRow,
+    searchTextForTaskRow: () => searchTextForTaskRow,
+    searchTextForVehicleRow: () => searchTextForVehicleRow,
+    searchWords: () => searchWords,
     setEmployeeWage: () => setEmployeeWage,
+    setFlip: () => setFlip,
     setRequestStatus: () => setRequestStatus,
     sha256Sync: () => sha256Sync,
     sheetLabel: () => sheetLabel,
     softDelete: () => softDelete,
     stateOf: () => stateOf,
     stats: () => stats,
+    taskFromRow: () => taskFromRow,
     toJSON: () => toJSON,
     toPiasters: () => toPiasters,
     toRows: () => toRows,
@@ -95,6 +140,7 @@ var amanCore = (() => {
     updateVehicle: () => updateVehicle,
     validateRules: () => validateRules,
     validateWage: () => validateWage,
+    vehicleFromRow: () => vehicleFromRow,
     verify: () => verify,
     verifyAuditChain: () => verifyAuditChain,
     verifyLive: () => verifyLive,
@@ -102,8 +148,8 @@ var amanCore = (() => {
   });
 
   // aman:aman:migrations
-  var MIGRATIONS = [{ "tag": "0000", "sql": "CREATE TABLE `app_meta` (\n	`key` text PRIMARY KEY NOT NULL,\n	`value` text\n);\n--> statement-breakpoint\nCREATE TABLE `audit_log` (\n	`id` text PRIMARY KEY NOT NULL,\n	`ts` integer NOT NULL,\n	`actor_u` text,\n	`actor_name` text,\n	`actor_role` text,\n	`device` text,\n	`action` text NOT NULL,\n	`entity_type` text,\n	`entity_id` text,\n	`company_id` text,\n	`before` text,\n	`after` text,\n	`meta` text,\n	`result` text,\n	`hash_prev` text NOT NULL,\n	`hash` text NOT NULL,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"audit_log_result_check\" CHECK(result IN ('ok', 'denied'))\n);\n--> statement-breakpoint\nCREATE INDEX `audit_log_ts_idx` ON `audit_log` (`ts`);--> statement-breakpoint\nCREATE INDEX `audit_log_entity_idx` ON `audit_log` (`entity_type`,`entity_id`);--> statement-breakpoint\nCREATE INDEX `audit_log_action_idx` ON `audit_log` (`action`);--> statement-breakpoint\nCREATE TABLE `companies` (\n	`id` text PRIMARY KEY NOT NULL,\n	`name` text NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `companies_name_idx` ON `companies` (`name`);--> statement-breakpoint\nCREATE TABLE `employee_moves` (\n	`id` text PRIMARY KEY NOT NULL,\n	`employee_id` text NOT NULL,\n	`from_company_id` text,\n	`to_company_id` text,\n	`from_name` text,\n	`to_name` text,\n	`move_date` text NOT NULL,\n	`note` text,\n	`by_user` text,\n	`created_at_ms` integer NOT NULL,\n	FOREIGN KEY (`employee_id`) REFERENCES `employees`(`id`) ON UPDATE no action ON DELETE no action,\n	FOREIGN KEY (`from_company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	FOREIGN KEY (`to_company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `employee_moves_employee_idx` ON `employee_moves` (`employee_id`);--> statement-breakpoint\nCREATE TABLE `employees` (\n	`id` text PRIMARY KEY NOT NULL,\n	`code` text,\n	`name` text NOT NULL,\n	`job` text,\n	`company_id` text,\n	`insno` text,\n	`nid` text,\n	`start_date` text,\n	`wage_piasters` integer DEFAULT 0 NOT NULL,\n	`status` text,\n	`end_date` text,\n	`req_in` text,\n	`req_in_date` text,\n	`req_out` text,\n	`req_out_date` text,\n	`rtype` text,\n	`phone` text,\n	`nat` text,\n	`qual` text,\n	`ptype` text,\n	`addr_b` text,\n	`addr_d` text,\n	`addr_g` text,\n	`addr_s` text,\n	`addr_v` text,\n	`sector` text,\n	`subcode` text,\n	`dep` text,\n	`in_st` text,\n	`in_dt` text,\n	`in_note` text,\n	`out_st` text,\n	`out_dt` text,\n	`out_note` text,\n	`notes` text,\n	`nid_exp` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"employees_status_check\" CHECK(status IN ('active', 'resigned'))\n);\n--> statement-breakpoint\nCREATE INDEX `employees_company_id_idx` ON `employees` (`company_id`);--> statement-breakpoint\nCREATE INDEX `employees_nid_idx` ON `employees` (`nid`);--> statement-breakpoint\nCREATE INDEX `employees_code_idx` ON `employees` (`code`);--> statement-breakpoint\nCREATE INDEX `employees_insno_idx` ON `employees` (`insno`);--> statement-breakpoint\nCREATE INDEX `employees_status_idx` ON `employees` (`status`);--> statement-breakpoint\nCREATE INDEX `employees_status_company_idx` ON `employees` (`status`,`company_id`);--> statement-breakpoint\nCREATE INDEX `employees_updated_at_idx` ON `employees` (`updated_at_ms`);--> statement-breakpoint\nCREATE TABLE `entry_requests` (\n	`id` text PRIMARY KEY NOT NULL,\n	`name` text NOT NULL,\n	`code` text,\n	`job` text,\n	`hdate` text,\n	`cname` text,\n	`company_id` text,\n	`status` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"entry_requests_status_check\" CHECK(status IN ('\u0642\u064A\u062F \u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631', '\u0645\u0639\u062A\u0645\u062F', '\u0645\u0631\u0641\u0648\u0636'))\n);\n--> statement-breakpoint\nCREATE INDEX `entry_requests_status_idx` ON `entry_requests` (`status`);--> statement-breakpoint\nCREATE TABLE `insurance_rules` (\n	`id` text PRIMARY KEY NOT NULL,\n	`effective_from` text NOT NULL,\n	`effective_to` text,\n	`min_piasters` integer NOT NULL,\n	`max_piasters` integer NOT NULL,\n	`emp_bp` integer NOT NULL,\n	`er_bp` integer NOT NULL,\n	`note` text,\n	`created_at_ms` integer\n);\n--> statement-breakpoint\nCREATE TABLE `payroll_items` (\n	`id` text PRIMARY KEY NOT NULL,\n	`run_id` text NOT NULL,\n	`nid` text,\n	`code` text,\n	`name` text,\n	`wage_piasters` integer,\n	`ded_piasters` integer NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	FOREIGN KEY (`run_id`) REFERENCES `payroll_runs`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `payroll_items_run_idx` ON `payroll_items` (`run_id`);--> statement-breakpoint\nCREATE INDEX `payroll_items_nid_idx` ON `payroll_items` (`nid`);--> statement-breakpoint\nCREATE INDEX `payroll_items_code_idx` ON `payroll_items` (`code`);--> statement-breakpoint\nCREATE TABLE `payroll_runs` (\n	`id` text PRIMARY KEY NOT NULL,\n	`month` text NOT NULL,\n	`file_name` text,\n	`label` text,\n	`company_id` text,\n	`uploaded_at_ms` integer,\n	`row_count` integer,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `payroll_runs_month_idx` ON `payroll_runs` (`month`);--> statement-breakpoint\nCREATE TABLE `tasks` (\n	`id` text PRIMARY KEY NOT NULL,\n	`title` text NOT NULL,\n	`notes` text,\n	`due_date` text,\n	`time` text,\n	`priority` text,\n	`rem` text,\n	`rep` text,\n	`done` integer DEFAULT false NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `tasks_due_done_idx` ON `tasks` (`due_date`,`done`);--> statement-breakpoint\nCREATE TABLE `users` (\n	`id` text PRIMARY KEY NOT NULL,\n	`username` text NOT NULL,\n	`name` text,\n	`salt` text NOT NULL,\n	`hash` text NOT NULL,\n	`role` text DEFAULT '\u0645\u062F\u064A\u0631' NOT NULL,\n	`status` text DEFAULT 'active' NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	CONSTRAINT \"users_status_check\" CHECK(status IN ('active', 'disabled'))\n);\n--> statement-breakpoint\nCREATE UNIQUE INDEX `users_username_unique` ON `users` (`username`);--> statement-breakpoint\nCREATE TABLE `vehicles` (\n	`id` text PRIMARY KEY NOT NULL,\n	`plate` text NOT NULL,\n	`type` text,\n	`model` text,\n	`color` text,\n	`owner` text,\n	`chassis` text,\n	`lic_no` text,\n	`lic_issue` text,\n	`licence_exp` text,\n	`insurance_exp` text,\n	`inspection_exp` text,\n	`office` text,\n	`notes` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `vehicles_licence_exp_idx` ON `vehicles` (`licence_exp`);" }, { "tag": "0001", "sql": "ALTER TABLE `companies` ADD `no` text;--> statement-breakpoint\nALTER TABLE `companies` ADD `sector` text;--> statement-breakpoint\nALTER TABLE `companies` ADD `addr` text;" }, { "tag": "0002", "sql": "ALTER TABLE `employee_moves` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `employee_moves` ADD `version` integer DEFAULT 1 NOT NULL;--> statement-breakpoint\nALTER TABLE `users` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `users` ADD `version` integer DEFAULT 1 NOT NULL;" }, { "tag": "0003", "sql": "ALTER TABLE `insurance_rules` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `insurance_rules` ADD `version` integer DEFAULT 1 NOT NULL;" }];
-  var MIGRATIONS_SOURCE_HASH = "5fb0b694310e0058";
+  var MIGRATIONS = [{ "tag": "0000", "sql": "CREATE TABLE `app_meta` (\n	`key` text PRIMARY KEY NOT NULL,\n	`value` text\n);\n--> statement-breakpoint\nCREATE TABLE `audit_log` (\n	`id` text PRIMARY KEY NOT NULL,\n	`ts` integer NOT NULL,\n	`actor_u` text,\n	`actor_name` text,\n	`actor_role` text,\n	`device` text,\n	`action` text NOT NULL,\n	`entity_type` text,\n	`entity_id` text,\n	`company_id` text,\n	`before` text,\n	`after` text,\n	`meta` text,\n	`result` text,\n	`hash_prev` text NOT NULL,\n	`hash` text NOT NULL,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"audit_log_result_check\" CHECK(result IN ('ok', 'denied'))\n);\n--> statement-breakpoint\nCREATE INDEX `audit_log_ts_idx` ON `audit_log` (`ts`);--> statement-breakpoint\nCREATE INDEX `audit_log_entity_idx` ON `audit_log` (`entity_type`,`entity_id`);--> statement-breakpoint\nCREATE INDEX `audit_log_action_idx` ON `audit_log` (`action`);--> statement-breakpoint\nCREATE TABLE `companies` (\n	`id` text PRIMARY KEY NOT NULL,\n	`name` text NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `companies_name_idx` ON `companies` (`name`);--> statement-breakpoint\nCREATE TABLE `employee_moves` (\n	`id` text PRIMARY KEY NOT NULL,\n	`employee_id` text NOT NULL,\n	`from_company_id` text,\n	`to_company_id` text,\n	`from_name` text,\n	`to_name` text,\n	`move_date` text NOT NULL,\n	`note` text,\n	`by_user` text,\n	`created_at_ms` integer NOT NULL,\n	FOREIGN KEY (`employee_id`) REFERENCES `employees`(`id`) ON UPDATE no action ON DELETE no action,\n	FOREIGN KEY (`from_company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	FOREIGN KEY (`to_company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `employee_moves_employee_idx` ON `employee_moves` (`employee_id`);--> statement-breakpoint\nCREATE TABLE `employees` (\n	`id` text PRIMARY KEY NOT NULL,\n	`code` text,\n	`name` text NOT NULL,\n	`job` text,\n	`company_id` text,\n	`insno` text,\n	`nid` text,\n	`start_date` text,\n	`wage_piasters` integer DEFAULT 0 NOT NULL,\n	`status` text,\n	`end_date` text,\n	`req_in` text,\n	`req_in_date` text,\n	`req_out` text,\n	`req_out_date` text,\n	`rtype` text,\n	`phone` text,\n	`nat` text,\n	`qual` text,\n	`ptype` text,\n	`addr_b` text,\n	`addr_d` text,\n	`addr_g` text,\n	`addr_s` text,\n	`addr_v` text,\n	`sector` text,\n	`subcode` text,\n	`dep` text,\n	`in_st` text,\n	`in_dt` text,\n	`in_note` text,\n	`out_st` text,\n	`out_dt` text,\n	`out_note` text,\n	`notes` text,\n	`nid_exp` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"employees_status_check\" CHECK(status IN ('active', 'resigned'))\n);\n--> statement-breakpoint\nCREATE INDEX `employees_company_id_idx` ON `employees` (`company_id`);--> statement-breakpoint\nCREATE INDEX `employees_nid_idx` ON `employees` (`nid`);--> statement-breakpoint\nCREATE INDEX `employees_code_idx` ON `employees` (`code`);--> statement-breakpoint\nCREATE INDEX `employees_insno_idx` ON `employees` (`insno`);--> statement-breakpoint\nCREATE INDEX `employees_status_idx` ON `employees` (`status`);--> statement-breakpoint\nCREATE INDEX `employees_status_company_idx` ON `employees` (`status`,`company_id`);--> statement-breakpoint\nCREATE INDEX `employees_updated_at_idx` ON `employees` (`updated_at_ms`);--> statement-breakpoint\nCREATE TABLE `entry_requests` (\n	`id` text PRIMARY KEY NOT NULL,\n	`name` text NOT NULL,\n	`code` text,\n	`job` text,\n	`hdate` text,\n	`cname` text,\n	`company_id` text,\n	`status` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"entry_requests_status_check\" CHECK(status IN ('\u0642\u064A\u062F \u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631', '\u0645\u0639\u062A\u0645\u062F', '\u0645\u0631\u0641\u0648\u0636'))\n);\n--> statement-breakpoint\nCREATE INDEX `entry_requests_status_idx` ON `entry_requests` (`status`);--> statement-breakpoint\nCREATE TABLE `insurance_rules` (\n	`id` text PRIMARY KEY NOT NULL,\n	`effective_from` text NOT NULL,\n	`effective_to` text,\n	`min_piasters` integer NOT NULL,\n	`max_piasters` integer NOT NULL,\n	`emp_bp` integer NOT NULL,\n	`er_bp` integer NOT NULL,\n	`note` text,\n	`created_at_ms` integer\n);\n--> statement-breakpoint\nCREATE TABLE `payroll_items` (\n	`id` text PRIMARY KEY NOT NULL,\n	`run_id` text NOT NULL,\n	`nid` text,\n	`code` text,\n	`name` text,\n	`wage_piasters` integer,\n	`ded_piasters` integer NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	FOREIGN KEY (`run_id`) REFERENCES `payroll_runs`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `payroll_items_run_idx` ON `payroll_items` (`run_id`);--> statement-breakpoint\nCREATE INDEX `payroll_items_nid_idx` ON `payroll_items` (`nid`);--> statement-breakpoint\nCREATE INDEX `payroll_items_code_idx` ON `payroll_items` (`code`);--> statement-breakpoint\nCREATE TABLE `payroll_runs` (\n	`id` text PRIMARY KEY NOT NULL,\n	`month` text NOT NULL,\n	`file_name` text,\n	`label` text,\n	`company_id` text,\n	`uploaded_at_ms` integer,\n	`row_count` integer,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `payroll_runs_month_idx` ON `payroll_runs` (`month`);--> statement-breakpoint\nCREATE TABLE `tasks` (\n	`id` text PRIMARY KEY NOT NULL,\n	`title` text NOT NULL,\n	`notes` text,\n	`due_date` text,\n	`time` text,\n	`priority` text,\n	`rem` text,\n	`rep` text,\n	`done` integer DEFAULT false NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `tasks_due_done_idx` ON `tasks` (`due_date`,`done`);--> statement-breakpoint\nCREATE TABLE `users` (\n	`id` text PRIMARY KEY NOT NULL,\n	`username` text NOT NULL,\n	`name` text,\n	`salt` text NOT NULL,\n	`hash` text NOT NULL,\n	`role` text DEFAULT '\u0645\u062F\u064A\u0631' NOT NULL,\n	`status` text DEFAULT 'active' NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	CONSTRAINT \"users_status_check\" CHECK(status IN ('active', 'disabled'))\n);\n--> statement-breakpoint\nCREATE UNIQUE INDEX `users_username_unique` ON `users` (`username`);--> statement-breakpoint\nCREATE TABLE `vehicles` (\n	`id` text PRIMARY KEY NOT NULL,\n	`plate` text NOT NULL,\n	`type` text,\n	`model` text,\n	`color` text,\n	`owner` text,\n	`chassis` text,\n	`lic_no` text,\n	`lic_issue` text,\n	`licence_exp` text,\n	`insurance_exp` text,\n	`inspection_exp` text,\n	`office` text,\n	`notes` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `vehicles_licence_exp_idx` ON `vehicles` (`licence_exp`);" }, { "tag": "0001", "sql": "ALTER TABLE `companies` ADD `no` text;--> statement-breakpoint\nALTER TABLE `companies` ADD `sector` text;--> statement-breakpoint\nALTER TABLE `companies` ADD `addr` text;" }, { "tag": "0002", "sql": "ALTER TABLE `employee_moves` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `employee_moves` ADD `version` integer DEFAULT 1 NOT NULL;--> statement-breakpoint\nALTER TABLE `users` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `users` ADD `version` integer DEFAULT 1 NOT NULL;" }, { "tag": "0003", "sql": "ALTER TABLE `insurance_rules` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `insurance_rules` ADD `version` integer DEFAULT 1 NOT NULL;" }, { "tag": "0004", "sql": "ALTER TABLE `companies` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `employees` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `entry_requests` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `tasks` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `vehicles` ADD `search_text` text;" }, { "tag": "0005", "sql": "-- aman:requires-fts5\n-- \u0627\u0644\u0645\u0648\u062C\u0629 2\u062C: \u062C\u062F\u0627\u0648\u0644 FTS5 (\u0645\u062D\u062A\u0648\u0649 \u062E\u0627\u0631\u062C\u064A + trigram) \u0648\u0645\u062D\u0641\u0632\u0627\u062A \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629.\n-- \u0627\u0646\u062D\u0631\u0627\u0641 \u0645\u0648\u062B\u0642 \u0639\u0646 \u0627\u0644\u0645\u0633\u0648\u062F\u0629 \xA75.2: \u0627\u0644\u0645\u064F\u062C\u0632\u0650\u0651\u0626 trigram \u0644\u0627 unicode61 \u2014\n-- \u0623\u062B\u0628\u062A \u0627\u0644\u0640 Spike (docs/wave-2/sqlite-spike.md) \u0623\u0646 unicode61-prefix\n-- \u0644\u0627 \u064A\u0637\u0627\u0628\u0642 \u0627\u0644\u0633\u0644\u0627\u0633\u0644 \u0627\u0644\u062C\u0632\u0626\u064A\u0629 \u062F\u0627\u062E\u0644 \u0627\u0644\u0643\u0644\u0645\u0629 (\u0645\u062B\u0644 \xAB\u062D\u0645\u062F\xBB \u062F\u0627\u062E\u0644 \xAB\u0645\u062D\u0645\u062F\xBB)\u060C\n-- \u0628\u064A\u0646\u0645\u0627 trigram \u064A\u0637\u0627\u0628\u0642 \u062F\u0644\u0627\u0644\u0627\u062A hay() \u0643\u0633\u0644\u0633\u0644\u0629 \u062C\u0632\u0626\u064A\u0629 \u062A\u0645\u0627\u0645\u064B\u0627 (C4).\n-- \u0627\u0644\u0645\u062D\u0641\u0632\u0627\u062A \u062A\u064F\u0628\u0642\u064A \u0627\u0644\u0641\u0647\u0631\u0633 \u0645\u062A\u0632\u0627\u0645\u0646\u064B\u0627 \u0645\u0639 \u0643\u0644 \u0643\u062A\u0627\u0628\u0629 (\u0628\u0645\u0627 \u0641\u064A\u0647\u0627 upsert\n-- \u0627\u0644\u0645\u0631\u0622\u0629)\u061B \u0648\u0627\u0644\u062A\u0639\u0628\u0626\u0629 \u0627\u0644\u0623\u0648\u0644\u064A\u0629 \u0623\u062F\u0646\u0627\u0647 \u062A\u0641\u0647\u0631\u0633 \u0627\u0644\u0635\u0641\u0648\u0641 \u0627\u0644\u0645\u0648\u062C\u0648\u062F\u0629.\nCREATE VIRTUAL TABLE `employees_fts` USING fts5(`search_text`, content=`employees`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `employees_fts_ai` AFTER INSERT ON `employees` BEGIN\n  INSERT INTO `employees_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `employees_fts_ad` AFTER DELETE ON `employees` BEGIN\n  INSERT INTO `employees_fts`(`employees_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `employees_fts_au` AFTER UPDATE ON `employees` BEGIN\n  INSERT INTO `employees_fts`(`employees_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `employees_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `companies_fts` USING fts5(`search_text`, content=`companies`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `companies_fts_ai` AFTER INSERT ON `companies` BEGIN\n  INSERT INTO `companies_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `companies_fts_ad` AFTER DELETE ON `companies` BEGIN\n  INSERT INTO `companies_fts`(`companies_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `companies_fts_au` AFTER UPDATE ON `companies` BEGIN\n  INSERT INTO `companies_fts`(`companies_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `companies_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `entry_requests_fts` USING fts5(`search_text`, content=`entry_requests`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `entry_requests_fts_ai` AFTER INSERT ON `entry_requests` BEGIN\n  INSERT INTO `entry_requests_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `entry_requests_fts_ad` AFTER DELETE ON `entry_requests` BEGIN\n  INSERT INTO `entry_requests_fts`(`entry_requests_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `entry_requests_fts_au` AFTER UPDATE ON `entry_requests` BEGIN\n  INSERT INTO `entry_requests_fts`(`entry_requests_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `entry_requests_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `vehicles_fts` USING fts5(`search_text`, content=`vehicles`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `vehicles_fts_ai` AFTER INSERT ON `vehicles` BEGIN\n  INSERT INTO `vehicles_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `vehicles_fts_ad` AFTER DELETE ON `vehicles` BEGIN\n  INSERT INTO `vehicles_fts`(`vehicles_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `vehicles_fts_au` AFTER UPDATE ON `vehicles` BEGIN\n  INSERT INTO `vehicles_fts`(`vehicles_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `vehicles_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `tasks_fts` USING fts5(`search_text`, content=`tasks`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `tasks_fts_ai` AFTER INSERT ON `tasks` BEGIN\n  INSERT INTO `tasks_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `tasks_fts_ad` AFTER DELETE ON `tasks` BEGIN\n  INSERT INTO `tasks_fts`(`tasks_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `tasks_fts_au` AFTER UPDATE ON `tasks` BEGIN\n  INSERT INTO `tasks_fts`(`tasks_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `tasks_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nINSERT INTO `employees_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `employees` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `companies_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `companies` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `entry_requests_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `entry_requests` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `vehicles_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `vehicles` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `tasks_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `tasks` WHERE `search_text` IS NOT NULL;\n" }];
+  var MIGRATIONS_SOURCE_HASH = "0d8e30b9d4ec5b24";
 
   // src/rules.js
   var TOL = 1;
@@ -236,6 +282,15 @@ var amanCore = (() => {
       er_bp: Math.round(cfg.er * 100),
       note: "\u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0627\u0644\u0628\u0631\u0646\u0627\u0645\u062C \u0627\u0644\u062D\u0627\u0644\u064A\u0629",
       created_at_ms: null
+    };
+  }
+  function ruleRowToCalc(r) {
+    if (!r) return { ...DEFAULT_RULES };
+    return {
+      emp: (r.emp_bp ?? 1100) / 100,
+      er: (r.er_bp ?? 1875) / 100,
+      min: (r.min_piasters ?? 27e4) / 100,
+      max: (r.max_piasters ?? 167e4) / 100
     };
   }
   function validateRules(rules) {
@@ -476,7 +531,7 @@ ${canonicalEntry(entry)}`);
       insno: r.insno ?? "",
       nid: r.nid ?? "",
       start: r.start_date ?? "",
-      wage: (r.wage_piasters ?? 0) / 100,
+      wage: r.wage_piasters ? r.wage_piasters / 100 : "",
       status: r.status ?? "",
       end: r.end_date ?? "",
       reqIn: r.req_in ?? "",
@@ -507,6 +562,122 @@ ${canonicalEntry(entry)}`);
     };
     if (r.updated_at_ms !== null && r.updated_at_ms !== void 0) e._u = r.updated_at_ms;
     return e;
+  }
+  function companyFromRow(c) {
+    const out = { id: c.id, name: c.name ?? "", no: c.no ?? "", sector: c.sector ?? "", addr: c.addr ?? "" };
+    if (c.updated_at_ms !== null && c.updated_at_ms !== void 0) out._u = c.updated_at_ms;
+    return out;
+  }
+  function requestFromRow(q) {
+    const out = {
+      id: q.id,
+      name: q.name ?? "",
+      code: q.code ?? "",
+      job: q.job ?? "",
+      hdate: q.hdate ?? "",
+      cname: q.cname ?? "",
+      cid: q.company_id ?? "",
+      status: q.status ?? ""
+    };
+    if (q.updated_at_ms !== null && q.updated_at_ms !== void 0) out._u = q.updated_at_ms;
+    return out;
+  }
+  function itemFromRow(p) {
+    return {
+      nid: p.nid ?? "",
+      code: p.code ?? "",
+      name: p.name ?? "",
+      wage: p.wage_piasters === null || p.wage_piasters === void 0 ? "" : p.wage_piasters / 100,
+      ded: (p.ded_piasters ?? 0) / 100
+    };
+  }
+  function runFromRow(b, items) {
+    return {
+      id: b.id,
+      month: b.month ?? "",
+      file: b.file_name ?? "",
+      lbl: b.label ?? "",
+      cid: b.company_id ?? "",
+      rows: (items || []).map(itemFromRow)
+    };
+  }
+  function vehicleFromRow(c) {
+    const out = {
+      id: c.id,
+      plate: c.plate ?? "",
+      type: c.type ?? "",
+      model: c.model ?? "",
+      color: c.color ?? "",
+      owner: c.owner ?? "",
+      chassis: c.chassis ?? "",
+      licNo: c.lic_no ?? "",
+      licIssue: c.lic_issue ?? "",
+      licExp: c.licence_exp ?? "",
+      insExp: c.insurance_exp ?? "",
+      inspExp: c.inspection_exp ?? "",
+      office: c.office ?? "",
+      notes: c.notes ?? ""
+    };
+    if (c.updated_at_ms !== null && c.updated_at_ms !== void 0) out._u = c.updated_at_ms;
+    return out;
+  }
+  function taskFromRow(x) {
+    const out = {
+      id: x.id,
+      title: x.title ?? "",
+      notes: x.notes ?? "",
+      due: x.due_date ?? "",
+      time: x.time ?? "",
+      pri: x.priority ?? "",
+      rem: x.rem ?? "",
+      rep: x.rep ?? "",
+      done: !!x.done
+    };
+    if (x.updated_at_ms !== null && x.updated_at_ms !== void 0) out._u = x.updated_at_ms;
+    return out;
+  }
+  function ruleFromRow(r) {
+    return {
+      id: r.id,
+      effective_from: r.effective_from ?? "",
+      effective_to: r.effective_to ?? null,
+      min_piasters: r.min_piasters ?? 0,
+      max_piasters: r.max_piasters ?? 0,
+      emp_bp: r.emp_bp ?? 0,
+      er_bp: r.er_bp ?? 0,
+      note: r.note ?? "",
+      created_at_ms: r.created_at_ms ?? null
+    };
+  }
+  function moveFromRow(mv) {
+    return {
+      id: mv.id,
+      t: mv.created_at_ms,
+      date: mv.move_date ?? "",
+      from: mv.from_company_id ?? "",
+      to: mv.to_company_id ?? "",
+      fromName: mv.from_name ?? "",
+      toName: mv.to_name ?? "",
+      note: mv.note ?? "",
+      u: mv.by_user ?? ""
+    };
+  }
+  function auditFromRow(a) {
+    let meta = a.meta;
+    if (typeof meta === "string" && meta) {
+      try {
+        meta = JSON.parse(meta);
+      } catch {
+        meta = null;
+      }
+    }
+    return {
+      t: a.ts ?? 0,
+      a: a.action ?? "",
+      d: (meta && typeof meta === "object" ? meta.d : "") ?? "",
+      eid: a.entity_id ?? null,
+      u: a.actor_name ?? ""
+    };
   }
   function toRows(S, extra = {}) {
     const companies = (S.companies || []).map((c) => ({
@@ -670,17 +841,7 @@ ${canonicalEntry(entry)}`);
       const e = empFromRow(r);
       const mvs = movesByEmp.get(r.id) || [];
       if (mvs.length) {
-        e.moves = mvs.map((mv) => ({
-          id: mv.id,
-          t: mv.created_at_ms,
-          date: mv.move_date ?? "",
-          from: mv.from_company_id ?? "",
-          to: mv.to_company_id ?? "",
-          fromName: mv.from_name ?? "",
-          toName: mv.to_name ?? "",
-          note: mv.note ?? "",
-          u: mv.by_user ?? ""
-        }));
+        e.moves = mvs.map(moveFromRow);
       }
       return e;
     });
@@ -688,59 +849,12 @@ ${canonicalEntry(entry)}`);
     const cfg = open ? { emp: open.emp_bp / 100, er: open.er_bp / 100, min: open.min_piasters / 100, max: open.max_piasters / 100 } : { emp: 11, er: 18.75, min: 2700, max: 16700 };
     return {
       cfg,
-      companies: live(rows.companies || []).map((c) => ({ id: c.id, name: c.name ?? "", no: c.no ?? "", sector: c.sector ?? "", addr: c.addr ?? "" })),
+      companies: live(rows.companies || []).map(companyFromRow),
       emps,
-      reqs: live(rows.entry_requests || []).map((q) => ({
-        id: q.id,
-        name: q.name ?? "",
-        code: q.code ?? "",
-        job: q.job ?? "",
-        hdate: q.hdate ?? "",
-        cname: q.cname ?? "",
-        cid: q.company_id ?? "",
-        status: q.status ?? ""
-      })),
-      pay: live(rows.payroll_runs || []).map((b) => ({
-        id: b.id,
-        month: b.month ?? "",
-        file: b.file_name ?? "",
-        lbl: b.label ?? "",
-        cid: b.company_id ?? "",
-        rows: (byRun.get(b.id) || []).map((p) => ({
-          nid: p.nid ?? "",
-          code: p.code ?? "",
-          name: p.name ?? "",
-          wage: p.wage_piasters === null || p.wage_piasters === void 0 ? "" : p.wage_piasters / 100,
-          ded: (p.ded_piasters ?? 0) / 100
-        }))
-      })),
-      tasks: live(rows.tasks || []).map((x) => ({
-        id: x.id,
-        title: x.title ?? "",
-        notes: x.notes ?? "",
-        due: x.due_date ?? "",
-        time: x.time ?? "",
-        pri: x.priority ?? "",
-        rem: x.rem ?? "",
-        rep: x.rep ?? "",
-        done: !!x.done
-      })),
-      cars: live(rows.vehicles || []).map((c) => ({
-        id: c.id,
-        plate: c.plate ?? "",
-        type: c.type ?? "",
-        model: c.model ?? "",
-        color: c.color ?? "",
-        owner: c.owner ?? "",
-        chassis: c.chassis ?? "",
-        licNo: c.lic_no ?? "",
-        licIssue: c.lic_issue ?? "",
-        licExp: c.licence_exp ?? "",
-        insExp: c.insurance_exp ?? "",
-        inspExp: c.inspection_exp ?? "",
-        office: c.office ?? "",
-        notes: c.notes ?? ""
-      })),
+      reqs: live(rows.entry_requests || []).map(requestFromRow),
+      pay: live(rows.payroll_runs || []).map((b) => runFromRow(b, byRun.get(b.id) || [])),
+      tasks: live(rows.tasks || []).map(taskFromRow),
+      cars: live(rows.vehicles || []).map(vehicleFromRow),
       log: []
     };
   }
@@ -1089,6 +1203,53 @@ ${canonicalEntry(entry)}`);
     return { topKeys, fields, logActions };
   }
 
+  // src/normalize.js
+  var normalizeSearchText = (s) => String(s ?? "").replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632).replace(/[أإآ]/g, "\u0627").replace(/ى/g, "\u064A").replace(/ة/g, "\u0647").toLowerCase().replace(/\s+/g, " ").trim();
+  var dmy = (s) => {
+    const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || "");
+    return m ? m[3] + "/" + m[2] + "/" + m[1] : "";
+  };
+  var SEARCH_SKIP_KEYS = ["id", "docs", "_u", "photo", "hist", "nf", "rows", "sn"];
+  function hayText(o, companyName2) {
+    const p = [];
+    for (const k in o) {
+      const v = o[k];
+      if (SEARCH_SKIP_KEYS.includes(k) || v === "" || v == null || typeof v === "object") continue;
+      p.push(/^\d{4}-\d\d-\d\d$/.test(v) ? v + " " + dmy(v) : v);
+    }
+    if (o.cid) p.push(companyName2 || "");
+    if (o.status == "active") p.push("\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647");
+    else if (o.status == "resigned") p.push("\u0645\u0633\u062A\u0642\u064A\u0644");
+    return normalizeSearchText(p.join(" "));
+  }
+  function searchTextForEmployeeRow(row, empFromRow2, companyNameById) {
+    const e = empFromRow2(row);
+    return hayText(e, companyNameById ? companyNameById(e.cid) : "");
+  }
+  function searchTextForCompanyRow(row, companyFromRow2) {
+    return hayText(companyFromRow2(row));
+  }
+  function searchTextForRequestRow(row, requestFromRow2, companyNameById) {
+    const q = requestFromRow2(row);
+    return hayText(q, companyNameById ? companyNameById(q.cid) : "");
+  }
+  function searchTextForVehicleRow(row, vehicleFromRow2) {
+    return hayText(vehicleFromRow2(row));
+  }
+  function searchTextForTaskRow(row, taskFromRow2) {
+    return hayText(taskFromRow2(row));
+  }
+  var SEARCHABLE_TABLES = ["employees", "companies", "entry_requests", "vehicles", "tasks"];
+  function searchWords(q) {
+    return normalizeSearchText(q).split(" ").filter(Boolean);
+  }
+  function fts5MatchExpr(q) {
+    const words = searchWords(q);
+    if (!words.length) return null;
+    if (words.some((w) => w.length < 3)) return null;
+    return words.map((w) => '"' + w.replace(/"/g, '""') + '"').join(" AND ");
+  }
+
   // src/mirror.js
   var MIRROR_GROUPS = [
     "companies",
@@ -1114,8 +1275,19 @@ ${canonicalEntry(entry)}`);
     "insurance_rules",
     "users"
   ];
-  var LATEST_MIGRATION_TAG = "0003";
+  var LATEST_MIGRATION_TAG = "0005";
   var DRIFT_LIMIT = 3;
+  var SEARCH_TEXT_FLAG = "search_text_v1";
+  function enrichSearchText(rows) {
+    const companyById = new Map((rows.companies || []).map((c) => [c.id, companyFromRow(c).name]));
+    const nameOf = (cid) => companyById.get(cid) || "";
+    for (const r of rows.employees || []) r.search_text = hayText(empFromRow(r), nameOf(r.company_id));
+    for (const r of rows.companies || []) r.search_text = hayText(companyFromRow(r));
+    for (const r of rows.entry_requests || []) r.search_text = hayText(requestFromRow(r), nameOf(r.company_id));
+    for (const r of rows.vehicles || []) r.search_text = hayText(vehicleFromRow(r));
+    for (const r of rows.tasks || []) r.search_text = hayText(taskFromRow(r));
+    return rows;
+  }
   var sortDeep = (v) => {
     if (Array.isArray(v)) return v.map(sortDeep);
     if (v !== null && typeof v === "object") {
@@ -1236,15 +1408,35 @@ ${canonicalEntry(entry)}`);
       }
     }
     function applyMigrations(fromIdx) {
+      let lastApplied = fromIdx - 1;
       tx(() => {
         db.exec("PRAGMA foreign_keys = OFF");
         try {
-          for (let i = fromIdx; i < migrations.length; i++) execStatements(migrations[i].sql);
+          for (let i = fromIdx; i < migrations.length; i++) {
+            const m = migrations[i];
+            if (String(m.sql || "").includes("aman:requires-fts5")) {
+              let hasFts5 = false;
+              try {
+                const r = db.exec("SELECT sqlite_compileoption_used('ENABLE_FTS5') AS v");
+                hasFts5 = !!(r.length && r[0].values[0] && r[0].values[0][0] === 1);
+              } catch {
+                hasFts5 = false;
+              }
+              if (!hasFts5) {
+                setMeta("fts5", "unavailable");
+                emit({ type: "fts5-unavailable", tag: m.tag });
+                continue;
+              }
+              setMeta("fts5", "available");
+            }
+            execStatements(m.sql);
+            lastApplied = i;
+          }
         } finally {
           db.exec("PRAGMA foreign_keys = ON");
         }
       });
-      setMeta("schema_version", migrations[migrations.length - 1].tag);
+      if (lastApplied >= 0) setMeta("schema_version", migrations[lastApplied].tag);
     }
     function open(bytes) {
       db = bytes && bytes.length ? new SQL.Database(new Uint8Array(bytes)) : new SQL.Database();
@@ -1355,6 +1547,7 @@ ${canonicalEntry(entry)}`);
       let rows;
       try {
         rows = toRows(S, { users: typeof getUsers === "function" ? getUsers() : [] });
+        enrichSearchText(rows);
       } catch (e) {
         recordDrift("convert", `\u0641\u0634\u0644 \u0627\u0644\u062A\u062D\u0648\u064A\u0644: ${e.message || e}`);
         return { ok: false, error: String(e.message || e) };
@@ -1436,6 +1629,7 @@ ${JSON.stringify(sortDeep(rest))}`);
       let rows;
       try {
         rows = toRows(S, { users: typeof getUsers === "function" ? getUsers() : [] });
+        enrichSearchText(rows);
       } catch (e) {
         return { ok: false, error: `\u0641\u0634\u0644 \u0627\u0644\u062A\u062D\u0648\u064A\u0644: ${e.message || e}` };
       }
@@ -1478,6 +1672,34 @@ ${JSON.stringify(sortDeep(rest))}`);
       const report = { counts, ms: stamp() - t0, problems: fkProblems, auditGenesis: logConv.genesis };
       setMeta("backfill_report", JSON.stringify(report));
       return { ok: true, ...report, verify: verifyReport };
+    }
+    function rebuildSearchText(getStore, getUsers) {
+      if (!opened || !db) return { ok: false, error: "\u0627\u0644\u0645\u0631\u0622\u0629 \u063A\u064A\u0631 \u0645\u0641\u062A\u0648\u062D\u0629" };
+      const S = typeof getStore === "function" ? getStore() : getStore;
+      let rows;
+      try {
+        rows = toRows(S, { users: typeof getUsers === "function" ? getUsers() : [] });
+        enrichSearchText(rows);
+      } catch (e) {
+        return { ok: false, error: `\u0641\u0634\u0644 \u0627\u0644\u062A\u062D\u0648\u064A\u0644: ${e.message || e}` };
+      }
+      const t0 = stamp();
+      const counts = {};
+      try {
+        tx(() => {
+          for (const g of SEARCHABLE_TABLES) {
+            const r = mergeGroup(g, rows[g], stamp());
+            counts[g] = { upserted: r.upserted, softDeleted: r.softDeleted };
+            setMeta(`hash:${g}`, canonicalRowsHash(rows[g], hashFn));
+          }
+          setMeta(SEARCH_TEXT_FLAG, "1");
+          setMeta("search_text_rebuilt_at", String(stamp()));
+        });
+      } catch (e) {
+        recordDrift("search_text", `\u0641\u0634\u0644 \u0625\u0639\u0627\u062F\u0629 \u0628\u0646\u0627\u0621 search_text: ${e.message || e}`);
+        return { ok: false, error: String(e.message || e) };
+      }
+      return { ok: true, ms: stamp() - t0, counts };
     }
     function verifyLive2(getStore, getUsers) {
       if (!opened || !db) return { ok: false, error: "\u0627\u0644\u0645\u0631\u0622\u0629 \u063A\u064A\u0631 \u0645\u0641\u062A\u0648\u062D\u0629" };
@@ -1580,6 +1802,7 @@ ${JSON.stringify(sortDeep(rest))}`);
       open,
       mirrorSave,
       backfill,
+      rebuildSearchText,
       verifyLive: verifyLive2,
       exportBytes,
       importBytes,
@@ -1592,6 +1815,9 @@ ${JSON.stringify(sortDeep(rest))}`);
       getMeta,
       readRows,
       readAllRows,
+      // القاعدة الخام للقارئ SQL (read-sql.js) — تُحلّ عند كل استدعاء
+      // عبر getDb في DataService فلا تتيتم بعد importBytes.
+      getDb: () => db,
       get enabled() {
         return enabled;
       },
@@ -1819,8 +2045,843 @@ ${JSON.stringify(sortDeep(rest))}`);
     return { ok: true, before: { name: removed.name, role: removed.role } };
   }
 
-  // src/data-service.js
+  // src/fileno.js
+  function fileNumberMap(S) {
+    const m = /* @__PURE__ */ new Map(), by = {}, fz = S.cfg && S.cfg.fz;
+    S.emps.forEach((e, i) => {
+      (by[e.cid] = by[e.cid] || []).push([e, i]);
+    });
+    for (const c in by) {
+      const l = by[c].sort((p, q) => String(p[0].start || "9999").localeCompare(String(q[0].start || "9999")) || p[1] - q[1]);
+      if (!fz) l.forEach((x, i) => m.set(x[0].id, i + 1));
+      else {
+        let mx = 0;
+        l.forEach((x) => {
+          if (+x[0].fno > mx) mx = +x[0].fno;
+        });
+        l.forEach((x) => m.set(x[0].id, +x[0].fno > 0 ? +x[0].fno : ++mx));
+      }
+    }
+    return m;
+  }
+  var fileNumberTotal = (S, e) => S.emps.filter((x) => x.cid == e.cid).length;
+  var cfRank = (e) => ({ [CFS[2]]: 0, [CFS[0]]: 1, [CFS[1]]: 2 })[cfOf(e).st] ?? 3;
+  function parseFileQuery(q) {
+    const m = /^(?:ملف|رقم الملف|file|#)\s*(\d+)$/i.exec(normalizeSearchText(q || ""));
+    return m ? +m[1] : 0;
+  }
+
+  // src/shadow.js
+  var SHADOW_SCREENS = ["dash", "comp", "emp", "req", "rec", "fin", "cars", "tasks", "log"];
+  var flipKey = (screen) => `ins_read_${screen}`;
+  function readFlip(storage, screen) {
+    try {
+      const v = storage.getItem(flipKey(screen));
+      return v === "sql" ? "sql" : "json";
+    } catch {
+      return "json";
+    }
+  }
+  function setFlip(storage, screen, value) {
+    const v = value === "sql" ? "sql" : "json";
+    try {
+      storage.setItem(flipKey(screen), v);
+    } catch {
+    }
+    return v;
+  }
+  var MONEY_TOL = 0.01;
+  var MAX_DIFFS = 20;
+  function isMoneyKey(path) {
+    return /(^|\.)(w|a|b|t|wage|ded|tot|exp|act)(\[\d+\])?$/.test(path) || /\.rows\[\d+\]\.(wage|ded)$/.test(path);
+  }
+  function numEq(a, b, path) {
+    if (typeof a !== "number" || typeof b !== "number") return a === b;
+    if (isMoneyKey(path)) return Math.abs(a - b) <= MONEY_TOL + 1e-9;
+    return a === b;
+  }
+  function compareOutputs(oldOut, newOut, label) {
+    const diffs = [];
+    const push = (path, oldV, newV, kind) => {
+      if (diffs.length < MAX_DIFFS) diffs.push({ path, old: oldV, new: newV, kind });
+    };
+    const walk = (o, n, path) => {
+      if (diffs.length >= MAX_DIFFS) return;
+      if (typeof o === "number" && typeof n === "number") {
+        if (!numEq(o, n, path)) push(path, o, n, "value");
+        return;
+      }
+      if (o === n) return;
+      if (o === null || n === null || typeof o !== typeof n) {
+        if (o === "" && n === 0 || o === 0 && n === "") return;
+        if ((o === void 0 || o === null) && (n === "" || n === null)) return;
+        if ((n === void 0 || n === null) && (o === "" || o === null)) return;
+        push(path, o, n, typeof o !== typeof n ? "type" : "value");
+        return;
+      }
+      if (Array.isArray(o) && Array.isArray(n)) {
+        if (o.length !== n.length) push(path + ".length", o.length, n.length, "value");
+        const len = Math.min(o.length, n.length);
+        for (let i = 0; i < len; i++) walk(o[i], n[i], `${path}[${i}]`);
+        return;
+      }
+      if (typeof o === "object") {
+        const keys = /* @__PURE__ */ new Set([...Object.keys(o), ...Object.keys(n)]);
+        for (const k of keys) {
+          if (!(k in o) && (n[k] === "" || n[k] === null || n[k] === void 0)) continue;
+          if (!(k in n) && (o[k] === "" || o[k] === null || o[k] === void 0)) continue;
+          if (!(k in o)) push(path ? `${path}.${k}` : k, void 0, n[k], "extra");
+          else if (!(k in n)) push(path ? `${path}.${k}` : k, o[k], void 0, "missing");
+          else walk(o[k], n[k], path ? `${path}.${k}` : k);
+        }
+        return;
+      }
+      push(path, o, n, "value");
+    };
+    walk(oldOut, newOut, label || "");
+    return { ok: diffs.length === 0, diffs };
+  }
+  function createShadowReport() {
+    const entries = [];
+    return {
+      record(screen, query2, result) {
+        entries.push({ screen, query: query2, ok: result.ok, diffs: result.diffs, at: Date.now() });
+        return result;
+      },
+      entries() {
+        return entries.slice();
+      },
+      summary() {
+        const byScreen = {};
+        for (const e of entries) {
+          const s = byScreen[e.screen] = byScreen[e.screen] || { total: 0, ok: 0, diffs: 0 };
+          s.total += 1;
+          if (e.ok) s.ok += 1;
+          s.diffs += e.diffs.length;
+        }
+        return {
+          total: entries.length,
+          ok: entries.filter((e) => e.ok).length,
+          screens: byScreen,
+          allOk: entries.length > 0 && entries.every((e) => e.ok)
+        };
+      },
+      screenOk(screen) {
+        const es = entries.filter((e) => e.screen === screen);
+        return es.length > 0 && es.every((e) => e.ok);
+      }
+    };
+  }
+  function compatSnapshot(S, rows, hashFn) {
+    const rep = verify(S, rows);
+    const groupHashes = {};
+    for (const [k, v] of Object.entries(rows || {})) {
+      if (Array.isArray(v)) groupHashes[k] = canonicalRowsHash(v, hashFn);
+    }
+    const rebuilt = toJSON(rows);
+    return {
+      ok: rep.ok,
+      problems: rep.problems,
+      counts: rep.counts,
+      groupHashes,
+      rebuiltCounts: {
+        companies: (rebuilt.companies || []).length,
+        emps: (rebuilt.emps || []).length,
+        reqs: (rebuilt.reqs || []).length,
+        pay: (rebuilt.pay || []).length,
+        tasks: (rebuilt.tasks || []).length,
+        cars: (rebuilt.cars || []).length
+      }
+    };
+  }
+
+  // src/dx.js
+  var fmDefault = (n) => Number(n || 0).toLocaleString("ar-EG", { maximumFractionDigits: 0 });
+  var mnyDefault = (n) => fmDefault(n) + " \u062C.\u0645";
+  var DX_EXPORTED = ["monN", "moData", "CHM", "compact", "niceStep", "delta", "mlabC", "mlabL", "series", "dtxt", "greet"];
+  var DX_FUNCTIONS = ["N", "pad", "isoD", "mon6", "mlab", "series", "monN", "mlabY", "mlabL", "monthKey", "payMo", "compact", "niceStep", "CHM", "activeIn", "moData", "delta", "mlabC", "dFmt", "dtxt", "greet"];
+  function createDx(deps) {
+    const S = deps.S;
+    const calc2 = deps.calc;
+    const insIn2 = deps.insIn;
+    const PY = deps.PY || (() => S.pay || []);
+    const fm = deps.fm || fmDefault;
+    const mny = deps.mny || mnyDefault;
+    const N = (s) => String(s == null ? "" : s).replace(/[٠-٩]/g, (d) => "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669".indexOf(d)).replace(/[۰-۹]/g, (d) => "\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9".indexOf(d));
+    const pad = (n) => String(n).padStart(2, "0");
+    const isoD = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+    const mon6 = () => {
+      const o = [], n = /* @__PURE__ */ new Date();
+      for (let i = 5; i >= 0; i--) {
+        const x = new Date(n.getFullYear(), n.getMonth() - i, 1);
+        o.push(x.getFullYear() + "-" + pad(x.getMonth() + 1));
+      }
+      return o;
+    };
+    const mlab = (mo) => (/* @__PURE__ */ new Date(mo + "-01T00:00:00")).toLocaleDateString("ar-EG", { month: "short" });
+    const series = () => {
+      const ms = mon6();
+      return { ms, cnt: ms.map((mo) => S.emps.filter((e) => insIn2(e, mo)).length), wage: ms.map((mo) => S.emps.filter((e) => insIn2(e, mo)).reduce((a, e) => a + calc2(e).w, 0)) };
+    };
+    const monN = (n) => {
+      const o = [], d = /* @__PURE__ */ new Date();
+      for (let i = n - 1; i >= 0; i--) {
+        const x = new Date(d.getFullYear(), d.getMonth() - i, 1);
+        o.push(x.getFullYear() + "-" + pad(x.getMonth() + 1));
+      }
+      return o;
+    };
+    const mlabY = (mo) => (/* @__PURE__ */ new Date(mo + "-01T00:00:00")).toLocaleDateString("ar-EG", { month: "short", year: "2-digit" });
+    const mlabL = (mo) => (/* @__PURE__ */ new Date(mo + "-01T00:00:00")).toLocaleDateString("ar-EG", { month: "long", year: "numeric" });
+    const monthKey = (s) => String(s || "").slice(0, 7);
+    const payMo = (m) => {
+      m = N(m).trim();
+      let x = m.match(/^(\d{4})[-\/](\d{1,2})$/);
+      if (x) return x[1] + "-" + pad(+x[2]);
+      x = m.match(/^(\d{1,2})[-\/](\d{4})$/);
+      return x ? x[2] + "-" + pad(+x[1]) : m;
+    };
+    const compact = (v, money) => {
+      const a = Math.abs(v), u = money ? "" : "";
+      if (a >= 1e6) return (v / 1e6).toFixed(a >= 1e7 ? 0 : 1).replace(/\.0$/, "") + " \u0645\u0644\u064A\u0648\u0646";
+      if (a >= 1e4) return (v / 1e3).toFixed(0) + " \u0623\u0644\u0641";
+      if (a >= 1e3) return (v / 1e3).toFixed(1).replace(/\.0$/, "") + " \u0623\u0644\u0641";
+      return fm(v);
+    };
+    const niceStep = (m) => {
+      if (m <= 0) return 1;
+      const r = m / 4, p = Math.pow(10, Math.floor(Math.log10(r))), f = r / p;
+      return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+    };
+    const CHM = { cnt: { l: "\u0639\u062F\u062F \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645", col: "#0d9488", money: 0 }, wage: { l: "\u0627\u0644\u0623\u062C\u0648\u0631 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A\u0629", col: "#8b5cf6", money: 1 }, tot: { l: "\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u0627\u062A \u0627\u0644\u0634\u0647\u0631\u064A\u0629", col: "#6366f1", money: 1 }, pay: { l: "\u0627\u0644\u062E\u0635\u0648\u0645\u0627\u062A \u0627\u0644\u0641\u0639\u0644\u064A\u0629 (\u0643\u0634\u0648\u0641 \u0627\u0644\u0645\u0631\u062A\u0628\u0627\u062A) \u0645\u0642\u0627\u0628\u0644 \u0627\u0644\u0645\u062A\u0648\u0642\u0639", col: "#f59e0b", money: 1 } };
+    const activeIn = (mo) => S.emps.filter((e) => insIn2(e, mo));
+    const moData = (ms) => {
+      const cp = (+S.cfg.emp || 0) + (+S.cfg.er || 0);
+      return ms.map((mo) => {
+        const l = activeIn(mo), w = l.reduce((s, e) => s + calc2(e).w, 0);
+        const pd0 = /* @__PURE__ */ new Date(mo + "-01T00:00:00"), pm = new Date(pd0.getFullYear(), pd0.getMonth() - 1, 1), pmo = pm.getFullYear() + "-" + pad(pm.getMonth() + 1);
+        const hires = S.emps.filter((e) => monthKey(e.start) === mo), leaves = S.emps.filter((e) => e.status != "active" && monthKey(e.end) === pmo);
+        const pb = PY().filter((b) => payMo(b.month) === mo);
+        return { mo, cnt: l.length, wage: w, tot: w * cp / 100, hires, leaves, exp: l.reduce((s, e) => s + calc2(e).a, 0), act: pb.length ? pb.reduce((s, b) => s + b.rows.reduce((x, r) => x + (+r.ded || 0), 0), 0) : null, hasPay: pb.length > 0 };
+      });
+    };
+    const delta = (c, p, money) => {
+      if (p == null) return { t: "\u2014", c: "mut" };
+      const d = c - p;
+      if (!d) return { t: "\u0628\u062F\u0648\u0646 \u062A\u063A\u064A\u064A\u0631", c: "mut" };
+      const pc = p ? Math.round(d / p * 100) : null;
+      return { t: (d > 0 ? "\u25B2 +" : "\u25BC \u2212") + (money ? compact(Math.abs(d), 1) : fm(Math.abs(d))) + (pc != null ? " (" + fm(Math.abs(pc)) + "\u066A)" : ""), c: d > 0 ? "up" : "dn" };
+    };
+    const mlabC = (mo, i, n) => {
+      const d = /* @__PURE__ */ new Date(mo + "-01T00:00:00"), m = d.toLocaleDateString("ar-EG", { month: "short" });
+      return n > 6 ? i === 0 || d.getMonth() === 0 ? m + " " + d.toLocaleDateString("ar-EG", { year: "2-digit" }) : m : mlabY(mo);
+    };
+    const dFmt = (v, money) => v == null ? "\u2014" : money ? mny(v) : fm(v);
+    const dtxt = (v, lbl) => {
+      if (v.length < 2) return "";
+      const d = v[v.length - 1] - v[v.length - 2];
+      return d ? (d > 0 ? "\u25B2 +" : "\u25BC \u2212") + fm(Math.abs(d)) + " " + lbl : "\u0628\u062F\u0648\u0646 \u062A\u063A\u064A\u064A\u0631 " + lbl;
+    };
+    const greet = () => {
+      const h = (/* @__PURE__ */ new Date()).getHours();
+      return h < 12 ? "\u0635\u0628\u0627\u062D \u0627\u0644\u062E\u064A\u0631" : "\u0645\u0633\u0627\u0621 \u0627\u0644\u062E\u064A\u0631";
+    };
+    return { N, pad, isoD, mon6, mlab, series, monN, mlabY, mlabL, monthKey, payMo, compact, niceStep, CHM, activeIn, moData, delta, mlabC, dFmt, dtxt, greet };
+  }
+
+  // src/read-sql.js
   var daysBetween = (from, to) => Math.ceil((/* @__PURE__ */ new Date(to + "T00:00:00") - /* @__PURE__ */ new Date(from + "T00:00:00")) / 864e5);
+  var BY_RECENT_ORDER = "COALESCE(updated_at_ms, 0) DESC, rowid DESC";
+  var S_ORDER = "rowid ASC";
+  var byRecentOrder = (alias) => `COALESCE(${alias}.updated_at_ms, 0) DESC, ${alias}.rowid DESC`;
+  var sOrder = (alias) => `${alias}.rowid ASC`;
+  function query(db, sql, params = []) {
+    const stmt = db.prepare(sql);
+    try {
+      stmt.bind(params);
+      const rows = [];
+      while (stmt.step()) rows.push(stmt.getAsObject());
+      return rows;
+    } finally {
+      stmt.free();
+    }
+  }
+  function queryOne(db, sql, params = []) {
+    const rows = query(db, sql, params);
+    return rows.length ? rows[0] : null;
+  }
+  var EMP_COLS = [
+    "id",
+    "code",
+    "name",
+    "job",
+    "company_id",
+    "insno",
+    "nid",
+    "start_date",
+    "wage_piasters",
+    "status",
+    "end_date",
+    "req_in",
+    "req_in_date",
+    "req_out",
+    "req_out_date",
+    "rtype",
+    "phone",
+    "nat",
+    "qual",
+    "ptype",
+    "addr_b",
+    "addr_d",
+    "addr_g",
+    "addr_s",
+    "addr_v",
+    "sector",
+    "subcode",
+    "dep",
+    "in_st",
+    "in_dt",
+    "in_note",
+    "out_st",
+    "out_dt",
+    "out_note",
+    "notes",
+    "nid_exp",
+    "updated_at_ms"
+  ].join(", ");
+  var REQ_COLS = "id, name, code, job, hdate, cname, company_id, status, updated_at_ms";
+  var RUN_COLS = "id, month, file_name, label, company_id, uploaded_at_ms, row_count";
+  var ITEM_COLS = "id, run_id, nid, code, name, wage_piasters, ded_piasters";
+  var CAR_COLS = "id, plate, type, model, color, owner, chassis, lic_no, lic_issue, licence_exp, insurance_exp, inspection_exp, office, notes, updated_at_ms";
+  var TASK_COLS = "id, title, notes, due_date, time, priority, rem, rep, done, updated_at_ms";
+  var RULE_COLS = "id, effective_from, effective_to, min_piasters, max_piasters, emp_bp, er_bp, note, created_at_ms";
+  var AUDIT_COLS = "id, ts, actor_u, actor_name, actor_role, device, action, entity_type, entity_id, company_id, before, after, meta, result";
+  var FTS_TABLES = ["employees", "companies", "entry_requests", "vehicles", "tasks"];
+  function fts5Available(db) {
+    if (!db) return false;
+    try {
+      const r = queryOne(db, "SELECT sqlite_compileoption_used('ENABLE_FTS5') AS v");
+      if (!r || !r.v) return false;
+      const t = queryOne(
+        db,
+        "SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('employees_fts','companies_fts','entry_requests_fts','vehicles_fts','tasks_fts')"
+      );
+      return (t?.n || 0) === FTS_TABLES.length;
+    } catch {
+      return false;
+    }
+  }
+  function searchCondition(table, alias, q, useFts) {
+    if (!q) return { join: "", where: "", params: [] };
+    const words = searchWords(q);
+    if (!words.length) return { join: "", where: "", params: [] };
+    if (useFts) {
+      const expr = fts5MatchExpr(q);
+      if (expr) {
+        return {
+          join: `JOIN ${table}_fts f ON f.rowid = ${alias}.rowid`,
+          where: "f.search_text MATCH ?",
+          params: [expr]
+        };
+      }
+    }
+    const esc = (w) => w.replace(/[\\%_]/g, (c) => "\\" + c);
+    return {
+      join: "",
+      where: words.map(() => `COALESCE(${alias}.search_text, '') LIKE ? ESCAPE '\\'`).join(" AND "),
+      params: words.map((w) => `%${esc(w)}%`)
+    };
+  }
+  var tsort = (a, b) => ((a.due || "9") + (a.time || "")).localeCompare((b.due || "9") + (b.time || ""));
+  function createSqlReader(getDb, opts = {}) {
+    const db = () => {
+      const d = typeof getDb === "function" ? getDb() : getDb;
+      if (!d) throw new Error("createSqlReader: \u0627\u0644\u0642\u0627\u0639\u062F\u0629 \u063A\u064A\u0631 \u0645\u0641\u062A\u0648\u062D\u0629 \u0628\u0639\u062F (\u0627\u0644\u0645\u0631\u0622\u0629 \u0644\u0645 \u062A\u064F\u0641\u062A\u062D)");
+      return d;
+    };
+    const today = typeof opts.today === "function" ? opts.today : () => (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    function fileMap() {
+      const rows = query(db(), "SELECT id, company_id, start_date FROM employees WHERE deleted_at IS NULL");
+      const emps = rows.map((r) => ({ id: r.id, cid: r.company_id ?? "", start: r.start_date ?? "" }));
+      return fileNumberMap({ emps, cfg: {} });
+    }
+    function attachMoves(list) {
+      if (!list.length) return list;
+      const ids = list.map((e) => e.id);
+      const placeholders = ids.map(() => "?").join(",");
+      const rows = query(
+        db(),
+        `SELECT id, employee_id, from_company_id, to_company_id, from_name, to_name, move_date, note, by_user, created_at_ms FROM employee_moves WHERE employee_id IN (${placeholders}) AND deleted_at IS NULL ORDER BY rowid ASC`,
+        ids
+      );
+      const byEmp = /* @__PURE__ */ new Map();
+      for (const r of rows) {
+        const arr = byEmp.get(r.employee_id) || [];
+        arr.push(moveFromRow(r));
+        byEmp.set(r.employee_id, arr);
+      }
+      for (const e of list) {
+        const m = byEmp.get(e.id);
+        if (m) e.moves = m;
+      }
+      return list;
+    }
+    function ruleRowAt(date) {
+      const rows = query(db(), `SELECT ${RULE_COLS} FROM insurance_rules ORDER BY effective_from`);
+      return ruleAt(rows.map(ruleFromRow), date);
+    }
+    function calcRulesAt(date) {
+      return ruleRowToCalc(ruleRowAt(date));
+    }
+    function sortEmployees(list, sort, dir) {
+      const d = dir === 0 ? 0 : dir || -1;
+      if (sort === "_u" || !sort) {
+        const withIdx = list.map((e, i) => [e, i]);
+        withIdx.sort((p, q) => (q[0]._u || 0) - (p[0]._u || 0) || q[1] - p[1]);
+        const r = withIdx.map((x) => x[0]);
+        return d < 0 ? r : r.reverse();
+      }
+      if (sort === "fno") {
+        const m = fileMap();
+        const names = new Map(query(db(), "SELECT id, name FROM companies").map((c) => [c.id, c.name ?? ""]));
+        const cn = (id) => names.get(id) || "\u2014";
+        list.sort((a, b) => cn(a.cid).localeCompare(cn(b.cid), "ar") || (m.get(a.id) || 0) - (m.get(b.id) || 0));
+        return d < 0 ? list.reverse() : list;
+      }
+      if (sort === "cf") {
+        list.sort((a, b) => cfRank(a) - cfRank(b));
+        return d < 0 ? list.reverse() : list;
+      }
+      list.sort((a, b) => String(a[sort] ?? "").localeCompare(String(b[sort] ?? ""), "ar", { numeric: true }) * d);
+      return list;
+    }
+    const employees = {
+      list(eopts = {}) {
+        const d = db();
+        const useFts = fts5Available(d);
+        const fq = eopts.q ? parseFileQuery(eopts.q) : 0;
+        const sc = !fq && eopts.q ? searchCondition("employees", "e", eopts.q, useFts) : { join: "", where: "", params: [] };
+        const where = ["e.deleted_at IS NULL"];
+        const params = [];
+        if (eopts.companyId) {
+          where.push("e.company_id = ?");
+          params.push(eopts.companyId);
+        }
+        if (eopts.status) {
+          where.push("e.status = ?");
+          params.push(eopts.status);
+        }
+        if (sc.where) {
+          where.push(sc.where);
+          params.push(...sc.params);
+        }
+        const needsJsSort = eopts.sort && eopts.sort !== "_u";
+        const order = sc.join ? needsJsSort ? sOrder("e") : byRecentOrder("e") : needsJsSort ? S_ORDER : BY_RECENT_ORDER;
+        let sql = `SELECT e.${EMP_COLS} FROM employees e ${sc.join} WHERE ${where.join(" AND ")} ORDER BY ${order}`;
+        const page = Math.max(0, eopts.page || 0);
+        const pageSize = eopts.pageSize || 0;
+        if (!needsJsSort && pageSize > 0) {
+          sql += " LIMIT ? OFFSET ?";
+          params.push(pageSize, page * pageSize);
+        }
+        let list = query(d, sql, params).map(empFromRow);
+        if (eopts.xf === "noins") list = list.filter((e) => e.status === "active" && !e.insno);
+        if (eopts.xf === "low") {
+          const min = calcRulesAt(today()).min;
+          list = list.filter((e) => e.status === "active" && (+e.wage || 0) < min);
+        }
+        if (eopts.xf === "noout") list = list.filter((e) => e.status === "resigned" && !e.reqOut);
+        if (eopts.cfs) list = list.filter((e) => cfOf(e).st === eopts.cfs);
+        if (fq) {
+          const m = fileMap();
+          list = list.filter((e) => m.get(e.id) === fq);
+        }
+        if (eopts.fileNo) {
+          const m = fileMap();
+          list = list.filter((e) => m.get(e.id) === +eopts.fileNo);
+        }
+        if (needsJsSort) {
+          list = sortEmployees(list, eopts.sort, eopts.dir);
+          if (pageSize > 0) list = list.slice(page * pageSize, page * pageSize + pageSize);
+        } else if (eopts.sort) {
+          if ((eopts.dir || -1) > 0) list = list.reverse();
+        }
+        return attachMoves(list);
+      },
+      get(id) {
+        const d = db();
+        const row = queryOne(d, `SELECT ${EMP_COLS} FROM employees WHERE id = ? AND deleted_at IS NULL`, [id]);
+        if (!row) return null;
+        const e = empFromRow(row);
+        const mvs = query(d, "SELECT id, employee_id, from_company_id, to_company_id, from_name, to_name, move_date, note, by_user, created_at_ms FROM employee_moves WHERE employee_id = ? AND deleted_at IS NULL ORDER BY rowid ASC", [id]);
+        if (mvs.length) e.moves = mvs.map(moveFromRow);
+        return e;
+      },
+      count(eopts = {}) {
+        const d = db();
+        const where = ["deleted_at IS NULL"];
+        const params = [];
+        if (eopts.companyId) {
+          where.push("company_id = ?");
+          params.push(eopts.companyId);
+        }
+        if (eopts.status) {
+          where.push("status = ?");
+          params.push(eopts.status);
+        }
+        const r = queryOne(d, `SELECT COUNT(*) AS n FROM employees WHERE ${where.join(" AND ")}`, params);
+        return r ? r.n : 0;
+      },
+      // إحصاءات SQL المجمعة (§3.2) — ضمن معيار القرش الواحد (C-2).
+      stats(companyId) {
+        const d = db();
+        const rule = calcRulesAt(today());
+        const minP = Math.round(rule.min * 100);
+        const maxP = Math.round(rule.max * 100);
+        const r = queryOne(
+          d,
+          `SELECT COUNT(*) AS n,
+          SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS act,
+          SUM(CASE WHEN status = 'active' THEN MIN(MAX(COALESCE(wage_piasters, 0), ?), ?) ELSE 0 END) AS wP
+         FROM employees WHERE deleted_at IS NULL AND (? IS NULL OR company_id = ?)`,
+          [minP, maxP, companyId || null, companyId || null]
+        );
+        const n = r?.n || 0;
+        const act = r?.act || 0;
+        const wP = r?.wP || 0;
+        const w = wP / 100;
+        const a = wP * rule.emp / 1e4;
+        const b = wP * rule.er / 1e4;
+        return { n, act, res: n - act, w, a, b, t: a + b };
+      },
+      // stats() النواة فوق صفوف SQL (مرجع المقارنة في C-2).
+      statsViaRows(companyId) {
+        const rows = query(db(), `SELECT ${EMP_COLS} FROM employees WHERE deleted_at IS NULL ${companyId ? "AND company_id = ?" : ""}`, companyId ? [companyId] : []);
+        return stats(rows.map(empFromRow), companyId || void 0, calcRulesAt(today()));
+      },
+      calc(e) {
+        return calc(e, calcRulesAt(today()));
+      },
+      confirm(e) {
+        return cfOf(e);
+      },
+      stateOf(e, kind) {
+        return stateOf(e, kind, CFS);
+      },
+      hasProblem(e, kind) {
+        return hasProblem(e, kind, CFS);
+      },
+      inScope(e, kind) {
+        return inScope(e, kind);
+      },
+      fileNo(id) {
+        return fileMap().get(id) ?? null;
+      }
+    };
+    const companies = {
+      list() {
+        const rows = query(db(), `SELECT id, name, no, sector, addr, updated_at_ms FROM companies WHERE deleted_at IS NULL ORDER BY ${BY_RECENT_ORDER}`);
+        return rows.map(companyFromRow);
+      },
+      get(id) {
+        const row = queryOne(db(), "SELECT id, name, no, sector, addr, updated_at_ms FROM companies WHERE id = ? AND deleted_at IS NULL", [id]);
+        return row ? companyFromRow(row) : null;
+      },
+      stats(cid) {
+        return employees.stats(cid);
+      }
+    };
+    const requests = {
+      list(sopts = {}) {
+        const d = db();
+        const useFts = fts5Available(d);
+        const sc = sopts.q ? searchCondition("entry_requests", "q", sopts.q, useFts) : { join: "", where: "", params: [] };
+        const where = ["q.deleted_at IS NULL"];
+        const params = [];
+        if (sopts.status) {
+          where.push("q.status = ?");
+          params.push(sopts.status);
+        }
+        if (sopts.companyId) {
+          where.push("q.company_id = ?");
+          params.push(sopts.companyId);
+        }
+        if (sc.where) {
+          where.push(sc.where);
+          params.push(...sc.params);
+        }
+        const order = sc.join ? byRecentOrder("q") : BY_RECENT_ORDER;
+        const sql = `SELECT q.${REQ_COLS} FROM entry_requests q ${sc.join} WHERE ${where.join(" AND ")} ORDER BY ${order}`;
+        let list = query(d, sql, params).map(requestFromRow);
+        if (sopts.company) {
+          const comps = query(d, "SELECT id, name FROM companies WHERE deleted_at IS NULL").map(companyFromRow);
+          const qc = (q) => q.cname || companyName(comps, q.cid);
+          list = list.filter((q) => qc(q) === sopts.company);
+        }
+        return list;
+      },
+      get(id) {
+        const row = queryOne(db(), `SELECT ${REQ_COLS} FROM entry_requests WHERE id = ? AND deleted_at IS NULL`, [id]);
+        return row ? requestFromRow(row) : null;
+      }
+    };
+    const payroll = {
+      months() {
+        const rows = query(db(), "SELECT DISTINCT month FROM payroll_runs WHERE deleted_at IS NULL ORDER BY month DESC");
+        return rows.map((r) => r.month);
+      },
+      runs(month) {
+        const where = ["deleted_at IS NULL"];
+        const params = [];
+        if (month) {
+          where.push("month = ?");
+          params.push(month);
+        }
+        const rows = query(db(), `SELECT ${RUN_COLS} FROM payroll_runs WHERE ${where.join(" AND ")} ORDER BY ${S_ORDER}`, params);
+        return rows.map((b) => runFromRow(b, query(db(), `SELECT ${ITEM_COLS} FROM payroll_items WHERE run_id = ? AND deleted_at IS NULL ORDER BY ${S_ORDER}`, [b.id])));
+      },
+      items(runId, iopts = {}) {
+        const page = Math.max(0, iopts.page || 0);
+        const pageSize = iopts.pageSize || 0;
+        let sql = `SELECT ${ITEM_COLS} FROM payroll_items WHERE run_id = ? AND deleted_at IS NULL ORDER BY ${S_ORDER}`;
+        const params = [runId];
+        if (pageSize > 0) {
+          sql += " LIMIT ? OFFSET ?";
+          params.push(pageSize, page * pageSize);
+        }
+        return query(db(), sql, params).map(itemFromRow);
+      },
+      match(month, companyId) {
+        const d = db();
+        const rule = calcRulesAt(today());
+        const emps = employees.list({ companyId, pageSize: 0 });
+        let pay = this.runs(month);
+        if (companyId) {
+          const nids = new Set(emps.map((e) => String(e.nid || "")).filter(Boolean));
+          const codes = new Set(emps.map((e) => String(e.code || "")).filter(Boolean));
+          pay = pay.map((b) => ({
+            ...b,
+            rows: (b.rows || []).filter((r) => r.nid && nids.has(String(r.nid)) || r.code && codes.has(String(r.code)))
+          }));
+        }
+        const companiesList = companies.list();
+        return reconAll({ emps, pay, companies: companiesList }, month, rule);
+      },
+      entitled(e, mo) {
+        return insIn(e, mo);
+      }
+    };
+    const dstState = (dt, todayStr) => {
+      if (!dt) return "";
+      const n = Math.ceil((/* @__PURE__ */ new Date(dt + "T00:00:00") - /* @__PURE__ */ new Date(todayStr + "T00:00:00")) / 864e5);
+      return n < 0 ? "r" : n <= 30 ? "w" : "a";
+    };
+    const cworst = (c, todayStr) => {
+      const a = [c.licExp, c.insExp, c.inspExp].map((dt) => dstState(dt, todayStr));
+      return a.includes("r") ? "r" : a.includes("w") ? "w" : "a";
+    };
+    const vehicles = {
+      list(vopts = {}) {
+        let l = query(db(), `SELECT ${CAR_COLS} FROM vehicles WHERE deleted_at IS NULL ORDER BY ${BY_RECENT_ORDER}`).map(vehicleFromRow);
+        if (vopts.worst) {
+          const t = vopts.today || today();
+          l = l.filter((c) => cworst(c, t) === vopts.worst);
+        }
+        return l;
+      },
+      expiring(days, todayArg) {
+        const nowDate = todayArg || today();
+        return this.list().filter(
+          (c) => [c.licExp, c.insExp, c.inspExp].some((dt) => dt && daysBetween(nowDate, dt) >= 0 && daysBetween(nowDate, dt) <= days)
+        );
+      }
+    };
+    const tasks = {
+      list(topts = {}) {
+        let l = query(db(), `SELECT ${TASK_COLS} FROM tasks WHERE deleted_at IS NULL ORDER BY ${S_ORDER}`).map(taskFromRow);
+        if (topts.done !== void 0) l = l.filter((x) => x.done === !!topts.done);
+        if (topts.due) l = l.filter((x) => x.due === topts.due);
+        return l.slice().sort(tsort);
+      },
+      today(todayArg) {
+        const nowDate = todayArg || today();
+        return this.list().filter((x) => !x.done && x.due === nowDate);
+      }
+    };
+    const rules = {
+      at(date) {
+        return ruleRowAt(date || today());
+      },
+      current() {
+        return ruleRowAt(today());
+      },
+      calc(date) {
+        return calcRulesAt(date || today());
+      },
+      all() {
+        const rows = query(db(), `SELECT ${RULE_COLS} FROM insurance_rules ORDER BY effective_from`);
+        return rows.map(ruleFromRow);
+      }
+    };
+    const audit = {
+      list(aopts = {}) {
+        const where = [];
+        const params = [];
+        if (aopts.action) {
+          where.push("action = ?");
+          params.push(aopts.action);
+        }
+        if (aopts.entityId) {
+          where.push("entity_id = ?");
+          params.push(aopts.entityId);
+        }
+        const page = Math.max(0, aopts.page || 0);
+        const pageSize = aopts.pageSize || 0;
+        let sql = `SELECT ${AUDIT_COLS} FROM audit_log ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY ts DESC, rowid DESC`;
+        if (pageSize > 0) {
+          sql += " LIMIT ? OFFSET ?";
+          params.push(pageSize, page * pageSize);
+        }
+        return query(db(), sql, params).map(auditFromRow);
+      },
+      count(aopts = {}) {
+        const where = [];
+        const params = [];
+        if (aopts.action) {
+          where.push("action = ?");
+          params.push(aopts.action);
+        }
+        if (aopts.entityId) {
+          where.push("entity_id = ?");
+          params.push(aopts.entityId);
+        }
+        const r = queryOne(db(), `SELECT COUNT(*) AS n FROM audit_log ${where.length ? "WHERE " + where.join(" AND ") : ""}`, params);
+        return r ? r.n : 0;
+      }
+    };
+    const search = {
+      global(q, limit) {
+        const d = db();
+        const useFts = fts5Available(d);
+        const lim = limit || {};
+        const nEmp = lim.employees === void 0 ? 8 : lim.employees;
+        const nCom = lim.companies === void 0 ? Infinity : lim.companies;
+        const nReq = lim.requests === void 0 ? 5 : lim.requests;
+        const nVeh = lim.vehicles === void 0 ? 5 : lim.vehicles;
+        const nTsk = lim.tasks === void 0 ? 5 : lim.tasks;
+        const normQ = normalizeSearchText(q || "");
+        if (!normQ) return { employees: [], companies: [], requests: [], vehicles: [], tasks: [] };
+        const fq = parseFileQuery(q);
+        let emps = [];
+        if (fq) {
+          const m = fileMap();
+          const all = query(d, `SELECT ${EMP_COLS} FROM employees WHERE deleted_at IS NULL ORDER BY ${BY_RECENT_ORDER}`).map(empFromRow);
+          emps = attachMoves(all.filter((e) => m.get(e.id) === fq).slice(0, nEmp));
+        } else {
+          const sc = searchCondition("employees", "e", q, useFts);
+          const order = sc.join ? byRecentOrder("e") : BY_RECENT_ORDER;
+          const sql = `SELECT e.${EMP_COLS} FROM employees e ${sc.join} WHERE e.deleted_at IS NULL ${sc.where ? "AND " + sc.where : ""} ORDER BY ${order}`;
+          emps = attachMoves(query(d, sql, sc.params).map(empFromRow).slice(0, nEmp));
+        }
+        const scR = searchCondition("entry_requests", "q", q, useFts);
+        const reqs = query(
+          d,
+          `SELECT q.${REQ_COLS} FROM entry_requests q ${scR.join} WHERE q.deleted_at IS NULL ${scR.where ? "AND " + scR.where : ""} ORDER BY ${scR.join ? byRecentOrder("q") : BY_RECENT_ORDER}`,
+          scR.params
+        ).map(requestFromRow).slice(0, nReq);
+        const scC = searchCondition("companies", "c", q, useFts);
+        const comps = query(
+          d,
+          `SELECT c.id, c.name, c.no, c.sector, c.addr, c.updated_at_ms FROM companies c ${scC.join} WHERE c.deleted_at IS NULL ${scC.where ? "AND " + scC.where : ""} ORDER BY ${scC.join ? sOrder("c") : S_ORDER}`,
+          scC.params
+        ).map(companyFromRow).slice(0, nCom);
+        const scV = searchCondition("vehicles", "v", q, useFts);
+        const cars = query(
+          d,
+          `SELECT v.${CAR_COLS} FROM vehicles v ${scV.join} WHERE v.deleted_at IS NULL ${scV.where ? "AND " + scV.where : ""} ORDER BY ${scV.join ? sOrder("v") : S_ORDER}`,
+          scV.params
+        ).map(vehicleFromRow).slice(0, nVeh);
+        const scT = searchCondition("tasks", "t", q, useFts);
+        const tsks = query(
+          d,
+          `SELECT t.${TASK_COLS} FROM tasks t ${scT.join} WHERE t.deleted_at IS NULL ${scT.where ? "AND " + scT.where : ""} ORDER BY ${scT.join ? sOrder("t") : S_ORDER}`,
+          scT.params
+        ).map(taskFromRow).slice(0, nTsk);
+        return { employees: emps, companies: comps, requests: reqs, vehicles: cars, tasks: tsks };
+      }
+    };
+    const dashboard = {
+      // محوِّل رقيق S للوحة (scoped() حرفياً — dash.js:18):
+      // الموظفون بالشركة، وكشوفها بصفوف موظفيها فقط (nid/code).
+      adapter(companyId) {
+        const d = db();
+        const rule = calcRulesAt(today());
+        const emps = employees.list({ companyId, pageSize: 0 });
+        let pay = payroll.runs();
+        if (companyId) {
+          const nids = new Set(emps.map((e) => String(e.nid || "")).filter(Boolean));
+          const codes = new Set(emps.map((e) => String(e.code || "")).filter(Boolean));
+          pay = pay.map((b) => ({
+            ...b,
+            rows: (b.rows || []).filter((r) => r.nid && nids.has(String(r.nid)) || r.code && codes.has(String(r.code)))
+          }));
+        }
+        return {
+          S: { emps, pay, cfg: { emp: rule.emp, er: rule.er, min: rule.min, max: rule.max } },
+          calc: (e) => calc(e, rule),
+          insIn,
+          PY: () => pay
+        };
+      },
+      // moData/series عبر dx المستخرج — نفس دوال اللوحة حرفياً.
+      monthData(months, companyId) {
+        const a = this.adapter(companyId);
+        const dx = createDx(a);
+        return dx.moData(months);
+      },
+      series(companyId) {
+        const a = this.adapter(companyId);
+        const dx = createDx(a);
+        return dx.series();
+      },
+      dx(companyId) {
+        const a = this.adapter(companyId);
+        return createDx(a);
+      }
+    };
+    return {
+      engine() {
+        const d = db();
+        let sqliteVersion = "";
+        try {
+          const r = queryOne(d, "SELECT sqlite_version() AS v");
+          sqliteVersion = r?.v || "";
+        } catch {
+        }
+        const useFts = fts5Available(d);
+        let schemaVersion = "";
+        try {
+          const r = queryOne(d, "SELECT value FROM app_meta WHERE key = 'schema_version'");
+          schemaVersion = r?.value || "";
+        } catch {
+        }
+        return { fts5: useFts, searchEngine: useFts ? "fts5" : "like", sqliteVersion, schemaVersion };
+      },
+      employees,
+      companies,
+      requests,
+      payroll,
+      vehicles,
+      tasks,
+      rules,
+      audit,
+      search,
+      dashboard
+    };
+  }
+
+  // src/data-service.js
+  var daysBetween2 = (from, to) => Math.ceil((/* @__PURE__ */ new Date(to + "T00:00:00") - /* @__PURE__ */ new Date(from + "T00:00:00")) / 864e5);
   function createDataService(storeOrOpts, hooksArg = {}) {
     let getStore;
     let getUsers = () => [];
@@ -1836,6 +2897,7 @@ ${JSON.stringify(sortDeep(rest))}`);
     let n = 0;
     let idFn = null;
     let legacyForm = false;
+    let storage = null;
     if (storeOrOpts && typeof storeOrOpts === "object" && typeof storeOrOpts.getStore === "function") {
       const o = storeOrOpts;
       getStore = o.getStore;
@@ -1849,6 +2911,7 @@ ${JSON.stringify(sortDeep(rest))}`);
       if (typeof o.getActor === "function") getActor = o.getActor;
       if (typeof o.onEvent === "function") emit = o.onEvent;
       if (typeof o.idFn === "function") idFn = o.idFn;
+      if (o.storage && typeof o.storage.getItem === "function") storage = o.storage;
     } else if (storeOrOpts && typeof storeOrOpts === "object") {
       if ("getStore" in storeOrOpts) {
         throw new Error("createDataService: getStore \u064A\u062C\u0628 \u0623\u0646 \u062A\u0643\u0648\u0646 \u062F\u0627\u0644\u0629 () => S \u2014 \u0645\u0631\u0651\u0631\u062A \u0642\u064A\u0645\u0629 \u0644\u064A\u0633\u062A \u062F\u0627\u0644\u0629 (\u0641\u062E \u0627\u0644\u0645\u0631\u062C\u0639\u064A\u0629 \xA72.5)");
@@ -1885,6 +2948,25 @@ ${JSON.stringify(sortDeep(rest))}`);
       if (!mirror) throw new Error("DataService: \u0627\u0644\u0645\u0631\u0622\u0629 \u063A\u064A\u0631 \u0645\u0647\u064A\u0623\u0629 (\u0635\u064A\u063A\u0629 2\u0623 \u0644\u0644\u0642\u0631\u0627\u0621\u0629 \u0641\u0642\u0637 \u2014 \u0645\u0631\u0651\u0631 SQL + hashFn + migrations \u0644\u0635\u064A\u063A\u0629 2\u0628)");
       return mirror;
     };
+    const sqlReader = mirror ? createSqlReader(() => mirror.getDb()) : null;
+    if (!storage) {
+      const mem = /* @__PURE__ */ new Map();
+      storage = {
+        getItem: (k) => mem.has(k) ? mem.get(k) : null,
+        setItem: (k, v) => {
+          mem.set(k, String(v));
+        }
+      };
+    }
+    const shadowReport = createShadowReport();
+    function shadowCompare(screen, queryLabel, oldOut, newOut) {
+      const r = compareOutputs(oldOut, newOut, screen);
+      shadowReport.record(screen, queryLabel, r);
+      return r;
+    }
+    function compatSnap() {
+      return compatSnapshot(getStore(), needMirror().readAllRows(), hashFn);
+    }
     function save() {
       if (typeof hooks.save === "function") hooks.save();
       if (!mirror) {
@@ -2056,7 +3138,7 @@ ${JSON.stringify(sortDeep(rest))}`);
         expiring: (days, today) => {
           const nowDate = today || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
           return (S().cars || []).filter(
-            (c) => [c.licExp, c.insExp, c.inspExp].some((d) => d && daysBetween(nowDate, d) >= 0 && daysBetween(nowDate, d) <= days)
+            (c) => [c.licExp, c.insExp, c.inspExp].some((d) => d && daysBetween2(nowDate, d) >= 0 && daysBetween2(nowDate, d) <= days)
           );
         }
       },
@@ -2089,6 +3171,22 @@ ${JSON.stringify(sortDeep(rest))}`);
       verifyLive: verifyLive2,
       inventory,
       rollback,
+      // القراءة من الجديد + وضع الظل (2ج).
+      sql: sqlReader,
+      // الوصول المباشر للقاعدة — للتشخيص والاختبارات الذهبية فقط
+      // (معلومات المحرك، فحص search_text، فساد مصطنع)؛ التطبيق
+      // نفسه لا يستخدمه — القراءة تمر بالقارئ دائماً.
+      getDb: () => mirror ? mirror.getDb() : null,
+      sqlEngine: () => sqlReader ? sqlReader.engine() : { fts5: false, searchEngine: "none", sqliteVersion: "", schemaVersion: "" },
+      rebuildSearchText: () => needMirror().rebuildSearchText(getStore, getUsers),
+      compatSnapshot: compatSnap,
+      shadow: {
+        screens: SHADOW_SCREENS,
+        compare: shadowCompare,
+        report: shadowReport,
+        readFlip: (screen) => readFlip(storage, screen),
+        setFlip: (screen, value) => setFlip(storage, screen, value)
+      },
       status: () => needMirror().status(),
       needsRemirror: () => needMirror().needsRemirror(getStore()),
       exportBytes: () => needMirror().exportBytes(),

@@ -1,10 +1,15 @@
-// المرآة العلائقية — الموجة 2ب (DataService + الكتابة المزدوجة).
+// المرآة العلائقية — الموجة 2ب (DataService + الكتابة المزدوجة) + 2ج
+// (القراءة من الجديد بوضع ظل + FTS5).
 // غراء رفيع بين window.amanCore (الحزمة الملتزمة) والتطبيق (S/save/lg/sU).
 // الملف متطابق بين سطح المكتب وأندرويد؛ المنصة تُكتشف داخليًا.
 //   - سطح المكتب: المرآة فعّالة (sql.js في الـ renderer + ملف
 //     aman-relational.db بجانب aman.db عبر IPC).
 //   - أندرويد: المرآة خاملة افتراضيًا حتى قياسات الجهاز S-2/S-4 (Q2) —
 //     التغليف فقط (sql.js + الحزمة) يصل الآن، والتفعيل قلب علامة لاحقًا.
+//   - 2ج: محرك FTS5 المخصص (src/vendor/sqljs-fts5/) يُحمَّل أولاً؛ وإن
+//     تعذّر فالحزمة الرسمية (node_modules) والقارئ يتحول لمسار LIKE.
+//     القراءة من SQL في وضع ظل فقط (مفاتيح ins_read_<شاشة>، والافتراضي
+//     json)؛ ولوحة التحكم أخيرة عمداً.
 // القواعد (من مسودة §3.3/§4):
 //   - الخطافات في index.html تستدعي G.mirrorSave() وG.stageLog() فقط؛
 //     والغراء لا يرقّع save/lg/sU بنفسه أبدًا (هشاشة).
@@ -23,6 +28,55 @@
   var ds = null, ready = false, pendingMirror = false, fileDirty = false, writeTimer = null;
   G.lastVerify = null;
   G.lastEvent = null;
+  G.lastShadow = null;
+  G.sqlEngine = null;
+
+  // ---------- تحميل sql.js (2ج) ----------
+  // بناء FTS5 المخصص أولاً (src/vendor/sqljs-fts5/)؛ وإن تعذّر التحميل
+  // أو غاب FTS5 فالحزمة الرسمية المحملة في index.html. يُعاد
+  // window.initSqlJs الأصلي محفوظًا قبل تحميل نسخة البائع حتى لا يضيع
+  // الرجوع. لا يرمي أبدًا — يعيد null عند الفشل الكامل.
+  function loadScript(src) {
+    return new Promise(function (resolve) {
+      try {
+        var s = document.createElement('script');
+        s.src = src;
+        s.onload = function () { resolve(true); };
+        s.onerror = function () { resolve(false); };
+        document.head.appendChild(s);
+      } catch (e) { resolve(false); }
+    });
+  }
+  async function loadSqlJs() {
+    var officialInit = window.initSqlJs || null;
+    var probe = function (SQL) {
+      try {
+        var d = new SQL.Database();
+        var r = d.exec("SELECT sqlite_compileoption_used('ENABLE_FTS5') AS v");
+        var ok = !!(r.length && r[0].values[0] && r[0].values[0][0] === 1);
+        d.close();
+        return ok;
+      } catch (e) { return false; }
+    };
+    try {
+      var vendorOk = await loadScript('src/vendor/sqljs-fts5/sql-wasm.js');
+      if (vendorOk && window.initSqlJs) {
+        try {
+          var SQLv = await window.initSqlJs({ locateFile: function (f) { return 'src/vendor/sqljs-fts5/' + f; } });
+          if (SQLv && probe(SQLv)) { G.sqlEngine = 'fts5'; return SQLv; }
+          log('بناء FTS5 بلا FTS5 — الرجوع للحزمة الرسمية');
+        } catch (e) { log('فشل بناء FTS5 — الرجوع للحزمة الرسمية:', e && e.message); }
+      }
+    } catch (e) { log('loadScript FTS5:', e && e.message); }
+    if (officialInit) {
+      try {
+        var SQL = await officialInit({ locateFile: function (f) { return 'node_modules/sql.js/dist/' + f; } });
+        G.sqlEngine = probe(SQL) ? 'fts5' : 'official';
+        return SQL;
+      } catch (e) { log('فشل sql.js الرسمي:', e && e.message); }
+    }
+    return null;
+  }
 
   // ---------- الخطافات (تُستدعى من index.html) ----------
   // بعد save() — المرآة وحدها (JSON كُتبت قبلها في نفس السطر).
@@ -109,6 +163,99 @@
       if (window.go) go('set');
     } catch (e) { toast('تعذر التفعيل: ' + (e && e.message), 0); }
   };
+  // ---------- وضع الظل والقلب (الموجة 2ج، §4) ----------
+  // shadowCheck: الفحص الذاتي عند البدء — يقارن مخرجات الشاشات التسع
+  // (قديم S مقابل جديد SQL) ويسجل الملخص في G.lastShadow وفي S.log
+  // (سطر واحد: مطابق/منحرف + عدد الفروق). لا يقلب أي شاشة أبداً.
+  // shadow(screen): مقارنة شاشة واحدة عند الطلب (بنفس استعلاماتها
+  // الافتراضية). flip(screen, 'sql'|'json'): قلب مفتاح شاشة واحدة
+  // — لا يُستدعى إلا بعد مطابقة ظل نظيفة لتلك الشاشة (C-5).
+  G.shadowCheck = function () {
+    if (!ds || !ready || !ds.sql) return null;
+    try {
+      var rep = ds.shadow.report;
+      var todayStr = new Date().toISOString().slice(0, 10);
+      var mo = todayStr.slice(0, 7);
+      // الطرف القديم دوال التطبيق نفسها (EL/byRecent/Q/CS/TS/tsort/
+      // stats/reconAll عبر ds) بالفلاتر الحالية للشاشة؛ والطرف الجديد
+      // القارئ SQL بنفس الفلاتر — فأي فرق هو فرق حقيقي لا فرق ترتيب.
+      var checks = [
+        ['dash', 'monthData(6)', function () { return ds.sql.dashboard.monthData(ds.sql.dashboard.dx().monN(6)); }, function () { var dx = window.a9 && window.a9.dx; return dx ? dx.moData(dx.monN(6)) : null; }],
+        ['comp', 'list', function () { return ds.sql.companies.list(); }, function () { return (typeof byRecent === 'function') ? byRecent(S.companies.slice()) : ds.companies.list(); }],
+        ['emp', 'list', function () { return ds.sql.employees.list({ companyId: (typeof flt !== 'undefined' && flt.c) || undefined, status: (typeof flt !== 'undefined' && flt.s) || undefined, xf: (typeof flt !== 'undefined' && flt.x) || undefined, cfs: (typeof flt !== 'undefined' && flt.k) || undefined, fileNo: (typeof flt !== 'undefined' && flt.fn) || undefined, q: (typeof flt !== 'undefined' && flt.q) || undefined, sort: (typeof es !== 'undefined' && es.k) || '_u', dir: (typeof es !== 'undefined' && es.d) || -1, pageSize: 0 }); }, function () { return (typeof EL === 'function') ? EL() : ds.employees.list({}); }],
+        ['req', 'list', function () { return ds.sql.requests.list({ company: (typeof qf !== 'undefined' && qf.c) || undefined, q: (typeof qf !== 'undefined' && qf.q) || undefined }); }, function () { return (typeof byRecent === 'function' && typeof Q === 'function') ? byRecent(Q().filter(function (q) { return (!qf.c || qc(q) == qf.c) && (!qf.q || hay(q).includes(nz(qf.q))); })) : ds.requests.list(); }],
+        ['rec', 'match(' + mo + ')', function () { return ds.sql.payroll.match(mo); }, function () { return ds.payroll.match(mo); }],
+        ['fin', 'stats', function () { return ds.sql.employees.stats(); }, function () { return ds.employees.stats(); }],
+        ['cars', 'list', function () { return ds.sql.vehicles.list({ worst: (typeof cf !== 'undefined' && cf) || undefined, today: todayStr }); }, function () { return (typeof byRecent === 'function' && typeof CS === 'function') ? byRecent(CS().filter(function (c) { return !cf || cworst(c) == cf; })) : ds.vehicles.list(); }],
+        ['tasks', 'list', function () { return ds.sql.tasks.list(); }, function () { return (typeof TS === 'function' && typeof tsort === 'function') ? TS().slice().sort(tsort) : ds.tasks.list(); }],
+        ['log', 'list(50)', function () { return ds.sql.audit.list({ pageSize: 50 }); }, function () {
+          // المرآة تترجم الإجراء (mapAction) وتخفي الرقم القومي في
+          // التفصيل (maskNidInText) — يُطبَّقان على القديم قبل المقارنة.
+          var core = window.amanCore || {};
+          return ds.audit.list({}).slice(0, 50).map(function (x) {
+            var y = { t: x.t, a: x.a, d: x.d, eid: x.eid, u: x.u };
+            try { if (core.mapAction) y.a = core.mapAction(x.a); } catch (e) {}
+            try { if (core.maskNidInText) y.d = core.maskNidInText(x.d || ''); } catch (e) {}
+            return y;
+          });
+        }],
+      ];
+      checks.forEach(function (c) {
+        var screen = c[0], label = c[1], nw = c[2], old = c[3];
+        try {
+          var o = old(), n = nw();
+          if (o === null || o === undefined) return; // الشاشة القديمة غير متاحة (dx مثلاً) — تُتخطَّى
+          ds.shadow.compare(screen, label, o, n);
+        } catch (e) { log('shadow', screen, 'error:', e && e.message); }
+      });
+      var s = rep.summary();
+      G.lastShadow = s;
+      try {
+        if (window.lg) lg('فحص الظل (2ج)', s.allOk ? ('مطابق — ' + s.total + ' مقارنة') : ('انحراف في ' + (s.total - s.ok) + ' من ' + s.total + ' مقارنة'), null);
+      } catch (e) {}
+      log('shadow:', JSON.stringify(s));
+      return s;
+    } catch (e) { log('shadowCheck failed:', e && e.message); return null; }
+  };
+  G.shadow = function (screen) {
+    if (!ds || !ready || !ds.sql) { toast('المرآة غير جاهزة بعد', 0); return null; }
+    try {
+      var s = G.shadowCheck();
+      toast(s && s.allOk ? 'الظل مطابق لكل الشاشات' : 'الظل: راجع السجل للتفاصيل', s && s.allOk ? 1 : 0);
+      if (window.go) go('set');
+      return s;
+    } catch (e) { toast('تعذر فحص الظل: ' + (e && e.message), 0); return null; }
+  };
+  G.readFrom = function (screen) {
+    if (!ds) return 'json';
+    try { return ds.shadow.readFlip(screen); } catch (e) { return 'json'; }
+  };
+  G.flip = function (screen, value) {
+    if (!ds) { toast('المرآة غير جاهزة بعد', 0); return 'json'; }
+    try {
+      if (value === 'sql' && !(G.lastShadow && ds.shadow.report.screenOk(screen))) {
+        toast('لا تقلب ' + screen + ' قبل مطابقة ظل نظيفة لها — شغّل فحص الظل أولاً', 0);
+        return ds.shadow.readFlip(screen);
+      }
+      var v = ds.shadow.setFlip(screen, value);
+      toast('قراءة ' + screen + ' الآن من ' + (v === 'sql' ? 'SQL' : 'JSON'), 1);
+      if (window.go) go('set');
+      return v;
+    } catch (e) { toast('تعذر القلب: ' + (e && e.message), 0); return 'json'; }
+  };
+  G.sqlEngineInfo = function () {
+    if (!ds || !ds.sql) return { engine: G.sqlEngine || '—', fts5: false };
+    try { return ds.sqlEngine(); } catch (e) { return { engine: G.sqlEngine || '—', fts5: false }; }
+  };
+  G.compatSnapshotNow = function () {
+    if (!ds || !ready) { toast('المرآة غير جاهزة بعد', 0); return null; }
+    try {
+      var s = ds.compatSnapshot();
+      toast(s.ok ? 'لقطة التوافق مطابقة — جاهزة لخطوات العقد' : 'لقطة التوافق: انحراف — ' + (s.problems || []).slice(0, 2).join('؛ '), s.ok ? 1 : 0);
+      return s;
+    } catch (e) { toast('تعذر اللقطة: ' + (e && e.message), 0); return null; }
+  };
+
   G.statusCardHtml = function () {
     var st = G.status();
     var state = !st.enabled ? 'متوقفة' : (!st.opened ? 'غير جاهزة' : (st.drift && st.drift.count ? 'منحرفة (' + st.drift.count + ')' : 'فعّالة'));
@@ -116,10 +263,25 @@
     var drift = st.drift && st.drift.count ? ('<div style="color:var(--bad)">انحراف: ' + esc(st.drift.lastReason || '') + '</div>') : '';
     var v = G.lastVerify;
     var vline = v ? ('<div class=mut>آخر تحقق: ' + (v.ok ? 'مطابق' : 'انحراف — ' + (v.problems || []).slice(0, 2).join('؛ ')) + '</div>') : '';
+    // 2ج: محرك البحث + حالة الظل + مفاتيح القلب.
+    var eng = G.sqlEngineInfo();
+    var sh = G.lastShadow;
+    var shline = sh ? ('<div class=mut>الظل: ' + (sh.allOk ? 'مطابق (' + sh.total + ' مقارنة)' : ('انحراف في ' + (sh.total - sh.ok) + ' من ' + sh.total + ' مقارنة')) + '</div>') : '<div class=mut>الظل: لم يُفحص بعد</div>';
+    var flips = '';
+    try {
+      flips = '<div class=mut>القراءة: ' + ['dash', 'comp', 'emp', 'req', 'rec', 'fin', 'cars', 'tasks', 'log'].map(function (s) { return s + ':' + (G.readFrom(s) === 'sql' ? 'SQL' : 'JSON'); }).join(' · ') + '</div>';
+    } catch (e) {}
     return '<div class=card><h3>🗄️ المرآة العلائقية (الموجة 2ب)</h3>'
       + '<p class=mut>الحالة: <b>' + state + '</b> · المخطط: ' + (st.schemaVersion || '—') + ' · آخر مرآة: ' + last + '</p>'
       + drift + vline
       + '<p class=mut>المرآة نسخة علائقية (SQLite) من JSON — للقراءة والتحقق فقط في 2ب. JSON يبقى مصدر الحقيقة، وأي فشل فيها لا يمنع الحفظ.</p>'
+      + '<div class=card style="margin-top:8px"><h3>🔍 القراءة من الجديد — وضع الظل (الموجة 2ج)</h3>'
+      + '<p class=mut>محرك البحث: <b>' + (eng.searchEngine === 'fts5' ? 'FTS5 (trigram)' : eng.searchEngine === 'like' ? 'LIKE (بلا FTS5)' : (eng.engine || '—')) + '</b> · SQLite ' + (eng.sqliteVersion || '—') + '</p>'
+      + shline + flips
+      + '<div class=row style="display:flex;gap:8px;flex-wrap:wrap">'
+      + '<button class="btn s" onclick="__amanRel.shadow()">فحص الظل الآن</button>'
+      + '<button class="btn s" onclick="__amanRel.compatSnapshotNow()">لقطة توافق (ما قبل العقد)</button>'
+      + '</div><p class=mut>القلب لكل شاشة بمفتاح ins_read_&lt;شاشة&gt; — بعد مطابقة ظل نظيفة لها فقط؛ ولوحة التحكم أخيرة.</p></div>'
       + '<div class=row style="display:flex;gap:8px;flex-wrap:wrap">'
       + '<button class="btn s" onclick="__amanRel.verifyNow()">تحقق الآن</button>'
       + '<button class="btn s" onclick="__amanRel.backfillNow()">إعادة ترحيل من JSON</button>'
@@ -135,15 +297,20 @@
     try {
       if (localStorage.getItem('ins_dualwrite') === '0') { log('المرآة متوقفة بمفتاح L1 (ins_dualwrite=0)'); return; }
     } catch (e) {}
-    if (!window.amanCore || !window.initSqlJs) { log('amanCore أو sql.js غير محمل — المرآة خاملة'); return; }
+    if (!window.amanCore) { log('amanCore غير محمل — المرآة خاملة'); return; }
     try {
-      var SQL = await window.initSqlJs({ locateFile: function (f) { return 'node_modules/sql.js/dist/' + f; } });
+      var SQL = await loadSqlJs();
+      if (!SQL) { log('sql.js غير محمل — المرآة خاملة'); return; }
+      log('محرك SQL:', G.sqlEngine);
+      var store = null;
+      try { store = window.localStorage || null; } catch (e) { store = null; }
       ds = window.amanCore.createDataService({
         getStore: function () { return S; },
         getUsers: function () { try { return US(); } catch (e) { return []; } },
         SQL: SQL,
         migrations: window.amanCore.MIGRATIONS,
         hashFn: window.amanCore.sha256Sync,
+        storage: store,
         hooks: {
           setDualWrite: function (v) { try { localStorage.setItem('ins_dualwrite', v ? '1' : '0'); } catch (e) {} },
           deleteFile: function () { /* L2 يعيد الترحيل فوق القاعدة الحالية (مسح + إعادة كتابة) — لا حاجة لحذف الملف */ },
@@ -177,6 +344,16 @@
       ready = true;
       if (pendingMirror) { pendingMirror = false; G.mirrorSave(); }
       document.addEventListener('visibilitychange', function () { if (document.hidden) writeFileNow(); });
+      // 2ج: بناء search_text مرة واحدة بعد الترقية (إن غابت العلامة).
+      try {
+        if (ds.mirror && ds.mirror.getMeta('search_text_v1') !== '1') {
+          var rb = ds.rebuildSearchText();
+          log('rebuildSearchText:', rb.ok ? 'ok' : rb.error);
+          if (rb.ok) markFileDirty();
+        }
+      } catch (e) { log('rebuildSearchText error:', e && e.message); }
+      // 2ج: الفحص الذاتي للظل (مقارنة مخرجات الشاشات التسع — لا يقلب شيئاً).
+      setTimeout(function () { try { G.shadowCheck(); } catch (e) { log('shadowCheck error:', e && e.message); } }, 5000);
       setTimeout(function () {
         try {
           var v = ds.verifyLive();

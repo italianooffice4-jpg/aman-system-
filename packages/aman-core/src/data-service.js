@@ -32,6 +32,8 @@ import {
 import { toRows, toJSON, verify as verifyConversion, buildAuditEntry, inventoryS } from './convert.js';
 import { verifyAuditChain } from './audit.js';
 import { createMirror } from './mirror.js';
+import { createSqlReader } from './read-sql.js';
+import { compareOutputs, createShadowReport, compatSnapshot, readFlip, setFlip, SHADOW_SCREENS } from './shadow.js';
 import * as repos from './repositories.js';
 
 const daysBetween = (from, to) => Math.ceil((new Date(to + 'T00:00:00') - new Date(from + 'T00:00:00')) / 864e5);
@@ -51,6 +53,8 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
   let n = 0;
   let idFn = null;
   let legacyForm = false;
+  // تخزين مفاتيح القلب (localStorage في المتصفح؛ بديل ذاكرة في Node).
+  let storage = null;
 
   if (storeOrOpts && typeof storeOrOpts === 'object' && typeof storeOrOpts.getStore === 'function') {
     // صيغة 2ب الكاملة.
@@ -66,6 +70,7 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
     if (typeof o.getActor === 'function') getActor = o.getActor;
     if (typeof o.onEvent === 'function') emit = o.onEvent;
     if (typeof o.idFn === 'function') idFn = o.idFn;
+    if (o.storage && typeof o.storage.getItem === 'function') storage = o.storage;
   } else if (storeOrOpts && typeof storeOrOpts === 'object') {
     // صيغة 2أ (كائن S مباشرة) — للتوافق مع اختبارات wave2a الذهبية.
     // لكن من مرّر getStore كقيمة (لا دالة) قصد صيغة 2ب وأخطأ — يُرفض
@@ -109,6 +114,29 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
     if (!mirror) throw new Error('DataService: المرآة غير مهيأة (صيغة 2أ للقراءة فقط — مرّر SQL + hashFn + migrations لصيغة 2ب)');
     return mirror;
   };
+
+  // ---- القراءة من الجديد + وضع الظل (الموجة 2ج، §3/§4) ----
+  // القارئ SQL يُبنى فوق المرآة نفسها (getDb دالة — لا يتيتم بعد
+  // importBytes). بلا مرآة (صيغة 2أ) لا يوجد قارئ: sql = null.
+  const sqlReader = mirror ? createSqlReader(() => mirror.getDb()) : null;
+  if (!storage) {
+    const mem = new Map();
+    storage = {
+      getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+      setItem: (k, v) => { mem.set(k, String(v)); },
+    };
+  }
+  const shadowReport = createShadowReport();
+  // مقارنة مخرجات شاشة (قديم S مقابل جديد SQL) وتسجيلها في التقرير.
+  function shadowCompare(screen, queryLabel, oldOut, newOut) {
+    const r = compareOutputs(oldOut, newOut, screen);
+    shadowReport.record(screen, queryLabel, r);
+    return r;
+  }
+  // لقطة توافق ما قبل العقد (§7): S مقابل صفوف المرآة.
+  function compatSnap() {
+    return compatSnapshot(getStore(), needMirror().readAllRows(), hashFn);
+  }
 
   // ---- نقاط الخنق الثلاث (§3.3) ----
   // save(): JSON أولاً، ثم المرآة. فشل المرآة لا يرمي.
@@ -321,6 +349,22 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
     verifyLive,
     inventory,
     rollback,
+    // القراءة من الجديد + وضع الظل (2ج).
+    sql: sqlReader,
+    // الوصول المباشر للقاعدة — للتشخيص والاختبارات الذهبية فقط
+    // (معلومات المحرك، فحص search_text، فساد مصطنع)؛ التطبيق
+    // نفسه لا يستخدمه — القراءة تمر بالقارئ دائماً.
+    getDb: () => (mirror ? mirror.getDb() : null),
+    sqlEngine: () => (sqlReader ? sqlReader.engine() : { fts5: false, searchEngine: 'none', sqliteVersion: '', schemaVersion: '' }),
+    rebuildSearchText: () => needMirror().rebuildSearchText(getStore, getUsers),
+    compatSnapshot: compatSnap,
+    shadow: {
+      screens: SHADOW_SCREENS,
+      compare: shadowCompare,
+      report: shadowReport,
+      readFlip: (screen) => readFlip(storage, screen),
+      setFlip: (screen, value) => setFlip(storage, screen, value),
+    },
     status: () => needMirror().status(),
     needsRemirror: () => needMirror().needsRemirror(getStore()),
     exportBytes: () => needMirror().exportBytes(),

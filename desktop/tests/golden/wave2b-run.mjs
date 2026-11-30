@@ -506,10 +506,13 @@ console.log('\n— W-6: ترحيل السجل —');
 // ================= W-7: الهجرات (§5) =================
 console.log('\n— W-7: الهجرات —');
 {
-  // W-7.1: 0000+0001+0002 في معاملة واحدة → schema_version=0002 + 12 جدولًا.
+  // W-7.1: 0000+0001+0002+0003+0004 في معاملة واحدة → schema_version=0004
+  // + 12 جدولًا؛ و0005 (FTS5، علامة aman:requires-fts5) تُتخطَّى
+  // على المحرك الرسمي بلا FTS5 (الموجة 2ج) — فيبقى المخطط 0004
+  // وmeta `fts5` = 'unavailable'.
   const svc = makeService(clone(cases.small));
   const o = svc.ds.open(null);
-  check('W-7.1: الهجرات الأربع تُطبَّق (schema_version=0003 + 12 جدولًا)', o.ok === true && o.schemaVersion === '0003' && svc.ds.status().counts.companies === 0, `schema=${o.schemaVersion}`);
+  check('W-7.1: الهجرات الخمس تُطبَّق (schema_version=0004 + 12 جدولًا + 0005 متخطاة بلا FTS5)', o.ok === true && o.schemaVersion === '0004' && svc.ds.status().counts.companies === 0 && svc.ds.mirror.getMeta('fts5') === 'unavailable', `schema=${o.schemaVersion} fts5=${svc.ds.mirror.getMeta('fts5')}`);
 
   // W-7.2: هجرة فاسدة في المنتصف → ROLLBACK كامل (بلا مخطط نصف مطبَّق).
   const badMigrations = [migrations[0], { tag: '000X', sql: 'CREATE TABLE broken (x INVALIDTYPE' }, migrations[2]];
@@ -522,8 +525,11 @@ console.log('\n— W-7: الهجرات —');
   check('W-7.2: هجرة فاسدة في المنتصف → ROLLBACK كامل (open يرمي + بلا جداول)', threw72 === true && noPartial === true && ds2.mirror.getMeta('schema_version') === null, `threw=${threw72} noPartial=${noPartial}`);
 
   // W-7.3: مخطط أحدث من المعروف → المرآة تتوقف (schema_newer).
+  // تُبنى القاعدة الخام من الهجرات المولَّدة فقط (تُستثنى 0005
+  // بعلامة aman:requires-fts5 — فالمحرك الرسمي هنا بلا FTS5،
+  // والغرض من التجهيزة هو schema_version=9999 فقط).
   const rawDb = new SQL.Database();
-  for (const m of migrations) for (const st of m.sql.split('--> statement-breakpoint').map((s) => s.trim()).filter(Boolean)) rawDb.run(st);
+  for (const m of migrations.filter((m) => !m.sql.includes('aman:requires-fts5'))) for (const st of m.sql.split('--> statement-breakpoint').map((s) => s.trim()).filter(Boolean)) rawDb.run(st);
   rawDb.run("INSERT INTO app_meta (key, value) VALUES ('schema_version', '9999')");
   const bytes73 = rawDb.export();
   rawDb.close();

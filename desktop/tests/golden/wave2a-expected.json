@@ -9,7 +9,8 @@
       "deleted_at": "ms",
       "version": "int",
       "created_at_ms": "ms",
-      "updated_at_ms": "ms"
+      "updated_at_ms": "ms",
+      "search_text": "text"
     },
     "employees": {
       "id": "text",
@@ -51,7 +52,8 @@
       "deleted_at": "ms",
       "version": "int",
       "created_at_ms": "ms",
-      "updated_at_ms": "ms"
+      "updated_at_ms": "ms",
+      "search_text": "text"
     },
     "employee_moves": {
       "id": "text",
@@ -79,7 +81,8 @@
       "deleted_at": "ms",
       "version": "int",
       "created_at_ms": "ms",
-      "updated_at_ms": "ms"
+      "updated_at_ms": "ms",
+      "search_text": "text"
     },
     "payroll_runs": {
       "id": "text",
@@ -134,7 +137,8 @@
       "deleted_at": "ms",
       "version": "int",
       "created_at_ms": "ms",
-      "updated_at_ms": "ms"
+      "updated_at_ms": "ms",
+      "search_text": "text"
     },
     "tasks": {
       "id": "text",
@@ -149,7 +153,8 @@
       "deleted_at": "ms",
       "version": "int",
       "created_at_ms": "ms",
-      "updated_at_ms": "ms"
+      "updated_at_ms": "ms",
+      "search_text": "text"
     },
     "users": {
       "id": "text",

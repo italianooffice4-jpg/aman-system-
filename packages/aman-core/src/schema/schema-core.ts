@@ -69,6 +69,9 @@ export const TABLES: TableDef[] = [
       t('no'),
       t('sector'),
       t('addr'),
+      // الموجة 2ج: نص البحث المطبَّع (hay) — مخزَّن لا محسوب (§5.2)،
+      // تُعبئه المرآة عند الكتابة وتفهرسه جداول FTS5 (هجرة 0005).
+      t('search_text'),
       del(),
       ver(),
       created(),
@@ -115,6 +118,8 @@ export const TABLES: TableDef[] = [
       t('out_note'),
       t('notes'),
       d('nid_exp'),
+      // الموجة 2ج: نص البحث المطبَّع (hay) — مخزَّن لا محسوب (§5.2).
+      t('search_text'),
       del(),
       ver(),
       created(),
@@ -162,6 +167,8 @@ export const TABLES: TableDef[] = [
       t('cname'),
       { name: 'company_id', type: 'text', references: { table: 'companies', column: 'id' } },
       t('status'),
+      // الموجة 2ج: نص البحث المطبَّع (hay) — مخزَّن لا محسوب (§5.2).
+      t('search_text'),
       del(),
       ver(),
       created(),
@@ -244,6 +251,8 @@ export const TABLES: TableDef[] = [
       d('inspection_exp'),
       t('office'),
       t('notes'),
+      // الموجة 2ج: نص البحث المطبَّع (hay) — مخزَّن لا محسوب (§5.2).
+      t('search_text'),
       del(),
       ver(),
       created(),
@@ -262,6 +271,8 @@ export const TABLES: TableDef[] = [
       t('priority'),
       t('rem'),
       t('rep'),
+      // الموجة 2ج: نص البحث المطبَّع (hay) — مخزَّن لا محسوب (§5.2).
+      t('search_text'),
       { name: 'done', type: 'bool', notNull: true, defaultValue: false },
       del(),
       ver(),

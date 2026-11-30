@@ -16,9 +16,10 @@
 // (الأبناء قبل الآباء)؛ والمراجع المعلقة تظهر كانحراف (فشل المرآة)
 // وتُسجَّل في app_meta + S.log، بلا تصحيح صامت. فحص
 // foreign_key_check بعد الكتابة شبكة أمان إضافية.
-import { toRows, verify, verifyLive as convertVerifyLive, convertLog } from './convert.js';
+import { toRows, verify, verifyLive as convertVerifyLive, convertLog, empFromRow, companyFromRow, requestFromRow, vehicleFromRow, taskFromRow } from './convert.js';
 import { verifyAuditChain } from './audit.js';
 import { ruleFromCfg } from './rules.js';
+import { hayText, SEARCHABLE_TABLES } from './normalize.js';
 
 // مجموعات الصفوف في toRows — أسماؤها = أسماء الجداول.
 export const MIRROR_GROUPS = [
@@ -30,9 +31,29 @@ const INSERT_ORDER = [
   'companies', 'employees', 'employee_moves', 'entry_requests',
   'payroll_runs', 'payroll_items', 'tasks', 'vehicles', 'insurance_rules', 'users',
 ];
-export const LATEST_MIGRATION_TAG = '0003';
+export const LATEST_MIGRATION_TAG = '0005';
 // 3 انحرافات متتالية في نفس المجموعة توقف الخطاف تلقائيًا (§4.4).
 export const DRIFT_LIMIT = 3;
+// علامة اكتمال بناء search_text (تُضبط بعد أول rebuildSearchText).
+export const SEARCH_TEXT_FLAG = 'search_text_v1';
+
+// ---------- نص البحث FTS5 (§5.2) ----------
+// يحسب عمود search_text لكل صف قابل للبحث — نفس hay() حرفياً
+// (normalize.js) على الكائن بشكل S (fromRow). يُستدعى بعد toRows
+// في mirrorSave/backfill/rebuildSearchText، فيدخل العمود في هاش
+// المجموعة (أول حفظة بعد الترقية تعيد كتابة كل الصفوف مرة واحدة
+// لملء العمود) وفي rowContentKey (أي تغيير في النص يُحدِث الصف).
+// محفزات FTS5 (هجرة 0005) تفهرس العمود تلقائيًا عند كل كتابة.
+function enrichSearchText(rows) {
+  const companyById = new Map((rows.companies || []).map((c) => [c.id, companyFromRow(c).name]));
+  const nameOf = (cid) => companyById.get(cid) || '';
+  for (const r of rows.employees || []) r.search_text = hayText(empFromRow(r), nameOf(r.company_id));
+  for (const r of rows.companies || []) r.search_text = hayText(companyFromRow(r));
+  for (const r of rows.entry_requests || []) r.search_text = hayText(requestFromRow(r), nameOf(r.company_id));
+  for (const r of rows.vehicles || []) r.search_text = hayText(vehicleFromRow(r));
+  for (const r of rows.tasks || []) r.search_text = hayText(taskFromRow(r));
+  return rows;
+}
 
 const sortDeep = (v) => {
   if (Array.isArray(v)) return v.map(sortDeep);
@@ -154,17 +175,39 @@ export function createMirror(opts = {}) {
   }
 
   // ---------- فتح وتطبيق الهجرات (§5.2) ----------
+  // الهجرات كلها داخل معاملة واحدة: أي خطأ → ROLLBACK كامل، بلا مخطط نصف مطبَّق.
+  // الموجة 2ج: هجرة تحمل العلامة `aman:requires-fts5` (0005) تُتخطَّى
+  // إن كان المحرك بلا FTS5 (الحزمة الرسمية) — فلا تموت المرآة، ويبقى
+  // schema_version عند آخر هجرة طُبِّقت فعلاً لتُعاد المحاولة عند فتح
+  // محرك FTS5 لاحقًا؛ والقارئ يتحول لمسار LIKE حينها (§5.4).
   function applyMigrations(fromIdx) {
-    // الهجرات كلها داخل معاملة واحدة: أي خطأ → ROLLBACK كامل، بلا مخطط نصف مطبَّق.
+    let lastApplied = fromIdx - 1;
     tx(() => {
       db.exec('PRAGMA foreign_keys = OFF');
       try {
-        for (let i = fromIdx; i < migrations.length; i++) execStatements(migrations[i].sql);
+        for (let i = fromIdx; i < migrations.length; i++) {
+          const m = migrations[i];
+          if (String(m.sql || '').includes('aman:requires-fts5')) {
+            let hasFts5 = false;
+            try {
+              const r = db.exec("SELECT sqlite_compileoption_used('ENABLE_FTS5') AS v");
+              hasFts5 = !!(r.length && r[0].values[0] && r[0].values[0][0] === 1);
+            } catch { hasFts5 = false; }
+            if (!hasFts5) {
+              setMeta('fts5', 'unavailable');
+              emit({ type: 'fts5-unavailable', tag: m.tag });
+              continue;
+            }
+            setMeta('fts5', 'available');
+          }
+          execStatements(m.sql);
+          lastApplied = i;
+        }
       } finally {
         db.exec('PRAGMA foreign_keys = ON');
       }
     });
-    setMeta('schema_version', migrations[migrations.length - 1].tag);
+    if (lastApplied >= 0) setMeta('schema_version', migrations[lastApplied].tag);
   }
   function open(bytes) {
     db = bytes && bytes.length ? new SQL.Database(new Uint8Array(bytes)) : new SQL.Database();
@@ -304,6 +347,7 @@ export function createMirror(opts = {}) {
     let rows;
     try {
       rows = toRows(S, { users: typeof getUsers === 'function' ? getUsers() : [] });
+      enrichSearchText(rows);
     } catch (e) {
       recordDrift('convert', `فشل التحويل: ${e.message || e}`);
       return { ok: false, error: String(e.message || e) };
@@ -396,6 +440,7 @@ export function createMirror(opts = {}) {
     let rows;
     try {
       rows = toRows(S, { users: typeof getUsers === 'function' ? getUsers() : [] });
+      enrichSearchText(rows);
     } catch (e) {
       return { ok: false, error: `فشل التحويل: ${e.message || e}` };
     }
@@ -441,6 +486,41 @@ export function createMirror(opts = {}) {
     const report = { counts, ms: stamp() - t0, problems: fkProblems, auditGenesis: logConv.genesis };
     setMeta('backfill_report', JSON.stringify(report));
     return { ok: true, ...report, verify: verifyReport };
+  }
+
+  // ---------- إعادة بناء search_text (§5.2 — مرة واحدة بعد الترقية) ----------
+  // يملأ عمود search_text لكل الصفوف القابلة للبحث (قواعد ما قبل 0005
+  // بلا قيم)، ويحدّث هاش المجموعات حتى لا تعيد الحفظة التالية كتابة
+  // كل شيء. المحفزات تفهرس الصفوف المُحدَّثة تلقائيًا في نفس المعاملة.
+  // يُستدعى من الغراء عند البدء إن غابت علامة search_text_v1؛
+  // وآمن عند إعادة الاستدعاء (الصفوف المطابقة تُتخطَّى).
+  function rebuildSearchText(getStore, getUsers) {
+    if (!opened || !db) return { ok: false, error: 'المرآة غير مفتوحة' };
+    const S = typeof getStore === 'function' ? getStore() : getStore;
+    let rows;
+    try {
+      rows = toRows(S, { users: typeof getUsers === 'function' ? getUsers() : [] });
+      enrichSearchText(rows);
+    } catch (e) {
+      return { ok: false, error: `فشل التحويل: ${e.message || e}` };
+    }
+    const t0 = stamp();
+    const counts = {};
+    try {
+      tx(() => {
+        for (const g of SEARCHABLE_TABLES) {
+          const r = mergeGroup(g, rows[g], stamp());
+          counts[g] = { upserted: r.upserted, softDeleted: r.softDeleted };
+          setMeta(`hash:${g}`, canonicalRowsHash(rows[g], hashFn));
+        }
+        setMeta(SEARCH_TEXT_FLAG, '1');
+        setMeta('search_text_rebuilt_at', String(stamp()));
+      });
+    } catch (e) {
+      recordDrift('search_text', `فشل إعادة بناء search_text: ${e.message || e}`);
+      return { ok: false, error: String(e.message || e) };
+    }
+    return { ok: true, ms: stamp() - t0, counts };
   }
 
   // ---------- التحقق الحي (§4.4) ----------
@@ -538,9 +618,12 @@ export function createMirror(opts = {}) {
   }
 
   return {
-    open, mirrorSave, backfill, verifyLive, exportBytes, importBytes,
+    open, mirrorSave, backfill, rebuildSearchText, verifyLive, exportBytes, importBytes,
     needsRemirror, status, disable, enable, close, stageAudit,
     getMeta, readRows, readAllRows,
+    // القاعدة الخام للقارئ SQL (read-sql.js) — تُحلّ عند كل استدعاء
+    // عبر getDb في DataService فلا تتيتم بعد importBytes.
+    getDb: () => db,
     get enabled() { return enabled; },
     get drift() { return { ...drift, consecutive: { ...drift.consecutive } }; },
     get stagedCount() { return staged.length; },
