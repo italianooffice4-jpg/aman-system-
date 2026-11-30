@@ -24,8 +24,8 @@
 | الحزمة | الإصدار المحدد | النوع |
 |---|---|---|
 | `xlsx` | `0.18.5` | تشغيل |
-| `tesseract.js` | `5.1.1` | تشغيل |
-| `tesseract.js-core` | `5.1.0` | تشغيل |
+| `tesseract.js` | `7.0.0` | تشغيل |
+| `tesseract.js-core` | `7.0.0` | تشغيل |
 | `electron` | `^33.2.0` | تطوير/بناء |
 | `electron-builder` | `^25.1.8` | تطوير/بناء |
 | `vite` | `^6.0.0` | تطوير/بناء |
@@ -86,8 +86,8 @@
 | `@capacitor/core` | `^7.0.0` | تشغيل |
 | `@capacitor/filesystem` | `^7.0.0` | تشغيل |
 | `@capacitor/share` | `^7.0.0` | تشغيل |
-| `tesseract.js` | `5.1.1` | تشغيل |
-| `tesseract.js-core` | `5.1.0` | تشغيل |
+| `tesseract.js` | `7.0.0` | تشغيل |
+| `tesseract.js-core` | `7.0.0` | تشغيل |
 | `xlsx` | `0.18.5` | تشغيل |
 | `@capacitor/assets` | `^3.0.5` | تطوير/بناء |
 | `@capacitor/cli` | `^7.0.0` | تطوير/بناء |

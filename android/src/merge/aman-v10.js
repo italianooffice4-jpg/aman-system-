@@ -71,7 +71,7 @@ try{if(typeof CU!=='undefined'&&CU)A.syncAvatar()}catch(e){}
    2) محرك OCR (Tesseract.js) — محلي أولاً، ثم CDN إن لم توجد الملفات المحلية
    ====================================================================== */
 const LOCAL=new URL('src/vendor/tesseract/',document.baseURI).href;
-const CDN='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const CDN='https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js';
 const BEST='https://cdn.jsdelivr.net/npm/@tesseract.js-data/ara/4.0.0_best_int';
 const E={worker:null,ready:null,local:true};
 const loadScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('تعذر تحميل '+src));document.head.appendChild(s)});

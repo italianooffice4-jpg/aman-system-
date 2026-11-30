@@ -1,6 +1,6 @@
 // تجهيز محرك قراءة البطاقة (OCR) ليعمل بدون إنترنت داخل البرنامج.
 // الاستخدام (مرة واحدة، على جهاز فيه إنترنت، من مجلد المشروع):
-//   npm i tesseract.js@5 tesseract.js-core@5
+//   npm i tesseract.js@7 tesseract.js-core@7
 //   node scripts/setup-ocr.mjs
 // النتيجة: مجلد src/vendor/tesseract/ فيه المحرك وبيانات اللغة العربية (النسخة الدقيقة best).
 import { mkdirSync, copyFileSync, existsSync, readdirSync, writeFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ const lang = join(out, 'lang');
 mkdirSync(lang, { recursive: true });
 
 const nm = join(root, 'node_modules');
-const must = (p) => { if (!existsSync(p)) { console.error('ناقص: ' + p + '\nشغّل أولاً: npm i tesseract.js@5 tesseract.js-core@5'); process.exit(1); } return p; };
+const must = (p) => { if (!existsSync(p)) { console.error('ناقص: ' + p + '\nشغّل أولاً: npm i tesseract.js@7 tesseract.js-core@7'); process.exit(1); } return p; };
 
 copyFileSync(must(join(nm, 'tesseract.js', 'dist', 'tesseract.min.js')), join(out, 'tesseract.min.js'));
 copyFileSync(must(join(nm, 'tesseract.js', 'dist', 'worker.min.js')), join(out, 'worker.min.js'));
