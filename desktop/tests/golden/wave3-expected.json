@@ -1,4 +1,59 @@
 {
+  "asst": {
+    "cls": {
+      "t1": "late",
+      "t2": "today",
+      "t3": "soon",
+      "t4": "none",
+      "t5": "done",
+      "t6": "today"
+    },
+    "filteredDay": [
+      "t6",
+      "t2"
+    ],
+    "filteredToday": [
+      "t6",
+      "t2"
+    ],
+    "groups": {
+      "done": [
+        "t5"
+      ],
+      "late": [
+        "t1"
+      ],
+      "none": [
+        "t4"
+      ],
+      "soon": [
+        "t3"
+      ],
+      "today": [
+        "t6",
+        "t2"
+      ]
+    },
+    "kpis": {
+      "done": 1,
+      "late": 1,
+      "none": 1,
+      "soon": 1,
+      "today": 2
+    },
+    "searchIds": [
+      "t1"
+    ],
+    "sorted": [
+      "t5",
+      "t1",
+      "t6",
+      "t2",
+      "t3",
+      "t4"
+    ],
+    "today": "2026-11-30"
+  },
   "cars": {
     "byRecent": [
       "c2",
@@ -103,10 +158,10 @@
     "pri": "#714b67",
     "pri2": "#017e84"
   },
+  "uiSrcFileCount": 53,
   "uiStateKeys": [
     "page",
     "perPage",
     "openModals"
-  ],
-  "uiSrcFileCount": 52
+  ]
 }

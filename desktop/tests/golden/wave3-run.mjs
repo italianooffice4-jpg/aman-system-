@@ -370,7 +370,7 @@ console.log('\n— W3-6: شاشة السيارات —');
   // W3-6.4: main.js يصدّر mountCars (المنصتان).
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-6.4: main.js (${plat}) يستورد CarsPage ويصدّر mountCars`, main.includes("import CarsPage from './CarsPage.vue';") && main.includes("const mountCars = (el) => mount(CarsPage, el, 'amanCarsFail');") && main.includes('mountCars, mountGlobal'));
+    check(`W3-6.4: main.js (${plat}) يستورد CarsPage ويصدّر mountCars`, main.includes("import CarsPage from './CarsPage.vue';") && main.includes("const mountCars = (el) => mount(CarsPage, el, 'amanCarsFail');") && main.includes('mountCars, mountAsst, mountGlobal'));
   }
 
   // W3-6.5: CarsPage.vue — الوجود والتطابق والمحتوى.
@@ -394,6 +394,167 @@ console.log('\n— W3-6: شاشة السيارات —');
   check("W3-6.6c: setViewMode يرفض قيمة غير قانونية", getViewMode('cars') === 'table');
   setViewMode('cars', 'cards');
   check("W3-6.6d: setViewMode يقبل 'cards'", getViewMode('cars') === 'cards');
+}
+
+// ================= W3-7: شاشة المساعد الشخصي (PR 3-2) =================
+console.log('\n— W3-7: شاشة المساعد الشخصي —');
+{
+  // W3-7.1: استخراج منطق المهام والمحادثة حرفياً من index.html المنصتين
+  // (على نمط حزمة المطابقة — الدوال نفسها التي تعمل وقت التشغيل).
+  const mustFindAsst = (src, re, what) => {
+    const m = src.match(re);
+    if (!m) throw new Error(`تعذّر استخراج ${what} من index.html — تغيّر شكل الكود؟`);
+    return m[0];
+  };
+  const extractAsst = (html) => ({
+    tend: mustFindAsst(html, /const tend=t=>new Date\(t\.due[^;]+;/, 'tend'),
+    tst: mustFindAsst(html, /function tst\(t\)\{[^\n]*\n/, 'tst'),
+    tsort: mustFindAsst(html, /const tsort=\(a,b\)=>[^;]+;/, 'tsort'),
+    chatSend: mustFindAsst(html, /async function chatSend\(t\)\{[\s\S]*?\n(?=function aiAdd\(i\))/, 'chatSend'),
+  });
+  const deskHtml = readFileSync(path.join(ROOT, 'desktop', 'index.html'), 'utf8');
+  const andrHtml = readFileSync(path.join(ROOT, 'android', 'index.html'), 'utf8');
+  const dParts = extractAsst(deskHtml);
+  const aParts = extractAsst(andrHtml);
+  check('W3-7.1a: منطق المهام المستخرج (tend/tst/tsort) متطابق بين المنصتين', dParts.tend === aParts.tend && dParts.tst === aParts.tst && dParts.tsort === aParts.tsort);
+  check('W3-7.1b: chatSend المستخرج متطابق بين المنصتين', dParts.chatSend === aParts.chatSend);
+  check("W3-7.1c: chatSend يستدعي desk.ai ويعيد الرد إلى AIH", dParts.chatSend.includes('desk.ai(') && dParts.chatSend.includes("AIH.push({r:'assistant'") && dParts.chatSend.includes('```json'));
+
+  // W3-7.2: القيم المحسوبة تطابق المتوقع (تصنيف tst + ترتيب tsort + مؤشرات
+  // + مجموعات + مرشح حالة/يوم + بحث) على 6 مهام اصطناعية. tst يقارن
+  // بتاريخ اليوم الحقيقي (new Date()) فساعة الاختبار مثبّتة على منتصف
+  // يوم الحالات (2026-11-30 12:00) أثناء الحساب فقط ثم تعود.
+  const tasks = cases.asst.tasks;
+  const taskSrc = [dParts.tend, dParts.tst, dParts.tsort].join('\n');
+  const taskFactory = new Function('today', `${taskSrc}\n;return { tst, tsort };`);
+  const T = taskFactory(() => cases.asst.today);
+  const RealDate = Date;
+  const FIXED_NOW = new RealDate('2026-11-30T12:00:00').getTime();
+  class FixedDate extends RealDate {
+    constructor(...a) { super(...(a.length ? a : [FIXED_NOW])); }
+    static now() { return FIXED_NOW; }
+  }
+  globalThis.Date = FixedDate;
+  let actualAsst;
+  try {
+    const sorted = tasks.slice().sort(T.tsort).map((t) => t.id);
+    const cls = {};
+    for (const t of tasks) cls[t.id] = T.tst(t);
+    const groups = {};
+    for (const k of ['late', 'today', 'soon', 'none', 'done']) groups[k] = sorted.filter((id) => cls[id] === k);
+    const kpis = { late: groups.late.length, today: groups.today.length, soon: groups.soon.length, none: groups.none.length, done: groups.done.length };
+    const filteredToday = sorted.filter((id) => cls[id] === 'today');
+    const filteredDay = sorted.filter((id) => tasks.find((t) => t.id === id).due === '2026-11-30');
+    const searchIds = sorted.filter((id) => { const t = tasks.find((x) => x.id === id); return (t.title + (t.notes || '')).includes('رخصة'); });
+    actualAsst = { today: cases.asst.today, cls, sorted, kpis, groups, filteredToday, filteredDay, searchIds };
+  } finally {
+    globalThis.Date = RealDate;
+  }
+  const dAsst = [];
+  diffs(actualAsst, expected.asst, 'asst', dAsst);
+  check('W3-7.2: منطق المهام المستخرج يطابق المتوقع (تصنيف/ترتيب/مؤشرات/مجموعات/مرشحات/بحث)', dAsst.length === 0, dAsst.join(' | '));
+
+  // W3-7.3: عقد الخنق في aman-v13-ui.js (المنصتان).
+  for (const plat of ['desktop', 'android']) {
+    const v13 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
+    check(`W3-7.3a: التغليف (${plat}) يضم asst في amanVuePages`, /amanVuePages = \[[^\]]*'asst'[^\]]*\]/.test(v13));
+    check(`W3-7.3b: التغليف (${plat}) يعرّف asst بمفتاح افتراضي مغلق (false)`, /asst: \['Asst', 'mountAsst', 'المساعد الشخصي', false\]/.test(v13));
+    check(`W3-7.3c: التغليف (${plat}) يعرّف معالج الفشل وزر التبديل لكل صفحة`, /window\['aman' \+ N \+ 'Fail'\]/.test(v13) && /window\['amanSwitch' \+ N\]/.test(v13));
+  }
+
+  // W3-7.4: main.js يصدّر mountAsst (المنصتان).
+  for (const plat of ['desktop', 'android']) {
+    const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
+    check(`W3-7.4: main.js (${plat}) يستورد AsstPage ويصدّر mountAsst`, main.includes("import AsstPage from './AsstPage.vue';") && main.includes("const mountAsst = (el) => mount(AsstPage, el, 'amanAsstFail');") && main.includes('mountAsst, mountGlobal'));
+  }
+
+  // W3-7.5: AsstPage.vue — الوجود والتطابق والمحتوى.
+  const sfcD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'AsstPage.vue'), 'utf8');
+  const sfcA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'AsstPage.vue'), 'utf8');
+  check('W3-7.5a: AsstPage.vue متطابق بايتاً بين المنصتين', sfcD === sfcA);
+  check('W3-7.5b: السكربت <script setup lang="ts">', /<script setup lang="ts">/.test(sfcD));
+  const needAsst = ['ملخص اليوم', 'متأخرة', 'اليوم', 'قادمة', 'منجزة', 'اكتب مهمتك بالعامية', 'يفهم التاريخ والوقت والأهمية والتكرار', 'اقتراحات ذكية من بيانات النظام', 'إضافة الكل', 'بحث في المهام', 'مهام اليوم', 'بدون موعد', 'لا توجد مهام.', 'لا توجد مهام بعد. اكتب أول مهمة في الأعلى بالعامية وسيفهم البرنامج موعدها.', 'المحادثة مع المساعد الذكي', 'فتح المحادثة', 'إعداد الذكاء الاصطناعي', 'جارٍ التفكير…', 'مهمة مقترحة', 'الشكل القديم'];
+  const missingAsst = needAsst.filter((t) => !sfcD.includes(t));
+  check('W3-7.5c: الصفحة تحمل نصوص القديم نفسها (ملخص/مؤشرات/إضافة/اقتراحات/مرشحات/محادثة/تبديل/فراغ)', missingAsst.length === 0, missingAsst.join('، '));
+  check('W3-7.5d: الصفحة تستدعي إجراءات القديم (tcard2/quickT/tfk/tfd/tfq/addSug/addAllSug)', sfcD.includes('tcard2(t)') && sfcD.includes('quickT(ev)') && sfcD.includes('tfk(k)') && sfcD.includes('tfd(k)') && sfcD.includes('tfq(ev.target.value)') && sfcD.includes('addSug(i)') && sfcD.includes('addAllSug()'));
+  check('W3-7.5e: لوحة المحادثة للعرض فقط (chatToggle/aiKeyM/aiAdd — بلا إدخال وبلا استدعاء نموذج)', sfcD.includes('chatToggle()') && sfcD.includes('aiKeyM()') && sfcD.includes('aiAdd(i)') && !sfcD.includes('desk.ai') && !sfcD.includes('chatSend') && !sfcD.includes('aiAsk'));
+  check('W3-7.5f: الصفحة تعرّف refresh للواجهة', sfcD.includes('defineExpose({ refresh })'));
+  const hexesAsst = [...sfcD.matchAll(/#[0-9a-fA-F]{6}/g)].map((m) => m[0]);
+  const allowedHex = ['#dc2626', '#16a34a', '#d97706', '#0284c7'];
+  const badHex = [...new Set(hexesAsst)].filter((h) => !allowedHex.includes(h));
+  check('W3-7.5g: لا لون حرفي في AsstPage.vue إلا ألوان مؤشرات القديم الأربعة الموثقة', badHex.length === 0 && hexesAsst.length > 0, badHex.join('، '));
+
+  // W3-7.6: عقد المحادثة — سؤال يصل إلى desk.ai ويعود رده كما قبل
+  // (نموذج مزيف بلا مفاتيح حقيقية؛ chatSend نفسه مستخرج من index.html).
+  const chatFactory = (ctx) => new Function('ctx', 'with(ctx){\n' + dParts.chatSend + '\nreturn chatSend;\n}')(ctx);
+  check('W3-7.6a: chatSend المستخرج كامل (ينتهي بـ chatRender()})', dParts.chatSend.trimEnd().endsWith('chatRender()}'));
+  {
+    let captured = null;
+    let renders = 0;
+    const desk = { ai: async (args) => { captured = args; return { text: 'تمام، سأذكرك. ```json {"tasks":[{"title":"تجديد الرخصة","due":"2026-12-02","time":"09:00","pri":"عاجلة"}]}```' }; } };
+    const ctx = {
+      AIH: [], aiBusy: 0,
+      chatLocal: () => null,
+      aiCtx: () => 'سياق تجريبي',
+      chatRender: () => { renders++; },
+      $: () => ({ value: '' }),
+      aiKey: () => 'k-test', aiProv: () => 'openai', aiModel: () => 'gpt-4o-mini',
+      desk, window: { desk }, toast: () => {},
+    };
+    const send = chatFactory(ctx);
+    await send('ذكّرني بتجديد الرخصة');
+    check('W3-7.6b: السؤال يصل إلى desk.ai بنظام ورسائل (آخرها سؤال المستخدم)', captured !== null && captured.system.includes('مساعد شخصي') && captured.messages.length === 1 && captured.messages[0].role === 'user' && captured.messages[0].content === 'ذكّرني بتجديد الرخصة');
+    check('W3-7.6c: رد النموذج يعود إلى AIH بلا كتلة json ومع مهامه المقترحة محللة', ctx.AIH.length === 2 && ctx.AIH[0].r === 'user' && ctx.AIH[1].r === 'assistant' && ctx.AIH[1].t === 'تمام، سأذكرك.' && Array.isArray(ctx.AIH[1].tasks) && ctx.AIH[1].tasks.length === 1 && ctx.AIH[1].tasks[0].title === 'تجديد الرخصة' && ctx.aiBusy === 0 && renders > 0);
+  }
+  {
+    // بلا desk.ai: رد يوضح أن الأسئلة المفتوحة تحتاج الذكاء الاصطناعي.
+    const ctx = {
+      AIH: [], aiBusy: 0,
+      chatLocal: () => null,
+      aiCtx: () => 'سياق تجريبي',
+      chatRender: () => {},
+      $: () => ({ value: '' }),
+      aiKey: () => '', aiProv: () => 'openai', aiModel: () => 'gpt-4o-mini',
+      desk: undefined, window: {}, toast: () => {},
+    };
+    const send = chatFactory(ctx);
+    await send('سؤال مفتوح');
+    check('W3-7.6d: بلا desk.ai يعود رد يوضح الحاجة للذكاء الاصطناعي', ctx.AIH.length === 2 && ctx.AIH[1].t.includes('الأسئلة المفتوحة تحتاج الذكاء الاصطناعي'));
+  }
+  {
+    // أمر محلي («ذكرني بـ…»): chatLocal يرد بلا الوصول إلى النموذج أصلاً.
+    let called = false;
+    const desk = { ai: async () => { called = true; return { text: 'x' }; } };
+    const ctx = {
+      AIH: [], aiBusy: 0,
+      chatLocal: () => 'تمت إضافة المهمة: «تجديد الرخصة»',
+      aiCtx: () => 'سياق تجريبي',
+      cur: 'asst', go: () => {},
+      chatRender: () => {},
+      $: () => ({ value: '' }),
+      aiKey: () => 'k-test', aiProv: () => 'openai', aiModel: () => 'gpt-4o-mini',
+      desk, window: { desk }, toast: () => {},
+    };
+    const send = chatFactory(ctx);
+    await send('ذكرني بتجديد الرخصة');
+    check('W3-7.6e: الأمر المحلي يرد من chatLocal ولا يصل إلى desk.ai', !called && ctx.AIH.length === 2 && ctx.AIH[1].t === 'تمت إضافة المهمة: «تجديد الرخصة»');
+  }
+
+  // W3-7.7: جرد نقاط دخول asst — كلها تمر عبر go()/nv() (أي عبر تغليف R.asst).
+  for (const plat of ['desktop', 'android']) {
+    const html = plat === 'desktop' ? deskHtml : andrHtml;
+    const goCount = (html.match(/go\('asst'\)/g) || []).length;
+    const htmlLines = html.split('\n');
+    const goIdx = htmlLines.map((l, i) => (l.includes("go('asst')") ? i : -1)).filter((i) => i >= 0);
+    const callers = ['toggleT', 'quickT', 'tick', 'tfk', 'tfd', 'tfq', 'snoozeT', 'addSug', 'addAllSug', 'aiAsk', 'aiAdd'];
+    // سطرا go('asst') في aiAsk استمرار لجسم الدالة (إعلانها قبل 4 أسطر) فلا يحملان اسمها.
+    const stray = goIdx.filter((i) => !callers.some((c) => htmlLines[i].includes(c)) && !htmlLines.slice(Math.max(0, i - 5), i + 1).some((l) => l.includes('function aiAsk'))).map((i) => htmlLines[i]);
+    check(`W3-7.7a: نقاط دخول asst (${plat}) — go('asst') في 13 موضعاً كلها من دوال معروفة`, goCount === 13 && stray.length === 0, stray.join(' | '));
+    check(`W3-7.7b: البحث العام (${plat}) يفتح المهمة عبر nv('asst')`, (html.match(/nv\('asst'\)/g) || []).length === 1);
+    check(`W3-7.7c: القائمة (${plat}) تضم asst في «أدواتي»`, html.includes("['asst','clock','المساعد الشخصي']"));
+    check(`W3-7.7d: تنبيهات لوحة التحكم (${plat}) تشير إلى asst`, html.includes("g:'asst'"));
+    check(`W3-7.7e: لا استدعاء مباشر لـ R.asst() (${plat})`, !html.includes('R.asst('));
+  }
 }
 
 // ================= التحديث والخلاصة =================
