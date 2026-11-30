@@ -21,6 +21,7 @@ run "phase6" python3 tests/phase6/run.py
 run "phase7 datastore" node tests/phase7/datastore.test.mjs
 run "phase7 sqljs-shim" node tests/phase7/sqljs-shim.test.mjs
 run "phase7 page" python3 tests/phase7/run.py
+run "golden (matching)" node tests/golden/run.mjs
 run "phase9 lock" python3 tests/phase9/lock.py
 run "phase9 sync" python3 tests/phase9/sync.py
 run "recover" node tests/recover/recover.test.mjs
