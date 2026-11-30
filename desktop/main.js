@@ -1,5 +1,5 @@
 // غلاف سطح المكتب (Electron) لنظام Aman — يوفّر الواجهة window.desk التي تتوقعها الصفحة.
-const { app, BrowserWindow, protocol, ipcMain, dialog, shell, Menu } = require('electron');
+const { app, BrowserWindow, protocol, ipcMain, dialog, shell, Menu, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -8,6 +8,8 @@ const { Library } = require('./library');
 const { Updater } = require('./updater');
 const { DataStore } = require('./datastore');
 const SW = require('./scanwatch');
+const SEC = require('./security');
+const { Vault, electronBackend } = require('./secrets');
 
 const ROOT = app.getAppPath();
 const SCHEME = 'app';
@@ -34,7 +36,7 @@ function createWindow() {
     title: 'Aman System', backgroundColor: '#12101a',
     icon: path.join(ROOT, 'icon-512.png'),
     autoHideMenuBar: true,
-    webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false }
+    webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   Menu.setApplicationMenu(null);
   win.maximize();
@@ -49,9 +51,19 @@ function createWindow() {
 
   // الروابط الخارجية تُفتح بالمتصفح، وبقية النوافذ (معاينة/طباعة) داخل البرنامج
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/i.test(url)) { shell.openExternal(url); return { action: 'deny' }; }
-    return { action: 'allow' };
+    const d = SEC.navDecision(url);
+    if (d === 'external') { try { shell.openExternal(url); } catch (e) { /* لا شيء */ } return { action: 'deny' }; }
+    return d === 'allow' ? { action: 'allow' } : { action: 'deny' };
   });
+  // التنقل: صفحات التطبيق فقط؛ الخارجي يُفتح بالمتصفح، والباقي يُمنع
+  win.webContents.on('will-navigate', (e, url) => {
+    const d = SEC.navDecision(url);
+    if (d === 'allow') return;
+    e.preventDefault();
+    if (d === 'external') { try { shell.openExternal(url); } catch (err) { /* لا شيء */ } }
+  });
+  // الأذونات: الإشعارات والحافظة والشاشة الكاملة فقط
+  win.webContents.session.setPermissionRequestHandler((_wc, permission, callback) => callback(SEC.permAllowed(permission)));
   win.on('closed', () => { win = null; });
 }
 
@@ -68,7 +80,7 @@ app.whenReady().then(async () => {
       if (!file.startsWith(ROOT) && !(UPD && file.startsWith(UPD.dir))) return new Response('forbidden', { status: 403 });
       if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return new Response('not found', { status: 404 });
       const buf = fs.readFileSync(file);
-      return new Response(buf, { headers: { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream' } });
+      return new Response(buf, { headers: { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Security-Policy': SEC.CSP, 'X-Content-Type-Options': 'nosniff' } });
     } catch (e) { return new Response('error: ' + e.message, { status: 500 }); }
   });
   await firstRunLibrary();
@@ -153,16 +165,27 @@ ipcMain.handle('desk:cfgSet', (_e, patch = {}) => {
   return { ok: true };
 });
 
-// ---------- فتح مستند بالبرنامج الافتراضي ----------
+// ---------- فتح مستند بالبرنامج الافتراضي (امتدادات آمنة فقط) ----------
 ipcMain.handle('desk:openDoc', async (_e, name, dataUrl) => {
   try {
-    const safe = String(name || 'document').replace(/[\\/:*?"<>|]/g, '_');
-    const f = path.join(tmpDir(), Date.now() + '-' + safe);
+    const chk = SEC.safeDocName(name);
+    if (!chk.ok) return { ok: false, err: chk.err };
+    const f = path.join(tmpDir(), Date.now() + '-' + chk.name);
     fs.writeFileSync(f, Buffer.from(String(dataUrl).split(',')[1] || '', 'base64'));
     const err = await shell.openPath(f);
     return err ? { ok: false, err } : { ok: true };
   } catch (e) { return { ok: false, err: String(e.message || e) }; }
 });
+
+// ---------- الخزنة (secrets.js): مفاتيح الذكاء الاصطناعي مشفّرة بحماية النظام ----------
+let VAULT = null;
+function vault() {
+  if (!VAULT) VAULT = new Vault(path.join(app.getPath('userData'), 'secrets.json'), electronBackend(safeStorage));
+  return VAULT;
+}
+ipcMain.handle('desk:secretStatus', async () => { try { return await vault().status(); } catch (e) { return { available: false, count: 0, names: [] }; } });
+ipcMain.handle('desk:secretSet', async (_e, name, value) => { try { return await vault().set(name, value); } catch (e) { return { ok: false, err: String(e.message || e) }; } });
+ipcMain.handle('desk:secretDelete', async (_e, name) => { try { return await vault().delete(name); } catch (e) { return { ok: false, err: String(e.message || e) }; } });
 
 // ---------- آخر ملف ممسوح من مجلد ----------
 ipcMain.handle('desk:latestScan', async (_e, dir) => {
@@ -322,6 +345,7 @@ app.on('will-quit', () => { killTree(psChild); stopScanWatch(); try { if (DS) { 
 ipcMain.handle('desk:ai', async (_e, o = {}) => {
   const { prov, url, key, model, system, messages = [] } = o;
   try {
+    if (prov !== 'claude' && prov !== 'ollama' && prov !== 'openai') return { err: 'مصدر غير معروف: ' + String(prov) };
     let r, j;
     if (prov === 'claude') {
       r = await fetch('https://api.anthropic.com/v1/messages', {
@@ -334,7 +358,8 @@ ipcMain.handle('desk:ai', async (_e, o = {}) => {
       return { text: (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n') };
     }
     if (prov === 'ollama') {
-      const base = String(url || 'http://localhost:11434').replace(/\/+$/, '');
+      const base = SEC.cleanServiceUrl(url, 'http://localhost:11434');
+      if (!base) return { err: 'عنوان Ollama غير صالح' };
       r = await fetch(base + '/api/chat', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ model, stream: false, messages: [{ role: 'system', content: system }, ...messages] })

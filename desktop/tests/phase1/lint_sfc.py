@@ -1,6 +1,17 @@
-import re,sys,subprocess,json,tempfile,os
+import re,sys,subprocess,json,tempfile,os,shutil
 from html.parser import HTMLParser
-ES='/opt/npm-tools/node_modules/.bin/esbuild'
+# مسار esbuild بالترتيب: متغير بيئة، ثم node_modules الخاصة بالمشروع، ثم PATH — لا مسار مكتوب يدويًا لجهاز معيّن
+def _find_esbuild():
+    cands = []
+    if os.environ.get('ESBUILD_BIN'): cands.append(os.environ['ESBUILD_BIN'])
+    nm = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'node_modules', '.bin')
+    for name in ('esbuild', 'esbuild.exe'): cands.append(os.path.join(nm, name))
+    w = shutil.which('esbuild')
+    if w: cands.append(w)
+    for c in cands:
+        if c and os.path.isfile(c) and os.access(c, os.X_OK): return c
+    return None
+ES = _find_esbuild()
 KW=set('true false null undefined this in of typeof instanceof new void delete if else return const let var function async await NaN Infinity'.split())
 GLOBALS=set('window document console Math Object Array JSON String Number Boolean Date Set Map Promise RegExp parseInt parseFloat isNaN encodeURIComponent localStorage sessionStorage setTimeout clearTimeout event $event $attrs $slots $emit $props'.split())
 # دوال/متغيرات البرنامج القديم المسموح بها في القوالب (تعريفات عامة في index.html)
@@ -64,10 +75,13 @@ class P(HTMLParser):
 
 def check(path):
     t=open(path,encoding='utf-8').read(); sc,tp=split_sfc(t); probs=[]
-    # 1) صياغة السكربت
-    with tempfile.NamedTemporaryFile('w',suffix='.js',delete=False,encoding='utf-8') as f: f.write(sc); fn=f.name
-    r=subprocess.run([ES,fn,'--format=esm','--log-level=error'],capture_output=True,text=True); os.unlink(fn)
-    if r.returncode: probs.append('SCRIPT: '+r.stderr.strip()[:400])
+    # 1) صياغة السكربت (يُتخطَّى بتحذير إن لم يوجد esbuild بدل الانهيار)
+    if ES:
+        with tempfile.NamedTemporaryFile('w',suffix='.js',delete=False,encoding='utf-8') as f: f.write(sc); fn=f.name
+        r=subprocess.run([ES,fn,'--format=esm','--log-level=error'],capture_output=True,text=True); os.unlink(fn)
+        if r.returncode: probs.append('SCRIPT: '+r.stderr.strip()[:400])
+    else:
+        print('    تحذير: esbuild غير موجود — تم تخطّي فحص صياغة السكربت', file=sys.stderr)
     # 2) توازن الوسوم
     p=P(); p.feed(tp)
     probs+= p.err; 
