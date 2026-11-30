@@ -99,12 +99,17 @@ with sync_playwright() as p:
     chk('إيقاف التحديث يُحفظ', pg.evaluate("JSON.parse(localStorage.ins_ui_prefs).dash.auto") is False)
     pg.locator('.dv-sw input').check()
     # تفاعل الرسم: ضغط على عنصر فعلي في الرسم (شريط/نقطة عبر Chart.js API) يفتح تفاصيل الشهر
+    pg.locator('.aman-dash .dv-chart canvas').scroll_into_view_if_needed()
     pt = pg.evaluate("""() => { try {
       const cv = document.querySelector('.aman-dash .dv-chart canvas');
       const ch = Chart.getChart(cv); if (!ch) return null;
       const meta = ch.getDatasetMeta(0);
-      const el = (meta.data || []).find(e => e && typeof e.x === 'number' && typeof e.y === 'number');
-      if (!el) return null;
+      const data = (meta.data || []).filter(e => e && typeof e.x === 'number' && typeof e.y === 'number' && !e.skip);
+      if (!data.length) return null;
+      // العنصر الأقرب لمنتصف منطقة الرسم لا الأول: الأول قد يكون على قيمة صفر عند زاوية المنطقة فيفشل التقاطها
+      const area = ch.chartArea, cx = (area.left + area.right) / 2, cy = (area.top + area.bottom) / 2;
+      let el = data[0], best = Infinity;
+      for (const e of data) { const d = (e.x - cx) * (e.x - cx) + (e.y - cy) * (e.y - cy); if (d < best) { best = d; el = e; } }
       const r = cv.getBoundingClientRect();
       return { x: r.left + el.x, y: r.top + el.y };
     } catch (e) { return null; } }""")
