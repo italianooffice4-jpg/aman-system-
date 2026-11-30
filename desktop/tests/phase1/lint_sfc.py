@@ -100,7 +100,7 @@ def check(path):
             w=m.group(1)
             if w in KW or w in GLOBALS or w in decl or w in loc_all or w in LEGACY: continue
             # معاملات الدوال السهمية  (a, b) => / a =>
-            if re.search(r'(?:\(|,|\s)'+re.escape(w)+r'\s*(?:,[^)]*)?\)?\s*=>',e2): continue
+            if re.search(r'(?:^|\(|,|\s)'+re.escape(w)+r'\s*(?:,[^)]*)?\)?\s*=>',e2): continue
             if re.search(r'[\{,]\s*'+re.escape(w)+r'\s*:',e): continue
             unknown.setdefault(w,k)
     if unknown: probs.append('معرّفات في القالب غير معرّفة في السكربت: '+', '.join(f'{w}({k})' for w,k in unknown.items()))
