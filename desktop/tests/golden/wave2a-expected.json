@@ -3,6 +3,9 @@
     "companies": {
       "id": "text",
       "name": "text",
+      "no": "text",
+      "sector": "text",
+      "addr": "text",
       "deleted_at": "ms",
       "version": "int",
       "created_at_ms": "ms",
@@ -60,7 +63,9 @@
       "move_date": "date",
       "note": "text",
       "by_user": "text",
-      "created_at_ms": "ms"
+      "created_at_ms": "ms",
+      "deleted_at": "ms",
+      "version": "int"
     },
     "entry_requests": {
       "id": "text",
@@ -107,7 +112,9 @@
       "emp_bp": "int",
       "er_bp": "int",
       "note": "text",
-      "created_at_ms": "ms"
+      "created_at_ms": "ms",
+      "deleted_at": "ms",
+      "version": "int"
     },
     "vehicles": {
       "id": "text",
@@ -153,7 +160,9 @@
       "role": "text",
       "status": "text",
       "created_at_ms": "ms",
-      "updated_at_ms": "ms"
+      "updated_at_ms": "ms",
+      "deleted_at": "ms",
+      "version": "int"
     },
     "audit_log": {
       "id": "uuid",
@@ -563,6 +572,21 @@
       "json": "tasks.done",
       "table": "tasks",
       "column": "done"
+    },
+    {
+      "json": "companies.no",
+      "table": "companies",
+      "column": "no"
+    },
+    {
+      "json": "companies.sector",
+      "table": "companies",
+      "column": "sector"
+    },
+    {
+      "json": "companies.addr",
+      "table": "companies",
+      "column": "addr"
     }
   ],
   "allowedDiffs": {

@@ -1,9 +1,20 @@
-// واجهة DataService — الموجة 2أ (غلاف قراءة فوق S، §5.3 في المسودة).
-// في 2أ: كل قارئ جديد يستخدم هذه الواجهة، والقراء القدامى يبقون على S
-// مباشرة. لا كتابة جديدة ولا تغيير سلوك — الكتابة تمرّر إلى save()
-// القديمة عبر hooks.save (تُحقن من التطبيق عند الربط في 2ب).
-// شرط صارم: لا قراءة لـ S ولا localStorage ولا window داخل aman-core —
-// الواجهة هنا هي الحد الوحيد، وتستقبل المخزن كمعامل.
+// DataService — طبقة الكتابة والقراءة (الموجة 2أ + 2ب).
+// 2أ: غلاف قراءة فوق S (employees/companies/requests/payroll/vehicles/
+// tasks/rules/audit/convert) — بلا تغيير سلوك.
+// 2ب (§3): طبقة الكتابة — نقطة الخنق الوحيدة: save() وlg() وsU().
+//   - JSON أولاً دائماً (§4.2): hooks.save() تكتب localStorage أولًا؛
+//     إن فشلت رُمِيَ الخطأ ولم تُستدعَ المرآة أبدًا. فشل المرآة لا
+//     يُسقط الحفظة أبدًا — يُسجَّل انحرافًا (§4.4) ويستمر التطبيق.
+//   - getStore دالة لا كائن (§2.5 — فخ المرجعية): resetAll والاستعادة
+//     يستبدلان S كاملًا (let S)، فأي التقاط للكائن يتيتم.
+//   - lg() يجمّع مدخلات التدقيق في الذاكرة؛ تُكتب في معاملة الحفظة
+//     التالية، أو وحدها بعد 1500ms عبر flushAudit() (§3.3).
+//   - لا قراءة من الجديد في 2ب — القراءة تبقى فوق S كما في 2أ.
+// الصيغتان المقبولتان:
+//   createDataService(S, hooks) — صيغة 2أ (كائن؛ للاختبارات الذهبية
+//     والقراءة فقط — المرآة غير مهيأة، وsave() تمرّر لـ hooks.save).
+//   createDataService({getStore, getUsers, hooks, SQL, migrations,
+//     hashFn, now, device, idFn, getActor, onEvent}) — صيغة 2ب الكاملة.
 import {
   calc,
   stats,
@@ -18,27 +29,230 @@ import {
   DEFAULT_RULES,
   CFS,
 } from './rules.js';
-import { toRows, toJSON, verify as verifyConversion } from './convert.js';
+import { toRows, toJSON, verify as verifyConversion, buildAuditEntry, inventoryS } from './convert.js';
 import { verifyAuditChain } from './audit.js';
+import { createMirror } from './mirror.js';
+import * as repos from './repositories.js';
 
 const daysBetween = (from, to) => Math.ceil((new Date(to + 'T00:00:00') - new Date(from + 'T00:00:00')) / 864e5);
 
-export function createDataService(store, hooks = {}) {
-  const S = store;
-  const rules = () => S.cfg || DEFAULT_RULES;
+export function createDataService(storeOrOpts, hooksArg = {}) {
+  // ---- تحليل الصيغة ----
+  let getStore;
+  let getUsers = () => [];
+  let hooks = hooksArg;
+  let SQL = null;
+  let migrations = [];
+  let hashFn = null;
+  let now = () => Date.now();
+  let device = '';
+  let getActor = () => ({ u: '', name: '', role: 'مدير' });
+  let emit = () => {};
+  let n = 0;
+  let idFn = null;
+  let legacyForm = false;
+
+  if (storeOrOpts && typeof storeOrOpts === 'object' && typeof storeOrOpts.getStore === 'function') {
+    // صيغة 2ب الكاملة.
+    const o = storeOrOpts;
+    getStore = o.getStore;
+    if (typeof o.getUsers === 'function') getUsers = o.getUsers;
+    hooks = o.hooks || {};
+    SQL = o.SQL || null;
+    migrations = o.migrations || [];
+    hashFn = o.hashFn || null;
+    if (typeof o.now === 'function') now = o.now;
+    device = o.device || '';
+    if (typeof o.getActor === 'function') getActor = o.getActor;
+    if (typeof o.onEvent === 'function') emit = o.onEvent;
+    if (typeof o.idFn === 'function') idFn = o.idFn;
+  } else if (storeOrOpts && typeof storeOrOpts === 'object') {
+    // صيغة 2أ (كائن S مباشرة) — للتوافق مع اختبارات wave2a الذهبية.
+    // لكن من مرّر getStore كقيمة (لا دالة) قصد صيغة 2ب وأخطأ — يُرفض
+    // صراحةً بدل قبوله صامتًا ككائن S (فخ المرجعية §2.5).
+    if ('getStore' in storeOrOpts) {
+      throw new Error('createDataService: getStore يجب أن تكون دالة () => S — مرّرت قيمة ليست دالة (فخ المرجعية §2.5)');
+    }
+    legacyForm = true;
+    const S0 = storeOrOpts;
+    getStore = () => S0;
+  } else {
+    throw new Error('createDataService: يلزم getStore: () => S أو كائن S — لا تمرّر شيئًا آخر (فخ المرجعية §2.5)');
+  }
+  if (!idFn) idFn = () => `audit-${now()}-${++n}`;
+
+  // ---- المرآة (2ب فقط؛ تُبنى عند وجود SQL + hashFn) ----
+  let mirror = null;
+  if (SQL && typeof hashFn === 'function') {
+    mirror = createMirror({
+      SQL,
+      migrations,
+      hashFn,
+      now,
+      device,
+      onEvent: (ev) => {
+        // الانحراف يُسجَّل في S.log أيضًا (§4.4) — في الذاكرة فقط،
+        // ويُحفظ في الحفظة التالية؛ لا استدعاء save() هنا أبدًا
+        // (وإلا تداخلت الحفظات).
+        if (ev.type === 'drift' || ev.type === 'auto-disabled') {
+          try {
+            const S = getStore();
+            (S.log || (S.log = [])).unshift({ t: now(), a: 'انحراف المرآة', d: `${ev.group || ''}: ${ev.reason || ''}`.trim(), u: getActor().name || '' });
+            if (S.log.length > 400) S.log.length = 400;
+          } catch { /* الانحراف نفسه مسجَّل في app_meta — لا يُسقط شيئًا */ }
+        }
+        emit(ev);
+      },
+    });
+  }
+  const needMirror = () => {
+    if (!mirror) throw new Error('DataService: المرآة غير مهيأة (صيغة 2أ للقراءة فقط — مرّر SQL + hashFn + migrations لصيغة 2ب)');
+    return mirror;
+  };
+
+  // ---- نقاط الخنق الثلاث (§3.3) ----
+  // save(): JSON أولاً، ثم المرآة. فشل المرآة لا يرمي.
+  function save() {
+    if (typeof hooks.save === 'function') hooks.save();
+    if (!mirror) {
+      if (legacyForm) return { json: true, mirror: { ok: false, skipped: 'no-mirror' } };
+      throw new Error('DataService.save: المرآة غير مهيأة');
+    }
+    const m = mirror.mirrorSave(getStore, getUsers);
+    return { json: true, mirror: m };
+  }
+  // lg(): السجل القديم كما هو (S.log في الذاكرة) + تجميع التدقيق الجديد.
+  function log(action, detail, eid, extra = {}) {
+    const S = getStore();
+    (S.log || (S.log = [])).unshift({ t: now(), a: action, d: detail ?? '', eid, u: getActor().name || '' });
+    if (S.log.length > 400) S.log.length = 400;
+    const entry = buildAuditEntry(action, detail, eid, getActor(), {
+      device, idFn, ts: now(),
+      before: extra.before ?? null,
+      after: extra.after ?? null,
+      companyId: extra.companyId ?? null,
+    });
+    if (mirror) mirror.stageAudit(entry);
+    return entry;
+  }
+  // sU(): كتابة ins_users القديمة، ثم المرآة (تقرأ getUsers).
+  // تأخذ المصفوفة الجديدة صراحةً — نمط التطبيق (sU(US().filter...)) —
+  // لأن getUsers() قد تعيد مصفوفة جديدة في كل استدعاء (US() تقرأ
+  // localStorage)، فالتعديل على مصفوفة عابرة يضيع.
+  function saveUsers(users) {
+    if (typeof hooks.saveUsers === 'function') hooks.saveUsers(users);
+    if (!mirror) return { users: true, mirror: { ok: false, skipped: 'no-mirror' } };
+    const m = mirror.mirrorSave(getStore, getUsers);
+    return { users: true, mirror: m };
+  }
+  // كتابة مدخلات التدقيق المجمَّعة وحدها (مؤقت 1500ms في الغراء).
+  function flushAudit() {
+    return needMirror().mirrorSave(getStore, getUsers);
+  }
+  // mirrorSaveOnly: المرآة وحدها بلا كتابة JSON — هذا ما يستدعيه خطاف
+  // save() في index.html (JSON كُتبت قبله في نفس السطر).
+  function mirrorSaveOnly() {
+    if (!mirror) return { ok: false, skipped: 'no-mirror' };
+    return mirror.mirrorSave(getStore, getUsers);
+  }
+  // stageLog: تجميع مدخل تدقيق فقط (بلا كتابة S.log — lg() في
+  // index.html كتبها قبله في نفس السطر).
+  function stageLog(action, detail, eid, extra = {}) {
+    const entry = buildAuditEntry(action, detail, eid, getActor(), {
+      device, idFn, ts: now(),
+      before: extra.before ?? null,
+      after: extra.after ?? null,
+      companyId: extra.companyId ?? null,
+    });
+    if (mirror) mirror.stageAudit(entry);
+    return entry;
+  }
+
+  // ---- الترحيل والتحقق والتراجع (§6/§7) ----
+  function backfill() {
+    return needMirror().backfill(getStore, getUsers);
+  }
+  function verifyLive() {
+    return needMirror().verifyLive(getStore, getUsers);
+  }
+  function inventory() {
+    return inventoryS(getStore());
+  }
+  function rollback(level) {
+    if (level === 1) {
+      needMirror().disable('rollback L1');
+      if (typeof hooks.setDualWrite === 'function') hooks.setDualWrite(false);
+      return { ok: true, level: 1, note: 'المرآة متوقفة؛ JSON وحده مصدر الحقيقة. لإعادة التفعيل: احذف الملف وأعد الترحيل (L2).' };
+    }
+    if (level === 2) {
+      if (typeof hooks.deleteFile === 'function') hooks.deleteFile();
+      needMirror().enable();
+      return { ok: true, level: 2, ...needMirror().backfill(getStore, getUsers) };
+    }
+    return { ok: false, level, manual: level === 3 ? 'استعد نسخة JSON الاحتياطية (المسار الحالي في كتيب التشغيل) ثم أعد الترحيل.' : 'ارجع عن PR الموجة 2ب (git revert) ثم أعد بناء التطبيق.' };
+  }
+
+  // ---- مستودعات مربوطة بـ getStore (§3.4) ----
+  // لا تستدعي save() — التطبيق يتبع نمطه (تعديل ← lg ← save).
+  const S = () => getStore();
+  const boundRepos = {
+    employees: {
+      add: (emp, o) => repos.addEmployee(S(), emp, o),
+      setWage: (id, w) => repos.setEmployeeWage(S(), id, w),
+      update: (id, p) => repos.updateEmployee(S(), id, p),
+      resign: (id, o) => repos.resignEmployee(S(), id, o),
+      delete: (id) => repos.deleteEmployee(S(), id),
+    },
+    companies: {
+      add: (c, o) => repos.addCompany(S(), c, o),
+      update: (id, p) => repos.updateCompany(S(), id, p),
+      delete: (id) => repos.deleteCompany(S(), id),
+    },
+    requests: {
+      add: (q, o) => repos.addRequest(S(), q, o),
+      setStatus: (id, st) => repos.setRequestStatus(S(), id, st),
+    },
+    payroll: {
+      import: (sheet, o) => repos.importPayroll(S(), sheet, o),
+      delete: (id) => repos.deletePayroll(S(), id),
+      clearMonth: (m) => repos.clearPayrollMonth(S(), m),
+    },
+    tasks: {
+      add: (t, o) => repos.addTask(S(), t, o),
+      update: (id, p) => repos.updateTask(S(), id, p),
+      delete: (id) => repos.deleteTask(S(), id),
+    },
+    vehicles: {
+      add: (c, o) => repos.addVehicle(S(), c, o),
+      update: (id, p) => repos.updateVehicle(S(), id, p),
+      delete: (id) => repos.deleteVehicle(S(), id),
+    },
+    rules: {
+      update: (p) => repos.updateRules(S(), p),
+    },
+    users: {
+      // تعيد المصفوفة الجديدة مع النتيجة — التطبيق يمرّرها إلى sU()
+      // بنفسه (نمط sU(US().filter(...)))، لا تحفظ تلقائيًا.
+      create: (u) => { const list = getUsers(); const r = repos.createUser(list, u); return r.ok ? { ...r, users: list } : r; },
+      delete: (name) => { const list = getUsers(); const r = repos.deleteUser(list, name); return r.ok ? { ...r, users: list } : r; },
+    },
+  };
+
+  // ---- سطح القراءة (2أ — بلا تغيير) ----
+  const rules = () => S().cfg || DEFAULT_RULES;
   return {
     employees: {
       list: (opts = {}) => {
-        let l = (S.emps || []).slice();
+        let l = (S().emps || []).slice();
         if (opts.companyId) l = l.filter((e) => e.cid === opts.companyId);
         if (opts.activeOnly) l = l.filter((e) => e.status === 'active');
         if (opts.deleted === false) l = l.filter((e) => !e.deleted_at);
         return l;
       },
-      get: (id) => (S.emps || []).find((e) => e.id === id) || null,
-      byCompany: (cid) => (S.emps || []).filter((e) => e.cid === cid),
-      active: () => (S.emps || []).filter((e) => e.status === 'active'),
-      stats: (cid) => stats(S.emps || [], cid, rules()),
+      get: (id) => (S().emps || []).find((e) => e.id === id) || null,
+      byCompany: (cid) => (S().emps || []).filter((e) => e.cid === cid),
+      active: () => (S().emps || []).filter((e) => e.status === 'active'),
+      stats: (cid) => stats(S().emps || [], cid, rules()),
       calc: (e) => calc(e, rules()),
       confirm: (e) => cfOf(e),
       stateOf: (e, kind) => stateOf(e, kind, CFS),
@@ -46,69 +260,86 @@ export function createDataService(store, hooks = {}) {
       inScope: (e, kind) => inScope(e, kind),
     },
     companies: {
-      list: () => (S.companies || []).slice(),
-      get: (id) => (S.companies || []).find((c) => c.id === id) || null,
-      stats: (cid) => stats(S.emps || [], cid, rules()),
+      list: () => (S().companies || []).slice(),
+      get: (id) => (S().companies || []).find((c) => c.id === id) || null,
+      stats: (cid) => stats(S().emps || [], cid, rules()),
     },
     requests: {
       list: (status) => {
-        const l = (S.reqs || []).slice();
+        const l = (S().reqs || []).slice();
         return status ? l.filter((q) => q.status === status) : l;
       },
-      get: (id) => (S.reqs || []).find((q) => q.id === id) || null,
+      get: (id) => (S().reqs || []).find((q) => q.id === id) || null,
     },
     payroll: {
       runs: (month) => {
-        const l = (S.pay || []).slice();
+        const l = (S().pay || []).slice();
         return month ? l.filter((b) => b.month === month) : l;
       },
       items: (runId) => {
-        const run = (S.pay || []).find((b) => b.id === runId);
+        const run = (S().pay || []).find((b) => b.id === runId);
         return run ? (run.rows || []).slice() : [];
       },
-      match: (month) => reconAll({ emps: S.emps || [], pay: S.pay || [], companies: S.companies || [] }, month, rules()),
+      match: (month) => reconAll({ emps: S().emps || [], pay: S().pay || [], companies: S().companies || [] }, month, rules()),
       entitled: (e, mo) => insIn(e, mo),
     },
     vehicles: {
-      list: () => (S.cars || []).slice(),
+      list: () => (S().cars || []).slice(),
       expiring: (days, today) => {
-        const now = today || new Date().toISOString().slice(0, 10);
-        return (S.cars || []).filter((c) =>
-          [c.licExp, c.insExp, c.inspExp].some((d) => d && daysBetween(now, d) >= 0 && daysBetween(now, d) <= days),
+        const nowDate = today || new Date().toISOString().slice(0, 10);
+        return (S().cars || []).filter((c) =>
+          [c.licExp, c.insExp, c.inspExp].some((d) => d && daysBetween(nowDate, d) >= 0 && daysBetween(nowDate, d) <= days),
         );
       },
     },
     tasks: {
-      list: () => (S.tasks || []).slice(),
+      list: () => (S().tasks || []).slice(),
       today: (today) => {
-        const now = today || new Date().toISOString().slice(0, 10);
-        return (S.tasks || []).filter((x) => !x.done && x.due === now);
+        const nowDate = today || new Date().toISOString().slice(0, 10);
+        return (S().tasks || []).filter((x) => !x.done && x.due === nowDate);
       },
     },
     rules: {
-      // في 2أ: قاعدة واحدة من cfg الحالية (صف البذرة). الصفوف المؤرخة في 2ب.
       at: (date) => ruleAt([ruleFromCfg(rules())], date),
       current: () => ruleFromCfg(rules()),
     },
     audit: {
-      // في 2أ: القراءة من S.log القائم (بلا سلسلة تجزئة — التحويل إلى
-      // audit_log مهمة 2ب). verifyChain يعمل على صفوف audit_log الجديدة.
       list: (opts = {}) => {
-        const l = (S.log || []).slice();
+        const l = (S().log || []).slice();
         return opts.action ? l.filter((x) => x.a === opts.action) : l;
       },
-      verifyChain: (entries, hashFn) => verifyAuditChain(entries, hashFn),
+      verifyChain: (entries, hashFnArg) => verifyAuditChain(entries, hashFnArg),
     },
-    // الكتابة — تمرير إلى save() القديمة كما هي (بلا تغيير سلوك في 2أ).
-    save: () => {
-      if (typeof hooks.save === 'function') return hooks.save();
-      throw new Error('DataService.save: لم تُربط دالة الحفظ بعد (تُحقن من التطبيق في 2ب)');
-    },
+    // الكتابة (2ب) — نقاط الخنق الثلاث + المستودعات.
+    save,
+    log,
+    saveUsers,
+    flushAudit,
+    mirrorSaveOnly,
+    stageLog,
+    backfill,
+    verifyLive,
+    inventory,
+    rollback,
+    status: () => needMirror().status(),
+    needsRemirror: () => needMirror().needsRemirror(getStore()),
+    exportBytes: () => needMirror().exportBytes(),
+    importBytes: (bytes) => needMirror().importBytes(bytes),
+    open: (bytes) => needMirror().open(bytes),
+    close: () => { if (mirror) mirror.close(); },
+    disable: (reason) => needMirror().disable(reason),
+    enable: () => needMirror().enable(),
+    get enabled() { return mirror ? mirror.enabled : false; },
+    get drift() { return mirror ? mirror.drift : { count: 0, lastAt: null, lastReason: '', lastGroup: '', consecutive: {} }; },
+    get stagedAuditCount() { return mirror ? mirror.stagedCount : 0; },
+    repos: boundRepos,
+    rawRepos: repos,
+    mirror,
     // التحويل التجريبي (§6) — أداة تحقق، لا ترحيل.
     convert: {
-      toRows: (extra) => toRows(S, extra),
+      toRows: (extra) => toRows(S(), extra),
       toJSON: (rows) => toJSON(rows),
-      verify: (rows, extra) => verifyConversion(S, rows, extra),
+      verify: (rows, extra) => verifyConversion(S(), rows, extra),
     },
   };
 }

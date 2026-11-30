@@ -107,6 +107,14 @@ function parseMigration(sqlText) {
   const indexes = [];
   const statements = sqlText.split('--> statement-breakpoint').map((s) => s.trim()).filter(Boolean);
   for (const st of statements) {
+    // هجرة 0001 (الموجة 2ب): ALTER TABLE ADD COLUMN — تُطبَّق على الجدول
+    // المعرَّف في 0000 حتى يراها فحص تطابق المخطط G-1.
+    const addCol = st.match(/^ALTER TABLE\s+["`]([^"`]+)["`]\s+ADD\s+(?:COLUMN\s+)?["`]([^"`]+)["`]\s+(.+?)\s*;?$/i);
+    if (addCol) {
+      const t = tables[addCol[1]];
+      if (t) t.columns[addCol[2]] = addCol[3].replace(/\s+/g, ' ').trim().toLowerCase();
+      continue;
+    }
     const createTable = st.match(/^CREATE TABLE\s+["`]([^"`]+)["`]\s*\(([\s\S]*)\)\s*;?$/);
     if (createTable) {
       const [, name, body] = createTable;
@@ -191,14 +199,16 @@ try {
 } catch { expected = {}; }
 const freshExpected = {};
 
-function migrationFile(dialect) {
+// ملفات الهجرة لكل لهجة (مرتبة بالاسم: 0000 ثم 0001…) — تُقرأ كلها
+// متسلسلة: من الموجة 2ب صار لكل لهجة أكثر من ملف هجرة واحد.
+function migrationSql(dialect) {
   const dir = path.join(ROOT, 'packages', 'aman-core', 'drizzle', dialect);
-  const files = readdirSync(dir).filter((f) => f.endsWith('.sql'));
-  if (files.length !== 1) throw new Error(`توقعت ملف هجرة واحد في drizzle/${dialect} ووجدت ${files.length}`);
-  return path.join(dir, files[0]);
+  const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+  if (!files.length) throw new Error(`لا توجد ملفات هجرة في drizzle/${dialect}`);
+  return files.map((f) => readFileSync(path.join(dir, f), 'utf8')).join('\n--> statement-breakpoint\n');
 }
-const pgSql = readFileSync(migrationFile('pg'), 'utf8');
-const sqliteSql = readFileSync(migrationFile('sqlite'), 'utf8');
+const pgSql = migrationSql('pg');
+const sqliteSql = migrationSql('sqlite');
 const pg = parseMigration(pgSql);
 const lite = parseMigration(sqliteSql);
 

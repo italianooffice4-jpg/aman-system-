@@ -38,6 +38,9 @@ contextBridge.exposeInMainWorld('desk', {
   dbExport: (o) => ipcRenderer.invoke('desk:dbExport', o),
   dbImportPick: () => ipcRenderer.invoke('desk:dbImportPick'),
   dbImportApply: (o) => ipcRenderer.invoke('desk:dbImportApply', o),
+  // الموجة 2ب: ملف المرآة العلائقية (aman-relational.db) — قراءة/حفظ.
+  readRelationalFile: () => ipcRenderer.invoke('desk:readRelationalFile'),
+  saveRelationalFile: (o) => ipcRenderer.invoke('desk:saveRelationalFile', o),
   docsAudit: (ids) => ipcRenderer.invoke('desk:docsAudit', ids),
   openDoc: (name, data) => ipcRenderer.invoke('desk:openDoc', name, data),
   sandboxed: process.sandboxed,

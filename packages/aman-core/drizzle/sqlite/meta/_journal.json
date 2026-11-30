@@ -8,6 +8,27 @@
       "when": 1796046842458,
       "tag": "0000_nice_dormammu",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796049077323,
+      "tag": "0001_tricky_micromax",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796049652747,
+      "tag": "0002_wakeful_thanos",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796051096232,
+      "tag": "0003_mysterious_norrin_radd",
+      "breakpoints": true
     }
   ]
 }

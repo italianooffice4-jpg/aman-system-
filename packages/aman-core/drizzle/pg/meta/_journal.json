@@ -8,6 +8,27 @@
       "when": 1796046841364,
       "tag": "0000_charming_leech",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796049076188,
+      "tag": "0001_curved_longshot",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796049651741,
+      "tag": "0002_nostalgic_dazzler",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796051095185,
+      "tag": "0003_vengeful_black_widow",
+      "breakpoints": true
     }
   ]
 }
