@@ -317,7 +317,13 @@
         },
         device: 'desktop',
         getActor: function () { try { return window.CU ? { u: CU.u || '', name: CU.name || '', role: CU.role || 'مدير' } : { u: '', name: '', role: 'مدير' }; } catch (e) { return { u: '', name: '', role: 'مدير' }; } },
-        onEvent: function (ev) { G.lastEvent = ev; if (ev.type === 'drift' || ev.type === 'auto-disabled') log('drift:', ev.group, ev.reason); },
+        onEvent: function (ev) {
+          G.lastEvent = ev;
+          if (ev.type === 'drift' || ev.type === 'auto-disabled') log('drift:', ev.group, ev.reason);
+          // الموجة 3 §6.3: حفظ ناجح (JSON أولاً ثم المرآة) → أعلِم واجهة
+          // Vue بلا انتظار كتابة localStorage (التي يوقفها العقد).
+          if (ev.type === 'saved') { try { if (window.AmanCore && window.AmanCore.store && window.AmanCore.store.notifySave) window.AmanCore.store.notifySave(); } catch (e) {} }
+        },
       });
       var bytes = null;
       try {

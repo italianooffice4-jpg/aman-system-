@@ -1,0 +1,39 @@
+{
+  "dashKcCount": 5,
+  "emitSavedCallSites": 7,
+  "migratedPage": "req",
+  "roundTrip": {
+    "openModals": [
+      "bell",
+      "search"
+    ],
+    "page": "emp",
+    "perPage": 50,
+    "v": 1
+  },
+  "sanitizedDirty": {
+    "v": 1,
+    "page": "dash",
+    "perPage": 25,
+    "openModals": [
+      "ok-modal",
+      "x",
+      "y",
+      "z",
+      "w",
+      "v",
+      "u",
+      "t"
+    ]
+  },
+  "tokens": {
+    "pri": "#714b67",
+    "pri2": "#017e84"
+  },
+  "uiStateKeys": [
+    "page",
+    "perPage",
+    "openModals"
+  ],
+  "uiSrcFileCount": 51
+}

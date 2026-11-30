@@ -2967,13 +2967,23 @@ ${JSON.stringify(sortDeep(rest))}`);
     function compatSnap() {
       return compatSnapshot(getStore(), needMirror().readAllRows(), hashFn);
     }
+    function emitSaved() {
+      try {
+        emit({ type: "saved", at: now() });
+      } catch (e) {
+      }
+    }
     function save() {
       if (typeof hooks.save === "function") hooks.save();
       if (!mirror) {
-        if (legacyForm) return { json: true, mirror: { ok: false, skipped: "no-mirror" } };
+        if (legacyForm) {
+          emitSaved();
+          return { json: true, mirror: { ok: false, skipped: "no-mirror" } };
+        }
         throw new Error("DataService.save: \u0627\u0644\u0645\u0631\u0622\u0629 \u063A\u064A\u0631 \u0645\u0647\u064A\u0623\u0629");
       }
       const m = mirror.mirrorSave(getStore, getUsers);
+      emitSaved();
       return { json: true, mirror: m };
     }
     function log(action, detail, eid, extra = {}) {
@@ -2993,16 +3003,27 @@ ${JSON.stringify(sortDeep(rest))}`);
     }
     function saveUsers(users) {
       if (typeof hooks.saveUsers === "function") hooks.saveUsers(users);
-      if (!mirror) return { users: true, mirror: { ok: false, skipped: "no-mirror" } };
+      if (!mirror) {
+        emitSaved();
+        return { users: true, mirror: { ok: false, skipped: "no-mirror" } };
+      }
       const m = mirror.mirrorSave(getStore, getUsers);
+      emitSaved();
       return { users: true, mirror: m };
     }
     function flushAudit() {
-      return needMirror().mirrorSave(getStore, getUsers);
+      const r = needMirror().mirrorSave(getStore, getUsers);
+      emitSaved();
+      return r;
     }
     function mirrorSaveOnly() {
-      if (!mirror) return { ok: false, skipped: "no-mirror" };
-      return mirror.mirrorSave(getStore, getUsers);
+      if (!mirror) {
+        emitSaved();
+        return { ok: false, skipped: "no-mirror" };
+      }
+      const r = mirror.mirrorSave(getStore, getUsers);
+      emitSaved();
+      return r;
     }
     function stageLog(action, detail, eid, extra = {}) {
       const entry = buildAuditEntry(action, detail, eid, getActor(), {
