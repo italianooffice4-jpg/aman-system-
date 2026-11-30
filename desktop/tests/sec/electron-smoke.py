@@ -86,7 +86,7 @@ try:
         n = V("""(async()=>{try{await new Promise((res,rej)=>{const t0=Date.now();const t=setInterval(()=>{if(window.XLSX){clearInterval(t);res()}else if(Date.now()-t0>30000){clearInterval(t);rej(new Error('مهلة انتظار XLSX'))}},100)});
            const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['a','b'],[1,2]]),'ورقة1');
            const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});const w=await amanXlsxRead(new Uint8Array(buf).buffer);
-           return {names:w.SheetNames,rows:XLSX.utils.sheet_to_json(w.Sheets[w.SheetNames[0]],{header:1}),proto:Object.keys({}.__proto__||{}).length}}catch(e){return {error:String((e&&e.message)||e)}})()""")
+           return {names:w.SheetNames,rows:XLSX.utils.sheet_to_json(w.Sheets[w.SheetNames[0]],{header:1}),proto:Object.keys({}.__proto__||{}).length}}catch(e){return {error:String((e&&e.message)||e)}}})()""")
         chk('قراءة Excel في عامل معزول تعمل داخل Electron (CSP + worker)', not n.get('error') and n.get('names') == ['ورقة1'] and n.get('rows') == [['a', 'b'], [1, 2]], n)
         t = V("amanXlsxRead(new Uint8Array(200000).buffer,1).then(()=>'resolved',e=>String(e.message))")
         chk('مهلة القراءة تقتل العامل وترفض', 'مهلة' in t or 'تعذر' in t or 'خطأ' in t or t != 'resolved', t)
