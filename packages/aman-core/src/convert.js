@@ -1,5 +1,9 @@
 // التحويل التجريبي JSON ↔ صفوف علائقية — الموجة 2أ (أداة تحقق، لا ترحيل).
+// الموجة 2ب: + verifyLive (بيانات حية فيها حذف ناعم) + convertLog
+// (ترحيل S.log إلى audit_log) + inventoryS (جرد ما قبل الترحيل §6.4).
 // القواعد من مسودة التصميم §6، مع تصحيحات بعد قراءة الكود عند adb1ad73:
+import { toPiasters, ruleFromCfg } from './rules.js';
+import { appendAudit, maskNid } from './audit.js';
 //   - entry_requests: بلا nid؛ وحقولها hdate/cname (من editQ/impQ).
 //   - vehicles: حقول CFL كاملة (type/model/color/owner/chassis/licNo/
 //     licIssue/licExp/insExp/inspExp/office/notes)؛ وphoto/docs خارج المخطط.
@@ -12,7 +16,6 @@
 // والخصم ← قروش (نصف لأعلى)؛ والتواريخ نصوص كما هي؛ وصف الكشف بلا
 // nid ولا code ولا name يُحذف عند الاستيراد (R-M1) مع تطبيع nid
 // (أرقام فقط) وcode/name (اقتطاع).
-import { toPiasters, ruleFromCfg } from './rules.js';
 
 const str = (v) => (v === null || v === undefined || v === '' ? null : String(v));
 const num = (v) => {
@@ -116,6 +119,11 @@ export function toRows(S, extra = {}) {
   const companies = (S.companies || []).map((c) => ({
     id: c.id,
     name: str(c.name) ?? '',
+    // الموجة 2ب (هجرة 0001): حقول الشركة الإضافية — موجودة في البيانات
+    // الحية كلها (قراءة aman-read 2026-11-30).
+    no: str(c.no),
+    sector: str(c.sector),
+    addr: str(c.addr),
     deleted_at: null,
     version: 1,
     created_at_ms: null,
@@ -269,7 +277,9 @@ export function toJSON(rows) {
     byRun.get(it.run_id).push(it);
   }
   const movesByEmp = new Map();
-  for (const mv of rows.employee_moves || []) {
+  // الموجة 2ب: تصفية الحركات المحذوفة ناعمًا أيضًا (كانت تُعاد إحياؤها
+  // في toJSON لأن الحلقة لم تطبّق live() — ثغرة من 2أ).
+  for (const mv of live(rows.employee_moves || [])) {
     if (deletedEmps.has(mv.employee_id)) continue;
     if (!movesByEmp.has(mv.employee_id)) movesByEmp.set(mv.employee_id, []);
     movesByEmp.get(mv.employee_id).push(mv);
@@ -298,7 +308,7 @@ export function toJSON(rows) {
     : { emp: 11, er: 18.75, min: 2700, max: 16700 };
   return {
     cfg,
-    companies: live(rows.companies || []).map((c) => ({ id: c.id, name: c.name ?? '' })),
+    companies: live(rows.companies || []).map((c) => ({ id: c.id, name: c.name ?? '', no: c.no ?? '', sector: c.sector ?? '', addr: c.addr ?? '' })),
     emps,
     reqs: live(rows.entry_requests || []).map((q) => ({
       id: q.id,
@@ -360,7 +370,14 @@ export function toJSON(rows) {
 // وصفوف الكشوف بلا مفاتيح تُحذف، وdocs[] تُسقَط (خارج المخطط)، وlog يُسقَط.
 export function normalizeS(S, extra = {}) {
   const out = JSON.parse(JSON.stringify(S));
-  out.companies = (out.companies || []).map((c) => ({ id: c.id, name: c.name ?? '' }));
+  // استثناءات موثقة (§6.4 — خارج المخطط عمدًا، وتُستثنى من المقارنة):
+  // S.app (إعدادات تطبيق) وS.fm (معايرة الاستمارات وقيمها — حالة واجهة
+  // خاصة بالجهاز)؛ وtasks[].nf/sn/doneAt (حالة تذكير عابرة خاصة بالجهاز)
+  // تُسقط ضمنيًا لأن خريطة المهام صريحة أدناه؛ وemps[].docs (مستندات
+  // IndexedDB) تُسقط لأن خريطة الموظف صريحة أيضًا.
+  delete out.app;
+  delete out.fm;
+  out.companies = (out.companies || []).map((c) => ({ id: c.id, name: c.name ?? '', no: c.no ?? '', sector: c.sector ?? '', addr: c.addr ?? '' }));
   out.emps = (out.emps || []).map((e) => {
     const n = { id: e.id };
     for (const k of EMP_STR) n[k] = e[k] === null || e[k] === undefined ? '' : String(e[k]);
@@ -496,4 +513,205 @@ export function verify(S, rows, extra = {}) {
   const normRebuilt = normalizeS(rebuilt, extra);
   deepEq(normRebuilt, normOrig, '', problems);
   return { ok: problems.length === 0, counts, problems: problems.slice(0, 20) };
+}
+
+// ---------- verifyLive — التحقق الحي (الموجة 2ب، §2.6) ----------
+// verify معرَّف على بيانات بلا محذوفات؛ بعد أول حذف ناعم يفشل فحص
+// الأعداد رغم سلامة المرآة. verifyLive يحسب الأعداد على الصفوف المرئية
+// فقط، ويفحص صراحةً أن كل صف محذوف ناعمًا غائب عن S الحي، وأن version
+// عدد صحيح موجب لكل صف.
+const LIVE_TABLES = [
+  ['employees', 'emps'],
+  ['companies', 'companies'],
+  ['entry_requests', 'reqs'],
+  ['payroll_runs', 'pay'],
+  ['tasks', 'tasks'],
+  ['vehicles', 'cars'],
+];
+export function verifyLive(S, rows, extra = {}) {
+  const problems = [];
+  const visible = {};
+  for (const [k, v] of Object.entries(rows || {})) {
+    visible[k] = (v || []).filter((r) => r.deleted_at === null || r.deleted_at === undefined);
+  }
+  const base = verify(S, visible, extra);
+  problems.push(...base.problems);
+  for (const [table, sKey] of LIVE_TABLES) {
+    const liveIds = new Set((S[sKey] || []).map((x) => x.id));
+    for (const r of rows[table] || []) {
+      if (r.deleted_at !== null && r.deleted_at !== undefined && liveIds.has(r.id)) {
+        problems.push(`${table} ${r.id}: محذوف ناعمًا في المرآة لكنه حاضر في S الحي`);
+      }
+    }
+  }
+  for (const [table, list] of Object.entries(rows || {})) {
+    for (const r of list || []) {
+      if (r.version !== undefined && (!Number.isInteger(r.version) || r.version < 1)) {
+        problems.push(`${table} ${r.id}: version غير صالح (${r.version})`);
+      }
+    }
+  }
+  return { ok: problems.length === 0, counts: base.counts, problems: problems.slice(0, 20) };
+}
+
+// ---------- ترحيل S.log إلى audit_log (الموجة 2ب، §6.3) ----------
+// جدول ترجمة الإجراءات (عربي ← نطاق.فعل) — جُرد من كل استدعاء lg() في
+// index.html عند c41d4870 (49 استدعاءً). أي قيمة بلا ترجمة تُسجَّل كما
+// هي مع بادئة legacy. — لا تُسقَط أبدًا.
+export const ACTION_MAP = {
+  'إضافة مستخدم': 'users.create',
+  'إعادة تعيين': 'auth.pin_reset',
+  'استيراد طلبات دخول من Excel': 'requests.import',
+  'استيراد موظفين من Excel': 'employees.import',
+  'انتهاء الجلسة': 'auth.session_expired',
+  'مهمة جديدة': 'tasks.create',
+  'مهمة مقترحة': 'tasks.create',
+  'عرض تقرير في نافذة': 'report.view',
+  'طباعة تقرير': 'report.print',
+  'صورة سيارة': 'vehicles.photo',
+  'رفع مستندات': 'employees.docs_upload',
+  'رفع مستند سيارة': 'vehicles.docs_upload',
+  'رفع كشف مرتبات': 'payroll.import',
+  'رفض تسجيل مستخدم جديد': 'auth.register_rejected',
+  'حفظ تقرير HTML': 'report.save',
+  'حذف موظف': 'employee.delete',
+  'حذف مستخدم': 'users.delete',
+  'حذف كل الموظفين': 'employees.delete_all',
+  'حذف شركة': 'company.delete',
+  'تغيير حالة طلب دخول': 'requests.set_status',
+  'تغيير الرقم السري': 'auth.password_change',
+  'تعيين حالة التأكيد جماعيًا': 'employees.confirm_bulk',
+  'تعديل الإعدادات': 'rules.update',
+  'تصدير Excel': 'export.xlsx',
+  'تسجيل موظف من طلب دخول': 'employees.create_from_request',
+  'تسجيل موظف من استمارة دخول': 'employees.create',
+  'تسجيل مستخدم جديد': 'users.create',
+  'تسجيل دخول': 'auth.login',
+  'تسجيل خروج من استمارة انتهاء اشتراك': 'employees.resign',
+  'تسجيل الخروج': 'auth.logout',
+  'ترقية تجزئة كلمة السر': 'auth.hash_upgrade',
+  'تحديث حالة رسالة التأكيد': 'employees.confirm_update',
+  'تثبيت أرقام الملفات': 'settings.pin_files',
+  'إلغاء تثبيت أرقام الملفات': 'settings.unpin_files',
+  'قفل تسجيل الدخول': 'auth.login_lockout',
+  'فشل تسجيل الدخول': 'auth.login_failed',
+  'طباعة ورقة اختبار': 'forms.print_test',
+  'طباعة استمارة': 'forms.print',
+  'إضافة سيارة': 'vehicles.create',
+  'تعديل سيارة': 'vehicles.update',
+  'إضافة شركة': 'companies.create',
+  'تعديل شركة': 'companies.update',
+  'طلب دخول جديد': 'requests.create',
+  'تعديل طلب دخول': 'requests.update',
+  'تعديل مهمة': 'tasks.update',
+  'تعديل موظف': 'employee.update',
+  'إضافة موظف': 'employees.create',
+  // الموجة 2ب: إجراءات جديدة من طبقة الكتابة نفسها (لا وجود لها في lg القديم).
+  'انحراف المرآة': 'mirror.drift',
+};
+const ACTION_PREFIXES = [
+  ['تجديد ', 'vehicles.renew'],
+  ['تحديث ', 'requests.bulk_update'],
+  ['تسجيل ', 'employees.resign'],
+];
+export function mapAction(a) {
+  const s = String(a ?? '');
+  if (ACTION_MAP[s]) return ACTION_MAP[s];
+  for (const [prefix, action] of ACTION_PREFIXES) {
+    if (s.startsWith(prefix)) return action;
+  }
+  return `legacy.${s}`;
+}
+const DENIED_ACTIONS = new Set(['auth.register_rejected', 'auth.login_lockout', 'auth.login_failed']);
+export function inferEntityType(action) {
+  if (action.startsWith('employee.')) return 'employee';
+  if (action.startsWith('employees.')) return 'employee';
+  if (action.startsWith('company.') || action.startsWith('companies.')) return 'company';
+  if (action.startsWith('requests.')) return 'entry_request';
+  if (action.startsWith('payroll.')) return 'payroll_run';
+  if (action.startsWith('tasks.')) return 'task';
+  if (action.startsWith('vehicles.')) return 'vehicle';
+  if (action.startsWith('users.')) return 'user';
+  if (action.startsWith('auth.')) return 'user';
+  if (action.startsWith('rules.')) return 'insurance_rule';
+  return null;
+}
+// يقنّع أي رقم قومي كامل (14 رقمًا) داخل نص حر قبل إدخاله في السجل.
+export function maskNidInText(d) {
+  return String(d ?? '').replace(/\d{14}/g, (m) => maskNid(m));
+}
+// يبني مدخل audit_log كاملًا (بلا hash/hash_prev — تُحسبان عند الإلحاق).
+// يُستخدم في convertLog (التاريخ) وفي خطاف lg الحي (data-service).
+export function buildAuditEntry(action, detail, eid, actor = {}, opts = {}) {
+  const mapped = mapAction(action);
+  return {
+    id: typeof opts.idFn === 'function' ? opts.idFn() : `audit-${Date.now()}-${Math.floor(Math.random() * 1e9)}`,
+    ts: typeof opts.ts === 'number' ? opts.ts : Date.now(),
+    actor_u: actor.u ?? '',
+    actor_name: actor.name ?? '',
+    actor_role: actor.role ?? 'مدير',
+    device: opts.device || '',
+    action: mapped,
+    entity_type: inferEntityType(mapped),
+    entity_id: eid ?? null,
+    company_id: opts.companyId ?? null,
+    before: opts.before ?? null,
+    after: opts.after ?? null,
+    meta: { d: maskNidInText(detail ?? '') },
+    result: DENIED_ACTIONS.has(mapped) ? 'denied' : 'ok',
+  };
+}
+// S.log الأحدث أولاً ← سلسلة audit_log بالترتيب الزمني من GENESIS.
+// يعيد {rows, genesis: {migrated, truncated_before}} — وtruncated_before
+// هو طابع أقدم مدخل مرحَّل: كل ما قبله مفقود أصلًا (سقف الـ 400) ولا يُختلق.
+export function convertLog(logEntries, opts = {}) {
+  const hashFn = opts.hashFn;
+  if (typeof hashFn !== 'function') throw new Error('convertLog: يلزم hashFn (sha256Sync في المتصفح، node:crypto في الاختبار)');
+  let n = 0;
+  const idFn = opts.idFn || (() => `log-${++n}`);
+  const device = opts.device || '';
+  const ordered = [...(logEntries || [])].reverse();
+  const rows = [];
+  for (const e of ordered) {
+    const entry = buildAuditEntry(e.a, e.d, e.eid, { u: '', name: e.u ?? '', role: 'مدير' }, {
+      idFn, device, ts: typeof e.t === 'number' ? e.t : 0,
+    });
+    rows.push(appendAudit(rows, entry, hashFn));
+  }
+  return {
+    rows,
+    genesis: {
+      migrated: rows.length,
+      truncated_before: rows.length ? rows[0].ts : null,
+    },
+  };
+}
+
+// ---------- جرد ما قبل الترحيل (الموجة 2ب، §6.4) ----------
+// يسرد كل مفاتيح المستوى الأعلى وكل حقل فرعي في كل مجموعة وكل قيمة a
+// في S.log — آليًا. أي حقل بلا عمود وبلا استثناء موثق = فرق غير مفسَّر.
+// الاستثناءات الموثقة (خارج المخطط عمدًا):
+export const EXCLUDED_FROM_VERIFY = {
+  top: ['app', 'fm'],
+  'tasks[]': ['nf', 'sn', 'doneAt'],
+  'emps[]': ['docs'],
+};
+export function inventoryS(S) {
+  const topKeys = Object.keys(S || {});
+  const fields = {};
+  for (const [k, v] of Object.entries(S || {})) {
+    if (Array.isArray(v)) {
+      const set = new Set();
+      v.forEach((it) => {
+        if (it && typeof it === 'object') Object.keys(it).forEach((f) => set.add(f));
+      });
+      fields[k] = [...set].sort();
+    } else if (v && typeof v === 'object') {
+      fields[k] = Object.keys(v).sort();
+    } else {
+      fields[k] = ['<scalar>'];
+    }
+  }
+  const logActions = [...new Set((S.log || []).map((e) => e.a))].sort();
+  return { topKeys, fields, logActions };
 }

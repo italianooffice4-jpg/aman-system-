@@ -16,6 +16,17 @@ if (!existsSync(xl)) { console.error('ناقص xlsx — شغّل npm install أ�
 mkdirSync(join(www, 'node_modules', 'xlsx', 'dist'), { recursive: true });
 cpSync(xl, join(www, 'node_modules', 'xlsx', 'dist', 'xlsx.full.min.js'));
 
+// الموجة 2ب: sql.js للمرآة العلائقية — التغليف فقط يصل الآن (المرآة
+// خاملة على أندرويد حتى قياسات الجهاز S-2/S-4، والتفعيل قلب علامة
+// لاحقًا). الحزمة aman-core.bundle.js والغراء aman-v18-relational.js
+// يصلان ضمن نسخ src/ أعلاه.
+const sq = join(root, 'node_modules', 'sql.js', 'dist');
+for (const f of ['sql-wasm.js', 'sql-wasm.wasm']) {
+  if (!existsSync(join(sq, f))) { console.error('ناقص sql.js (' + f + ') — شغّل npm install أولاً'); process.exit(1); }
+}
+mkdirSync(join(www, 'node_modules', 'sql.js', 'dist'), { recursive: true });
+for (const f of ['sql-wasm.js', 'sql-wasm.wasm']) cpSync(join(sq, f), join(www, 'node_modules', 'sql.js', 'dist', f));
+
 let html = readFileSync(join(root, 'index.html'), 'utf8');
 const m = html.match(/<script(?:\s+async)?\s+src="node_modules\/xlsx\/dist\/xlsx\.full\.min\.js"><\/script>/);
 if (!m) { console.error('لم أجد وسم xlsx في index.html'); process.exit(1); }
@@ -25,7 +36,7 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const repo = process.env.GITHUB_REPOSITORY || pkg.amanRepo || '';
 writeFileSync(join(www, 'src', 'merge', 'aman-app-version.js'), 'window.AMAN_APP=' + JSON.stringify({ version: pkg.version, repo }) + ';\n');
 // تأكد أن ملفات الواجهة المهمة موجودة في www (فشل مبكر بدل شاشة بيضاء على الجهاز)
-for (const f of ['src/ui/aman-ui.js', 'src/ui/aman-ui.css', 'src/forms/forms-data.js', 'src/merge/xlsx-worker.js', 'src/merge/aman-v17-lock.js']) {
+for (const f of ['src/ui/aman-ui.js', 'src/ui/aman-ui.css', 'src/forms/forms-data.js', 'src/merge/xlsx-worker.js', 'src/merge/aman-v17-lock.js', 'src/merge/aman-core.bundle.js', 'src/merge/aman-v18-relational.js', 'node_modules/sql.js/dist/sql-wasm.js', 'node_modules/sql.js/dist/sql-wasm.wasm']) {
   if (!existsSync(join(www, f))) { console.error('ناقص ملف في www: ' + f); process.exit(1); }
 }
 writeFileSync(join(www, 'index.html'), html);

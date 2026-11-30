@@ -47,7 +47,7 @@ export interface TableDef {
   indexes?: IndexDef[];
 }
 
-export const SCHEMA_VERSION = '2a.1';
+export const SCHEMA_VERSION = '2b.1';
 
 const ms = (name: string, notNull = false): ColumnDef => ({ name, type: 'ms', notNull });
 const ver = (): ColumnDef => ({ name: 'version', type: 'int', notNull: true, defaultValue: 1 });
@@ -63,6 +63,12 @@ export const TABLES: TableDef[] = [
     columns: [
       { name: 'id', type: 'text', pk: true },
       t('name', true),
+      // الموجة 2ب (هجرة 0001): حقول الشركة الإضافية — مثبَت وجودها في
+      // البيانات الحية (قراءة aman-read 2026-11-30: كل الشركات السبع
+      // تحمل no وsector وaddr)، فإسقاطها كان فرقًا غير مفسَّر.
+      t('no'),
+      t('sector'),
+      t('addr'),
       del(),
       ver(),
       created(),
@@ -138,6 +144,10 @@ export const TABLES: TableDef[] = [
       t('note'),
       t('by_user'),
       ms('created_at_ms', true),
+      // الموجة 2ب (هجرة 0001): الحذف الناعم يشمل الحركات — حركة تُزال من
+      // S.emps[].moves يجب أن تُحذف ناعمًا لا فعليًا (E5).
+      del(),
+      ver(),
     ],
     indexes: [{ name: 'employee_moves_employee_idx', columns: ['employee_id'] }],
   },
@@ -206,6 +216,10 @@ export const TABLES: TableDef[] = [
       { name: 'er_bp', type: 'int', notNull: true },
       t('note'),
       ms('created_at_ms'),
+      // تصحيح 2ب (كشفته الحزمة الذهبية wave2b): العمودان كانا غائبين في
+      // 0000 ففشل UPDATE ... version=version+1 في applyRulesGroup.
+      del(),
+      ver(),
     ],
     indexes: [
       // فهرس فريد جزئي على الصف المفتوح — Postgres فقط (§3.4): في SQLite
@@ -268,6 +282,10 @@ export const TABLES: TableDef[] = [
       { name: 'status', type: 'text', notNull: true, defaultValue: 'active' },
       created(),
       updated(),
+      // الموجة 2ب (هجرة 0001): الحذف الناعم يشمل المستخدمين — مستخدم
+      // يُحذف من ins_users يُحذف ناعمًا في المرآة لا فعليًا (E5).
+      del(),
+      ver(),
     ],
     checks: [{ name: 'users_status_check', expr: `status IN ('active', 'disabled')` }],
     indexes: [{ name: 'users_username_unique', columns: ['username'], unique: true }],

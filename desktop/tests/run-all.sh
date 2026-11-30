@@ -24,6 +24,7 @@ run "phase7 page" python3 tests/phase7/run.py
 run "golden (matching)" node tests/golden/run.mjs
 run "golden (wave1)" node tests/golden/wave1-run.mjs
 run "golden (wave2a)" node tests/golden/wave2a-run.mjs
+run "golden (wave2b)" node tests/golden/wave2b-run.mjs
 run "phase9 lock" python3 tests/phase9/lock.py
 run "phase9 sync" python3 tests/phase9/sync.py
 run "recover" node tests/recover/recover.test.mjs

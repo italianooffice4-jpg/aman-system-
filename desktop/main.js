@@ -502,6 +502,31 @@ ipcMain.handle('desk:dbImportApply', dbw((o) => {
 }));
 ipcMain.handle('desk:docsAudit', (_e, ids) => { try { return { ok: true, ...lib().audit(Array.isArray(ids) ? ids : []) }; } catch (e) { return { ok: false, err: String(e.message || e) }; } });
 
+// ======================================================================
+// الموجة 2ب: ملف المرآة العلائقية (aman-relational.db) — بجانب aman.db.
+// القراءة تعيد {ok:true, bytes:[...]} أو {ok:true, bytes:null} إن لم
+// يوجد الملف بعد؛ والحفظ ذرّي (ملف مؤقت + إعادة تسمية) حتى لا يتلف
+// الملف بانقطاع أثناء الكتابة. الملف قابل لإعادة البناء من JSON دائمًا.
+// ======================================================================
+const relDbFile = () => path.join(lib().meta, 'aman-relational.db');
+ipcMain.handle('desk:readRelationalFile', () => {
+  try {
+    const f = relDbFile();
+    if (!fs.existsSync(f)) return { ok: true, bytes: null };
+    return { ok: true, bytes: Array.from(fs.readFileSync(f)) };
+  } catch (e) { return { ok: false, err: String(e.message || e) }; }
+});
+ipcMain.handle('desk:saveRelationalFile', (_e, o) => {
+  try {
+    const bytes = Buffer.from(o && o.bytes ? o.bytes : []);
+    const f = relDbFile();
+    const tmp = f + '.tmp';
+    fs.writeFileSync(tmp, bytes);
+    fs.renameSync(tmp, f);
+    return { ok: true, size: bytes.length };
+  } catch (e) { return { ok: false, err: String(e.message || e) }; }
+});
+
 
 // ======================================================================
 // التحديث من GitHub (طبقة الواجهة فقط) — التفاصيل في updater.js و UPDATES_AR.md
