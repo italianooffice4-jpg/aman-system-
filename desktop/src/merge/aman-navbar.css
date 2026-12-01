@@ -1,0 +1,85 @@
+/* ===================================================================
+   2) شريط الإجراءات السريعة (Navbar) أعلى الشاشة — مطوي ويتوسع بالماوس
+   =================================================================== */
+.dv-quick, .hq, .dq-grid { display: none !important; }
+/* الشريط مركّب ⇒ أخفِ الـ dock السفلي (يعود لو أوقف المستخدم الشريط ins_nav=0) */
+body.fxn-on .fxdock-wrap, body.fxn-on .fxd-hint { display: none !important; }
+.gsb.fxn-hide { display: none !important; }
+.fxnav-slot { position: relative; flex: 1; min-width: 0; height: 44px; margin-inline: auto 6px; z-index: 30; }
+.fxnav {
+  --D: 38px; --acc: #6ee7ff;
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+  display: inline-flex; align-items: flex-start; gap: 2px; direction: rtl; box-sizing: border-box;
+  padding: 3px 6px; border-radius: 22px; user-select: none; -webkit-user-select: none; white-space: nowrap;
+  background: linear-gradient(180deg, rgba(40,44,62,.92), rgba(18,20,32,.96));
+  border: 1px solid rgba(255,255,255,.09);
+  box-shadow: 0 6px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);
+  transition: box-shadow .3s ease .12s, padding .3s ease .12s, border-radius .3s ease .12s;
+}
+:root[data-theme="light"] .fxnav {
+  background: linear-gradient(180deg, #ffffff, #eef1f8); border-color: #dbe0ee;
+  box-shadow: 0 6px 16px rgba(30,40,80,.12), inset 0 1px 0 #fff;
+}
+.fxnav:hover, .fxnav:focus-within, .fxnav.open {
+  padding: 8px 8px 9px; border-radius: 26px; box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08);
+  transition-delay: 0s;
+}
+:root[data-theme="light"] .fxnav:hover, :root[data-theme="light"] .fxnav:focus-within, :root[data-theme="light"] .fxnav.open { box-shadow: 0 16px 34px rgba(30,40,80,.2); }
+
+.fxn-it {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0;
+  min-width: 38px; padding: 0 2px; border: 0; background: none; cursor: pointer; font: inherit; color: #9aa3b8;
+  -webkit-tap-highlight-color: transparent; transition: color .25s, gap .3s ease .12s;
+}
+:root[data-theme="light"] .fxn-it { color: #64708a; }
+.fxnav:hover .fxn-it, .fxnav:focus-within .fxn-it, .fxnav.open .fxn-it { gap: 5px; padding: 0 4px; transition-delay: 0s; }
+
+.fxn-ic {
+  width: var(--D); height: var(--D); box-sizing: border-box; display: grid; place-items: center; border-radius: 999px;
+  border: 2px solid transparent; color: inherit; transition: color .25s, border-color .25s, box-shadow .25s, background .25s, transform .25s, filter .25s;
+}
+.fxn-ic svg { width: 21px; height: 21px; }
+/* إضاءة الأيقونة عند مرور الماوس (أو التركيز بلوحة المفاتيح) */
+.fxn-it:hover, .fxn-it:focus-visible, .fxn-search:focus-within { color: var(--acc); }
+.fxn-it:hover .fxn-ic, .fxn-it:focus-visible .fxn-ic, .fxn-search:focus-within .fxn-ic {
+  border-color: var(--acc); transform: translateY(-1px);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--acc) 55%, transparent), inset 0 0 12px color-mix(in srgb, var(--acc) 35%, transparent);
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--acc) 16%, transparent), transparent 70%);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--acc) 65%, transparent));
+}
+.fxn-it:focus-visible { outline: none; }
+.fxn-lb {
+  display: block; max-width: 0; max-height: 0; opacity: 0; overflow: hidden; font-size: 12px; font-weight: 600; letter-spacing: .1px;
+  transition: max-width .3s ease .12s, max-height .3s ease .12s, opacity .2s ease .08s;
+}
+.fxnav:hover .fxn-lb, .fxnav:focus-within .fxn-lb, .fxnav.open .fxn-lb { max-width: 170px; max-height: 20px; opacity: 1; transition-delay: 0s, 0s, .08s; }
+
+/* خانة البحث */
+.fxn-sw { line-height: 0; }
+.fxnav:hover .fxn-sw, .fxnav:focus-within .fxn-sw, .fxnav.open .fxn-sw { max-width: 140px; max-height: 24px; }
+.fxn-in {
+  width: 124px; height: 20px; box-sizing: border-box; padding: 0 8px; margin: 0; font: inherit; font-size: 12px; font-weight: 600; line-height: 20px;
+  color: var(--tx, #e5e7ef); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 8px; outline: none;
+  transition: border-color .2s, box-shadow .2s, background .2s;
+}
+:root[data-theme="light"] .fxn-in { background: #fff; border-color: #cfd6e6; color: #1e293b; }
+.fxn-in::placeholder { color: #8b93a7; font-weight: 500; }
+.fxn-in:focus { border-color: var(--acc); box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 45%, transparent); }
+
+@media (max-width: 700px) {   /* الشاشات الضيقة: صف كامل العرض في أعلى الهيدر دائماً */
+  .fxnav-slot { flex: 1 1 100%; order: -1; height: auto; margin: 0; }
+  .fxnav { position: static; transform: none; display: flex; width: 100%; justify-content: space-around; padding: 6px 4px; }
+  .fxn-it { padding: 0 2px; gap: 4px; flex: 1 1 0; min-width: 0; }
+  .fxn-lb { max-width: 100%; max-height: 32px; opacity: 1; font-size: 10.5px; white-space: normal; text-align: center; line-height: 1.25; }
+  .fxn-sw { flex: 1; } .fxn-in { width: 100%; min-width: 60px; }
+}
+
+/* عند تفعيل الشريط (تضيف aman-navbar.js الصنف fxn-dups على #act): أزرار #act
+   المكررة لفعلٍ في الشريط تُخفى، ويبقى غير المكرر (استيراد Excel، طباعة/تصدير،
+   شركة/مهمة/سيارة جديدة) — فلا يظهر صف أزرار مكرر بجانب الشريط ولا يُفقد أي فعل.
+   إن كان الشريط موقوفاً (ins_nav=0) لا يُضاف الصنف فتبقى كل أزرار #act. */
+#act.fxn-dups .btn[onclick*="editE()"],
+#act.fxn-dups .btn[onclick*="editQ()"],
+#act.fxn-dups .btn[onclick*="impP()"] { display: none !important; }
+
+@media print { .fxnav-slot { display: none !important; } }

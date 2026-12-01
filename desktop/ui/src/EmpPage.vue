@@ -217,7 +217,7 @@ defineExpose({ refresh });
       <Button size="small" text severity="secondary" label="الشكل القديم" title="الرجوع للشكل القديم" @click="L.old" />
     </div>
 
-    <DataTable :value="list" dataKey="id" :rowClass="rowClass" scrollable paginator :rows="25" :rowsPerPageOptions="[25, 50, 100, 200]"
+    <DataTable data-gridnav tabindex="0" :value="list" dataKey="id" :rowClass="rowClass" scrollable paginator :rows="25" :rowsPerPageOptions="[25, 50, 100, 200]"
       paginatorTemplate="FirstPageLink PrevPageLink CurrentPageReport NextPageLink LastPageLink RowsPerPageDropdown"
       currentPageReportTemplate="{first} – {last} من {totalRecords} موظف"
       :sortField="sf" :sortOrder="so" @sort="onSort">
