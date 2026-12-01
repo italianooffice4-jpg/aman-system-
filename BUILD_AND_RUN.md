@@ -12,10 +12,10 @@
 |---|---|---|
 | Windows | 10/11 | المسح الضوئي يعتمد على WIA + Windows PowerShell 5.1 (مدمج) |
 | Node.js (+npm) | LTS **20.x أو 22.x** | في بيئتي استُخدم v22 فقط لاختبارات الصياغة |
-| Electron | `^34.5.8` | يُنزَّل بـ `npm install` |
+| Electron | `^45.5.0` | يُنزَّل بـ `npm install` |
 | electron-builder | `^25.1.8` | لبناء المثبّت |
 | Vite / @vitejs/plugin-vue | `^6.0.0` / `^5.2.0` | لبناء واجهة Vue (تجربة) |
-| Vue / PrimeVue / @primeuix/themes | `^3.5.13` / `^4.3.0` / `^1.0.0` | للتجربة فقط (devDependencies) |
+| Vue / PrimeVue / @primeuix/themes / Pinia | `^3.5.13` / `^4.3.0` / `^1.0.0` / `^2.3.1` | للتجربة فقط (devDependencies) — Pinia لحالة الواجهة فقط (الموجة 3) |
 
 الإصدارات الفعلية المحددة في `package.json` (مولَّدة منه):
 
@@ -26,7 +26,7 @@
 | `xlsx` | `0.18.5` | تشغيل |
 | `tesseract.js` | `7.0.0` | تشغيل |
 | `tesseract.js-core` | `7.0.0` | تشغيل |
-| `electron` | `^34.5.8` | تطوير/بناء |
+| `electron` | `^45.5.0` | تطوير/بناء |
 | `electron-builder` | `^25.1.8` | تطوير/بناء |
 | `vite` | `^6.0.0` | تطوير/بناء |
 | `@vitejs/plugin-vue` | `^5.2.0` | تطوير/بناء |
@@ -45,7 +45,7 @@
 | `node tests/page-settings.sim.js` | محاكاة كارت الإعدادات | ✅ نجح |
 | `1-install.bat` ≡ `npm install` (ثم `postinstall`: تحميل OCR + `vite build`) | تثبيت التبعيات وبناء الواجهة | ⚠️ لم يُجرَّب بنسخة v13 (يحتاج إنترنت) |
 | `npm run setup-ocr` (`node scripts/setup-ocr.mjs`) | تنزيل محرك/لغة OCR العربي إلى `src/vendor/` | ⚠️ لم يُجرَّب (إنترنت) |
-| `npm run ui:build` (`vite build --config ui/vite.config.js`) | بناء واجهة Vue إلى `src/ui/aman-ui.js` و`.css` | ⚠️ لم يُجرَّب — **لم يُترجَم الـ SFC من قبل** |
+| `npm run ui:build` (`node ../packages/aman-ui/scripts/gen-theme.mjs && node scripts/lint-vue.mjs && vite build --config ui/vite.config.js`) | توليد `ui/src/core/theme.js` من `theme-tokens.css` ثم بناء واجهة Vue إلى `src/ui/aman-ui.js` و`.css` | ⚠️ لم يُجرَّب — **لم يُترجَم الـ SFC من قبل** |
 | `2-run.bat` ≡ `npm run ui:build` ثم `npm start` (`electron .`) | تشغيل البرنامج للتجربة | ⚠️ لم يُجرَّب |
 | `3-build-installer.bat` ≡ `npm run ui:build` ثم `npm run dist` (`electron-builder --win nsis portable`) | بناء المثبّت والنسخة المحمولة | ⚠️ لم أجرّبه؛ 👤 المستخدم بنى وثبّت مثبّتًا من نسخة v11 للغلاف (مسار التثبيت ظهر في لقطته) |
 | `powershell -NoProfile -ExecutionPolicy Bypass -STA -File scripts\scan.ps1 -Mode list` | تشخيص يدوي: قائمة الماسحات (JSON) | ⚠️ لم يُجرَّب |
