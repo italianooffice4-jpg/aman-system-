@@ -1,0 +1,22 @@
+{
+  "accuracy": {
+    "data": 1,
+    "docs": 1,
+    "procedural": 1,
+    "traps": 1
+  },
+  "casesSha256": "7a653778b632d8fea36c31b108f6f8800231d63e280035a1d0cc09e125492996",
+  "counts": {
+    "data": 8,
+    "docs": 10,
+    "procedural": 10,
+    "traps": 8
+  },
+  "failures": [],
+  "thresholds": {
+    "data": 1,
+    "docs": 0.9,
+    "procedural": 0.95,
+    "traps": 1
+  }
+}

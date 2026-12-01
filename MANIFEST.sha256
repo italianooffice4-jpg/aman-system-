@@ -1,7 +1,7 @@
 fbf17af4116a1176cf6bb823d34ca4412406b680f33242047007ae4cba9ffa38  ./.github/dependabot.yml
-a9ccb07ea6c3108cb759ae67b979e79cdc36ba50f55848d01323309e05b18109  ./.github/workflows/build-apk.yml
+2fa5bd355bf7f439e58e02af2c85cd64e26ae8a5e5dfb57942730ebe83554b73  ./.github/workflows/build-apk.yml
 9e4e288d0fe6e64d50ce28926adca4565b664f6639385a3720ae49439fef00a6  ./.github/workflows/ci.yml
-649c984c1905050cbe56fa021f9edddcc50954fba19244ffecd5716cb3e4ab49  ./.github/workflows/release.yml
+dbbef6c3972d64caa843664d98a1d2434c3d84f36b20b45da3262499575b45d9  ./.github/workflows/release.yml
 11561439a6ad004dc0325e5ef7586eca03351144b200b13f36b3da98a6c9020f  ./.gitignore
 72575a00cec62688ee0eb897cadaf2cb6ed3fb22b4959c2af6992074a43a9d60  ./5-recover-old-docs.bat
 649c984c1905050cbe56fa021f9edddcc50954fba19244ffecd5716cb3e4ab49  ./AmanSystem_v15_5_1_fixes/AmanSystem_v15_5_1/.github/workflows/release.yml
@@ -205,10 +205,10 @@ bb9bf17560292b3cacb29717f0ca5daad06c728ac16b15730933352df9bcd419  ./AmanSystem_v
 bdd618cd3ca4f057e6def33526395be7464ce7cabea3a5050a674b237d8483ac  ./AmanSystem_v15_5_1_fixes/AmanSystem_v15_5_1/desktop/version.json
 904443b30d5ff191045c661ad20431298a2541fd1284625437aa23ebf1e4d529  ./AmanSystem_v15_5_1_fixes/AmanSystem_v15_5_1/original-upload/AmanSystem_v11.zip
 a04af1f0b709e2e128e804022dc930a96edf5646329520881fa4c1d206806083  ./AmanSystem_v15_5_1_fixes/AmanSystem_v15_5_1/reference/scan-error-screenshot.png
-2e7374a4a93c559d5becfdeaba818f3137981a4b1235f6941f23c1f580fef882  ./BUILD_AND_RUN.md
+8d6da28b940b01804f50b3a8f3e12ca22d0a2647d3c6eb37474fca2b8fee25d1  ./BUILD_AND_RUN.md
 87f8a32817d5304fbd40282e32136686e7006dd316e3129acda4146870e6b9e7  ./FX_NOTES.md
 ab91b8d2131e9767a369bc925f23d377f9431b5848ce8746c9e682dfd9644744  ./HANDOFF.md
-7c83c565ff38db1cc20e4ac1321de776c367122fb309b13efd363c16e13caec2  ./MANIFEST.sha256
+e508882421276af1237d2cea3f1dcdc181d7b66c7d7c2b41ab24493233ee3218  ./MANIFEST.sha256
 bbc5547b71c0d79ef2cb8b400bc5274569229628de9432f07e6797f10427a9d5  ./NEXT_STEPS.md
 c206f18e93eed85f4b05505b4b83f3412c1700d062d21354aef443dc150564ec  ./PHASE1_NOTES.md
 84cc1c9ad5e80f840b7ea6e8df7992fb4f9c24ca01ecc25ca8e1376710cac0ef  ./PHASE2_NOTES.md
@@ -479,7 +479,7 @@ d26b17f1266d521231ea28b3ad865f95b0502a32cfd62acea8066d28e57591ac  ./desktop/src/
 9225b4c686f7e20ed82392d9928f0ddef0e3e95b90d2a2318666fa438bd001e7  ./desktop/src/vendor/sqljs-fts5/README.md
 18f2087e78c5d6fd6f9f7246a4575039acecde61f5fff29025adfe82312304a3  ./desktop/src/vendor/sqljs-fts5/sql-wasm.js
 94dfdb2a0657bdf88f8a32cd4438e35c3bd75c7944edda9426500da47b4b56f1  ./desktop/src/vendor/sqljs-fts5/sql-wasm.wasm
-fec10e81aa2b31dcb626de5580458a4264c74845893daa2090b4369aa89827c8  ./desktop/tests/golden/README.md
+a89514695020a5fc09b51ac4dfebba5f561973fb2d680be1e503789253d636f9  ./desktop/tests/golden/README.md
 c3756e4836a2728d1bdb94f9039a476a9f363397ed8beec39940bd8443effeae  ./desktop/tests/golden/cases.json
 5355b3291c8320ae60102993f65444f2b87de2eaf5d484a74b66b2c959465a4c  ./desktop/tests/golden/expected.json
 9635a28c91032ee9a016df1b0c790818123161df3690d85bd9f768a7c779bcea  ./desktop/tests/golden/packaging-run.mjs
@@ -502,6 +502,9 @@ a7b98f06656cb6c76ff910a236876bbabf2ad793de1ccc200aa018b40405eb34  ./desktop/test
 477441e7da9f5b779edffb94edd4916d51fead44379cbd875f927123ba9785a4  ./desktop/tests/golden/wave4-cases.json
 aa4482796edef1af848c069c894cda54bccf71ab42cc83af8d5c4fc9f3b64c7a  ./desktop/tests/golden/wave4-expected.json
 250f7b4b0326817f41e33c394e3e6f7d45c3b197444afe64968b6087e2a8222e  ./desktop/tests/golden/wave4-run.mjs
+7a653778b632d8fea36c31b108f6f8800231d63e280035a1d0cc09e125492996  ./desktop/tests/golden/wave5-cases.json
+96f8947332aa8e199e8897a7fd21ea975fd7947b9c3b46cec4dc69f49b7a816e  ./desktop/tests/golden/wave5-expected.json
+24139b99d713c75b85b8c0656fa0734c6eb90a80dbd385f369c5b0dac30f5895  ./desktop/tests/golden/wave5-run.mjs
 188f7638faea732e7d06e6f3c41729e07886e161c98078f88916ecc1e4350609  ./desktop/tests/library.test.js
 40e3b3b6149a5a894d009bf6fad24399f9665769df51dd2bf8e9b579ac6e89bd  ./desktop/tests/page-library.sim.js
 b28bd1e993c070f2db21d9831a8bd35d3872749b8f7c7029bef9905ea3a76f41  ./desktop/tests/page-settings.sim.js
@@ -536,7 +539,7 @@ e15757c436a5297376586a4e467e865bdb76072e61e5d0dc1c6e6c29c1f7424d  ./desktop/test
 013ecf37e0543039aca45c6c4a42c716f5de2684c918b54d5a7f807d69026ad8  ./desktop/tests/phase9/sync.py
 57306c3e3c6770ba6fae7a30d2535c31f08fc3f1d0ce3f0d5e15fa012f75f41e  ./desktop/tests/recover/page.py
 b0ea60f29920d5deba2e0d1e0e383fcbeda1cddf62c4fee2f83ddcdf2b14eb96  ./desktop/tests/recover/recover.test.mjs
-60c0e0fdd1716fc08bc45569c9ffb484c4198cd323e37a7536b9abb2d205a64f  ./desktop/tests/run-all.sh
+54c9139b300cdf726c965d352fd9ba61352ab937f87d989fb2ec804f98c46635  ./desktop/tests/run-all.sh
 2bc1b6aff8547ea718e896f07b313da61474f759584b732e5fea5832556e5ad6  ./desktop/tests/sec/electron-smoke.py
 9a39fe74d19a043dc368db26317cd213e2e633a33582e6693834c2d6c71dd4a8  ./desktop/tests/sec/gemini.test.mjs
 01e49759ed1b48588b3fb73da70acf8df5dc635ad798d6207a14fe054109d625  ./desktop/tests/sec/secrets.test.mjs
@@ -618,10 +621,10 @@ d32474041538a0af284368d90d8ebfa6b992e3b5970af059a6e66b019639b0fa  ./desktop/v15.
 b4eaa6108fb4b7c1e13053233a06df477e4128c1bcca55b10b02b8e6ecc46135  ./desktop/version.json
 04c65305d6a73822da9d4429873ad5eeb20538144a4fa2582d5297b04938f657  ./desktop/zip.js
 ea7782d86882c1a908a8fc4ad3c62b16845dcf67ae42be3bd7f074e1b10ca35a  ./docs/wave-0/README.md
-089924ea2c52f8ade013abfb1335b59de08b96177726a2c5a2ce5eb297adc454  ./docs/wave-0/adrs.md
-2aef662375a950226f24767f48fa9d72f6a07105945c929c7b971b05100b4a26  ./docs/wave-0/business-rules.md
+e730eaa9fba13009df8e2bbe0aefa15c5ed7c56991e658f34b51e25823bac019  ./docs/wave-0/adrs.md
+497f1b807621071fc85a1d67b0923d4b4f23bb5042dd2c54133dd927d1e39f76  ./docs/wave-0/business-rules.md
 2045d5a2778c57fd6adb3b42d3b1f3b3da1e12da274bc85834d0a3f8e7e11773  ./docs/wave-0/key-management.md
-9aa51ad991258d32678f3ce2792ab67bfecfa289f84e6ee56fd0c9de531aeb1a  ./docs/wave-0/observability.md
+273939499357004618d1d0031ee16582ad277bb10cf9a57895b76ee37157b8f6  ./docs/wave-0/observability.md
 e42864d8d7008987a254e62e480f5bd5ae8abfc4516cb335a47c731389fc6bbe  ./docs/wave-0/runbook.md
 9234cda3b5845b57d2c3229433d01d1b13a5fd87fdd803d5c79bb3701bc74212  ./docs/wave-0/status-check-2026-11-30.md
 d2e94188c6b2c7ea2f58039cee10856c31d08fe88a2eb542cb1ac797985abec9  ./docs/wave-0/threat-model.md
@@ -629,6 +632,7 @@ d2e94188c6b2c7ea2f58039cee10856c31d08fe88a2eb542cb1ac797985abec9  ./docs/wave-0/
 de80e7ccb155c37da8744b2f6fec4147d9e84c80f308749eca32d3cc61c80f75  ./docs/wave-2/sqlite-spike.md
 ed48b7c2928e40faff49f7621cb19fafa20bf13522a7be21ebe22b78d508e126  ./docs/wave-2/wave-2c-contract.md
 ea9193024000d9ebe4b3905caaa2e3248d55f459fa534c45da8e1c05cc69a53a  ./docs/wave-3/observation-session-1-protocol.md
+27ed5e660c4d58eabf403b73f929cb741e5ae5e48ae1edcf2d405ca66a437ca2  ./docs/wave-5/privacy-review-5-0.md
 904443b30d5ff191045c661ad20431298a2541fd1284625437aa23ebf1e4d529  ./original-upload/AmanSystem_v11.zip
 362d84bed0de52141b6f114e4236f9d9bedc1e72516f9a096f3ec76bd2a1a70e  ./packages/aman-core/README.md
 213263e552ebaa33f2ea1b4d9f3c07d2c495be91800d7967d6bd6724ff8ed6e4  ./packages/aman-core/drizzle.config.pg.ts
