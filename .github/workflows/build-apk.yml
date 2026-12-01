@@ -55,7 +55,7 @@ jobs:
             cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/AmanSystem-v$VER.apk"
           fi
           echo "VER=$VER" >> "$GITHUB_ENV"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: AmanSystem-apk
           path: AmanSystem-v${{ env.VER }}.apk
