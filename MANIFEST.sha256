@@ -208,7 +208,7 @@ a04af1f0b709e2e128e804022dc930a96edf5646329520881fa4c1d206806083  ./AmanSystem_v
 067802ebf0016e5fc072e156ca9737e3179075d43117f1de4a92f9ef39cd5baf  ./BUILD_AND_RUN.md
 87f8a32817d5304fbd40282e32136686e7006dd316e3129acda4146870e6b9e7  ./FX_NOTES.md
 ab91b8d2131e9767a369bc925f23d377f9431b5848ce8746c9e682dfd9644744  ./HANDOFF.md
-e7b990c9e2ce94715cf091969ab9bc3b7b918bb82e288342d784a7116bac5ee0  ./MANIFEST.sha256
+db703686bd7e9c636a558fe252540bc6edfb1445ad14825f19be7e204b9f4cd0  ./MANIFEST.sha256
 bbc5547b71c0d79ef2cb8b400bc5274569229628de9432f07e6797f10427a9d5  ./NEXT_STEPS.md
 c206f18e93eed85f4b05505b4b83f3412c1700d062d21354aef443dc150564ec  ./PHASE1_NOTES.md
 84cc1c9ad5e80f840b7ea6e8df7992fb4f9c24ca01ecc25ca8e1376710cac0ef  ./PHASE2_NOTES.md
@@ -280,8 +280,8 @@ c174069a5fe05b9a60a058a4d35553fbba7c5207ae979e8fcde5ebc4dacce5a0  ./android/src/
 a6000dd955d4744b945870dcb793457fc3c5e0603256c86c0fe557875255e747  ./android/src/forms/forms-data.js
 80c8c2bd499ccd7ef53e9b8c08cfafe3f19d0a6630da1f00cdbbc679c89c5655  ./android/src/merge/aman-android-back.js
 995a1d74e0b4af67fbba51af87224ad8638459a4e5854faf6ba6afd9dfb01035  ./android/src/merge/aman-core.bundle.js
-fed6b852a4790bc3c15a7e4114a42adc5b53fe5468dad2874d3b59bcfd3f94c2  ./android/src/merge/aman-navbar.css
-06cd4dbae520e160696ec4258f477ba7b089d81a4a8f7abcf5e55301d3d8421e  ./android/src/merge/aman-navbar.js
+a8bacc75fe84e7e9fde7f8da9a29263a64b9119dbb25d1eafd1b06e2c35797a9  ./android/src/merge/aman-navbar.css
+057ded9b7bd2b6c82fcab3dcd1f6510d6fcef310c1947c5ddd08a1d2176a273d  ./android/src/merge/aman-navbar.js
 0c410c0e9bba09a6673aadd9e0b96627934ab555f18f642b38013e25e24d489b  ./android/src/merge/aman-ocr-parse.js
 587f5a51c311e91e84e1698321d8362666f5ce31c1f918be7c7cd1e0ac0bac88  ./android/src/merge/aman-update-android.js
 199a45f466ce3a70230928db7c2814718db4a49e65fa6baaab98d9342a3851d6  ./android/src/merge/aman-update.js
@@ -398,7 +398,7 @@ d29f66abb2147062163180ca09a57fa0c4cd91a00ea16263a118c0dbd95336d3  ./desktop/3-bu
 5456abe4574252fbe51e045d26bef734226b303c7e1dce4367fa43f4321a721f  ./desktop/favicon-64.png
 d569c1de8c33019c65f891ad58aba7c73a6ac38ccd44e8589885394720621c8f  ./desktop/icon-192.png
 93aeb4abf048dc53fad329ab9c0205fd5b266fb581e6556998b0e4cf2263cccb  ./desktop/icon-512.png
-4f7e23d1c865482f2f2a81900f4bd9047ec3f930b80c90adc3b2cb1e2e9ed286  ./desktop/index.html
+2967bbe264fbe74e2f373b4c2f9028b277660eb2fd8dd48950a0e247edb8108d  ./desktop/index.html
 18e7c6cc1ca1a3ee00926c8a823db32c850b758e48d014fce3d81f45a96074eb  ./desktop/index.legacy.html
 9fb6379602b0c56c1520bb0ab5b66bfbfc81dab6a76a15c50de80417abc1ee05  ./desktop/index.modular.html
 937cc3acd7a087fe29254db1dcb2b87d4681c60d009c77f043670f28d785f903  ./desktop/library.js
@@ -438,6 +438,8 @@ c174069a5fe05b9a60a058a4d35553fbba7c5207ae979e8fcde5ebc4dacce5a0  ./desktop/src/
 16734a5adb27b0f363e566cbbeacec480da0dc0baa19c8f0053251c2e2bc0eac  ./desktop/src/fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2
 a6000dd955d4744b945870dcb793457fc3c5e0603256c86c0fe557875255e747  ./desktop/src/forms/forms-data.js
 995a1d74e0b4af67fbba51af87224ad8638459a4e5854faf6ba6afd9dfb01035  ./desktop/src/merge/aman-core.bundle.js
+a8bacc75fe84e7e9fde7f8da9a29263a64b9119dbb25d1eafd1b06e2c35797a9  ./desktop/src/merge/aman-navbar.css
+057ded9b7bd2b6c82fcab3dcd1f6510d6fcef310c1947c5ddd08a1d2176a273d  ./desktop/src/merge/aman-navbar.js
 0c410c0e9bba09a6673aadd9e0b96627934ab555f18f642b38013e25e24d489b  ./desktop/src/merge/aman-ocr-parse.js
 199a45f466ce3a70230928db7c2814718db4a49e65fa6baaab98d9342a3851d6  ./desktop/src/merge/aman-update.js
 6acfe5ba042e6d1ec61d9bb905babfb1a14aad9b638845d2aa04ca53ce728b32  ./desktop/src/merge/aman-v10.js
