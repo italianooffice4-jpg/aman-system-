@@ -4,9 +4,11 @@ dist/
 # تُبنى تلقائيًا (postinstall محليًا وGitHub Actions عند النشر)
 desktop/src/ui/aman-ui.*
 desktop/src/vendor/tesseract/
+desktop/src/vendor/paddle/
 # أندرويد: يُولَّد عند البناء
 android/node_modules/
 android/www/
 android/android/
 android/src/ui/aman-ui.*
 android/src/vendor/tesseract/
+android/src/vendor/paddle/
