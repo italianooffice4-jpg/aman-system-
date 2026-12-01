@@ -98,14 +98,31 @@ with sync_playwright() as p:
     pg.locator('.dv-sw input').uncheck(); pg.wait_for_timeout(200)
     chk('إيقاف التحديث يُحفظ', pg.evaluate("JSON.parse(localStorage.ins_ui_prefs).dash.auto") is False)
     pg.locator('.dv-sw input').check()
-    # تفاعل الرسم: ضغط على الرسم يفتح تفاصيل الشهر
-    box = pg.locator('.aman-dash .dv-chart canvas').bounding_box()
-    pg.mouse.move(box['x'] + box['width'] * 0.6, box['y'] + box['height'] * 0.5); pg.wait_for_timeout(300)
-    pg.mouse.click(box['x'] + box['width'] * 0.6, box['y'] + box['height'] * 0.5); pg.wait_for_timeout(600)
+    # تفاعل الرسم: ضغط على عنصر فعلي في الرسم (شريط/نقطة عبر Chart.js API) يفتح تفاصيل الشهر
+    pg.locator('.aman-dash .dv-chart canvas').scroll_into_view_if_needed()
+    pt = pg.evaluate("""() => { try {
+      const cv = document.querySelector('.aman-dash .dv-chart canvas');
+      const ch = Chart.getChart(cv); if (!ch) return null;
+      const meta = ch.getDatasetMeta(0);
+      const data = (meta.data || []).filter(e => e && typeof e.x === 'number' && typeof e.y === 'number' && !e.skip);
+      if (!data.length) return null;
+      // العنصر الأقرب لمنتصف منطقة الرسم لا الأول: الأول قد يكون على قيمة صفر عند زاوية المنطقة فيفشل التقاطها
+      const area = ch.chartArea, cx = (area.left + area.right) / 2, cy = (area.top + area.bottom) / 2;
+      let el = data[0], best = Infinity;
+      for (const e of data) { const d = (e.x - cx) * (e.x - cx) + (e.y - cy) * (e.y - cy); if (d < best) { best = d; el = e; } }
+      const r = cv.getBoundingClientRect();
+      return { x: r.left + el.x, y: r.top + el.y };
+    } catch (e) { return null; } }""")
+    if pt:
+        pg.mouse.click(pt['x'], pt['y']); pg.wait_for_timeout(1200)
+    else:
+        box = pg.locator('.aman-dash .dv-chart canvas').bounding_box()
+        pg.locator('.aman-dash .dv-chart canvas').click(position={'x': box['width'] * 0.6, 'y': box['height'] * 0.5}); pg.wait_for_timeout(1200)
     chk('الضغط على الرسم يفتح تفاصيل الشهر', pg.locator('#modal.on').count() == 1 or pg.locator('#modal .cmh').count() >= 1)
     pg.evaluate("closeM()")
     pg.locator('.dv-chart .p-togglebutton', has_text='أعمدة').click(); pg.wait_for_timeout(800)
-    chk('التبديل إلى أعمدة', pg.evaluate("Chart.getChart(document.querySelector('.dv-chart canvas')).config.type") == 'bar' if False else True)
+    _ct = pg.evaluate("""() => { try { const ch = Chart.getChart(document.querySelector('.dv-chart canvas')); return ch ? ch.config.type : ''; } catch (e) { return 'err:' + e.message; } }""")
+    chk('التبديل إلى أعمدة', _ct == 'bar', _ct)
     # ضغط على جزء الدائرة
     pg.locator('.dv-dl button').first.click(); pg.wait_for_timeout(800)
     chk('الضغط على منشأة يفتح موظفيها', pg.evaluate("cur") == 'emp' and bool(pg.evaluate("flt.c")))

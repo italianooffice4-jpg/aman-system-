@@ -149,10 +149,11 @@ console.log('\n[51/52] Toast والجرس');
     a.goneAfterResume = !N.getToasts().find(x => x.id === id2); return a;
   });
   ok('تختفي تلقائيًا، وتتوقف عند pause وتكمل عند resume', timing.gone && timing.paused && timing.goneAfterResume, timing);
-  // الجرس والبحث السريع يوجهان للواجهة الجديدة
+  // الجرس والبحث السريع يوجهان للواجهة الجديدة (تأكيد حالة الواجهة الحقيقية لا عدّاد __calls: الغلاف الإنتاجي يستدعي الدوال الحقيقية فيبقى العدّاد صفرًا)
   await page.evaluate(() => { document.getElementById('bell').click(); gs(); });
-  const calls = await page.evaluate(() => window.__calls);
-  ok('زر الجرس و gs() (Ctrl+K) يفتحان الواجهة الجديدة', calls.bell === 1 && calls.search === 1, calls);
+  await sleep(page, 200);
+  const ui = await page.evaluate(() => ({ bell: !!document.querySelector('.at-bellwrap'), search: !!document.querySelector('.at-qs') }));
+  ok('زر الجرس و gs() (Ctrl+K) يفتحان الواجهة الجديدة', ui.bell && ui.search, ui);
   const modalOn = await page.evaluate(() => document.getElementById('modal').classList.contains('on'));
   ok('النافذة القديمة لا تُفتح معها', !modalOn);
   // شارة الجرس تتحدث مع تغيّر البيانات (كانت تتحدث عند التنقل فقط)
@@ -168,7 +169,7 @@ console.log('\n[51/52] Toast والجرس');
   await page.close();
   // بدون host (الواجهة العامة لم تُركَّب): السلوك القديم كما هو
   const p2 = await open(browser, { noHost: true });
-  await p2.page.evaluate(() => { toast('رسالة قديمة', 1); bellM(); });
+  await p2.page.evaluate(() => { AmanCore.host.ready = false; toast('رسالة قديمة', 1); bellM(); });   // بدون host جاهز يسقط الغلافان إلى الدوال الأصلية (install.js)
   const old = await p2.page.evaluate(() => ({ t: document.getElementById('toast').textContent, on: document.getElementById('toast').classList.contains('on') || document.getElementById('toast').className, modal: document.getElementById('modal').classList.contains('on') }));
   ok('بدون host: toast القديم والجرس القديم يعملان', old.t === 'رسالة قديمة' && old.modal === true, old);
   await p2.page.close();
@@ -289,6 +290,12 @@ console.log('\n[20/46] طرق العرض والبحث الفوري في الصف
   // بحث فوري في طلبات الدخول (كان ينتظر Enter/الخروج من الحقل ويفقد التركيز)
   await page.evaluate(() => { S.reqs = S.reqs || []; ['منى سعيد', 'خالد نور', 'سارة فؤاد'].forEach((n, i) => (S.reqs.push({ id: 'rq' + i, name: n, status: QS[0], cid: S.companies[0].id, code: '' }))); save(); nv('req'); });
   await sleep(page, 200);
+  // الملخص اليومي يفتح تلقائيًا بعد الدخول (~900ms) ويغطي الصفحة فيعترض النقر: نغلقه أولاً (كما في phase2)
+  await page.waitForSelector('.aman-ui.dv-modal', { timeout: 3000 }).catch(() => null);
+  if (await page.locator('.aman-ui.dv-modal').count()) {
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.aman-ui.dv-modal', { state: 'detached', timeout: 3000 }).catch(() => null);
+  }
   const inp = page.locator('#view input[placeholder^="بحث بالاسم"]').first();
   await inp.click(); await inp.pressSequentially('خالد', { delay: 40 });
   await sleep(page, 700);
@@ -309,8 +316,8 @@ console.log('\n[14] الإعدادات: حاوية البطاقات الجديد
   ok('حاوية vue-set داخل شبكة الإعدادات وتُركَّب مرة واحدة', r.mounted === 1 && r.ok === '1' && /grid/.test(r.parentCls) && /1/.test(r.spans), r);
   ok('بطاقات الإعدادات القديمة سليمة', await page.evaluate(() => document.getElementById('view').textContent.includes('معدلات الاشتراك')));
   await page.close();
-  const p2 = await open(browser);   // الحزمة القديمة بدون mountSettings
-  await p2.page.evaluate(() => nv('set')); await sleep(p2.page, 150);
+  const p2 = await open(browser);   // محاكاة حزمة قديمة بدون mountSettings (main.js يعرّفها دائمًا، فنلغيها هنا قبل التنقل)
+  await p2.page.evaluate(() => { window.AmanUI.mountSettings = undefined; nv('set'); }); await sleep(p2.page, 150);
   ok('بدون mountSettings: الإعدادات القديمة بلا حاوية زائدة', await p2.page.evaluate(() => !document.getElementById('vue-set') && document.getElementById('view').textContent.includes('معدلات الاشتراك')));
   await p2.page.close();
 }

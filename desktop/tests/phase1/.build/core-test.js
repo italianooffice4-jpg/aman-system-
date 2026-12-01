@@ -18,6 +18,7 @@
     MAIN_KEY: () => MAIN_KEY,
     dataVersion: () => dataVersion,
     installStore: () => installStore,
+    notifySave: () => notifySave,
     onData: () => onData,
     touch: () => touch
   });
@@ -89,6 +90,9 @@
       bus.emit(ver);
     }, 30);
   }
+  function notifySave() {
+    touch();
+  }
   function installStore() {
     if (hooked) return;
     hooked = true;
@@ -140,7 +144,7 @@
   var PREFS_KEY = "ins_ui_prefs";
   var NAV_PROTECTED = ["dash", "set"];
   var THEMES = {
-    plum: { name: "\u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A (\u0628\u0646\u0641\u0633\u062C\u064A)", pri: "#7c3aed", pri2: "#0d9488" },
+    plum: { name: "\u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A (\u0628\u0646\u0641\u0633\u062C\u064A)", pri: "#714b67", pri2: "#017e84" },
     royal: { name: "\u0623\u0632\u0631\u0642 \u0645\u0644\u0643\u064A", pri: "#2b4fc4", pri2: "#0b8aa6" },
     emerald: { name: "\u0623\u062E\u0636\u0631 \u0632\u0645\u0631\u062F\u064A", pri: "#0b8a63", pri2: "#0e7490" }
   };
@@ -160,8 +164,8 @@
   var DEFAULTS = {
     v: 1,
     theme: "plum",
-    primary: "#7c3aed",
-    secondary: "#0d9488",
+    primary: "#714b67",
+    secondary: "#017e84",
     bg: "default",
     font: "cairo",
     size: 100,
@@ -186,6 +190,10 @@
     if (THEMES[o.theme] || o.theme === "custom") p.theme = o.theme;
     if (isHex(o.primary)) p.primary = o.primary.toLowerCase();
     if (isHex(o.secondary)) p.secondary = o.secondary.toLowerCase();
+    if (p.theme === "plum") {
+      if (p.primary === "#7c3aed") p.primary = "#714b67";
+      if (p.secondary === "#0d9488") p.secondary = "#017e84";
+    }
     if (BGS[o.bg]) p.bg = o.bg;
     if (FONTS[o.font]) p.font = o.font;
     if (SIZES.some((s) => s.k === +o.size)) p.size = +o.size;
@@ -706,6 +714,465 @@
     if (installed) return;
     installed = true;
     document.addEventListener("keydown", onKey);
+  }
+
+  // ui/src/core/gridnav.js
+  var gridnav_exports = {};
+  __export(gridnav_exports, {
+    GRID_ATTR: () => GRID_ATTR,
+    GRID_KEYS: () => GRID_KEYS,
+    applyRoving: () => applyRoving,
+    cellPos: () => cellPos,
+    focusCell: () => focusCell,
+    gridRows: () => gridRows,
+    installGridNav: () => installGridNav,
+    nextCell: () => nextCell,
+    onGridKey: () => onGridKey
+  });
+  var GRID_ATTR = "data-gridnav";
+  var GRID_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter"];
+  function nextCell(pos, key, rtl) {
+    const { rows, cols, row, col } = pos;
+    let r = row, c = col;
+    if (key === "ArrowUp") r--;
+    else if (key === "ArrowDown" || key === "Enter") r++;
+    else if (key === "ArrowLeft") c += rtl ? 1 : -1;
+    else if (key === "ArrowRight") c += rtl ? -1 : 1;
+    else return null;
+    if (r < 0 || r >= rows || c < 0 || c >= cols) return null;
+    return { row: r, col: c };
+  }
+  function gridRows(grid) {
+    return [...grid.querySelectorAll("tr")].map((tr) => [...tr.querySelectorAll("td, th")]).filter((cells) => cells.length);
+  }
+  function cellPos(grid, cell) {
+    const rows = gridRows(grid);
+    for (let r = 0; r < rows.length; r++) {
+      const c = rows[r].indexOf(cell);
+      if (c >= 0) return { rows: rows.length, cols: rows[r].length, row: r, col: c };
+    }
+    return null;
+  }
+  function isRtl(grid) {
+    try {
+      const d = grid.ownerDocument || document;
+      const el = grid.closest("[dir]") || d && d.documentElement;
+      if (el && el.dir) return el.dir.toLowerCase() === "rtl";
+      if (typeof getComputedStyle === "function") return getComputedStyle(grid).direction === "rtl";
+    } catch (e) {
+    }
+    return true;
+  }
+  function applyRoving(grid, active2) {
+    gridRows(grid).forEach((cells) => cells.forEach((cell) => {
+      try {
+        cell.tabIndex = cell === active2 ? 0 : -1;
+      } catch (e) {
+      }
+    }));
+  }
+  function focusCell(grid, row, col) {
+    const rows = gridRows(grid);
+    const cell = rows[row] && rows[row][col];
+    if (!cell) return false;
+    applyRoving(grid, cell);
+    try {
+      cell.focus();
+    } catch (e) {
+      return false;
+    }
+    return true;
+  }
+  function atCaretEdge(target, key, rtl) {
+    if (target.selectionStart == null || target.selectionEnd == null) return false;
+    if (target.selectionStart !== target.selectionEnd) return false;
+    if (key === "ArrowLeft") return rtl ? target.selectionStart >= (target.value || "").length : target.selectionStart === 0;
+    if (key === "ArrowRight") return rtl ? target.selectionStart === 0 : target.selectionStart >= (target.value || "").length;
+    return true;
+  }
+  function onGridKey(e) {
+    if (!e || e.defaultPrevented) return false;
+    if (!GRID_KEYS.includes(e.key)) return false;
+    const t = e.target;
+    if (!t || !t.closest) return false;
+    const grid = t.closest("[" + GRID_ATTR + "]");
+    if (!grid) return false;
+    if (t === grid) {
+      if (e.key === "Enter") return false;
+      e.preventDefault();
+      return focusCell(grid, 0, 0);
+    }
+    const tag = t.tagName;
+    if (tag === "SELECT" || tag === "TEXTAREA") return false;
+    if (tag === "INPUT" && (t.type === "checkbox" || t.type === "radio" || t.type === "file" || t.type === "button" || t.type === "submit")) return false;
+    if (t.isContentEditable) return false;
+    if (tag === "INPUT" && (e.key === "ArrowLeft" || e.key === "ArrowRight") && !atCaretEdge(t, e.key, isRtl(grid))) return false;
+    if ((tag === "BUTTON" || tag === "A") && e.key === "Enter") return false;
+    const cell = t.closest("td, th");
+    if (!cell || !grid.contains(cell)) return false;
+    const pos = cellPos(grid, cell);
+    if (!pos) return false;
+    const next = nextCell(pos, e.key, isRtl(grid));
+    if (!next) return false;
+    e.preventDefault();
+    return focusCell(grid, next.row, next.col);
+  }
+  function onGridPointerDown(e) {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const grid = t.closest("[" + GRID_ATTR + "]");
+    if (!grid) return;
+    if (typing(t) || t.tagName === "BUTTON" || t.tagName === "A") return;
+    const cell = t.closest("td, th");
+    if (!cell || !grid.contains(cell)) return;
+    applyRoving(grid, cell);
+    try {
+      cell.focus();
+    } catch (err) {
+    }
+  }
+  function onGridFocusIn(e) {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const grid = t.closest("[" + GRID_ATTR + "]");
+    if (!grid || t === grid) return;
+    const cell = t.closest("td, th");
+    if (cell && grid.contains(cell)) applyRoving(grid, cell);
+  }
+  var installed2 = false;
+  function installGridNav() {
+    if (installed2 || typeof document === "undefined") return;
+    installed2 = true;
+    document.addEventListener("keydown", onGridKey);
+    document.addEventListener("pointerdown", onGridPointerDown);
+    document.addEventListener("focusin", onGridFocusIn);
+  }
+
+  // ui/src/core/formnav.js
+  var FORM_ATTR = "data-formnav";
+  var FORM_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter"];
+  function nextField(n, i, key, rtl) {
+    let j = i;
+    if (key === "ArrowDown" || key === "Enter") j = i + 1;
+    else if (key === "ArrowUp") j = i - 1;
+    else if (key === "ArrowLeft") j = i + (rtl ? 1 : -1);
+    else if (key === "ArrowRight") j = i + (rtl ? -1 : 1);
+    else return null;
+    if (j < 0 || j >= n) return null;
+    return j;
+  }
+  function isNavField(el) {
+    if (!el || el.tagName !== "INPUT") return false;
+    const t = (el.type || "text").toLowerCase();
+    if (t === "checkbox" || t === "radio" || t === "file" || t === "button" || t === "submit" || t === "reset" || t === "hidden") return false;
+    if (el.disabled) return false;
+    return true;
+  }
+  function formFields(form) {
+    return [...form.querySelectorAll("input")].filter((el) => isNavField(el) && el.offsetParent !== null);
+  }
+  function isRtl2(form) {
+    try {
+      const d = form.ownerDocument || document;
+      const el = form.closest("[dir]") || d && d.documentElement;
+      if (el && el.dir) return el.dir.toLowerCase() === "rtl";
+      if (typeof getComputedStyle === "function") return getComputedStyle(form).direction === "rtl";
+    } catch (e) {
+    }
+    return true;
+  }
+  function atCaretEdge2(target, key, rtl) {
+    if (target.selectionStart == null || target.selectionEnd == null) return false;
+    if (target.selectionStart !== target.selectionEnd) return false;
+    if (key === "ArrowLeft") return rtl ? target.selectionStart >= (target.value || "").length : target.selectionStart === 0;
+    if (key === "ArrowRight") return rtl ? target.selectionStart === 0 : target.selectionStart >= (target.value || "").length;
+    return true;
+  }
+  function onFormKey(e) {
+    if (!e || e.defaultPrevented || e.isComposing) return false;
+    if (!FORM_KEYS.includes(e.key)) return false;
+    const t = e.target;
+    if (!t || !t.closest) return false;
+    const form = t.closest("[" + FORM_ATTR + "]");
+    if (!form) return false;
+    if (t.id === "f_name" && form.querySelector(".ef-sg")) return false;
+    if (t.tagName !== "INPUT" || !isNavField(t)) return false;
+    if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !atCaretEdge2(t, e.key, isRtl2(form))) return false;
+    const fields = formFields(form);
+    const i = fields.indexOf(t);
+    if (i < 0) return false;
+    const j = nextField(fields.length, i, e.key, isRtl2(form));
+    if (j === null) {
+      if ((e.key === "ArrowDown" || e.key === "Enter") && i === fields.length - 1) {
+        e.preventDefault();
+        e.stopPropagation();
+        return true;
+      }
+      return false;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      fields[j].focus();
+      if (fields[j].select) fields[j].select();
+    } catch (err) {
+      return false;
+    }
+    return true;
+  }
+  var installed3 = false;
+  function installFormNav() {
+    if (installed3 || typeof document === "undefined") return;
+    installed3 = true;
+    document.addEventListener("keydown", onFormKey, true);
+  }
+
+  // ui/src/core/custom-shortcuts.js
+  var custom_shortcuts_exports = {};
+  __export(custom_shortcuts_exports, {
+    CUSTOM_ACTIONS: () => CUSTOM_ACTIONS,
+    MAX_CUSTOM: () => MAX_CUSTOM,
+    RESERVED: () => RESERVED,
+    SHORTCUTS_KEY: () => SHORTCUTS_KEY,
+    actionLabel: () => actionLabel,
+    addBinding: () => addBinding,
+    comboFromEvent: () => comboFromEvent,
+    comboKey: () => comboKey,
+    formatCombo: () => formatCombo,
+    installCustomShortcuts: () => installCustomShortcuts,
+    isReserved: () => isReserved,
+    listCustomShortcuts: () => listCustomShortcuts,
+    loadCustomShortcuts: () => loadCustomShortcuts,
+    matchCustom: () => matchCustom,
+    onCustomKey: () => onCustomKey,
+    onCustomShortcuts: () => onCustomShortcuts,
+    parseCombo: () => parseCombo,
+    removeBinding: () => removeBinding,
+    resetCustomShortcuts: () => resetCustomShortcuts,
+    runCustomAction: () => runCustomAction,
+    sanitizeBindings: () => sanitizeBindings,
+    saveCustomShortcuts: () => saveCustomShortcuts,
+    validateBinding: () => validateBinding
+  });
+  var SHORTCUTS_KEY = "ins_shortcuts";
+  var MAX_CUSTOM = 30;
+  var gotoPage = (id) => {
+    if (typeof nv === "function") nv(id);
+    else if (typeof go === "function") go(id);
+  };
+  var callFn = (name) => {
+    try {
+      if (typeof window !== "undefined" && typeof window[name] === "function") {
+        window[name]();
+        return true;
+      }
+      if (typeof globalThis !== "undefined" && typeof globalThis[name] === "function") {
+        globalThis[name]();
+        return true;
+      }
+    } catch (e) {
+    }
+    return false;
+  };
+  var CUSTOM_ACTIONS = [
+    { id: "go:dash", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u0644\u0648\u062D\u0629 \u0627\u0644\u062A\u062D\u0643\u0645", run: () => gotoPage("dash") },
+    { id: "go:emp", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u0627\u0644\u0645\u0648\u0638\u0641\u0648\u0646 \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645", run: () => gotoPage("emp") },
+    { id: "go:comp", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u0627\u0644\u0634\u0631\u0643\u0627\u062A", run: () => gotoPage("comp") },
+    { id: "go:req", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u0637\u0644\u0628\u0627\u062A \u0627\u0644\u062F\u062E\u0648\u0644", run: () => gotoPage("req") },
+    { id: "go:rec", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u0645\u0637\u0627\u0628\u0642\u0629 \u0643\u0634\u0648\u0641 \u0627\u0644\u0645\u0631\u062A\u0628\u0627\u062A", run: () => gotoPage("rec") },
+    { id: "go:fin", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u0627\u0644\u062A\u0642\u0627\u0631\u064A\u0631 \u0627\u0644\u0645\u0627\u0644\u064A\u0629", run: () => gotoPage("fin") },
+    { id: "go:log", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u0633\u062C\u0644 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A", run: () => gotoPage("log") },
+    { id: "go:set", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A", run: () => gotoPage("set") },
+    { id: "go:frm", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u0627\u0633\u062A\u0645\u0627\u0631\u0627\u062A \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u0627\u062A", run: () => gotoPage("frm") },
+    { id: "go:cars", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u062A\u0631\u0627\u062E\u064A\u0635 \u0627\u0644\u0633\u064A\u0627\u0631\u0627\u062A", run: () => gotoPage("cars") },
+    { id: "go:asst", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u0627\u0644\u0645\u0633\u0627\u0639\u062F \u0627\u0644\u0634\u062E\u0635\u064A", run: () => gotoPage("asst") },
+    { id: "new:emp", label: "\u0645\u0648\u0638\u0641 \u062C\u062F\u064A\u062F", run: () => callFn("editE") },
+    { id: "new:comp", label: "\u0634\u0631\u0643\u0629 \u062C\u062F\u064A\u062F\u0629", run: () => callFn("editC") },
+    { id: "new:req", label: "\u0637\u0644\u0628 \u062F\u062E\u0648\u0644 \u062C\u062F\u064A\u062F", run: () => callFn("editQ") },
+    { id: "new:asst", label: "\u0645\u0647\u0645\u0629 \u062C\u062F\u064A\u062F\u0629", run: () => callFn("editT") },
+    { id: "new:cars", label: "\u0633\u064A\u0627\u0631\u0629 \u062C\u062F\u064A\u062F\u0629", run: () => callFn("editCar") },
+    { id: "upload:pay", label: "\u0631\u0641\u0639 \u0643\u0634\u0641 \u0645\u0631\u062A\u0628\u0627\u062A", run: () => callFn("impP") },
+    { id: "quick:fin", label: "\u062A\u0642\u0631\u064A\u0631 \u0633\u0631\u064A\u0639 (\u0627\u0644\u062A\u0642\u0627\u0631\u064A\u0631 \u0627\u0644\u0645\u0627\u0644\u064A\u0629)", run: () => gotoPage("fin") },
+    { id: "search:quick", label: "\u0627\u0644\u0628\u062D\u062B \u0627\u0644\u0633\u0631\u064A\u0639", run: () => {
+      if (!callFn("gs") && typeof window !== "undefined" && window.AmanCore && window.AmanCore.host) window.AmanCore.host.openSearch();
+    } },
+    { id: "theme:toggle", label: "\u062A\u0628\u062F\u064A\u0644 \u0627\u0644\u0648\u0636\u0639 \u0627\u0644\u0641\u0627\u062A\u062D / \u0627\u0644\u062F\u0627\u0643\u0646", run: () => callFn("th") }
+  ];
+  var actionLabel = (id) => {
+    const a = CUSTOM_ACTIONS.find((x) => x.id === id);
+    return a ? a.label : id;
+  };
+  var RESERVED = /* @__PURE__ */ new Set([
+    "Ctrl+KeyW",
+    "Ctrl+KeyT",
+    "Ctrl+KeyN",
+    "Ctrl+KeyR",
+    "Ctrl+KeyP",
+    "Ctrl+KeyF",
+    "Ctrl+KeyA",
+    "Ctrl+KeyC",
+    "Ctrl+KeyV",
+    "Ctrl+KeyX",
+    "Ctrl+KeyZ",
+    "Ctrl+KeyY",
+    "Ctrl+KeyS",
+    "Ctrl+KeyK",
+    "Ctrl+KeyL",
+    "Ctrl+Shift+KeyQ",
+    "Alt+KeyT",
+    "Alt+KeyB",
+    "F5",
+    "F11",
+    "Ctrl+F5"
+  ]);
+  var KEY_LABEL = (code) => {
+    if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+    if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+    if (/^F\d+$/.test(code)) return code;
+    return code;
+  };
+  function parseCombo(s) {
+    if (typeof s !== "string") return null;
+    const parts = s.split("+").map((x) => x.trim()).filter(Boolean);
+    if (parts.length < 2) return null;
+    let ctrl = false, shift = false, alt = false, code = null;
+    for (const p of parts) {
+      const l = p.toLowerCase();
+      if (l === "ctrl" || l === "control") ctrl = true;
+      else if (l === "shift") shift = true;
+      else if (l === "alt") alt = true;
+      else if (l === "meta" || l === "cmd" || l === "win") return null;
+      else if (code) return null;
+      else if (/^[a-z0-9]$/.test(l)) code = /[0-9]/.test(l) ? "Digit" + l : "Key" + l.toUpperCase();
+      else if (/^key[a-z]$/.test(l)) code = "Key" + l.slice(3).toUpperCase();
+      else if (/^digit[0-9]$/.test(l)) code = "Digit" + l.slice(5);
+      else if (/^f([2-9]|1[0-2])$/.test(l)) code = "F" + l.slice(1);
+      else return null;
+    }
+    if (!code || !ctrl && !alt) return null;
+    return { ctrl, shift, alt, code };
+  }
+  function comboFromEvent(e) {
+    if (!e || !e.code) return null;
+    return { ctrl: !!(e.ctrlKey || e.metaKey), shift: !!e.shiftKey, alt: !!e.altKey, code: e.code };
+  }
+  function comboKey(c) {
+    if (!c || !c.code) return "";
+    return [c.ctrl ? "Ctrl" : "", c.shift ? "Shift" : "", c.alt ? "Alt" : "", c.code].filter(Boolean).join("+");
+  }
+  function formatCombo(c) {
+    const o = typeof c === "string" ? parseCombo(c) : c;
+    if (!o) return "";
+    return [o.ctrl ? "Ctrl" : "", o.shift ? "Shift" : "", o.alt ? "Alt" : "", KEY_LABEL(o.code)].filter(Boolean).join(" + ");
+  }
+  function isReserved(c) {
+    if (typeof c === "string") {
+      const t = c.trim();
+      if (/^f\d+$/i.test(t)) return RESERVED.has(t.toUpperCase());
+      return RESERVED.has(comboKey(parseCombo(t)));
+    }
+    return RESERVED.has(comboKey(c));
+  }
+  function validateBinding(b, list) {
+    const c = typeof b.combo === "string" ? parseCombo(b.combo) : b.combo;
+    if (!c) return "\u0627\u062E\u062A\u0635\u0627\u0631 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D: \u0627\u0636\u063A\u0637 Ctrl \u0623\u0648 Alt \u0645\u0639 \u062D\u0631\u0641 \u0623\u0648 \u0631\u0642\u0645 \u0623\u0648 F2\u2013F12";
+    if (!CUSTOM_ACTIONS.some((a) => a.id === b.action)) return "\u0625\u062C\u0631\u0627\u0621 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641";
+    if (isReserved(c)) return "\u0647\u0630\u0627 \u0627\u0644\u0627\u062E\u062A\u0635\u0627\u0631 \u0645\u062D\u062C\u0648\u0632 \u0644\u0644\u0645\u062A\u0635\u0641\u062D \u0623\u0648 \u0627\u0644\u0646\u0638\u0627\u0645 \u0623\u0648 \u0644\u0627\u062E\u062A\u0635\u0627\u0631 \u0645\u062F\u0645\u062C \u2014 \u0627\u062E\u062A\u0631 \u063A\u064A\u0631\u0647";
+    const k = comboKey(c);
+    if ((list || []).some((x) => comboKey(typeof x.combo === "string" ? parseCombo(x.combo) : x.combo) === k)) return "\u0647\u0630\u0627 \u0627\u0644\u0627\u062E\u062A\u0635\u0627\u0631 \u0645\u0631\u0628\u0648\u0637 \u0628\u0625\u062C\u0631\u0627\u0621 \u0622\u062E\u0631 \u0628\u0627\u0644\u0641\u0639\u0644";
+    return null;
+  }
+  function sanitizeBindings(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    for (const b of raw) {
+      if (!b || typeof b !== "object") continue;
+      const c = typeof b.combo === "string" ? parseCombo(b.combo) : b.combo;
+      if (!c || isReserved(c)) continue;
+      if (!CUSTOM_ACTIONS.some((a) => a.id === b.action)) continue;
+      const combo = comboKey(c);
+      if (out.some((x) => x.combo === combo)) continue;
+      out.push({ combo, action: b.action });
+      if (out.length >= MAX_CUSTOM) break;
+    }
+    return out;
+  }
+  var bus4 = createBus();
+  var onCustomShortcuts = (fn) => bus4.on(fn);
+  function loadCustomShortcuts() {
+    try {
+      return sanitizeBindings(JSON.parse(lsGet(SHORTCUTS_KEY, "null")));
+    } catch (e) {
+      return [];
+    }
+  }
+  function saveCustomShortcuts(list) {
+    const clean = sanitizeBindings(list);
+    const ok = lsSet(SHORTCUTS_KEY, JSON.stringify(clean));
+    if (ok) bus4.emit(clean);
+    return clean;
+  }
+  function addBinding(combo, action) {
+    const list = loadCustomShortcuts();
+    const err = validateBinding({ combo, action }, list);
+    if (err) return { ok: false, error: err };
+    const c = typeof combo === "string" ? parseCombo(combo) : combo;
+    return { ok: true, list: saveCustomShortcuts([...list, { combo: comboKey(c), action }]) };
+  }
+  function removeBinding(combo) {
+    const k = typeof combo === "string" ? comboKey(parseCombo(combo)) : comboKey(combo);
+    return saveCustomShortcuts(loadCustomShortcuts().filter((x) => x.combo !== k));
+  }
+  function resetCustomShortcuts() {
+    return saveCustomShortcuts([]);
+  }
+  var listCustomShortcuts = () => loadCustomShortcuts();
+  var blocked2 = () => {
+    try {
+      return !!(typeof document !== "undefined" && document.body && document.body.classList.contains("lo"));
+    } catch (e) {
+      return false;
+    }
+  };
+  var modalOpen2 = () => {
+    try {
+      const m = typeof document !== "undefined" ? document.getElementById("modal") : null;
+      return !!(m && m.classList.contains("on") || typeof document !== "undefined" && document.querySelector(".ef-ov"));
+    } catch (e) {
+      return false;
+    }
+  };
+  function matchCustom(e) {
+    if (!e || e.defaultPrevented || blocked2() || modalOpen2()) return null;
+    if (typing(e.target) || typing(typeof document !== "undefined" ? document.activeElement : null)) return null;
+    const c = comboFromEvent(e);
+    if (!c || !c.ctrl && !c.alt) return null;
+    const k = comboKey(c);
+    const hit = loadCustomShortcuts().find((x) => x.combo === k);
+    return hit ? hit.action : null;
+  }
+  function runCustomAction(id) {
+    const a = CUSTOM_ACTIONS.find((x) => x.id === id);
+    if (!a) return false;
+    try {
+      a.run();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+  function onCustomKey(e) {
+    const id = matchCustom(e);
+    if (!id) return;
+    e.preventDefault();
+    e.stopPropagation();
+    runCustomAction(id);
+  }
+  var installed4 = false;
+  function installCustomShortcuts() {
+    if (installed4 || typeof document === "undefined") return;
+    installed4 = true;
+    document.addEventListener("keydown", onCustomKey, true);
   }
 
   // ui/src/core/dash.js
@@ -1386,8 +1853,160 @@
     console.warn(`[Vue warn] ${msg}`, ...args);
   }
   var activeEffectScope;
+  var EffectScope = class {
+    // TODO isolatedDeclarations "__v_skip"
+    constructor(detached = false) {
+      this.detached = detached;
+      this._active = true;
+      this._on = 0;
+      this.effects = [];
+      this.cleanups = [];
+      this._isPaused = false;
+      this._warnOnRun = true;
+      this.__v_skip = true;
+      if (!detached && activeEffectScope) {
+        if (activeEffectScope.active) {
+          this.parent = activeEffectScope;
+          this.index = (activeEffectScope.scopes || (activeEffectScope.scopes = [])).push(
+            this
+          ) - 1;
+        } else {
+          this._active = false;
+          this._warnOnRun = false;
+        }
+      }
+    }
+    get active() {
+      return this._active;
+    }
+    pause() {
+      if (this._active) {
+        this._isPaused = true;
+        let i, l;
+        if (this.scopes) {
+          const scopes = this.scopes.slice();
+          for (i = 0, l = scopes.length; i < l; i++) {
+            scopes[i].pause();
+          }
+        }
+        for (i = 0, l = this.effects.length; i < l; i++) {
+          this.effects[i].pause();
+        }
+      }
+    }
+    /**
+     * Resumes the effect scope, including all child scopes and effects.
+     */
+    resume() {
+      if (this._active) {
+        if (this._isPaused) {
+          this._isPaused = false;
+          let i, l;
+          if (this.scopes) {
+            const scopes = this.scopes.slice();
+            for (i = 0, l = scopes.length; i < l; i++) {
+              scopes[i].resume();
+            }
+          }
+          const effects = this.effects.slice();
+          for (i = 0, l = effects.length; i < l; i++) {
+            effects[i].resume();
+          }
+        }
+      }
+    }
+    run(fn) {
+      if (this._active) {
+        const currentEffectScope = activeEffectScope;
+        try {
+          activeEffectScope = this;
+          return fn();
+        } finally {
+          activeEffectScope = currentEffectScope;
+        }
+      } else if (this._warnOnRun) {
+        warn(`cannot run an inactive effect scope.`);
+      }
+    }
+    /**
+     * This should only be called on non-detached scopes
+     * @internal
+     */
+    on() {
+      if (++this._on === 1) {
+        this.prevScope = activeEffectScope;
+        activeEffectScope = this;
+      }
+    }
+    /**
+     * This should only be called on non-detached scopes
+     * @internal
+     */
+    off() {
+      if (this._on > 0 && --this._on === 0) {
+        if (activeEffectScope === this) {
+          activeEffectScope = this.prevScope;
+        } else {
+          let current = activeEffectScope;
+          while (current) {
+            if (current.prevScope === this) {
+              current.prevScope = this.prevScope;
+              break;
+            }
+            current = current.prevScope;
+          }
+        }
+        this.prevScope = void 0;
+      }
+    }
+    stop(fromParent) {
+      if (this._active) {
+        this._active = false;
+        let i, l;
+        for (i = 0, l = this.effects.length; i < l; i++) {
+          this.effects[i].stop();
+        }
+        this.effects.length = 0;
+        for (i = 0, l = this.cleanups.length; i < l; i++) {
+          this.cleanups[i]();
+        }
+        this.cleanups.length = 0;
+        if (this.scopes) {
+          const scopes = this.scopes.slice();
+          for (i = 0, l = scopes.length; i < l; i++) {
+            scopes[i].stop(true);
+          }
+          this.scopes.length = 0;
+        }
+        if (!this.detached && this.parent && !fromParent) {
+          const last = this.parent.scopes.pop();
+          if (last && last !== this) {
+            this.parent.scopes[this.index] = last;
+            last.index = this.index;
+          }
+        }
+        this.parent = void 0;
+      }
+    }
+  };
+  function effectScope(detached) {
+    return new EffectScope(detached);
+  }
   function getCurrentScope() {
     return activeEffectScope;
+  }
+  function onScopeDispose(fn, failSilently = false) {
+    if (activeEffectScope) {
+      if (activeEffectScope.active) {
+        activeEffectScope.cleanups.push(fn);
+      } else {
+        fn();
+      }
+    } else if (!failSilently) {
+      warn(
+        `onScopeDispose() is called when there is no active effect scope to be associated with.`
+      );
+    }
   }
   var activeSub;
   var pausedQueueEffects = /* @__PURE__ */ new WeakSet();
@@ -1491,9 +2110,9 @@
   var batchDepth = 0;
   var batchedSub;
   var batchedComputed;
-  function batch(sub, isComputed = false) {
+  function batch(sub, isComputed2 = false) {
     sub.flags |= 8;
-    if (isComputed) {
+    if (isComputed2) {
       sub.next = batchedComputed;
       batchedComputed = sub;
       return;
@@ -1577,30 +2196,30 @@
     }
     return false;
   }
-  function refreshComputed(computed2) {
-    if (computed2.flags & 4 && !(computed2.flags & 16)) {
+  function refreshComputed(computed3) {
+    if (computed3.flags & 4 && !(computed3.flags & 16)) {
       return;
     }
-    computed2.flags &= -17;
-    if (computed2.globalVersion === globalVersion) {
+    computed3.flags &= -17;
+    if (computed3.globalVersion === globalVersion) {
       return;
     }
-    computed2.globalVersion = globalVersion;
-    if (!computed2.isSSR && computed2.flags & 128 && (!computed2.deps && !computed2._dirty || !isDirty(computed2))) {
+    computed3.globalVersion = globalVersion;
+    if (!computed3.isSSR && computed3.flags & 128 && (!computed3.deps && !computed3._dirty || !isDirty(computed3))) {
       return;
     }
-    computed2.flags |= 2;
-    const dep = computed2.dep;
+    computed3.flags |= 2;
+    const dep = computed3.dep;
     const prevSub = activeSub;
     const prevShouldTrack = shouldTrack;
-    activeSub = computed2;
+    activeSub = computed3;
     shouldTrack = true;
     try {
-      prepareDeps(computed2);
-      const value = computed2.fn(computed2._value);
-      if (dep.version === 0 || hasChanged(value, computed2._value)) {
-        computed2.flags |= 128;
-        computed2._value = value;
+      prepareDeps(computed3);
+      const value = computed3.fn(computed3._value);
+      if (dep.version === 0 || hasChanged(value, computed3._value)) {
+        computed3.flags |= 128;
+        computed3._value = value;
         dep.version++;
       }
     } catch (err) {
@@ -1609,8 +2228,8 @@
     } finally {
       activeSub = prevSub;
       shouldTrack = prevShouldTrack;
-      cleanupDeps(computed2);
-      computed2.flags &= -3;
+      cleanupDeps(computed3);
+      computed3.flags &= -3;
     }
   }
   function removeSub(link, soft = false) {
@@ -1684,8 +2303,8 @@
   };
   var Dep = class {
     // TODO isolatedDeclarations "__v_skip"
-    constructor(computed2) {
-      this.computed = computed2;
+    constructor(computed3) {
+      this.computed = computed3;
       this.version = 0;
       this.activeLink = void 0;
       this.subs = void 0;
@@ -1777,10 +2396,10 @@
   function addSub(link) {
     link.dep.sc++;
     if (link.sub.flags & 4) {
-      const computed2 = link.dep.computed;
-      if (computed2 && !link.dep.subs) {
-        computed2.flags |= 4 | 16;
-        for (let l = computed2.deps; l; l = l.nextDep) {
+      const computed3 = link.dep.computed;
+      if (computed3 && !link.dep.subs) {
+        computed3.flags |= 4 | 16;
+        for (let l = computed3.deps; l; l = l.nextDep) {
           addSub(l);
         }
       }
@@ -1898,6 +2517,10 @@
       }
     }
     endBatch();
+  }
+  function getDepFromReactive(object, key) {
+    const depMap = targetMap.get(object);
+    return depMap && depMap.get(key);
   }
   function reactiveReadArray(array) {
     const raw = /* @__PURE__ */ toRaw(array);
@@ -2705,6 +3328,145 @@
   function proxyRefs(objectWithRefs) {
     return /* @__PURE__ */ isReactive(objectWithRefs) ? objectWithRefs : new Proxy(objectWithRefs, shallowUnwrapHandlers);
   }
+  // @__NO_SIDE_EFFECTS__
+  function toRefs(object) {
+    if (!/* @__PURE__ */ isProxy(object)) {
+      warn(`toRefs() expects a reactive object but received a plain one.`);
+    }
+    const ret = isArray(object) ? new Array(object.length) : {};
+    for (const key in object) {
+      ret[key] = propertyToRef(object, key);
+    }
+    return ret;
+  }
+  var ObjectRefImpl = class {
+    constructor(_object, key, _defaultValue) {
+      this._object = _object;
+      this._defaultValue = _defaultValue;
+      this["__v_isRef"] = true;
+      this._value = void 0;
+      this._key = isSymbol(key) ? key : String(key);
+      this._raw = /* @__PURE__ */ toRaw(_object);
+      let shallow = true;
+      let obj = _object;
+      if (!isArray(_object) || isSymbol(this._key) || !isIntegerKey(this._key)) {
+        do {
+          shallow = !/* @__PURE__ */ isProxy(obj) || /* @__PURE__ */ isShallow(obj);
+        } while (shallow && (obj = obj["__v_raw"]));
+      }
+      this._shallow = shallow;
+    }
+    get value() {
+      let val = this._object[this._key];
+      if (this._shallow) {
+        val = unref(val);
+      }
+      return this._value = val === void 0 ? this._defaultValue : val;
+    }
+    set value(newVal) {
+      if (this._shallow && /* @__PURE__ */ isRef(this._raw[this._key])) {
+        const nestedRef = this._object[this._key];
+        if (/* @__PURE__ */ isRef(nestedRef)) {
+          nestedRef.value = newVal;
+          return;
+        }
+      }
+      this._object[this._key] = newVal;
+    }
+    get dep() {
+      return getDepFromReactive(this._raw, this._key);
+    }
+  };
+  var GetterRefImpl = class {
+    constructor(_getter) {
+      this._getter = _getter;
+      this["__v_isRef"] = true;
+      this["__v_isReadonly"] = true;
+      this._value = void 0;
+    }
+    get value() {
+      return this._value = this._getter();
+    }
+  };
+  // @__NO_SIDE_EFFECTS__
+  function toRef(source, key, defaultValue) {
+    if (/* @__PURE__ */ isRef(source)) {
+      return source;
+    } else if (isFunction(source)) {
+      return new GetterRefImpl(source);
+    } else if (isObject(source) && arguments.length > 1) {
+      return propertyToRef(source, key, defaultValue);
+    } else {
+      return /* @__PURE__ */ ref(source);
+    }
+  }
+  function propertyToRef(source, key, defaultValue) {
+    return new ObjectRefImpl(source, key, defaultValue);
+  }
+  var ComputedRefImpl = class {
+    constructor(fn, setter, isSSR) {
+      this.fn = fn;
+      this.setter = setter;
+      this._value = void 0;
+      this.dep = new Dep(this);
+      this.__v_isRef = true;
+      this.deps = void 0;
+      this.depsTail = void 0;
+      this.flags = 16;
+      this.globalVersion = globalVersion - 1;
+      this.next = void 0;
+      this.effect = this;
+      this["__v_isReadonly"] = !setter;
+      this.isSSR = isSSR;
+    }
+    /**
+     * @internal
+     */
+    notify() {
+      this.flags |= 16;
+      if (!(this.flags & 8) && // avoid infinite self recursion
+      activeSub !== this) {
+        batch(this, true);
+        return true;
+      } else if (true) ;
+    }
+    get value() {
+      const link = true ? this.dep.track({
+        target: this,
+        type: "get",
+        key: "value"
+      }) : this.dep.track();
+      refreshComputed(this);
+      if (link) {
+        link.version = this.dep.version;
+      }
+      return this._value;
+    }
+    set value(newValue) {
+      if (this.setter) {
+        this.setter(newValue);
+      } else if (true) {
+        warn("Write operation failed: computed value is readonly");
+      }
+    }
+  };
+  // @__NO_SIDE_EFFECTS__
+  function computed(getterOrOptions, debugOptions, isSSR = false) {
+    let getter;
+    let setter;
+    if (isFunction(getterOrOptions)) {
+      getter = getterOrOptions;
+    } else {
+      getter = getterOrOptions.get;
+      setter = getterOrOptions.set;
+    }
+    const cRef = new ComputedRefImpl(getter, setter, isSSR);
+    if (debugOptions && !isSSR) {
+      cRef.onTrack = debugOptions.onTrack;
+      cRef.onTrigger = debugOptions.onTrigger;
+    }
+    return cRef;
+  }
   var INITIAL_WATCHER_VALUE = {};
   var cleanupMap = /* @__PURE__ */ new WeakMap();
   var activeWatcher = void 0;
@@ -2991,13 +3753,13 @@
   function formatTraceEntry({ vnode, recurseCount }) {
     const postfix = recurseCount > 0 ? `... (${recurseCount} recursive calls)` : ``;
     const isRoot = vnode.component ? vnode.component.parent == null : false;
-    const open = ` at <${formatComponentName(
+    const open2 = ` at <${formatComponentName(
       vnode.component,
       vnode.type,
       isRoot
     )}`;
     const close = `>` + postfix;
-    return vnode.props ? [open, ...formatProps(vnode.props), close] : [open + close];
+    return vnode.props ? [open2, ...formatProps(vnode.props), close] : [open2 + close];
   }
   function formatProps(props) {
     const res = [];
@@ -3448,6 +4210,9 @@
       warn$1(`inject() can only be used inside setup() or functional components.`);
     }
   }
+  function hasInjectionContext() {
+    return !!(getCurrentInstance() || currentApp);
+  }
   var ssrContextKey = /* @__PURE__ */ Symbol.for("v-scx");
   var useSSRContext = () => {
     {
@@ -3460,6 +4225,14 @@
       return ctx;
     }
   };
+  function watch2(source, cb, options) {
+    if (!isFunction(cb)) {
+      warn$1(
+        `\`watch(fn, options?)\` signature has been moved to a separate API. Use \`watchEffect(fn, options?)\` instead. \`watch\` now only supports \`watch(source, cb, options?) signature.`
+      );
+    }
+    return doWatch(source, cb, options);
+  }
   function doWatch(source, cb, options = EMPTY_OBJ) {
     const { immediate, deep, flush, once } = options;
     if (!cb) {
@@ -4010,7 +4783,7 @@
       if (!(setters = g[key])) setters = g[key] = [];
       setters.push(setter);
       return (v) => {
-        if (setters.length > 1) setters.forEach((set) => set(v));
+        if (setters.length > 1) setters.forEach((set2) => set2(v));
         else setters[0](v);
       };
     };
@@ -4084,6 +4857,16 @@
   function isClassComponent(value) {
     return isFunction(value) && "__vccOpts" in value;
   }
+  var computed2 = (getterOrOptions, debugOptions) => {
+    const c = computed(getterOrOptions, debugOptions, isInSSRComponentSetup);
+    if (true) {
+      const i = getCurrentInstance();
+      if (i && i.appContext.config.warnRecursiveComputed) {
+        c._warnRecursive = true;
+      }
+    }
+    return c;
+  };
   function initCustomFormatter() {
     if (typeof window === "undefined") {
       return;
@@ -4157,9 +4940,9 @@
       if (instance.data !== EMPTY_OBJ) {
         blocks.push(createInstanceBlock("data", toRaw(instance.data)));
       }
-      const computed2 = extractKeys(instance, "computed");
-      if (computed2) {
-        blocks.push(createInstanceBlock("computed", computed2));
+      const computed3 = extractKeys(instance, "computed");
+      if (computed3) {
+        blocks.push(createInstanceBlock("computed", computed3));
       }
       const injected = extractKeys(instance, "inject");
       if (injected) {
@@ -4289,6 +5072,787 @@
     if (window.desk && typeof desk.onScanFile === "function") desk.onScanFile(onFile);
   }
 
+  // node_modules/vue-demi/lib/index.mjs
+  var isVue2 = false;
+  function set(target, key, val) {
+    if (Array.isArray(target)) {
+      target.length = Math.max(target.length, key);
+      target.splice(key, 1, val);
+      return val;
+    }
+    target[key] = val;
+    return val;
+  }
+  function del(target, key) {
+    if (Array.isArray(target)) {
+      target.splice(key, 1);
+      return;
+    }
+    delete target[key];
+  }
+
+  // node_modules/pinia/dist/pinia.mjs
+  var activePinia;
+  var setActivePinia = (pinia) => activePinia = pinia;
+  var piniaSymbol = true ? Symbol("pinia") : (
+    /* istanbul ignore next */
+    Symbol()
+  );
+  function isPlainObject2(o) {
+    return o && typeof o === "object" && Object.prototype.toString.call(o) === "[object Object]" && typeof o.toJSON !== "function";
+  }
+  var MutationType;
+  (function(MutationType2) {
+    MutationType2["direct"] = "direct";
+    MutationType2["patchObject"] = "patch object";
+    MutationType2["patchFunction"] = "patch function";
+  })(MutationType || (MutationType = {}));
+  var IS_CLIENT = typeof window !== "undefined";
+  var _global = /* @__PURE__ */ (() => typeof window === "object" && window.window === window ? window : typeof self === "object" && self.self === self ? self : typeof global === "object" && global.global === global ? global : typeof globalThis === "object" ? globalThis : { HTMLElement: null })();
+  function bom(blob, { autoBom = false } = {}) {
+    if (autoBom && /^\s*(?:text\/\S*|application\/xml|\S*\/\S*\+xml)\s*;.*charset\s*=\s*utf-8/i.test(blob.type)) {
+      return new Blob([String.fromCharCode(65279), blob], { type: blob.type });
+    }
+    return blob;
+  }
+  function download(url, name, opts) {
+    const xhr = new XMLHttpRequest();
+    xhr.open("GET", url);
+    xhr.responseType = "blob";
+    xhr.onload = function() {
+      saveAs(xhr.response, name, opts);
+    };
+    xhr.onerror = function() {
+      console.error("could not download file");
+    };
+    xhr.send();
+  }
+  function corsEnabled(url) {
+    const xhr = new XMLHttpRequest();
+    xhr.open("HEAD", url, false);
+    try {
+      xhr.send();
+    } catch (e) {
+    }
+    return xhr.status >= 200 && xhr.status <= 299;
+  }
+  function click(node) {
+    try {
+      node.dispatchEvent(new MouseEvent("click"));
+    } catch (e) {
+      const evt = document.createEvent("MouseEvents");
+      evt.initMouseEvent("click", true, true, window, 0, 0, 0, 80, 20, false, false, false, false, 0, null);
+      node.dispatchEvent(evt);
+    }
+  }
+  var _navigator = typeof navigator === "object" ? navigator : { userAgent: "" };
+  var isMacOSWebView = /* @__PURE__ */ (() => /Macintosh/.test(_navigator.userAgent) && /AppleWebKit/.test(_navigator.userAgent) && !/Safari/.test(_navigator.userAgent))();
+  var saveAs = !IS_CLIENT ? () => {
+  } : (
+    // Use download attribute first if possible (#193 Lumia mobile) unless this is a macOS WebView or mini program
+    typeof HTMLAnchorElement !== "undefined" && "download" in HTMLAnchorElement.prototype && !isMacOSWebView ? downloadSaveAs : (
+      // Use msSaveOrOpenBlob as a second approach
+      "msSaveOrOpenBlob" in _navigator ? msSaveAs : (
+        // Fallback to using FileReader and a popup
+        fileSaverSaveAs
+      )
+    )
+  );
+  function downloadSaveAs(blob, name = "download", opts) {
+    const a = document.createElement("a");
+    a.download = name;
+    a.rel = "noopener";
+    if (typeof blob === "string") {
+      a.href = blob;
+      if (a.origin !== location.origin) {
+        if (corsEnabled(a.href)) {
+          download(blob, name, opts);
+        } else {
+          a.target = "_blank";
+          click(a);
+        }
+      } else {
+        click(a);
+      }
+    } else {
+      a.href = URL.createObjectURL(blob);
+      setTimeout(function() {
+        URL.revokeObjectURL(a.href);
+      }, 4e4);
+      setTimeout(function() {
+        click(a);
+      }, 0);
+    }
+  }
+  function msSaveAs(blob, name = "download", opts) {
+    if (typeof blob === "string") {
+      if (corsEnabled(blob)) {
+        download(blob, name, opts);
+      } else {
+        const a = document.createElement("a");
+        a.href = blob;
+        a.target = "_blank";
+        setTimeout(function() {
+          click(a);
+        });
+      }
+    } else {
+      navigator.msSaveOrOpenBlob(bom(blob, opts), name);
+    }
+  }
+  function fileSaverSaveAs(blob, name, opts, popup) {
+    popup = popup || open("", "_blank");
+    if (popup) {
+      popup.document.title = popup.document.body.innerText = "downloading...";
+    }
+    if (typeof blob === "string")
+      return download(blob, name, opts);
+    const force = blob.type === "application/octet-stream";
+    const isSafari = /constructor/i.test(String(_global.HTMLElement)) || "safari" in _global;
+    const isChromeIOS = /CriOS\/[\d]+/.test(navigator.userAgent);
+    if ((isChromeIOS || force && isSafari || isMacOSWebView) && typeof FileReader !== "undefined") {
+      const reader = new FileReader();
+      reader.onloadend = function() {
+        let url = reader.result;
+        if (typeof url !== "string") {
+          popup = null;
+          throw new Error("Wrong reader.result type");
+        }
+        url = isChromeIOS ? url : url.replace(/^data:[^;]*;/, "data:attachment/file;");
+        if (popup) {
+          popup.location.href = url;
+        } else {
+          location.assign(url);
+        }
+        popup = null;
+      };
+      reader.readAsDataURL(blob);
+    } else {
+      const url = URL.createObjectURL(blob);
+      if (popup)
+        popup.location.assign(url);
+      else
+        location.href = url;
+      popup = null;
+      setTimeout(function() {
+        URL.revokeObjectURL(url);
+      }, 4e4);
+    }
+  }
+  var { assign: assign$1 } = Object;
+  function patchObject(newState, oldState) {
+    for (const key in oldState) {
+      const subPatch = oldState[key];
+      if (!(key in newState)) {
+        continue;
+      }
+      const targetValue = newState[key];
+      if (isPlainObject2(targetValue) && isPlainObject2(subPatch) && !isRef(subPatch) && !isReactive(subPatch)) {
+        newState[key] = patchObject(targetValue, subPatch);
+      } else {
+        if (isVue2) {
+          set(newState, key, subPatch);
+        } else {
+          newState[key] = subPatch;
+        }
+      }
+    }
+    return newState;
+  }
+  var noop = () => {
+  };
+  function addSubscription(subscriptions, callback, detached, onCleanup = noop) {
+    subscriptions.push(callback);
+    const removeSubscription = () => {
+      const idx = subscriptions.indexOf(callback);
+      if (idx > -1) {
+        subscriptions.splice(idx, 1);
+        onCleanup();
+      }
+    };
+    if (!detached && getCurrentScope()) {
+      onScopeDispose(removeSubscription);
+    }
+    return removeSubscription;
+  }
+  function triggerSubscriptions(subscriptions, ...args) {
+    subscriptions.slice().forEach((callback) => {
+      callback(...args);
+    });
+  }
+  var fallbackRunWithContext = (fn) => fn();
+  var ACTION_MARKER = Symbol();
+  var ACTION_NAME = Symbol();
+  function mergeReactiveObjects(target, patchToApply) {
+    if (target instanceof Map && patchToApply instanceof Map) {
+      patchToApply.forEach((value, key) => target.set(key, value));
+    } else if (target instanceof Set && patchToApply instanceof Set) {
+      patchToApply.forEach(target.add, target);
+    }
+    for (const key in patchToApply) {
+      if (!patchToApply.hasOwnProperty(key))
+        continue;
+      const subPatch = patchToApply[key];
+      const targetValue = target[key];
+      if (isPlainObject2(targetValue) && isPlainObject2(subPatch) && target.hasOwnProperty(key) && !isRef(subPatch) && !isReactive(subPatch)) {
+        target[key] = mergeReactiveObjects(targetValue, subPatch);
+      } else {
+        target[key] = subPatch;
+      }
+    }
+    return target;
+  }
+  var skipHydrateSymbol = true ? Symbol("pinia:skipHydration") : (
+    /* istanbul ignore next */
+    Symbol()
+  );
+  function shouldHydrate(obj) {
+    return !isPlainObject2(obj) || !obj.hasOwnProperty(skipHydrateSymbol);
+  }
+  var { assign } = Object;
+  function isComputed(o) {
+    return !!(isRef(o) && o.effect);
+  }
+  function createOptionsStore(id, options, pinia, hot) {
+    const { state, actions, getters } = options;
+    const initialState = pinia.state.value[id];
+    let store;
+    function setup() {
+      if (!initialState && !hot) {
+        if (isVue2) {
+          set(pinia.state.value, id, state ? state() : {});
+        } else {
+          pinia.state.value[id] = state ? state() : {};
+        }
+      }
+      const localState = hot ? (
+        // use ref() to unwrap refs inside state TODO: check if this is still necessary
+        toRefs(ref(state ? state() : {}).value)
+      ) : toRefs(pinia.state.value[id]);
+      return assign(localState, actions, Object.keys(getters || {}).reduce((computedGetters, name) => {
+        if (name in localState) {
+          console.warn(`[\u{1F34D}]: A getter cannot have the same name as another state property. Rename one of them. Found with "${name}" in store "${id}".`);
+        }
+        computedGetters[name] = markRaw(computed2(() => {
+          setActivePinia(pinia);
+          const store2 = pinia._s.get(id);
+          if (isVue2 && !store2._r)
+            return;
+          return getters[name].call(store2, store2);
+        }));
+        return computedGetters;
+      }, {}));
+    }
+    store = createSetupStore(id, setup, options, pinia, hot, true);
+    return store;
+  }
+  function createSetupStore($id, setup, options = {}, pinia, hot, isOptionsStore) {
+    let scope;
+    const optionsForPlugin = assign({ actions: {} }, options);
+    if (!pinia._e.active) {
+      throw new Error("Pinia destroyed");
+    }
+    const $subscribeOptions = { deep: true };
+    if (!isVue2) {
+      $subscribeOptions.onTrigger = (event) => {
+        if (isListening) {
+          debuggerEvents = event;
+        } else if (isListening == false && !store._hotUpdating) {
+          if (Array.isArray(debuggerEvents)) {
+            debuggerEvents.push(event);
+          } else {
+            console.error("\u{1F34D} debuggerEvents should be an array. This is most likely an internal Pinia bug.");
+          }
+        }
+      };
+    }
+    let isListening;
+    let isSyncListening;
+    let subscriptions = [];
+    let actionSubscriptions = [];
+    let debuggerEvents;
+    const initialState = pinia.state.value[$id];
+    if (!isOptionsStore && !initialState && !hot) {
+      if (isVue2) {
+        set(pinia.state.value, $id, {});
+      } else {
+        pinia.state.value[$id] = {};
+      }
+    }
+    const hotState = ref({});
+    let activeListener;
+    function $patch(partialStateOrMutator) {
+      let subscriptionMutation;
+      isListening = isSyncListening = false;
+      if (true) {
+        debuggerEvents = [];
+      }
+      if (typeof partialStateOrMutator === "function") {
+        partialStateOrMutator(pinia.state.value[$id]);
+        subscriptionMutation = {
+          type: MutationType.patchFunction,
+          storeId: $id,
+          events: debuggerEvents
+        };
+      } else {
+        mergeReactiveObjects(pinia.state.value[$id], partialStateOrMutator);
+        subscriptionMutation = {
+          type: MutationType.patchObject,
+          payload: partialStateOrMutator,
+          storeId: $id,
+          events: debuggerEvents
+        };
+      }
+      const myListenerId = activeListener = Symbol();
+      nextTick().then(() => {
+        if (activeListener === myListenerId) {
+          isListening = true;
+        }
+      });
+      isSyncListening = true;
+      triggerSubscriptions(subscriptions, subscriptionMutation, pinia.state.value[$id]);
+    }
+    const $reset = isOptionsStore ? function $reset2() {
+      const { state } = options;
+      const newState = state ? state() : {};
+      this.$patch(($state) => {
+        assign($state, newState);
+      });
+    } : (
+      /* istanbul ignore next */
+      true ? () => {
+        throw new Error(`\u{1F34D}: Store "${$id}" is built using the setup syntax and does not implement $reset().`);
+      } : noop
+    );
+    function $dispose() {
+      scope.stop();
+      subscriptions = [];
+      actionSubscriptions = [];
+      pinia._s.delete($id);
+    }
+    const action = (fn, name = "") => {
+      if (ACTION_MARKER in fn) {
+        fn[ACTION_NAME] = name;
+        return fn;
+      }
+      const wrappedAction = function() {
+        setActivePinia(pinia);
+        const args = Array.from(arguments);
+        const afterCallbackList = [];
+        const onErrorCallbackList = [];
+        function after(callback) {
+          afterCallbackList.push(callback);
+        }
+        function onError(callback) {
+          onErrorCallbackList.push(callback);
+        }
+        triggerSubscriptions(actionSubscriptions, {
+          args,
+          name: wrappedAction[ACTION_NAME],
+          store,
+          after,
+          onError
+        });
+        let ret;
+        try {
+          ret = fn.apply(this && this.$id === $id ? this : store, args);
+        } catch (error) {
+          triggerSubscriptions(onErrorCallbackList, error);
+          throw error;
+        }
+        if (ret instanceof Promise) {
+          return ret.then((value) => {
+            triggerSubscriptions(afterCallbackList, value);
+            return value;
+          }).catch((error) => {
+            triggerSubscriptions(onErrorCallbackList, error);
+            return Promise.reject(error);
+          });
+        }
+        triggerSubscriptions(afterCallbackList, ret);
+        return ret;
+      };
+      wrappedAction[ACTION_MARKER] = true;
+      wrappedAction[ACTION_NAME] = name;
+      return wrappedAction;
+    };
+    const _hmrPayload = /* @__PURE__ */ markRaw({
+      actions: {},
+      getters: {},
+      state: [],
+      hotState
+    });
+    const partialStore = {
+      _p: pinia,
+      // _s: scope,
+      $id,
+      $onAction: addSubscription.bind(null, actionSubscriptions),
+      $patch,
+      $reset,
+      $subscribe(callback, options2 = {}) {
+        const removeSubscription = addSubscription(subscriptions, callback, options2.detached, () => stopWatcher());
+        const stopWatcher = scope.run(() => watch2(() => pinia.state.value[$id], (state) => {
+          if (options2.flush === "sync" ? isSyncListening : isListening) {
+            callback({
+              storeId: $id,
+              type: MutationType.direct,
+              events: debuggerEvents
+            }, state);
+          }
+        }, assign({}, $subscribeOptions, options2)));
+        return removeSubscription;
+      },
+      $dispose
+    };
+    if (isVue2) {
+      partialStore._r = false;
+    }
+    const store = reactive(true ? assign(
+      {
+        _hmrPayload,
+        _customProperties: markRaw(/* @__PURE__ */ new Set())
+        // devtools custom properties
+      },
+      partialStore
+      // must be added later
+      // setupStore
+    ) : partialStore);
+    pinia._s.set($id, store);
+    const runWithContext = pinia._a && pinia._a.runWithContext || fallbackRunWithContext;
+    const setupStore = runWithContext(() => pinia._e.run(() => (scope = effectScope()).run(() => setup({ action }))));
+    for (const key in setupStore) {
+      const prop = setupStore[key];
+      if (isRef(prop) && !isComputed(prop) || isReactive(prop)) {
+        if (hot) {
+          set(hotState.value, key, toRef(setupStore, key));
+        } else if (!isOptionsStore) {
+          if (initialState && shouldHydrate(prop)) {
+            if (isRef(prop)) {
+              prop.value = initialState[key];
+            } else {
+              mergeReactiveObjects(prop, initialState[key]);
+            }
+          }
+          if (isVue2) {
+            set(pinia.state.value[$id], key, prop);
+          } else {
+            pinia.state.value[$id][key] = prop;
+          }
+        }
+        if (true) {
+          _hmrPayload.state.push(key);
+        }
+      } else if (typeof prop === "function") {
+        const actionValue = hot ? prop : action(prop, key);
+        if (isVue2) {
+          set(setupStore, key, actionValue);
+        } else {
+          setupStore[key] = actionValue;
+        }
+        if (true) {
+          _hmrPayload.actions[key] = prop;
+        }
+        optionsForPlugin.actions[key] = prop;
+      } else if (true) {
+        if (isComputed(prop)) {
+          _hmrPayload.getters[key] = isOptionsStore ? (
+            // @ts-expect-error
+            options.getters[key]
+          ) : prop;
+          if (IS_CLIENT) {
+            const getters = setupStore._getters || // @ts-expect-error: same
+            (setupStore._getters = markRaw([]));
+            getters.push(key);
+          }
+        }
+      }
+    }
+    if (isVue2) {
+      Object.keys(setupStore).forEach((key) => {
+        set(store, key, setupStore[key]);
+      });
+    } else {
+      assign(store, setupStore);
+      assign(toRaw(store), setupStore);
+    }
+    Object.defineProperty(store, "$state", {
+      get: () => hot ? hotState.value : pinia.state.value[$id],
+      set: (state) => {
+        if (hot) {
+          throw new Error("cannot set hotState");
+        }
+        $patch(($state) => {
+          assign($state, state);
+        });
+      }
+    });
+    if (true) {
+      store._hotUpdate = markRaw((newStore) => {
+        store._hotUpdating = true;
+        newStore._hmrPayload.state.forEach((stateKey) => {
+          if (stateKey in store.$state) {
+            const newStateTarget = newStore.$state[stateKey];
+            const oldStateSource = store.$state[stateKey];
+            if (typeof newStateTarget === "object" && isPlainObject2(newStateTarget) && isPlainObject2(oldStateSource)) {
+              patchObject(newStateTarget, oldStateSource);
+            } else {
+              newStore.$state[stateKey] = oldStateSource;
+            }
+          }
+          set(store, stateKey, toRef(newStore.$state, stateKey));
+        });
+        Object.keys(store.$state).forEach((stateKey) => {
+          if (!(stateKey in newStore.$state)) {
+            del(store, stateKey);
+          }
+        });
+        isListening = false;
+        isSyncListening = false;
+        pinia.state.value[$id] = toRef(newStore._hmrPayload, "hotState");
+        isSyncListening = true;
+        nextTick().then(() => {
+          isListening = true;
+        });
+        for (const actionName in newStore._hmrPayload.actions) {
+          const actionFn = newStore[actionName];
+          set(store, actionName, action(actionFn, actionName));
+        }
+        for (const getterName in newStore._hmrPayload.getters) {
+          const getter = newStore._hmrPayload.getters[getterName];
+          const getterValue = isOptionsStore ? (
+            // special handling of options api
+            computed2(() => {
+              setActivePinia(pinia);
+              return getter.call(store, store);
+            })
+          ) : getter;
+          set(store, getterName, getterValue);
+        }
+        Object.keys(store._hmrPayload.getters).forEach((key) => {
+          if (!(key in newStore._hmrPayload.getters)) {
+            del(store, key);
+          }
+        });
+        Object.keys(store._hmrPayload.actions).forEach((key) => {
+          if (!(key in newStore._hmrPayload.actions)) {
+            del(store, key);
+          }
+        });
+        store._hmrPayload = newStore._hmrPayload;
+        store._getters = newStore._getters;
+        store._hotUpdating = false;
+      });
+    }
+    if (IS_CLIENT) {
+      const nonEnumerable = {
+        writable: true,
+        configurable: true,
+        // avoid warning on devtools trying to display this property
+        enumerable: false
+      };
+      ["_p", "_hmrPayload", "_getters", "_customProperties"].forEach((p) => {
+        Object.defineProperty(store, p, assign({ value: store[p] }, nonEnumerable));
+      });
+    }
+    if (isVue2) {
+      store._r = true;
+    }
+    pinia._p.forEach((extender) => {
+      if (IS_CLIENT) {
+        const extensions = scope.run(() => extender({
+          store,
+          app: pinia._a,
+          pinia,
+          options: optionsForPlugin
+        }));
+        Object.keys(extensions || {}).forEach((key) => store._customProperties.add(key));
+        assign(store, extensions);
+      } else {
+        assign(store, scope.run(() => extender({
+          store,
+          app: pinia._a,
+          pinia,
+          options: optionsForPlugin
+        })));
+      }
+    });
+    if (store.$state && typeof store.$state === "object" && typeof store.$state.constructor === "function" && !store.$state.constructor.toString().includes("[native code]")) {
+      console.warn(`[\u{1F34D}]: The "state" must be a plain object. It cannot be
+	state: () => new MyClass()
+Found in store "${store.$id}".`);
+    }
+    if (initialState && isOptionsStore && options.hydrate) {
+      options.hydrate(store.$state, initialState);
+    }
+    isListening = true;
+    isSyncListening = true;
+    return store;
+  }
+  // @__NO_SIDE_EFFECTS__
+  function defineStore(idOrOptions, setup, setupOptions) {
+    let id;
+    let options;
+    const isSetupStore = typeof setup === "function";
+    if (typeof idOrOptions === "string") {
+      id = idOrOptions;
+      options = isSetupStore ? setupOptions : setup;
+    } else {
+      options = idOrOptions;
+      id = idOrOptions.id;
+      if (typeof id !== "string") {
+        throw new Error(`[\u{1F34D}]: "defineStore()" must be passed a store id as its first argument.`);
+      }
+    }
+    function useStore(pinia, hot) {
+      const hasContext = hasInjectionContext();
+      pinia = // in test mode, ignore the argument provided as we can always retrieve a
+      // pinia instance with getActivePinia()
+      (false ? null : pinia) || (hasContext ? inject(piniaSymbol, null) : null);
+      if (pinia)
+        setActivePinia(pinia);
+      if (!activePinia) {
+        throw new Error(`[\u{1F34D}]: "getActivePinia()" was called but there was no active Pinia. Are you trying to use a store before calling "app.use(pinia)"?
+See https://pinia.vuejs.org/core-concepts/outside-component-usage.html for help.
+This will fail in production.`);
+      }
+      pinia = activePinia;
+      if (!pinia._s.has(id)) {
+        if (isSetupStore) {
+          createSetupStore(id, setup, options, pinia);
+        } else {
+          createOptionsStore(id, options, pinia);
+        }
+        if (true) {
+          useStore._pinia = pinia;
+        }
+      }
+      const store = pinia._s.get(id);
+      if (hot) {
+        const hotId = "__hot:" + id;
+        const newStore = isSetupStore ? createSetupStore(hotId, setup, options, pinia, true) : createOptionsStore(hotId, assign({}, options), pinia, true);
+        hot._hotUpdate(newStore);
+        delete pinia.state.value[hotId];
+        pinia._s.delete(hotId);
+      }
+      if (IS_CLIENT) {
+        const currentInstance2 = getCurrentInstance();
+        if (currentInstance2 && currentInstance2.proxy && // avoid adding stores that are just built for hot module replacement
+        !hot) {
+          const vm = currentInstance2.proxy;
+          const cache2 = "_pStores" in vm ? vm._pStores : vm._pStores = {};
+          cache2[id] = store;
+        }
+      }
+      return store;
+    }
+    useStore.$id = id;
+    return useStore;
+  }
+
+  // ui/src/core/ui-state.js
+  var UI_STATE_KEY = "ins_ui_state";
+  var DEFAULT_UI_STATE = { v: 1, page: "dash", perPage: 25, openModals: [] };
+  var PAGE_RE = /^[a-z0-9_-]{1,24}$/i;
+  var PER_PAGES = [25, 50, 100];
+  var defaultStorage = () => typeof localStorage !== "undefined" ? localStorage : null;
+  var readRaw = (st, key) => {
+    try {
+      const v = st.getItem(key);
+      return v == null ? null : v;
+    } catch (e) {
+      return null;
+    }
+  };
+  var writeRaw = (st, key, value) => {
+    try {
+      st.setItem(key, value);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
+  function sanitizeUiState(o) {
+    const s = { v: 1, page: DEFAULT_UI_STATE.page, perPage: DEFAULT_UI_STATE.perPage, openModals: [] };
+    if (!o || typeof o !== "object") return s;
+    if (typeof o.page === "string" && PAGE_RE.test(o.page)) s.page = o.page;
+    if (PER_PAGES.includes(+o.perPage)) s.perPage = +o.perPage;
+    if (Array.isArray(o.openModals)) {
+      s.openModals = [...new Set(o.openModals.filter((x) => typeof x === "string" && PAGE_RE.test(x)))].slice(0, 8);
+    }
+    return s;
+  }
+  function loadUiState(storage) {
+    const st = storage || defaultStorage();
+    if (st) {
+      const raw = readRaw(st, UI_STATE_KEY);
+      if (raw != null) {
+        try {
+          return sanitizeUiState(JSON.parse(raw));
+        } catch (e) {
+        }
+      }
+      const prefsRaw = readRaw(st, "ins_ui_prefs");
+      if (prefsRaw != null) {
+        try {
+          const p = JSON.parse(prefsRaw);
+          if (p && typeof p.last === "string" && PAGE_RE.test(p.last)) {
+            return { ...DEFAULT_UI_STATE, openModals: [], page: p.last };
+          }
+        } catch (e) {
+        }
+      }
+    }
+    return { ...DEFAULT_UI_STATE, openModals: [] };
+  }
+  function saveUiState(state, storage) {
+    const st = storage || defaultStorage();
+    if (!st) return false;
+    return writeRaw(st, UI_STATE_KEY, JSON.stringify(sanitizeUiState(state)));
+  }
+
+  // ui/src/core/stores.js
+  var persistUi = (s) => saveUiState({ v: 1, page: s.page, perPage: s.perPage, openModals: s.openModals });
+  var useUiStore = defineStore("ui", {
+    state: () => ({ ...loadUiState() }),
+    actions: {
+      setPage(page) {
+        if (typeof page !== "string" || !page) return;
+        this.page = page;
+        persistUi(this);
+      },
+      setPerPage(n) {
+        if (![25, 50, 100].includes(+n)) return;
+        this.perPage = +n;
+        persistUi(this);
+      },
+      setModal(id, open2) {
+        if (typeof id !== "string" || !id) return;
+        const s = new Set(this.openModals);
+        if (open2) s.add(id);
+        else s.delete(id);
+        this.openModals = [...s].slice(0, 8);
+        persistUi(this);
+      }
+    }
+  });
+  var usePrefsStore = defineStore("prefs", {
+    state: () => ({ prefs: getPrefs() }),
+    actions: {
+      refresh() {
+        this.prefs = getPrefs();
+      }
+    }
+  });
+  var useViewsStore = defineStore("views", {
+    state: () => ({ page: "", views: [] }),
+    actions: {
+      refresh(page) {
+        this.page = page || "";
+        this.views = this.page ? listViews(this.page) : [];
+      }
+    }
+  });
+
   // ui/src/core/install.js
   var safe = (name, fn) => {
     try {
@@ -4339,6 +5903,9 @@
     safe("store", installStore);
     safe("prefs", applyPrefs);
     safe("shortcuts", installShortcuts);
+    safe("gridnav", installGridNav);
+    safe("formnav", installFormNav);
+    safe("custom-shortcuts", installCustomShortcuts);
     safe("toast", () => {
       const _toast = window.toast;
       window.toast = function(m, ok) {
@@ -4400,6 +5967,7 @@
         setTimeout(() => {
           try {
             if (host.ready) host.maybeSummary();
+            else host.wantSummary = true;
           } catch (e) {
             console.error("[AmanUI]", e);
           }
@@ -4424,6 +5992,10 @@
         const r = _go.apply(this, arguments);
         safe("go-post", () => {
           rememberPage(v);
+          try {
+            useUiStore().setPage(v);
+          } catch (e) {
+          }
           if (v === "req" && typeof qm !== "undefined") setViewMode("req", qm);
           if (v === "cars" && typeof cm !== "undefined") setViewMode("cars", cm);
           tidyNav();
@@ -4433,6 +6005,7 @@
       };
     });
     safe("settings", () => {
+      if (R.set.__amanSettingsWrapped) return;
       const _set = R.set;
       R.set = function() {
         const h = _set.apply(this, arguments);
@@ -4450,6 +6023,7 @@
         const i = h.lastIndexOf("</div>");
         return i < 0 ? h : h.slice(0, i) + '<div id="vue-set" style="grid-column:1/-1"></div>' + h.slice(i);
       };
+      R.set.__amanSettingsWrapped = true;
     });
     safe("instant-search", () => {
       const fire = debounce((t) => {
@@ -4487,7 +6061,7 @@
     };
     host.ready = true;
   }
-  window.AmanCore = { store: store_exports, prefs: prefs_exports, notify: notify_exports, search: search_exports, shortcuts: shortcuts_exports, host, install: install_exports };
+  window.AmanCore = { store: store_exports, prefs: prefs_exports, notify: notify_exports, search: search_exports, shortcuts: shortcuts_exports, gridnav: gridnav_exports, customShortcuts: custom_shortcuts_exports, host, install: install_exports };
   installAll();
 })();
 /*! Bundled license information:
@@ -4519,4 +6093,14 @@ vue/dist/vue.runtime.esm-bundler.js:
   * (c) 2018-present Yuxi (Evan) You and Vue contributors
   * @license MIT
   **)
+
+pinia/dist/pinia.mjs:
+  (*!
+   * pinia v2.3.1
+   * (c) 2025 Eduardo San Martin Morote
+   * @license MIT
+   *)
+
+pinia/dist/pinia.mjs:
+  (*! #__NO_SIDE_EFFECTS__ *)
 */

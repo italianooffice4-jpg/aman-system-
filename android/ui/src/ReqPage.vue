@@ -132,28 +132,30 @@ defineExpose({ refresh });
           <Button size="small" severity="secondary" outlined :disabled="!sel.length" @click="bulk('قيد الانتظار')"><span v-html="icon('clock', 14)"></span> إرجاع للانتظار</Button>
           <span class="mut">{{ sel.length ? sel.length + ' محدد' : '' }}</span>
         </div>
-        <DataTable :value="queue" dataKey="id" scrollable paginator :rows="50" :rowsPerPageOptions="[25, 50, 100]"
-          paginatorTemplate="FirstPageLink PrevPageLink CurrentPageReport NextPageLink LastPageLink RowsPerPageDropdown"
-          currentPageReportTemplate="{first} – {last} من {totalRecords} طلب">
-          <template #empty>لا توجد طلبات</template>
-          <Column><template #header><input type="checkbox" style="width:auto" :checked="allSel" @change="toggleAll($event.target.checked)" /></template>
-            <template #body="{ data: r }"><input v-model="sel" type="checkbox" :value="r.id" style="width:auto" /></template></Column>
-          <Column field="code" header="الكود" sortable />
-          <Column field="name" header="الاسم" sortable><template #body="{ data: r }"><b>{{ r.name }}</b></template></Column>
-          <Column field="job" header="الوظيفة" sortable />
-          <Column field="hdate" header="تاريخ التعيين" sortable><template #body="{ data: r }"><span v-html="dateH(r.hdate) || '—'"></span></template></Column>
-          <Column field="co" header="الشركة" sortable><template #body="{ data: r }">{{ r.co || '—' }}</template></Column>
-          <Column field="status" header="حالة الاعتماد" sortable><template #body="{ data: r }"><Tag :severity="tone(r.status)" :value="r.status" /></template></Column>
-          <Column header="">
-            <template #body="{ data: r }">
-              <div class="acts">
-                <Button v-if="r.status === 'معتمد'" size="small" label="تسجيل كموظف" @click="A.reg(r.id)" />
-                <Button text rounded severity="secondary" title="تعديل" @click="A.edit(r.id)"><span v-html="icon('edit')"></span></Button>
-                <Button text rounded severity="danger" title="حذف" @click="A.del(r.id)"><span v-html="icon('trash')"></span></Button>
-              </div>
-            </template>
-          </Column>
-        </DataTable>
+        <div data-gridnav tabindex="0">
+          <DataTable :value="queue" dataKey="id" scrollable paginator :rows="50" :rowsPerPageOptions="[25, 50, 100]"
+            paginatorTemplate="FirstPageLink PrevPageLink CurrentPageReport NextPageLink LastPageLink RowsPerPageDropdown"
+            currentPageReportTemplate="{first} – {last} من {totalRecords} طلب">
+            <template #empty>لا توجد طلبات</template>
+            <Column><template #header><input type="checkbox" style="width:auto" :checked="allSel" @change="toggleAll($event.target.checked)" /></template>
+              <template #body="{ data: r }"><input v-model="sel" type="checkbox" :value="r.id" style="width:auto" /></template></Column>
+            <Column field="code" header="الكود" sortable />
+            <Column field="name" header="الاسم" sortable><template #body="{ data: r }"><b>{{ r.name }}</b></template></Column>
+            <Column field="job" header="الوظيفة" sortable />
+            <Column field="hdate" header="تاريخ التعيين" sortable><template #body="{ data: r }"><span v-html="dateH(r.hdate) || '—'"></span></template></Column>
+            <Column field="co" header="الشركة" sortable><template #body="{ data: r }">{{ r.co || '—' }}</template></Column>
+            <Column field="status" header="حالة الاعتماد" sortable><template #body="{ data: r }"><Tag :severity="tone(r.status)" :value="r.status" /></template></Column>
+            <Column header="">
+              <template #body="{ data: r }">
+                <div class="acts">
+                  <Button v-if="r.status === 'معتمد'" size="small" label="تسجيل كموظف" @click="A.reg(r.id)" />
+                  <Button text rounded severity="secondary" title="تعديل" @click="A.edit(r.id)"><span v-html="icon('edit')"></span></Button>
+                  <Button text rounded severity="danger" title="حذف" @click="A.del(r.id)"><span v-html="icon('trash')"></span></Button>
+                </div>
+              </template>
+            </Column>
+          </DataTable>
+        </div>
       </template>
       <p class="mut">اسحب الطلب بين الأعمدة لتغيير حالته. بعد الاعتماد اضغط «تسجيل كموظف»، وعند الحفظ يُحذف الطلب تلقائيًا من قائمة الانتظار.</p>
     </div>

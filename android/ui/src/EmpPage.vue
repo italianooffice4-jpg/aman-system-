@@ -217,60 +217,62 @@ defineExpose({ refresh });
       <Button size="small" text severity="secondary" label="الشكل القديم" title="الرجوع للشكل القديم" @click="L.old" />
     </div>
 
-    <DataTable :value="list" dataKey="id" :rowClass="rowClass" scrollable paginator :rows="25" :rowsPerPageOptions="[25, 50, 100, 200]"
-      paginatorTemplate="FirstPageLink PrevPageLink CurrentPageReport NextPageLink LastPageLink RowsPerPageDropdown"
-      currentPageReportTemplate="{first} – {last} من {totalRecords} موظف"
-      :sortField="sf" :sortOrder="so" @sort="onSort">
-      <template #empty>لا توجد نتائج</template>
+    <div data-gridnav tabindex="0">
+      <DataTable :value="list" dataKey="id" :rowClass="rowClass" scrollable paginator :rows="25" :rowsPerPageOptions="[25, 50, 100, 200]"
+        paginatorTemplate="FirstPageLink PrevPageLink CurrentPageReport NextPageLink LastPageLink RowsPerPageDropdown"
+        currentPageReportTemplate="{first} – {last} من {totalRecords} موظف"
+        :sortField="sf" :sortOrder="so" @sort="onSort">
+        <template #empty>لا توجد نتائج</template>
 
-      <Column v-for="k in cols" :key="k" :field="FIELD[k]" :header="HEAD[k]" :sortable="!NOSORT.includes(k)">
-        <template #body="{ data: r }">
-          <span v-if="k === 'fno'" class="fnb2" :title="'رقم الملف في ' + r.company">{{ r.fno }}</span>
-          <template v-else-if="k === 'code'">{{ r.code }}</template>
-          <div v-else-if="k === 'name'" class="who2" @click="L.prof(r.id)">
-            <div class="av">{{ initials(r.name) }}</div>
-            <div><b>{{ r.name }}</b><div class="mut2">{{ r.job }}</div></div>
-          </div>
-          <template v-else-if="k === 'company'">{{ r.company }}</template>
-          <span v-else-if="k === 'insno'" class="a9n mkc" :title="maskTip()" @click="flip(r.id, 'insno')">{{ mval(r.id, 'insno', r.insno) }}</span>
-          <span v-else-if="k === 'nid'" class="a9n mkc" :title="maskTip()" @click="flip(r.id, 'nid')">{{ mval(r.id, 'nid', r.nid) }}</span>
-          <span v-else-if="k === 'start'" v-html="dateH(r.start)"></span>
-          <template v-else-if="k === 'reqIn'">
-            <template v-if="r.reqIn">{{ r.reqIn }}<div class="mut2" v-html="dateH(r.reqInDate)"></div></template>
-            <template v-else>—</template>
+        <Column v-for="k in cols" :key="k" :field="FIELD[k]" :header="HEAD[k]" :sortable="!NOSORT.includes(k)">
+          <template #body="{ data: r }">
+            <span v-if="k === 'fno'" class="fnb2" :title="'رقم الملف في ' + r.company">{{ r.fno }}</span>
+            <template v-else-if="k === 'code'">{{ r.code }}</template>
+            <div v-else-if="k === 'name'" class="who2" @click="L.prof(r.id)">
+              <div class="av">{{ initials(r.name) }}</div>
+              <div><b>{{ r.name }}</b><div class="mut2">{{ r.job }}</div></div>
+            </div>
+            <template v-else-if="k === 'company'">{{ r.company }}</template>
+            <span v-else-if="k === 'insno'" class="a9n mkc" :title="maskTip()" @click="flip(r.id, 'insno')">{{ mval(r.id, 'insno', r.insno) }}</span>
+            <span v-else-if="k === 'nid'" class="a9n mkc" :title="maskTip()" @click="flip(r.id, 'nid')">{{ mval(r.id, 'nid', r.nid) }}</span>
+            <span v-else-if="k === 'start'" v-html="dateH(r.start)"></span>
+            <template v-else-if="k === 'reqIn'">
+              <template v-if="r.reqIn">{{ r.reqIn }}<div class="mut2" v-html="dateH(r.reqInDate)"></div></template>
+              <template v-else>—</template>
+            </template>
+            <template v-else-if="k === 'wage'">{{ money(r.wage) }}</template>
+            <template v-else-if="k === 'ded'">{{ r.ded === null ? '—' : money2(r.ded) }}</template>
+            <template v-else-if="k === 'status'">
+              <span v-if="r.active" class="p-tag p-component p-tag-success"><span class="p-tag-label">مؤمن عليه</span></span>
+              <template v-else><span class="p-tag p-component p-tag-danger"><span class="p-tag-label">{{ r.rtype }}</span></span><div class="mut2" v-html="dateH(r.end)"></div></template>
+            </template>
+            <div v-else-if="k === 'cf'" class="cfcell" title="اضغط لتحديث الحالة" @click="L.cf(r.id)">
+              <span class="p-tag p-component" :class="'p-tag-' + cfSev(r.cf)"><span class="p-tag-label">{{ r.cf || 'غير محدد' }}</span></span>
+              <div class="mut2">{{ r.cfKind === 'out' ? 'خروج' : 'دخول' }}<template v-if="r.cfDt"> · <span v-html="dateH(r.cfDt)"></span></template></div>
+              <div v-if="r.cfNote" class="mut2" :title="r.cfNote" style="max-width: 150px; overflow: hidden; text-overflow: ellipsis">{{ r.cfNote }}</div>
+            </div>
+            <template v-else-if="k === 'reqOut'">
+              <template v-if="r.reqOut">{{ r.reqOut }}<div class="mut2" v-html="dateH(r.reqOutDate)"></div></template>
+              <template v-else>—</template>
+            </template>
+            <span v-else-if="k === 'upd'" class="mut2">{{ updTxt(r.upd) }}</span>
           </template>
-          <template v-else-if="k === 'wage'">{{ money(r.wage) }}</template>
-          <template v-else-if="k === 'ded'">{{ r.ded === null ? '—' : money2(r.ded) }}</template>
-          <template v-else-if="k === 'status'">
-            <span v-if="r.active" class="p-tag p-component p-tag-success"><span class="p-tag-label">مؤمن عليه</span></span>
-            <template v-else><span class="p-tag p-component p-tag-danger"><span class="p-tag-label">{{ r.rtype }}</span></span><div class="mut2" v-html="dateH(r.end)"></div></template>
-          </template>
-          <div v-else-if="k === 'cf'" class="cfcell" title="اضغط لتحديث الحالة" @click="L.cf(r.id)">
-            <span class="p-tag p-component" :class="'p-tag-' + cfSev(r.cf)"><span class="p-tag-label">{{ r.cf || 'غير محدد' }}</span></span>
-            <div class="mut2">{{ r.cfKind === 'out' ? 'خروج' : 'دخول' }}<template v-if="r.cfDt"> · <span v-html="dateH(r.cfDt)"></span></template></div>
-            <div v-if="r.cfNote" class="mut2" :title="r.cfNote" style="max-width: 150px; overflow: hidden; text-overflow: ellipsis">{{ r.cfNote }}</div>
-          </div>
-          <template v-else-if="k === 'reqOut'">
-            <template v-if="r.reqOut">{{ r.reqOut }}<div class="mut2" v-html="dateH(r.reqOutDate)"></div></template>
-            <template v-else>—</template>
-          </template>
-          <span v-else-if="k === 'upd'" class="mut2">{{ updTxt(r.upd) }}</span>
-        </template>
-      </Column>
+        </Column>
 
-      <Column header="">
-        <template #body="{ data: r }">
-          <div class="acts">
-            <button type="button" class="p-button p-component p-button-icon-only p-button-rounded p-button-text p-button-secondary" title="ملف الموظف" @click="L.prof(r.id)"><span v-html="icon('eye')"></span></button>
-            <button type="button" class="p-button p-component p-button-icon-only p-button-rounded p-button-text p-button-secondary" title="طباعة استمارة التأمينات" @click="L.form(r.id)"><span v-html="icon('form')"></span></button>
-            <button type="button" class="p-button p-component p-button-icon-only p-button-rounded p-button-text p-button-secondary" :title="'المستندات (' + r.nd + ')'" @click="L.docs(r.id)"><span v-html="icon('pclip')"></span></button>
-            <button type="button" class="p-button p-component p-button-icon-only p-button-rounded p-button-text p-button-secondary" title="تعديل" @click="L.edit(r.id)"><span v-html="icon('edit')"></span></button>
-            <button type="button" class="p-button p-component p-button-icon-only p-button-rounded p-button-text p-button-secondary" :title="r.active ? 'تسجيل استقالة' : 'إعادة تعيين'" @click="L.toggle(r.id)"><span v-html="icon(r.active ? 'logout' : 'refresh')"></span></button>
-            <button type="button" class="p-button p-component p-button-icon-only p-button-rounded p-button-text p-button-danger" title="حذف" @click="L.del(r.id)"><span v-html="icon('trash')"></span></button>
-          </div>
-        </template>
-      </Column>
-    </DataTable>
+        <Column header="">
+          <template #body="{ data: r }">
+            <div class="acts">
+              <button type="button" class="p-button p-component p-button-icon-only p-button-rounded p-button-text p-button-secondary" title="ملف الموظف" @click="L.prof(r.id)"><span v-html="icon('eye')"></span></button>
+              <button type="button" class="p-button p-component p-button-icon-only p-button-rounded p-button-text p-button-secondary" title="طباعة استمارة التأمينات" @click="L.form(r.id)"><span v-html="icon('form')"></span></button>
+              <button type="button" class="p-button p-component p-button-icon-only p-button-rounded p-button-text p-button-secondary" :title="'المستندات (' + r.nd + ')'" @click="L.docs(r.id)"><span v-html="icon('pclip')"></span></button>
+              <button type="button" class="p-button p-component p-button-icon-only p-button-rounded p-button-text p-button-secondary" title="تعديل" @click="L.edit(r.id)"><span v-html="icon('edit')"></span></button>
+              <button type="button" class="p-button p-component p-button-icon-only p-button-rounded p-button-text p-button-secondary" :title="r.active ? 'تسجيل استقالة' : 'إعادة تعيين'" @click="L.toggle(r.id)"><span v-html="icon(r.active ? 'logout' : 'refresh')"></span></button>
+              <button type="button" class="p-button p-component p-button-icon-only p-button-rounded p-button-text p-button-danger" title="حذف" @click="L.del(r.id)"><span v-html="icon('trash')"></span></button>
+            </div>
+          </template>
+        </Column>
+      </DataTable>
+    </div>
   </div>
   <!-- حاوية مخفية للطباعة القديمة (تُملأ فقط عند الطباعة) -->
   <div id="rows" class="tw pr-only"></div>
