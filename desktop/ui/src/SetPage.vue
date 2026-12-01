@@ -1,0 +1,300 @@
+<script setup lang="ts">
+// صفحة «الإعدادات» كاملة — Vue 3 + PrimeVue (الموجة 3، PR 3-3).
+// تعرض نفس بطاقات الشاشة القديمة حرفياً وبنفس الترتيب (معدلات الاشتراك
+// عبر saveCfg، والنسخ الاحتياطي bk/rs/delAll/resetAll، والمظهر th()،
+// والمستخدمون US/addU/delU للمدير فقط، وبيانات مقدم الطلب AP/saveApp،
+// والمزامنة السحابية cloudCard()، وترقيم الملفات fnFreeze/sortFn،
+// وبطاقة المرآة العلائقية __amanRel.statusCardHtml()، وبطاقات
+// SettingsExtra الملحقة أصلاً بالقديم) ونفس الإجراءات القديمة — بلا
+// تغيير في البيانات ولا في المنطق ولا في الشكل. بطاقتا الطباعة والمكتبة
+// (aman-v12-library.js، سطح مكتب فقط: لا وجود لهما على أندرويد أصلاً)
+// تُعرضان بشرط window.desk.libInfo نفسه، وتُملآن من desk.libStats()
+// وdesk.cfgGet()/desk.printers() كما يفعل refreshCard/refreshPc،
+// وتُحفظان عبر A12.pcSave() الذي يقرأ القيم من نفس المعرفات.
+// بطاقة «الأمان والقفل» تُعاد كتابتها في Vue من amanLock.cfg() وأساليبه
+// (setupPin/lock/disablePin/patch/patchK/kPage/startKiosk) لأن مولّدها
+// card() داخلي في aman-v17-lock.js وغير مصدَّر؛ منطق القفل نفسه
+// (PBKDF2 والتأخير المتصاعد) لا يُلمس إطلاقاً — والبطاقة تستدعيه فقط.
+// قائمة PAGES منسوخة حرفياً من aman-v17-lock.js (غير مصدَّرة).
+// بطاقة «المساعد الذكي» هي الإضافة الوحيدة عن القديم: القديم لا يصل
+// إلى إعدادات الذكاء (aiKeyM) إلا من شاشة المساعد وصندوق المحادثة،
+// والمسودة تعدّ ins_ai_* من مصادر بيانات هذه الشاشة؛ البطاقة تعرض
+// المصدر والنموذج الحاليين فقط، وزرها يفتح نافذة aiKeyM نفسها بلا أي
+// منطق جديد. تغيير كلمة السر يبقى في نافذة الملف الشخصي (userM) كما
+// هو، والدخول والقفل يُختبَران ذهبياً (W3-8.6) بلا مساس بكودهما.
+// ملاحظة: السكربت بصياغة JS متوافقة (بلا تعليقات أنواع) لأن lint_sfc.py
+// يفحص سكربت SFCs كـ JS؛ تعليقات الأنواع تحتاج تحديث الفاحص أولاً.
+import { ref, computed, onMounted } from 'vue';
+import SettingsExtra from './SettingsExtra.vue';
+
+const ver = ref(0);
+const icon = (n, s) => ic(n, s || 16);
+const num = (n) => fm(n);
+const LOCK_PAGES = [['dash', 'الرئيسية'], ['emp', 'الموظفون'], ['comp', 'الشركات'], ['cars', 'السيارات'], ['req', 'طلبات الدخول'], ['fin', 'التقارير المالية'], ['log', 'السجل'], ['rec', 'مطابقة الكشوف']];
+const IDLE_OPTS = [0, 1, 2, 5, 10, 15, 30, 60];
+const PROV_NAMES = { gemini: 'Gemini (مجاني — Google AI Studio)', openai: 'ChatGPT (OpenAI)', claude: 'Claude (Anthropic)', ollama: 'نموذج محلي مجاني بدون حد (Ollama)' };
+
+const cfgVal = computed(() => {
+  ver.value;
+  try { return (typeof S !== 'undefined' && S.cfg) ? S.cfg : {}; } catch (e) { return {}; }
+});
+const users = computed(() => {
+  ver.value;
+  try { return (typeof US === 'function' ? US() : []) || []; } catch (e) { return []; }
+});
+const isAdmin = computed(() => {
+  ver.value;
+  try { return !!(typeof CU !== 'undefined' && CU && CU.role === 'مدير'); } catch (e) { return false; }
+});
+const selfU = computed(() => {
+  ver.value;
+  try { return (typeof CU !== 'undefined' && CU) ? CU.u : ''; } catch (e) { return ''; }
+});
+const appVal = computed(() => {
+  ver.value;
+  try { return (typeof AP === 'function' ? AP() : {}) || {}; } catch (e) { return {}; }
+});
+const fzVal = computed(() => {
+  ver.value;
+  try { return !!(typeof S !== 'undefined' && S.cfg && S.cfg.fz); } catch (e) { return false; }
+});
+const cloudHtml = computed(() => {
+  ver.value;
+  try { return (typeof cloudCard === 'function') ? cloudCard() : ''; } catch (e) { return ''; }
+});
+const relHtml = computed(() => {
+  ver.value;
+  try { return (typeof window !== 'undefined' && window.__amanRel && window.__amanRel.statusCardHtml) ? window.__amanRel.statusCardHtml() : ''; } catch (e) { return ''; }
+});
+const lockCfg = computed(() => {
+  ver.value;
+  try { return (typeof amanLock !== 'undefined' && amanLock && amanLock.cfg) ? amanLock.cfg() : null; } catch (e) { return null; }
+});
+const lockOn = computed(() => {
+  const c = lockCfg.value;
+  return !!(c && c.on && c.hash);
+});
+const lockKiosk = computed(() => {
+  const c = lockCfg.value;
+  return (c && c.kiosk) ? c.kiosk : { page: 'dash', pages: ['dash'], rotate: 0, auto: false };
+});
+const lockPageLabel = (p) => {
+  const f = LOCK_PAGES.find((x) => x[0] === p);
+  return f ? f[1] : p;
+};
+const aiProvVal = computed(() => {
+  ver.value;
+  try { return (typeof aiProv === 'function') ? aiProv() : 'openai'; } catch (e) { return 'openai'; }
+});
+const aiProvLabel = computed(() => PROV_NAMES[aiProvVal.value] || aiProvVal.value);
+const aiModelText = computed(() => {
+  ver.value;
+  try {
+    if (aiProvVal.value === 'gemini') return localStorage.getItem('ins_ai_model_gemini') || 'gemini-3.5-flash-lite';
+    return (typeof aiModel === 'function') ? aiModel() : '—';
+  } catch (e) { return '—'; }
+});
+const aiExtraSet = computed(() => {
+  ver.value;
+  try { return !!(localStorage.getItem('ins_ai_extra') || '').trim(); } catch (e) { return false; }
+});
+const hasLib = computed(() => {
+  try { return !!(typeof window !== 'undefined' && window.desk && window.desk.libInfo); } catch (e) { return false; }
+});
+const libInfoHtml = ref('جارٍ القراءة…');
+const libMigN = ref(0);
+const pcLoaded = ref(false);
+const pcPrinters = ref([]);
+const pcPrint = ref({});
+const pcScan = ref({});
+const pcDefPrinter = computed(() => (pcPrinters.value.find((x) => x.isDefault) || {}).name || '');
+const pcPrinterSel = computed(() => pcPrint.value.printer || pcDefPrinter.value || '');
+const pcPaperSel = computed(() => pcPrint.value.paper || 'A4');
+const pcDuplexSel = computed(() => pcPrint.value.duplex || 'auto');
+const pcColorSel = computed(() => pcPrint.value.color || 'color');
+const pcAskSel = computed(() => (pcPrint.value.ask ? '1' : '0'));
+const pcScannerId = computed(() => pcScan.value.deviceId || '');
+const pcScannerName = computed(() => pcScan.value.deviceName || 'يُختار تلقائياً عند أول مسح');
+const pcDpiSel = computed(() => pcScan.value.dpi || 200);
+const pcScolSel = computed(() => pcScan.value.color || 'color');
+const pcSmodeSel = computed(() => pcScan.value.mode || 'direct');
+const fmtLib = (b) => (b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.ceil(b / 1024) + ' KB');
+async function loadLib() {
+  try {
+    const D = window.desk;
+    const s = await D.libStats();
+    if (!s || !s.ok) { libInfoHtml.value = 'تعذر قراءة المكتبة' + ((s && s.err) ? ': ' + s.err : ''); return; }
+    libInfoHtml.value = 'المجلد: <b dir=ltr>' + esc(s.dir) + '</b><br>المستندات: <b>' + s.count + '</b> ملف (' + fmtLib(s.bytes) + ') · آخر نسخة للبيانات: <b>' + (s.dataTime ? new Date(s.dataTime).toLocaleString('ar-EG') : '—') + '</b> · نسخ يومية: <b>' + s.snaps + '</b>';
+    const owners = [...(S.emps || []), ...((typeof CS === 'function' ? CS() : []) || [])];
+    libMigN.value = owners.reduce((n, o) => n + (o.docs || []).filter((d) => !d.lib).length, 0);
+  } catch (e) { libInfoHtml.value = 'تعذر قراءة المكتبة'; }
+}
+async function loadPc() {
+  try {
+    const D = window.desk;
+    const [cfg, prs] = await Promise.all([D.cfgGet(), D.printers()]);
+    pcPrint.value = (cfg && cfg.print) || {};
+    pcScan.value = (cfg && cfg.scan) || {};
+    pcPrinters.value = prs || [];
+    pcLoaded.value = true;
+  } catch (e) { /* يبقى نص «جارٍ التحميل…» كما في القديم عند الفشل */ }
+}
+onMounted(() => { if (hasLib.value) { loadLib(); loadPc(); } });
+
+const A = {
+  saveCfg: () => saveCfg(),
+  bk: () => bk(),
+  rs: () => rs(),
+  delAll: () => delAll(),
+  resetAll: () => resetAll(),
+  th: () => th(),
+  addU: () => addU(),
+  delU: (u) => delU(u),
+  saveApp: () => saveApp(),
+  fnFreeze: (on) => fnFreeze(on),
+  sortFn: () => sortFn(),
+  aiKeyM: () => aiKeyM(),
+  old: () => amanSwitchSet(false),
+  lockSetup: () => amanLock.setupPin(),
+  lockNow: () => amanLock.lock('manual'),
+  lockDisable: () => amanLock.disablePin(),
+  lockIdle: (ev) => { amanLock.patch({ idle: +ev.target.value }); refresh(); },
+  lockAtStart: (ev) => { amanLock.patch({ atStart: ev.target.checked }); refresh(); },
+  lockKPage: (p, ev) => amanLock.kPage(p, ev.target.checked),
+  lockKFirst: (ev) => { amanLock.patchK({ page: ev.target.value }); refresh(); },
+  lockKRotate: (ev) => { amanLock.patchK({ rotate: Math.max(0, +ev.target.value || 0) }); refresh(); },
+  lockKAuto: (ev) => { amanLock.patchK({ auto: ev.target.checked }); refresh(); },
+  lockKiosk: () => amanLock.startKiosk(),
+  libChoose: () => window.A12.choose(),
+  libOpen: () => window.A12.open(),
+  libMigrate: () => window.A12.migrate(),
+  libBackup: () => window.A12.backup(),
+  libRestore: () => window.A12.restore(),
+  pcSave: () => window.A12.pcSave(),
+  pcScanners: () => window.A12.pcScanners(),
+};
+function refresh() { ver.value++; }
+defineExpose({ refresh });
+</script>
+
+<template>
+  <div>
+    <div class="grid k3">
+      <div class="card">
+        <h3><span v-html="icon('sliders', 18)"></span> معدلات الاشتراك والأجور</h3>
+        <label class="mut">حصة العامل %</label><input type="number" step="0.01" id="s_emp" :value="cfgVal.emp">
+        <label class="mut">حصة صاحب العمل %</label><input type="number" step="0.01" id="s_er" :value="cfgVal.er">
+        <label class="mut">الحد الأدنى للأجر التأميني</label><input type="number" step="0.01" id="s_min" :value="cfgVal.min">
+        <label class="mut">الحد الأقصى للأجر التأميني</label><input type="number" step="0.01" id="s_max" :value="cfgVal.max">
+        <p class="mut">القيم الافتراضية تقريبية، راجع أحدث قرارات الهيئة القومية للتأمين الاجتماعي وعدّلها بما يناسبك.</p>
+        <button class="btn" @click="A.saveCfg"><span v-html="icon('check', 15)"></span> حفظ</button>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('down', 18)"></span> البيانات والنسخ الاحتياطي</h3>
+        <p class="mut">انقل بياناتك بين نسخة Claude ونسخة الملف على جهازك عبر نسخة احتياطية (المستندات المرفوعة لا تُنقل).</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s" @click="A.bk"><span v-html="icon('down', 15)"></span> نسخة احتياطية</button><button class="btn s" @click="A.rs"><span v-html="icon('up', 15)"></span> استعادة نسخة</button></div>
+        <hr style="border:0;border-top:1px solid var(--bd);margin:18px 0">
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s d" @click="A.delAll"><span v-html="icon('trash', 15)"></span> حذف كل الموظفين</button><button class="btn s d" @click="A.resetAll"><span v-html="icon('refresh', 15)"></span> بيانات تجريبية</button></div>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('moon', 18)"></span> المظهر</h3>
+        <p class="mut">بدّل بين الوضع الفاتح والليلي من الزر أعلى الشاشة. اختصار البحث السريع: Ctrl + K</p>
+        <button class="btn s" @click="A.th"><span v-html="icon('moon', 15)"></span> تبديل المظهر</button>
+      </div>
+      <div v-if="isAdmin" class="card">
+        <h3><span v-html="icon('users', 18)"></span> المستخدمون</h3>
+        <div class="tw"><table><tr><th>الاسم</th><th>المستخدم</th><th>الصلاحية</th><th></th></tr><tr v-for="u in users" :key="u.u"><td>{{ u.name }}</td><td>{{ u.u }}</td><td><span class="tag" :class="u.role === 'مدير' ? 'a' : 'i'">{{ u.role }}</span></td><td><button v-if="u.u !== selfU" class="btn s ibt d" title="حذف" @click="A.delU(u.u)"><span v-html="icon('trash', 15)"></span></button></td></tr></table></div>
+        <div class="row" style="display:flex;margin-top:12px"><button class="btn" @click="A.addU"><span v-html="icon('uplus', 15)"></span> إضافة مستخدم</button></div>
+      </div>
+      <template v-if="relHtml"><div v-html="relHtml"></div></template>
+      <div class="card">
+        <h3><span v-html="icon('form', 18)"></span> بيانات مقدم الطلب (للاستمارات)</h3>
+        <p class="mut">تُطبع تلقائيًا في خانات «بيانات مقدم الطلب».</p>
+        <label class="mut">المكتب</label><input id="ap_office" :value="appVal.office">
+        <label class="mut">مقدم الطلب</label><input id="ap_name" :value="appVal.name">
+        <label class="mut">صفة مقدم الطلب</label><input id="ap_cap" :value="appVal.cap">
+        <label class="mut">الرقم التأميني</label><input id="ap_insno" :value="appVal.insno">
+        <label class="mut">رقم التليفون</label><input id="ap_phone" :value="appVal.phone">
+        <label class="mut">الرقم القومي</label><input id="ap_nid" :value="appVal.nid">
+        <div class="row" style="display:flex;margin-top:12px"><button class="btn" @click="A.saveApp"><span v-html="icon('check', 15)"></span> حفظ</button></div>
+      </div>
+      <template v-if="cloudHtml"><div v-html="cloudHtml"></div></template>
+      <div class="card">
+        <h3><span v-html="icon('file', 18)"></span> ترقيم ملفات الموظفين</h3>
+        <p class="mut">رقم الملف = ترتيب الموظف داخل شركته بتاريخ الدخول (الأقدم ثم الأحدث)، ولا علاقة له بكود الموظف. يظهر في أول عمود بجدول المؤمن عليهم، ويمكن البحث به: اكتب «ملف 12» أو استخدم خانة «رقم الملف» مع اختيار الشركة.</p>
+        <p>الحالة: <span class="tag" :class="fzVal ? 'a' : 'i'">{{ fzVal ? 'الأرقام مثبّتة' : 'ترقيم تلقائي' }}</span></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button v-if="fzVal" class="btn s" @click="A.fnFreeze(0)">إلغاء التثبيت</button>
+          <button v-else class="btn" @click="A.fnFreeze(1)"><span v-html="icon('check', 15)"></span> تثبيت أرقام الملفات الحالية</button>
+          <button class="btn s" @click="A.sortFn"><span v-html="icon('list', 15)"></span> عرض الموظفين بترتيب الملفات</button>
+        </div>
+        <p class="mut" style="margin-top:8px">ننصح بالتثبيت بعد ما تكتب الأرقام على الملفات الورقية، حتى لا تتغير الأرقام لو أُضيف موظف بتاريخ دخول أقدم.</p>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('robot', 18)"></span> المساعد الذكي</h3>
+        <p class="mut">مصدر الذكاء الاصطناعي والنموذج والمفاتيح — تُدار من هنا، وتُحفظ على هذا الجهاز فقط.</p>
+        <p>المصدر: <b>{{ aiProvLabel }}</b> · النموذج: <b>{{ aiModelText }}</b></p>
+        <p v-if="aiExtraSet" class="mut">تعليمات إضافية للمساعد: مكتوبة — تُلحق بكل سؤال.</p>
+        <div style="display:flex;gap:8px"><button class="btn" @click="A.aiKeyM"><span v-html="icon('sliders', 15)"></span> إعداد الذكاء الاصطناعي</button></div>
+      </div>
+      <div v-if="lockCfg" class="card" id="lock_card">
+        <h3>🔒 الأمان والقفل</h3>
+        <p class="mut">قفل شاشة بـ PIN (4–8 أرقام) يظهر عند الخمول أو بـ <kbd>Ctrl L</kbd>. <b>هذا قفل للواجهة وليس تشفيرًا للبيانات</b>؛ يمنع من يمر بجوار جهازك لا من يملك ملفاته.</p>
+        <div><span v-if="lockOn" class="tag a">القفل مفعّل</span><span v-else class="tag i">غير مفعّل</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" @click="A.lockSetup">{{ lockOn ? 'تغيير الـ PIN' : 'تعيين PIN وتفعيل القفل' }}</button><button v-if="lockOn" class="btn s" @click="A.lockNow">قفل الآن</button><button v-if="lockOn" class="btn s d" @click="A.lockDisable">إيقاف القفل</button></div>
+        <template v-if="lockOn">
+          <label class="mut">القفل التلقائي بعد الخمول</label>
+          <select :value="lockCfg.idle" @change="A.lockIdle"><option v-for="m in IDLE_OPTS" :key="m" :value="m">{{ m ? m + ' دقيقة' : 'بدون قفل تلقائي' }}</option></select>
+          <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="lockCfg.atStart" @change="A.lockAtStart"> اقفل البرنامج عند فتحه (بعد تسجيل الدخول)</label>
+        </template>
+        <h3 style="margin-top:18px">🖥️ وضع Kiosk (عرض فقط)</h3>
+        <p class="mut">ملء الشاشة وإخفاء القوائم وعرض الصفحات المختارة فقط، <b>بدون أي تعديل على البيانات</b>. الخروج بـ <kbd>Ctrl Shift Q</kbd> أو بـ 5 ضغطات سريعة على الزاوية العلوية اليسرى ثم الـ PIN. لا يمنع اختصارات النظام (Alt+Tab ومفتاح Windows)؛ للقفل الكامل على مستوى النظام يلزم تحديث للغلاف.</p>
+        <label class="mut">الصفحات المسموح عرضها</label>
+        <div><label v-for="p in LOCK_PAGES" :key="p[0]" style="display:inline-flex;gap:6px;align-items:center;margin-inline-end:12px"><input type="checkbox" style="width:auto" :checked="lockKiosk.pages.includes(p[0])" @change="A.lockKPage(p[0], $event)"> {{ p[1] }}</label></div>
+        <label class="mut">الصفحة الأولى</label>
+        <select :value="lockKiosk.page" @change="A.lockKFirst"><option v-for="p in lockKiosk.pages" :key="p" :value="p">{{ lockPageLabel(p) }}</option></select>
+        <label class="mut">تبديل تلقائي بين الصفحات (ثوانٍ، 0 = بدون)</label>
+        <input type="number" min="0" max="600" :value="lockKiosk.rotate || 0" style="max-width:120px" @change="A.lockKRotate">
+        <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="lockKiosk.auto" @change="A.lockKAuto"> يستمر وضع Kiosk بعد إعادة تشغيل البرنامج (يلزم «تذكرني على هذا الجهاز» عند الدخول)</label>
+        <div style="margin-top:12px"><button class="btn" @click="A.lockKiosk">بدء وضع Kiosk</button></div>
+      </div>
+      <div style="grid-column:1/-1"><SettingsExtra /></div>
+    </div>
+    <div v-if="hasLib" class="card" id="pccard" style="margin-top:16px">
+      <h3><span v-html="icon('sliders', 18)"></span> إعدادات الطباعة والمسح</h3>
+      <p class="mut">اختر مرة واحدة والبرنامج يتذكر: الطباعة تتم مباشرة على الطابعة المحفوظة بدون شاشة اختيار، والمسح يتم مباشرة على الماسح المحفوظ.</p>
+      <div id="pc_body" class="mut">
+        <template v-if="!pcLoaded">جارٍ تحميل الطابعات والماسحات…</template>
+        <template v-else>
+          <div class="grid k3" style="gap:10px">
+            <div><label class="mut">الطابعة</label><select id="pc_printer" :value="pcPrinterSel" @change="A.pcSave"><option v-for="p in pcPrinters" :key="p.name" :value="p.name">{{ p.label + (p.isDefault ? ' (الافتراضية)' : '') }}</option><option v-if="!pcPrinters.length" value="">لا توجد طابعات</option></select></div>
+            <div><label class="mut">مقاس الورق</label><select id="pc_paper" :value="pcPaperSel" @change="A.pcSave"><option v-for="v in ['A4', 'A3', 'A5', 'Letter', 'Legal']" :key="v" :value="v">{{ v }}</option></select></div>
+            <div><label class="mut">الطباعة على وجهين</label><select id="pc_duplex" :value="pcDuplexSel" @change="A.pcSave"><option value="auto">تلقائي (حسب الاستمارة)</option><option value="always">دائماً</option><option value="never">أبداً</option></select></div>
+            <div><label class="mut">ألوان الطباعة</label><select id="pc_color" :value="pcColorSel" @change="A.pcSave"><option value="color">ألوان</option><option value="bw">أبيض وأسود</option></select></div>
+            <div><label class="mut">شاشة الطباعة</label><select id="pc_ask" :value="pcAskSel" @change="A.pcSave"><option value="0">مباشرة بدون سؤال</option><option value="1">اسألني قبل كل طباعة (شاشة النظام)</option></select></div>
+            <div></div>
+            <div><label class="mut">الماسح الضوئي</label><select id="pc_scanner" @change="A.pcSave"><option :value="pcScannerId">{{ pcScannerName }}</option></select></div>
+            <div><label class="mut">دقة المسح (DPI)</label><select id="pc_dpi" :value="pcDpiSel" @change="A.pcSave"><option v-for="v in [150, 200, 300, 600]" :key="v" :value="v">{{ v }}</option></select></div>
+            <div><label class="mut">ألوان المسح</label><select id="pc_scol" :value="pcScolSel" @change="A.pcSave"><option value="color">ألوان</option><option value="gray">رمادي</option><option value="bw">أبيض وأسود</option></select></div>
+            <div><label class="mut">طريقة المسح</label><select id="pc_smode" :value="pcSmodeSel" @change="A.pcSave"><option value="direct">مباشر (بدون نوافذ)</option><option value="dialog">نافذة الماسح الخاصة بالتعريف (إن علّق المباشر)</option></select></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn s" @click="A.pcScanners">تحديث قائمة الماسحات</button></div>
+          <p class="mut" style="margin-top:8px">نوع الورق الخاص (لامع/ثقيل…) وجودة الطباعة تُضبط مرة واحدة من «تفضيلات الطباعة» للطابعة في Windows، وتُطبَّق تلقائياً.</p>
+        </template>
+      </div>
+    </div>
+    <div v-if="hasLib" class="card" id="libcard" style="margin-top:16px">
+      <h3><span v-html="icon('down', 18)"></span> مكتبة المستندات والنسخ التلقائي</h3>
+      <p class="mut">مستندات الموظفين تُحفظ كملفات حقيقية داخل المجلد: <b>شركة ← موظف ← نوع المستند</b>. وبيانات البرنامج تُنسخ تلقائياً (نسخة حالية + نسخة يومية آخر 30 يوم).</p>
+      <p id="lib_info" class="mut" v-html="libInfoHtml"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn s" @click="A.libChoose">تغيير مكان المكتبة</button>
+        <button class="btn s" @click="A.libOpen">فتح المجلد</button>
+        <button v-if="libMigN" class="btn s" id="lib_mig" @click="A.libMigrate">نقل {{ libMigN }} مستند قديم للمكتبة</button>
+        <button class="btn s" @click="A.libBackup">نسخة احتياطية الآن</button>
+        <button class="btn s d" @click="A.libRestore">استرجاع البيانات من المكتبة</button>
+      </div>
+    </div>
+    <div style="text-align:left;margin:10px 0 0"><button class="btn s sm noprint" @click="A.old">الشكل القديم</button></div>
+  </div>
+</template>

@@ -370,7 +370,7 @@ console.log('\n— W3-6: شاشة السيارات —');
   // W3-6.4: main.js يصدّر mountCars (المنصتان).
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-6.4: main.js (${plat}) يستورد CarsPage ويصدّر mountCars`, main.includes("import CarsPage from './CarsPage.vue';") && main.includes("const mountCars = (el) => mount(CarsPage, el, 'amanCarsFail');") && main.includes('mountCars, mountAsst, mountGlobal'));
+    check(`W3-6.4: main.js (${plat}) يستورد CarsPage ويصدّر mountCars`, main.includes("import CarsPage from './CarsPage.vue';") && main.includes("const mountCars = (el) => mount(CarsPage, el, 'amanCarsFail');") && main.includes('mountCars, mountAsst, mountSet, mountGlobal'));
   }
 
   // W3-6.5: CarsPage.vue — الوجود والتطابق والمحتوى.
@@ -465,7 +465,7 @@ console.log('\n— W3-7: شاشة المساعد الشخصي —');
   // W3-7.4: main.js يصدّر mountAsst (المنصتان).
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-7.4: main.js (${plat}) يستورد AsstPage ويصدّر mountAsst`, main.includes("import AsstPage from './AsstPage.vue';") && main.includes("const mountAsst = (el) => mount(AsstPage, el, 'amanAsstFail');") && main.includes('mountAsst, mountGlobal'));
+    check(`W3-7.4: main.js (${plat}) يستورد AsstPage ويصدّر mountAsst`, main.includes("import AsstPage from './AsstPage.vue';") && main.includes("const mountAsst = (el) => mount(AsstPage, el, 'amanAsstFail');") && main.includes('mountAsst, mountSet, mountGlobal'));
   }
 
   // W3-7.5: AsstPage.vue — الوجود والتطابق والمحتوى.
@@ -554,6 +554,271 @@ console.log('\n— W3-7: شاشة المساعد الشخصي —');
     check(`W3-7.7c: القائمة (${plat}) تضم asst في «أدواتي»`, html.includes("['asst','clock','المساعد الشخصي']"));
     check(`W3-7.7d: تنبيهات لوحة التحكم (${plat}) تشير إلى asst`, html.includes("g:'asst'"));
     check(`W3-7.7e: لا استدعاء مباشر لـ R.asst() (${plat})`, !html.includes('R.asst('));
+  }
+}
+
+// ================= W3-8: شاشة الإعدادات كاملة (PR 3-3) =================
+console.log('\n— W3-8: شاشة الإعدادات —');
+{
+  // W3-8.1: استخراج منطق الإعدادات حرفياً من index.html المنصتين (على
+  // نمط حزمة المطابقة — الدوال نفسها التي تعرضها الشاشة القديمة).
+  const setCases = cases.set;
+  const mustFindSet = (src, re, what) => {
+    const m = src.match(re);
+    if (!m) throw new Error(`تعذّر استخراج ${what} من index.html — تغيّر شكل الكود؟`);
+    return m[0];
+  };
+  const sliceSet = (src, from, to, what) => {
+    const a = src.indexOf(from);
+    if (a < 0) throw new Error(`تعذّر استخراج ${what} — غابت بدايته`);
+    const b = to ? src.indexOf(to, a) : src.length;
+    if (b < 0) throw new Error(`تعذّر استخراج ${what} — غابت نهايته`);
+    return src.slice(a, b);
+  };
+  const runSet = (src, ret, c) => new Function('ctx', 'with(ctx){\n' + src + '\nreturn (' + ret + ');\n}')(c);
+  const memLs = () => {
+    const m = new Map();
+    return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+  };
+  const deskHtml8 = readFileSync(path.join(ROOT, 'desktop', 'index.html'), 'utf8');
+  const andrHtml8 = readFileSync(path.join(ROOT, 'android', 'index.html'), 'utf8');
+  const extractSet = (html) => ({
+    baseSet: sliceSet(html, 'R.set=()=>{const c=S.cfg;', '\nfunction saveCfg', 'baseSet'),
+    saveCfg: mustFindSet(html, /function saveCfg\(\)\{[^\n]*/, 'saveCfg'),
+    saveApp: mustFindSet(html, /function saveApp\(\)\{[^\n]*/, 'saveApp'),
+    set0: sliceSet(html, 'const _set0=R.set;', ';const _set1=R.set;', '_set0'),
+    set3: sliceSet(html, 'const _s3=R.set;', ';\nfunction saveApp', '_s3'),
+    set4: sliceSet(html, 'const _s4=R.set;', ';\nsetInterval(()=>cloudSync()', '_s4'),
+    set5: mustFindSet(html, /const _s5=R\.set;[^\n]*/, '_s5'),
+    cloudCard: sliceSet(html, 'function cloudCard(){', 'const _s4=R.set;', 'cloudCard'),
+    cloudStat: mustFindSet(html, /function cloudStat\(\)\{[^\n]*/, 'cloudStat'),
+    chPw: sliceSet(html, 'async function chPw(){', '\nfunction lo(){', 'chPw'),
+    hpRegion: sliceSet(html, 'const PBKDF2_ITERS=150000', '/* الجلسة:', 'hpRegion'),
+  });
+  const dSet = extractSet(deskHtml8);
+  const aSet = extractSet(andrHtml8);
+  const diffSet = Object.keys(dSet).filter((k) => dSet[k] !== aSet[k]);
+  check('W3-8.1a: منطق الإعدادات المستخرج متطابق بين المنصتين (base/saveCfg/saveApp/الأغلفة الخمسة/cloud/chPw/PBKDF2)', diffSet.length === 0, diffSet.join(', '));
+
+  const esc8 = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const ic8 = () => '';
+  const ab8 = (i, t, oc) => `<button onclick="${oc}">${t}</button>`;
+  const setCtx = {
+    S: { cfg: { ...setCases.cfg }, app: { ...setCases.applicant } },
+    esc: esc8, ic: ic8, ab: ab8,
+    CU: { u: setCases.selfU, name: 'المدير', role: 'مدير' },
+    US: () => setCases.users,
+    AP: () => setCtx.S.app,
+    cloudCard: () => '<CLOUD/>',
+    R: {},
+  };
+  setCtx.R.set = runSet(dSet.baseSet, 'R.set', setCtx);
+  const baseHtml = setCtx.R.set();
+  check('W3-8.1b: البطاقة الأساسية تعرض معدلات الاشتراك بقيمها (s_emp/s_er/s_min/s_max)', ["id=s_emp value='11'", "id=s_er value='18.75'", "id=s_min value='2300'", "id=s_max value='13300'"].every((t) => baseHtml.includes(t)) && baseHtml.includes('معدلات الاشتراك والأجور') && baseHtml.includes('البيانات والنسخ الاحتياطي') && baseHtml.includes('المظهر'));
+  setCtx.R.set = runSet(dSet.set0, 'R.set', setCtx);
+  const usersHtml = setCtx.R.set();
+  check("W3-8.1c: بطاقة المستخدمين للمدير (الاسمان والصلاحيتان + حذف لغيره فقط + إضافة مستخدم)", usersHtml.includes('المستخدمون') && usersHtml.includes('المدير') && usersHtml.includes('محاسب') && usersHtml.includes("delU('acc')") && !usersHtml.includes("delU('admin')") && usersHtml.includes('addU()'));
+  setCtx.CU = { u: 'acc', name: 'محاسب', role: 'مستخدم' };
+  check('W3-8.1d: غير المدير لا يرى بطاقة المستخدمين', !setCtx.R.set().includes('المستخدمون'));
+  setCtx.CU = { u: setCases.selfU, name: 'المدير', role: 'مدير' };
+  setCtx.R.set = runSet(dSet.set3, 'R.set', setCtx);
+  const appHtml = setCtx.R.set();
+  check('W3-8.1e: بطاقة مقدم الطلب تعرض حقوله الستة بقيمها', ["id=ap_office value='مكتب تأمينات'", "id=ap_name value='اسم مقدم الطلب'", "id=ap_cap value='مدير الموارد البشرية'", "id=ap_insno value='987654321'", "id=ap_phone value='0100000001'", "id=ap_nid value='28001011234567'"].every((t) => appHtml.includes(t)));
+  setCtx.R.set = runSet(dSet.set4, 'R.set', setCtx);
+  check('W3-8.1f: غلاف السحابة يُدرج بطاقة cloudCard في موضعها', setCtx.R.set().includes('<CLOUD/>'));
+  setCtx.R.set = runSet(dSet.set5, 'R.set', setCtx);
+  check('W3-8.1g: ترقيم الملفات مثبّت ← «الأرقام مثبّتة» + «إلغاء التثبيت»', setCtx.R.set().includes('الأرقام مثبّتة') && setCtx.R.set().includes('إلغاء التثبيت'));
+  setCtx.S.cfg.fz = false;
+  check('W3-8.1h: ترقيم الملفات تلقائي ← «ترقيم تلقائي» + «تثبيت أرقام الملفات الحالية»', setCtx.R.set().includes('ترقيم تلقائي') && setCtx.R.set().includes('تثبيت أرقام الملفات الحالية'));
+
+  // W3-8.1i/j: حفظ المعدلات وبيانات مقدم الطلب — الدالتان نفسهما.
+  const saveCalls = [];
+  const saveCtx = {
+    $: (id) => ({ value: { s_emp: '11', s_er: '18.75', s_min: '2300', s_max: '13300', ap_office: 'مكتب تأمينات', ap_name: 'اسم مقدم الطلب', ap_cap: 'مدير الموارد البشرية', ap_insno: '987654321', ap_phone: '0100000001', ap_nid: '28001011234567' }[id] || '' }),
+    S: { cfg: { emp: 0, er: 0, min: 0, max: 0 }, app: {} },
+    lg: (a) => saveCalls.push(['lg', a]), save: () => saveCalls.push(['save']),
+    go: (v) => saveCalls.push(['go', v]), toast: (m) => saveCalls.push(['toast', m]),
+    AP: () => saveCtx.S.app,
+  };
+  runSet(dSet.saveCfg, 'saveCfg', saveCtx)();
+  check('W3-8.1i: saveCfg المستخرج يحدّث S.cfg ويسجّل ويعيد فتح set', JSON.stringify(saveCtx.S.cfg) === JSON.stringify({ emp: 11, er: 18.75, min: 2300, max: 13300 }) && saveCalls.some((c) => c[0] === 'lg' && c[1] === 'تعديل الإعدادات') && saveCalls.some((c) => c[0] === 'go' && c[1] === 'set'), JSON.stringify(saveCtx.S.cfg));
+  runSet(dSet.saveApp, 'saveApp', saveCtx)();
+  const dApp = [];
+  diffs(saveCtx.S.app, setCases.applicant, 'applicant', dApp);
+  check('W3-8.1j: saveApp المستخرج يحفظ حقول مقدم الطلب الستة', dApp.length === 0, dApp.join(' | '));
+
+  // W3-8.1k/l: بطاقة السحابة — غير متصل ومتصل.
+  const cloudCtx = { CL: { get: () => null }, cs: {}, esc: esc8, ic: ic8 };
+  const cloudStatFn = runSet(dSet.cloudStat, 'cloudStat', cloudCtx);
+  cloudCtx.cloudStat = cloudStatFn;
+  check('W3-8.1k: cloudStat غير متصل ← «غير متصل»', cloudStatFn().includes('غير متصل'));
+  cloudCtx.CL = { get: () => ({ at: 1, email: setCases.cloud.email }) };
+  cloudCtx.cs = { msg: 'تم', t: 0 };
+  check('W3-8.1l: cloudStat متصل ← «متصل: a@b.c»', cloudStatFn().includes('متصل: a@b.c'));
+  const cloudCardFn = runSet(dSet.cloudCard, 'cloudCard', cloudCtx);
+  cloudCtx.CL = { get: () => ({}) };
+  const ccOff = cloudCardFn();
+  check('W3-8.1m: cloudCard غير متصل ← حقول URL/مفتاح + «دخول» + «إنشاء حساب سحابي»', ccOff.includes('id=cl_url') && ccOff.includes('id=cl_key') && ccOff.includes('دخول') && ccOff.includes('إنشاء حساب سحابي'));
+  cloudCtx.CL = { get: () => ({ at: 1, email: setCases.cloud.email, url: setCases.cloud.url, key: setCases.cloud.key }) };
+  const ccOn = cloudCardFn();
+  check('W3-8.1n: cloudCard متصل ← «مزامنة الآن» + «قطع الاتصال» + الحقول معطلة', ccOn.includes('مزامنة الآن') && ccOn.includes('قطع الاتصال') && ccOn.includes('disabled'));
+
+  // W3-8.2: عقد الخنق في aman-v13-ui.js (المنصتان) + بقاء تغليف البطاقات.
+  for (const plat of ['desktop', 'android']) {
+    const v13 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
+    check(`W3-8.2a: التغليف (${plat}) يضم set في amanVuePages`, /amanVuePages = \[[^\]]*'set'[^\]]*\]/.test(v13));
+    check(`W3-8.2b: التغليف (${plat}) يعرّف set بمفتاح افتراضي مغلق (false)`, /set: \['Set', 'mountSet', 'الإعدادات', false\]/.test(v13));
+    check(`W3-8.2c: التغليف (${plat}) يعرّف معالج الفشل وزر التبديل لكل صفحة`, /window\['aman' \+ N \+ 'Fail'\]/.test(v13) && /window\['amanSwitch' \+ N\]/.test(v13));
+    const inst = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'core', 'install.js'), 'utf8');
+    check(`W3-8.2d: تغليف البطاقات (${plat}) ما زال يلحق vue-set بالقديم عبر mountSettings`, inst.includes('R.set.__amanSettingsWrapped') && inst.includes('mountSettings(el)') && inst.includes('vue-set'));
+  }
+
+  // W3-8.3: main.js يصدّر mountSet (المنصتان).
+  for (const plat of ['desktop', 'android']) {
+    const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
+    check(`W3-8.3a: main.js (${plat}) يستورد SetPage ويصدّر mountSet`, main.includes("import SetPage from './SetPage.vue';") && main.includes("const mountSet = (el) => mount(SetPage, el, 'amanSetFail');") && main.includes('mountAsst, mountSet, mountGlobal'));
+    check(`W3-8.3b: main.js (${plat}) يفصل معالج بطاقات القديم (amanSetCardsFail) عن معالج الصفحة`, main.includes("const mountSettings = (el) => mount(SettingsExtra, el, 'amanSetCardsFail');") && main.includes('window.amanSetCardsFail = () =>'));
+  }
+
+  // W3-8.4: SetPage.vue — الوجود والتطابق والمحتوى.
+  const setSfcD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'SetPage.vue'), 'utf8');
+  const setSfcA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'SetPage.vue'), 'utf8');
+  check('W3-8.4a: SetPage.vue متطابق بايتاً بين المنصتين', setSfcD === setSfcA);
+  check('W3-8.4b: السكربت <script setup lang="ts">', /<script setup lang="ts">/.test(setSfcD));
+  const needSet = ['معدلات الاشتراك والأجور', 'حصة العامل %', 'حصة صاحب العمل %', 'الحد الأدنى للأجر التأميني', 'الحد الأقصى للأجر التأميني', 'القيم الافتراضية تقريبية', 'البيانات والنسخ الاحتياطي', 'انقل بياناتك بين نسخة Claude', 'نسخة احتياطية', 'استعادة نسخة', 'حذف كل الموظفين', 'بيانات تجريبية', 'المظهر', 'بدّل بين الوضع الفاتح والليلي', 'تبديل المظهر', 'المستخدمون', 'إضافة مستخدم', 'بيانات مقدم الطلب (للاستمارات)', 'تُطبع تلقائيًا في خانات «بيانات مقدم الطلب»', 'المكتب', 'مقدم الطلب', 'صفة مقدم الطلب', 'الرقم التأميني', 'رقم التليفون', 'الرقم القومي', 'ترقيم ملفات الموظفين', 'رقم الملف = ترتيب الموظف', 'الأرقام مثبّتة', 'ترقيم تلقائي', 'تثبيت أرقام الملفات الحالية', 'إلغاء التثبيت', 'عرض الموظفين بترتيب الملفات', 'ننصح بالتثبيت بعد ما تكتب الأرقام', 'المساعد الذكي', 'إعداد الذكاء الاصطناعي', 'الأمان والقفل', 'قفل شاشة بـ PIN', 'هذا قفل للواجهة وليس تشفيرًا للبيانات', 'القفل مفعّل', 'غير مفعّل', 'تعيين PIN وتفعيل القفل', 'تغيير الـ PIN', 'قفل الآن', 'إيقاف القفل', 'القفل التلقائي بعد الخمول', 'اقفل البرنامج عند فتحه', 'وضع Kiosk (عرض فقط)', 'الصفحات المسموح عرضها', 'الصفحة الأولى', 'تبديل تلقائي بين الصفحات', 'يستمر وضع Kiosk بعد إعادة تشغيل البرنامج', 'بدء وضع Kiosk', 'إعدادات الطباعة والمسح', 'اختر مرة واحدة والبرنامج يتذكر', 'الماسح الضوئي', 'تحديث قائمة الماسحات', 'مكتبة المستندات والنسخ التلقائي', 'مستندات الموظفين تُحفظ كملفات حقيقية', 'تغيير مكان المكتبة', 'فتح المجلد', 'نسخة احتياطية الآن', 'استرجاع البيانات من المكتبة', 'الشكل القديم'];
+  const missingSet = needSet.filter((t) => !setSfcD.includes(t));
+  check('W3-8.4c: الصفحة تحمل نصوص القديم نفسها (كل البطاقات + التبديل)', missingSet.length === 0, missingSet.join('، '));
+  const needActions = ['saveCfg()', 'bk()', 'rs()', 'delAll()', 'resetAll()', 'th()', 'addU()', 'delU(u)', 'saveApp()', 'fnFreeze(', 'sortFn()', 'aiKeyM()', 'amanSwitchSet(false)', 'amanLock.setupPin()', 'amanLock.lock(', 'amanLock.disablePin()', 'amanLock.patch(', 'amanLock.patchK(', 'amanLock.kPage(', 'amanLock.startKiosk()', 'A12.choose()', 'A12.open()', 'A12.migrate()', 'A12.backup()', 'A12.restore()', 'A12.pcSave()', 'A12.pcScanners()', 'cloudCard()', 'statusCardHtml()'];
+  const missingAct = needActions.filter((t) => !setSfcD.includes(t));
+  check('W3-8.4d: الصفحة تستدعي إجراءات القديم نفسها (حفظ/نسخ/مستخدمون/سحابة/قفل/مكتبة/طباعة)', missingAct.length === 0, missingAct.join('، '));
+  check('W3-8.4e: الصفحة تضم بطاقات SettingsExtra الملحقة أصلاً', setSfcD.includes("import SettingsExtra from './SettingsExtra.vue';") && setSfcD.includes('<SettingsExtra />'));
+  check('W3-8.4f: الصفحة تعرّف refresh للواجهة', setSfcD.includes('defineExpose({ refresh })'));
+  check('W3-8.4g: لا لون حرفي سداسي في SetPage.vue إطلاقاً', !/#[0-9a-fA-F]{6}/.test(setSfcD));
+  check('W3-8.4h: بطاقتا السحابة والمرآة بنص القديم حرفياً عبر v-html', setSfcD.includes('v-html="cloudHtml"') && setSfcD.includes('v-html="relHtml"'));
+  check('W3-8.4i: بطاقتا الطباعة والمكتبة سطح مكتب فقط بشرط desk.libInfo نفسه', setSfcD.includes('window.desk && window.desk.libInfo') && setSfcD.includes('id="pccard"') && setSfcD.includes('id="libcard"') && setSfcD.includes('id="pc_body"') && setSfcD.includes('id="lib_info"'));
+  check('W3-8.4j: Vue لا تعيد تنفيذ المصادقة (بلا hpVerify/checkPin/derive في الصفحة)', !setSfcD.includes('hpVerify(') && !setSfcD.includes('checkPin(') && !setSfcD.includes('derive('));
+
+  // W3-8.5: جرد نقاط دخول set — كلها تمر عبر go()/nv() (أي عبر تغليف R.set).
+  const enclosingFn = (lines, i) => {
+    for (let j = i; j >= Math.max(0, i - 25); j--) {
+      const m = /(?:async )?function (\w+)/.exec(lines[j]) || /G\.(\w+) = function/.exec(lines[j]);
+      if (m) return m[1];
+    }
+    return '?';
+  };
+  for (const plat of ['desktop', 'android']) {
+    const html = plat === 'desktop' ? deskHtml8 : andrHtml8;
+    const lines = html.split('\n');
+    const goIdx = lines.map((l, i) => (l.includes("go('set')") ? i : -1)).filter((i) => i >= 0);
+    const allowedHtml = ['saveCfg', 'delAll', 'delU', 'cloudConnect', 'cloudDo', 'cloudOff', 'fnFreeze'];
+    const strayHtml = goIdx.filter((i) => !allowedHtml.includes(enclosingFn(lines, i)));
+    check(`W3-8.5a: نقاط دخول set في index.html (${plat}) — go('set') في 8 مواضع كلها من دوال معروفة`, goIdx.length === 8 && strayHtml.length === 0, strayHtml.map((i) => `${i + 1}:${enclosingFn(lines, i)}`).join(' | '));
+    check(`W3-8.5b: لا استدعاء مباشر لـ R.set() (${plat})`, !html.includes('R.set()'));
+    check(`W3-8.5c: القائمة (${plat}) تضم set في «النظام»`, html.includes("['set','sliders','الإعدادات']"));
+    const v17 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v17-lock.js'), 'utf8');
+    const v17Lines = v17.split('\n');
+    const go17 = v17Lines.map((l, i) => (l.includes("go('set')") ? i : -1)).filter((i) => i >= 0);
+    const stray17 = go17.filter((i) => !['setupPin', 'disablePin', 'kPage'].includes(enclosingFn(v17Lines, i)));
+    check(`W3-8.5d: go('set') في قفل PIN (${plat}) — 3 مواضع (setupPin/disablePin/kPage)`, go17.length === 3 && stray17.length === 0, stray17.map((i) => `${i + 1}:${enclosingFn(v17Lines, i)}`).join(' | '));
+    const v18 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v18-relational.js'), 'utf8');
+    const v18Lines = v18.split('\n');
+    const go18 = v18Lines.map((l, i) => (l.includes("go('set')") ? i : -1)).filter((i) => i >= 0);
+    const stray18 = go18.filter((i) => !['verifyNow', 'backfillNow', 'rollbackL1', 'enableNow', 'shadow', 'flip'].includes(enclosingFn(v18Lines, i)));
+    check(`W3-8.5e: go('set') في المرآة (${plat}) — 6 مواضع (تحقق/ترحيل/تراجع/تفعيل/ظل/قلب)`, go18.length === 6 && stray18.length === 0, stray18.map((i) => `${i + 1}:${enclosingFn(v18Lines, i)}`).join(' | '));
+  }
+
+  // W3-8.6: المصادقة تعمل كما قبل — تسجيل دخول + تغيير كلمة سر + قفل PIN
+  // (الدوال نفسها مستخرجة من index.html وaman-v17-lock.js؛ بلا أي تعديل
+  // فيها في هذا PR — والاختبار يثبت سلوكها على بيانات اصطناعية).
+  {
+    const hpCtx = { window: {}, localStorage: memLs() };
+    const hp = runSet(dSet.hpRegion, '{ hp2, hp, hpVerify, loginDelay, loginFail, loginOk, loginWait }', hpCtx);
+    const salt = setCases.pin.salt;
+    const user0 = { u: 'admin', name: 'المدير', role: 'مدير', salt, hash: await hp.hp(setCases.password.old, salt), sv: 3 };
+    check('W3-8.6a: hp() ينتج صيغة pbkdf2$150000$ + 64 خانة hex', user0.hash.startsWith('pbkdf2$150000$') && user0.hash.length === 'pbkdf2$150000$'.length + 64, user0.hash.slice(0, 20));
+    const vOk = await hp.hpVerify(setCases.password.old, user0);
+    const vBad = await hp.hpVerify('خطأ', user0);
+    check('W3-8.6b: hpVerify — الصحيحة ok بلا ترقية، والخاطئة مرفوضة', vOk.ok === true && vOk.needsUpgrade === false && vBad.ok === false && vBad.needsUpgrade === false, JSON.stringify([vOk, vBad]));
+    const shaHex = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const legacySha = await shaHex(salt + ':' + setCases.password.old);
+    const vSha = await hp.hpVerify(setCases.password.old, { salt, hash: legacySha });
+    let hh = 5381;
+    for (const c of salt + setCases.password.old) hh = ((hh << 5) + hh + c.charCodeAt(0)) | 0;
+    const vDjb = await hp.hpVerify(setCases.password.old, { salt, hash: 'x' + hh });
+    check('W3-8.6c: الصيغ القديمة تُقبل وتُعلَّم للترقية (SHA-256 أحادي + djb2)', vSha.ok === true && vSha.needsUpgrade === true && vDjb.ok === true && vDjb.needsUpgrade === true, JSON.stringify([vSha, vDjb]));
+    const actualDelay = {};
+    for (const n of [0, 2, 3, 5, 8, 10, 20, 32]) actualDelay[String(n)] = hp.loginDelay(n);
+    const dDelay = [];
+    diffs(actualDelay, expected.set.loginDelay, 'loginDelay', dDelay);
+    check('W3-8.6d: القفل الزمني المتصاعد كما قبل (30ث/15د/ساعة/حتى 24س كحد أقصى)', dDelay.length === 0, dDelay.join(' | '));
+    hp.loginFail('admin');
+    hp.loginFail('admin');
+    const r3 = hp.loginFail('admin');
+    check('W3-8.6e: 3 محاولات فاشلة ← قفل 30 ثانية ثم loginOk يمسحه', r3.n === 3 && r3.until > Date.now() && hp.loginWait('admin') === 30, `n=${r3.n} wait=${hp.loginWait('admin')}`);
+    hp.loginOk('admin');
+    check('W3-8.6f: بعد loginOk لا انتظار', hp.loginWait('admin') === 0, String(hp.loginWait('admin')));
+
+    // تغيير كلمة السر: الدالة نفسها مع سياق مزيف.
+    const mkPwCtx = (op, np1, user) => {
+      const calls = [];
+      return {
+        calls,
+        ctx: {
+          $: (id) => ({ value: { op, np1 }[id] }),
+          CU: user,
+          US: () => [user],
+          sU: (a) => calls.push(['sU', a.length]),
+          hpVerify: hp.hpVerify, hp: hp.hp,
+          sess: (u, k) => calls.push(['sess', u, k]),
+          lg: (a) => calls.push(['lg', a]),
+          save: () => calls.push(['save']),
+          closeM: () => calls.push(['closeM']),
+          toast: (m) => calls.push(['toast', m]),
+          uid: () => 'u9u9',
+          localStorage: memLs(), SK: 'ins_sess',
+        },
+      };
+    };
+    const runChPw = async (op, np1) => {
+      const user = { u: 'admin', name: 'المدير', role: 'مدير', salt, hash: await hp.hp(setCases.password.old, salt), sv: 3 };
+      const { calls, ctx } = mkPwCtx(op, np1, user);
+      const fn = runSet(dSet.chPw, 'chPw', ctx);
+      await fn();
+      return { user, calls };
+    };
+    const short = await runChPw(setCases.password.old, '123');
+    check('W3-8.6g: كلمة جديدة قصيرة تُرفض والتجزئة لا تتغير', short.calls.some((c) => c[0] === 'toast' && String(c[1]).includes('6 أحرف')) && (await hp.hpVerify(setCases.password.old, short.user)).ok === true, JSON.stringify(short.calls));
+    const wrong = await runChPw('خطأ', setCases.password.new);
+    check('W3-8.6h: كلمة حالية خاطئة تُرفض والتجزئة لا تتغير', wrong.calls.some((c) => c[0] === 'toast' && String(c[1]).includes('الحالي غير صحيح')) && (await hp.hpVerify(setCases.password.old, wrong.user)).ok === true, JSON.stringify(wrong.calls));
+    const good = await runChPw(setCases.password.old, setCases.password.new);
+    const newOk = await hp.hpVerify(setCases.password.new, good.user);
+    const oldDead = await hp.hpVerify(setCases.password.old, good.user);
+    check('W3-8.6i: كلمة صحيحة ← الجديدة تعمل والقديمة تموت وsv يزيد والجلسة تُعاد', newOk.ok === true && oldDead.ok === false && good.user.sv === 4 && good.calls.some((c) => c[0] === 'sess' && c[1] === 'admin') && good.calls.some((c) => c[0] === 'toast' && String(c[1]).includes('تم تغيير الرقم السري')), `sv=${good.user.sv} calls=${JSON.stringify(good.calls)}`);
+
+    // قفل PIN: derive/checkPin أنفسهما من aman-v17-lock.js.
+    const v17d = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v17-lock.js'), 'utf8');
+    const v17a = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-v17-lock.js'), 'utf8');
+    const pinPieces = {
+      ls: mustFindSet(v17d, /const LS = 'ins_lock'[^;]+;/, 'LS'),
+      rd: mustFindSet(v17d, /const rd = \(k, d\) => \{[^\n]*\n/, 'rd'),
+      wr: mustFindSet(v17d, /const wr = \(k, v\) => \{[^\n]*\n/, 'wr'),
+      def: mustFindSet(v17d, /const DEF = \{[^\n]*\n/, 'DEF'),
+      cfg: mustFindSet(v17d, /const cfg = \(\) => \{[^\n]*\n/, 'cfg'),
+      hex: mustFindSet(v17d, /const hex = \(u8\) => [^\n]*\n/, 'hex'),
+      subtle: mustFindSet(v17d, /const subtle = \(\) => [^\n]*\n/, 'subtle'),
+      derive: sliceSet(v17d, 'async function derive(pin, salt, iters) {', 'const rndSalt', 'derive'),
+      checkPin: mustFindSet(v17d, /async function checkPin\(pin\) \{[^\n]*\n/, 'checkPin'),
+    };
+    const diffPin = Object.keys(pinPieces).filter((k) => !v17a.includes(pinPieces[k]));
+    check('W3-8.6j: منطق PIN المستخرج (derive/checkPin/cfg) متطابق بين المنصتين', diffPin.length === 0, diffPin.join(', '));
+    check('W3-8.6k: ثوابت المصادقة كما قبل (150000 دورة في index.html وفي DEF القفل)', deskHtml8.includes('PBKDF2_ITERS=150000') && v17d.includes('iters: 150000'));
+    const pinLs = memLs();
+    const pin = new Function('ctx', 'with(ctx){\n' + Object.values(pinPieces).join('\n') + '\nreturn { derive, checkPin, cfg, wr };\n}')({ window: { crypto: globalThis.crypto }, localStorage: pinLs });
+    const pinHash = await pin.derive(setCases.pin.pin, salt, 150000);
+    pin.wr('ins_lock', { v: 1, on: true, idle: 5, atStart: false, len: 4, salt, hash: pinHash, iters: 150000, kiosk: { page: 'dash', pages: ['dash'], rotate: 0, auto: false } });
+    check('W3-8.6l: PIN الصحيح يفتح والخاطئ يُرفض', (await pin.checkPin(setCases.pin.pin)) === true && (await pin.checkPin(setCases.pin.wrong)) === false, `ok=${await pin.checkPin(setCases.pin.pin)}`);
+    pin.wr('ins_lock', { v: 1, on: false, idle: 5, atStart: false, len: 0, salt: '', hash: '', iters: 150000, kiosk: { page: 'dash', pages: ['dash'], rotate: 0, auto: false } });
+    check('W3-8.6m: القفل متوقف ← checkPin يرفض أي PIN', (await pin.checkPin(setCases.pin.pin)) === false);
   }
 }
 

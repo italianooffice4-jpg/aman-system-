@@ -154,11 +154,23 @@
       "t"
     ]
   },
+  "set": {
+    "loginDelay": {
+      "0": 0,
+      "2": 0,
+      "3": 30,
+      "5": 900,
+      "8": 3600,
+      "10": 7200,
+      "20": 43200,
+      "32": 86400
+    }
+  },
   "tokens": {
     "pri": "#714b67",
     "pri2": "#017e84"
   },
-  "uiSrcFileCount": 53,
+  "uiSrcFileCount": 54,
   "uiStateKeys": [
     "page",
     "perPage",
