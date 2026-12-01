@@ -26,6 +26,7 @@
 // يفحص سكربت SFCs كـ JS؛ تعليقات الأنواع تحتاج تحديث الفاحص أولاً.
 import { ref, computed, onMounted } from 'vue';
 import SettingsExtra from './SettingsExtra.vue';
+import ShortcutsSettings from './ShortcutsSettings.vue';
 
 const ver = ref(0);
 const icon = (n, s) => ic(n, s || 16);
@@ -237,6 +238,7 @@ defineExpose({ refresh });
         <p v-if="aiExtraSet" class="mut">تعليمات إضافية للمساعد: مكتوبة — تُلحق بكل سؤال.</p>
         <div style="display:flex;gap:8px"><button class="btn" @click="A.aiKeyM"><span v-html="icon('sliders', 15)"></span> إعداد الذكاء الاصطناعي</button></div>
       </div>
+      <ShortcutsSettings />
       <div v-if="lockCfg" class="card" id="lock_card">
         <h3>🔒 الأمان والقفل</h3>
         <p class="mut">قفل شاشة بـ PIN (4–8 أرقام) يظهر عند الخمول أو بـ <kbd>Ctrl L</kbd>. <b>هذا قفل للواجهة وليس تشفيرًا للبيانات</b>؛ يمنع من يمر بجوار جهازك لا من يملك ملفاته.</p>

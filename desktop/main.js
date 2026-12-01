@@ -9,6 +9,7 @@ const { Updater } = require('./updater');
 const { DataStore } = require('./datastore');
 const SW = require('./scanwatch');
 const SEC = require('./security');
+const GEM = require('./gemini');
 const { Vault, electronBackend } = require('./secrets');
 
 const ROOT = app.getAppPath();
@@ -341,10 +342,19 @@ ipcMain.handle('desk:scanWatchStop', () => { stopScanWatch(); const c = readCfg(
 ipcMain.handle('desk:scanWatchRead', (_e, name) => SW.readIncoming(scanWatchDir, name));
 app.on('will-quit', () => { killTree(psChild); stopScanWatch(); try { if (DS) { DS.flush(); DS.close(); } } catch (e) { /* لا شيء */ } });
 
-// ---------- الذكاء الاصطناعي (OpenAI / Claude / Ollama) ----------
+// ---------- الذكاء الاصطناعي (Gemini المجاني / OpenAI / Claude / Ollama) ----------
+// Gemini: الاستدعاء يتم هنا في العملية الرئيسية (desktop/gemini.js) حتى يبقى
+// المفتاح في الخزنة المشفّرة ولا يصل للواجهة أبداً: الواجهة تمرر '__vault__'
+// (أو لا تمرر مفتاحاً) فتُقرأ القيمة من الخزنة هنا فقط؛ والمفتاح النصي القديم
+// في localStorage يُقبل كما هو حتى ترحيله للخزنة.
 ipcMain.handle('desk:ai', async (_e, o = {}) => {
   const { prov, url, key, model, system, messages = [] } = o;
   try {
+    if (prov === 'gemini') {
+      let k = String(key || '').trim();
+      if (!k || k === '__vault__') { try { k = await vault().get('ai.gemini'); } catch (e) { k = ''; } }
+      return await GEM.geminiAi({ key: k, model, system, messages });
+    }
     if (prov !== 'claude' && prov !== 'ollama' && prov !== 'openai') return { err: 'مصدر غير معروف: ' + String(prov) };
     let r, j;
     if (prov === 'claude') {

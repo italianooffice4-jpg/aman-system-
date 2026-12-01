@@ -386,3 +386,17 @@ node tests/golden/wave1-run.mjs --update   # إعادة توليد wave1-expecte
   ليعيد حسابه عند الكتابة. والعملية المتعارضة تبقى `sent` (سُلّمت
   وتنتظر حلاً بشرياً) لا `pending` ولا `failed` — والحل نفسه عملية
   Outbox جديدة في 4-1.
+## حزمة التعبئة — تغطية قائمة files (PR 45)
+
+المشغّل: `packaging-run.mjs` — node فقط بلا متصفح وبلا اعتماديات.
+يثبّت أن كل استدعاء محلي في `main.js` و`preload.js` (وما يستدعيانه
+بدورهما — مثلاً `datastore.js` يستدعي `zip.js`) مغطى بقائمة `build.files`
+في `desktop/package.json`، وأن كل مدخل صريح في القائمة موجود فعلاً على
+القرص. الخلفية: المثبّت المبني انهار عند التشغيل بخطأ
+`Cannot find module './security'` لأن `security.js` و`secrets.js`
+(أُضيفا مع PR 18) لم يكونا في القائمة، واختبار الدخان في CI يعمل من
+الشجرة المصدرية لا من الحزمة المبنية فلم يكتشف العيب. `package.json`
+نفسها مغطاة تلقائياً (electron-builder يضمّنها دائماً).
+
+التشغيل من مجلد `desktop`: `node tests/golden/packaging-run.mjs`
+(13 فحصاً)، ومربوطة في `tests/run-all.sh` كجناح `golden (packaging)`.

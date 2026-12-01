@@ -28,12 +28,14 @@ run "golden (wave2b)" node tests/golden/wave2b-run.mjs
 run "golden (wave2c)" node tests/golden/wave2c-run.mjs
 run "golden (wave3)" node tests/golden/wave3-run.mjs
 run "golden (wave4)" node tests/golden/wave4-run.mjs
+run "golden (packaging)" node tests/golden/packaging-run.mjs
 run "phase9 lock" python3 tests/phase9/lock.py
 run "phase9 sync" python3 tests/phase9/sync.py
 run "recover" node tests/recover/recover.test.mjs
 run "recover page" python3 tests/recover/page.py
 run "security: secrets vault" node tests/sec/secrets.test.mjs
 run "security: rules" node tests/sec/security.test.mjs
+run "security: gemini client" node tests/sec/gemini.test.mjs
 if [ -x node_modules/electron/dist/electron ] && { [ -n "$DISPLAY" ] || command -v xvfb-run >/dev/null; }; then
   if [ -n "$DISPLAY" ]; then run "security: Electron smoke" timeout 600 python3 tests/sec/electron-smoke.py; else run "security: Electron smoke" xvfb-run -a timeout 600 python3 tests/sec/electron-smoke.py; fi
 else echo "- تخطّي اختبار Electron (لا ملف Electron أو لا شاشة)"; fi
