@@ -2161,6 +2161,62 @@ console.log('\n— W3-13: التنقل بالأسهم بين خلايا الجد
   }
 }
 
+// ================= W3-14: Gemini المجاني على الديسكتوب (PR-C) =================
+console.log('\n— W3-14: Gemini المجاني على الديسكتوب —');
+{
+  const deskMain14 = readFileSync(path.join(ROOT, 'desktop', 'main.js'), 'utf8');
+  const deskPreload14 = readFileSync(path.join(ROOT, 'desktop', 'preload.js'), 'utf8');
+  const geminiSrc14 = readFileSync(path.join(ROOT, 'desktop', 'gemini.js'), 'utf8');
+  const secureD14 = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v16-secure.js'), 'utf8');
+  const secureA14 = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-v16-secure.js'), 'utf8');
+  const deskHtml14 = readFileSync(path.join(ROOT, 'desktop', 'index.html'), 'utf8');
+
+  // W3-14.1: التوصيل في العملية الرئيسية والجسر (بلا مفتاح مضمّن).
+  check('W3-14.1a: main.js يستدعي عميل Gemini ويمرر prov=gemini', deskMain14.includes("require('./gemini')") && deskMain14.includes("prov === 'gemini'") && deskMain14.includes('GEM.geminiAi'));
+  check('W3-14.1b: main.js يقرأ مفتاح Gemini من الخزنة عند «__vault__» أو غيابه', deskMain14.includes("vault().get('ai.gemini')") && deskMain14.includes("k === '__vault__'"));
+  check('W3-14.1c: preload يعرّض desk.ai العام (بلا تغيير خاص بـ Gemini)', deskPreload14.includes("ai: (opts) => ipcRenderer.invoke('desk:ai', opts)"));
+  check('W3-14.1d: بلا مفتاح مضمّن في الكود (لا AIza في main/preload/gemini/secure/index)', [deskMain14, deskPreload14, geminiSrc14, secureD14, deskHtml14].every((s) => !s.includes('AIza')));
+  check('W3-14.1e: الموديل الافتراضي gemini-3.5-flash-lite في العميل والواجهة', geminiSrc14.includes("GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite'") && deskHtml14.includes("LS('ins_ai_model_gemini','gemini-3.5-flash-lite')"));
+  check('W3-14.1f: contextIsolation مفعّل وnodeIntegration مغلق (توصيل PR 18 لم يُكسر)', deskMain14.includes('contextIsolation: true') && deskMain14.includes('nodeIntegration: false'));
+
+  // W3-14.2: الخزنة تغطي Gemini، وamanAiCall يمرره إلى desk.ai.
+  check('W3-14.2a: الخزنة تشمل gemini (LSK + ai.gemini + st.gemini)', secureD14.includes("gemini: ['ins_ai_key_gemini']") && secureD14.includes("r.names.includes('ai.gemini')") && secureD14.includes('gemini: false'));
+  check('W3-14.2b: amanAiCall يمرر Gemini إلى desk.ai بموديله', secureD14.includes('window.amanAiCall') && secureD14.includes("prov: 'gemini'") && secureD14.includes('geminiModel()'));
+
+  // W3-14.3: إعدادات الواجهة تعرض Gemini أولاً وتحفظ موديله وتعليماته الإضافية.
+  check('W3-14.3a: شاشة الإعداد تعرض Gemini أولاً', deskHtml14.includes("['gemini','Gemini (مجاني — Google AI Studio)']"));
+  check('W3-14.3b: الحفظ يشمل موديل Gemini والتعليمات الإضافية والمفتاح عبر amanAiSave', deskHtml14.includes("localStorage.setItem('ins_ai_model_gemini',v.mg||'gemini-3.5-flash-lite')") && deskHtml14.includes("localStorage.setItem('ins_ai_extra',v.ix||'')") && deskHtml14.includes("amanAiSave('gemini',v.kg)"));
+  check('W3-14.3c: aiKey يستشير amanAiKey (الخزنة) وaiModel يفرّع Gemini', deskHtml14.includes('window.amanAiKey?amanAiKey(aiProv())') && deskHtml14.includes("aiProv()=='gemini'?LS('ins_ai_model_gemini','gemini-3.5-flash-lite')"));
+  check('W3-14.3d: aiAsk يفتح الإعداد عند غياب مفتاح Gemini', deskHtml14.includes("aiProv()=='gemini')if(!aiKey())return aiKeyM()"));
+
+  // W3-14.4: السياق الكامل — قسم amanFullCtx في الديسكتوب مطابق بايتاً للأندرويد،
+  // ويُختبر سلوكياً بتحميل الملف في vm ببدائل مزيفة (بلا متصفح وبلا بيانات حقيقية).
+  const ctxSlice14 = (src) => src.slice(src.indexOf('  var WORK_PHONE'), src.indexOf('  var _aiCtxOrig'));
+  check('W3-14.4a: قسم السياق الكامل مطابق بايتاً للأندرويد', ctxSlice14(secureD14) === ctxSlice14(secureA14) && ctxSlice14(secureD14).length > 1000);
+  const emp13a = { id: 'e1', name: 'محمد أحمد علي', cid: 'c1', code: 'A101', insno: '111', nid: '29901011234567', job: 'محاسب', status: 'active', start: '2026-01-01', end: '', wage: 5000, phone: '01000000001', _u: Date.UTC(2026, 10, 29, 12, 0) };
+  const emp13b = { id: 'e2', name: 'سارة محمود', cid: 'c1', code: 'A102', insno: '', nid: '', job: '', status: 'active', start: '2026-02-01', end: '', wage: 3000, phone: '01201087984', _u: Date.UTC(2026, 10, 28, 12, 0) };
+  const data14 = { companies: [{ id: 'c1', name: 'شركة النيل للمقاولات' }], emps: [emp13a, emp13b], reqs: [{ name: 'محمد أحمد علي', type: 'دخول' }], cars: [{ plate: 'س 1234', licExp: '2027-01-01', insExp: '', inspExp: '' }], tasks: [{ title: 'تجديد الرخصة', due: '2026-12-05', time: '', pri: 'مهمة', done: false }], pay: [{ month: '2026-11', total: 8000 }] };
+  const store14 = { ins_sys_v1: JSON.stringify(data14), ins_ai_extra: 'أجب باختصار دائماً', ins_ai_key_gemini: 'k-test-plain' };
+  const sb14 = { console, setTimeout: () => 0, clearTimeout: () => {}, localStorage: { getItem: (k) => (k in store14 ? store14[k] : null), setItem: (k, v) => { store14[k] = String(v); }, removeItem: (k) => { delete store14[k]; } } };
+  sb14.window = sb14;
+  sb14.aiCtx = () => 'ملخص تجريبي';
+  sb14.desk = { secretStatus: async () => ({ available: true, names: [] }), secretSet: async () => ({ ok: true }), secretDelete: async () => ({ ok: true }) };
+  vm.createContext(sb14);
+  vm.runInContext(secureD14, sb14);
+  const ctx14 = sb14.aiCtx();
+  check('W3-14.4b: السياق يغلّف الملخص ويضيف سطر كل موظف بتليفونه', typeof ctx14 === 'string' && ctx14.startsWith('ملخص تجريبي') && ctx14.includes('موظف: محمد أحمد علي') && ctx14.includes('تليفون: 01000000001'), ctx14.slice(0, 200));
+  check('W3-14.4c: رقم شغل صاحب البرنامج لا يظهر كتليفون موظف أبداً', !ctx14.includes('تليفون: 01201087984'), ctx14.slice(0, 400));
+  check('W3-14.4d: حداثة البيانات من _u ظاهرة (آخر تحديث بتاريخه)', ctx14.includes('آخر تحديث: 2026-11-29'), ctx14.slice(0, 400));
+  check('W3-14.4e: السياق يشمل الشركات والطلبات والسيارات والمهام والمرتبات', ctx14.includes('شركة: شركة النيل للمقاولات') && ctx14.includes('طلب دخول: ') && ctx14.includes('سيارة: س 1234') && ctx14.includes('مهمة: تجديد الرخصة') && ctx14.includes('كشف مرتبات: '), '');
+  check('W3-14.4f: التعليمات الإضافية (ins_ai_extra) تُلحق مع كل سؤال', ctx14.includes('أجب باختصار دائماً'), '');
+  check('W3-14.4g: amanAiKey(gemini) يعيد قيمة localStorage قبل الخزنة', sb14.amanAiKey('gemini') === 'k-test-plain', String(sb14.amanAiKey('gemini')));
+  sb14.desk.secretStatus = async () => ({ available: true, names: ['ai.gemini'] });
+  await sb14.amanAiVault.refresh();
+  check('W3-14.4h: مع وجود المفتاح في الخزنة يعيد «__vault__» لا القيمة', sb14.amanAiKey('gemini') === '__vault__', String(sb14.amanAiKey('gemini')));
+  store14.ins_sys_v1 = JSON.stringify({ ...data14, emps: Array.from({ length: 3000 }, (_, i) => ({ ...emp13a, id: 'x' + i, name: 'موظف اختبار بطول اسم كبير جداً ' + i + ' — ' + 'نص إضافي '.repeat(10), phone: '0100000' + String(1000 + (i % 9000)) })) });
+  const big14 = sb14.aiCtx();
+  check('W3-14.4i: السياق الطويل يُقصّ عند 150 ألف حرف مع علامة الاختصار', big14.length <= 150000 + 60 && big14.endsWith('[تم اختصار باقي البيانات لطولها]'), String(big14.length));}
+
 // ================= التحديث والخلاصة =================
 if (updateMode) {
   const merged = { ...expected, ...freshExpected };

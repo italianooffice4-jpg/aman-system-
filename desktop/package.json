@@ -52,6 +52,7 @@
       "scanwatch.js",
       "security.js",
       "secrets.js",
+      "gemini.js",
       "index.html",
       "version.json",
       "update-config.json",
