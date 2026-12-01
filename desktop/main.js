@@ -215,7 +215,10 @@ const scanLog = () => path.join(app.getPath('userData'), 'scan.log');
 const logScan = (m) => { try { fs.appendFileSync(scanLog(), new Date().toISOString() + ' ' + m + '\n'); } catch (e) { /* لا شيء */ } };
 // <runProc>
 // تشغيل عملية خارجية بحيث يرجع الوعد دائمًا: لا ننتظر العمليات الفرعية التي ترث الأنابيب (تعريفات HP تفعل ذلك)،
-// والمهلة تقتل شجرة العملية كلها، و stdin مغلق حتى لا ينتظر PowerShell مدخلات.
+// و stdin مغلق حتى لا ينتظر PowerShell مدخلات.
+// إيقاف عملية مسح: نقتل PowerShell نفسها أولاً (TerminateProcess) فتُحرَّر جلسة WIA
+// من جهة خدمة WIA؛ وقتل الشجرة كلها (/T /F) احتياط فقط إن لم تمت خلال ثانيتين،
+// لأن قتلها مع مساعدي التعريف في منتصف النقل يترك الجهاز مشغولاً حتى إعادة تشغيل الطابعة.
 const killTree = (c) => {
   try {
     if (!c) return;
@@ -223,7 +226,16 @@ const killTree = (c) => {
     else c.kill();
   } catch (e) { /* لا شيء */ }
 };
-const runProc = (bin, argv, timeout) => new Promise((resolve) => {
+const killScanChild = (c) => {
+  try {
+    if (!c) return;
+    if (process.platform === 'win32' && c.pid) {
+      try { c.kill(); } catch (e) { /* لا شيء */ }
+      const t = setTimeout(() => killTree(c), 2000); if (t.unref) t.unref();
+    } else c.kill();
+  } catch (e) { /* لا شيء */ }
+};
+const runProc = (bin, argv, timeout, opts = {}) => new Promise((resolve) => {
   const t0 = Date.now();
   let out = '', errText = '', done = false, timedOut = false, code = null, child = null, tm = null, grace = null;
   const clean = (t) => String(t || '').replace(/^\uFEFF/, '').trim();
@@ -234,7 +246,9 @@ const runProc = (bin, argv, timeout) => new Promise((resolve) => {
     logScan('ps exit pid=' + (child && child.pid) + ' code=' + code + ' timedOut=' + timedOut + ' ms=' + (Date.now() - t0));
     resolve({ err, timedOut, ms: Date.now() - t0, out: clean(out), errText: clean(errText) });
   };
-  try { child = spawn(bin, argv, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); }
+  // showWindow: نافذة ظاهرة (لمسح نافذة التعريف فقط) حتى تظهر نافذة WIA في المقدمة
+  // ويقدر المستخدم على إكمال المسح منها؛ باقي الاستدعاءات مخفية كما كانت.
+  try { child = spawn(bin, argv, { windowsHide: !(opts && opts.showWindow), stdio: ['ignore', 'pipe', 'pipe'] }); }
   catch (e) { errText = String((e && e.message) || e); return finish(); }
   psChild = child;
   logScan('ps spawn pid=' + child.pid);
@@ -244,10 +258,10 @@ const runProc = (bin, argv, timeout) => new Promise((resolve) => {
   child.on('error', (e) => { errText += String((e && e.message) || e); finish(); });
   child.on('exit', (c) => { code = c; grace = setTimeout(finish, 800); if (grace.unref) grace.unref(); });   // نمهل الأنابيب 0.8 ثانية لتفرغ ثم نكمل
   child.on('close', finish);
-  tm = setTimeout(() => { timedOut = true; killTree(child); const g = setTimeout(finish, 1500); if (g.unref) g.unref(); }, timeout);
+  tm = setTimeout(() => { timedOut = true; killScanChild(child); const g = setTimeout(finish, 1500); if (g.unref) g.unref(); }, timeout);
 });
 // </runProc>
-const runPS = (args, timeout) => runProc('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', SCRIPT(), ...args], timeout);
+const runPS = (args, timeout, opts) => runProc('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', SCRIPT(), ...args], timeout, opts);
 async function listScanners() {
   if (process.platform !== 'win32') return [];
   const r = await runPS(['-Mode', 'list'], 20000);
@@ -259,7 +273,7 @@ ipcMain.handle('desk:scanners', () => listScanners());
 let scanning = 0, scanCancelled = false;
 ipcMain.handle('desk:scanCancel', () => {
   scanCancelled = true;
-  killTree(psChild);
+  killScanChild(psChild);
   logScan('cancel requested by user');
   return { ok: true, wasBusy: !!scanning };
 });
@@ -267,7 +281,7 @@ ipcMain.handle('desk:scan', async (_e, opts = {}) => {
   if (process.platform !== 'win32') return { err: 'المسح الضوئي المباشر يعمل على Windows فقط' };
   logScan('scan request adf=' + !!opts.adf + ' legacy=' + !!opts.legacy + ' lockAge=' + (scanning ? Date.now() - scanning : 0) + ' child=' + !!psChild);
   if (scanning && psChild && Date.now() - scanning < 6 * 60 * 1000) return { err: 'يوجد مسح جارٍ الآن. انتظر انتهاءه أو اضغط «إلغاء المسح السابق».', busy: true };
-  if (scanning) { logScan('stale scan lock released'); killTree(psChild); psChild = null; }   // قفل قديم بلا عملية شغالة: نتجاوزه بدل أن يعلق المسح للأبد
+  if (scanning) { logScan('stale scan lock released'); killScanChild(psChild); psChild = null; }   // قفل قديم بلا عملية شغالة: نتجاوزه بدل أن يعلق المسح للأبد
   const myLock = scanning = Date.now(); scanCancelled = false;
   let out = '';
   try {
@@ -294,7 +308,7 @@ ipcMain.handle('desk:scan', async (_e, opts = {}) => {
     const timeout = legacy ? 5 * 60 * 1000 : (opts.adf ? 4 * 60 * 1000 : 90 * 1000);
     out = fs.mkdtempSync(path.join(tmpDir(), 'scan-'));
     logScan('start dev=' + dev.name + ' adf=' + !!opts.adf + ' dpi=' + dpi + ' legacy=' + legacy + ' timeout=' + timeout / 1000 + 's');
-    const r = await runPS(['-Mode', 'scan', '-Adf', opts.adf ? '1' : '0', '-OutDir', out, '-DeviceId', dev.id, '-Dpi', String(dpi), '-Intent', String(intent), '-Legacy', legacy ? '1' : '0', '-Log', scanLog()], timeout);
+    const r = await runPS(['-Mode', 'scan', '-Adf', opts.adf ? '1' : '0', '-OutDir', out, '-DeviceId', dev.id, '-Dpi', String(dpi), '-Intent', String(intent), '-Legacy', legacy ? '1' : '0', '-Log', scanLog()], timeout, { showWindow: legacy });
     logScan('end ms=' + r.ms + ' timedOut=' + r.timedOut + ' out=' + r.out.slice(0, 120) + ' err=' + r.errText.slice(0, 200));
     if (scanCancelled) return { cancel: true };
     if (/^CANCEL/m.test(r.out)) return { cancel: true };
