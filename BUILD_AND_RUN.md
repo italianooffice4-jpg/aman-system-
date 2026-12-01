@@ -117,3 +117,40 @@ APK الحالي موقّع بمفتاح **debug** (يُثبَّت عاديًا 
 * فشل `vite build`: انسخ نص الخطأ كاملًا (غالبًا صياغة في `ui/src/EmpPage.vue`)؛ البرنامج يعمل بالشكل القديم بدون الحزمة.
 * خطأ في المسح: شغّل أمر `scan.ps1 -Mode list` اليدوي أعلاه؛ تأكد أن الماسح معرَّف في Windows. لو تعريف HP لا يدعم WIA المباشر يرجع البرنامج للشاشة القديمة، أو استخدم «جلب آخر ملف» من مجلد HP Scan.
 * خطأ «Missing closing '}'» في PowerShell = مشكلة ترميز: الملف يجب أن يبقى ASCII فقط + BOM (لا تضع نصًا عربيًا في `scan.ps1`).
+
+---
+
+## د) نشر دالة `aman-sync` (الموجة 4، الخطوة 4-1) 👤
+
+الدالة في الريبو فقط (`supabase/functions/aman-sync/index.ts`) — **غير منشورة**. النشر خطوة مستخدم منفصلة (كما نُشرت `aman-read`)؛ والعقد الكامل في `supabase/functions/aman-sync/README.md`. بلا نشر، التطبيق يبقى على بروتوكول v7 كما هو (المفاتيح افتراضياً مغلقة).
+
+### بالـ CLI
+
+```bash
+supabase login
+supabase link --project-ref wchtdoveinffnzmeygsf
+supabase secrets set AMAN_MUSE_KEY=<المفتاح المشترك نفسه المستخدم في aman-read>
+supabase functions deploy aman-sync --project-ref wchtdoveinffnzmeygsf --no-verify-jwt
+```
+
+`--no-verify-jwt` ضروري: الدالة تتحقق بنفسها من توكن المستخدم أو من `x-aman-key` (كما في `aman-read`)، وبوابة Supabase لا تملك توكن Muse.
+
+### أو من Dashboard
+
+1. افتح المشروع `wchtdoveinffnzmeygsf` في Supabase Dashboard.
+2. Edge Functions ← Create a new function ← الاسم `aman-sync` ← الصق محتوى `index.ts` ← Deploy.
+3. Edge Functions ← Secrets ← أضف `AMAN_MUSE_KEY` (نفس قيمة `aman-read`؛ اختياري — لمسار Muse فقط).
+4. في إعدادات الدالة: عطّل **Verify JWT** (الدالة تتحقق بنفسها).
+
+لا جداول جديدة ولا سياسات RLS جديدة: الدالة تستخدم `service_role` داخلياً على صف `workspace` نفسه.
+
+### التفعيل بعد النشر
+
+من وحدة تحكم المتصفح في التطبيق (لا واجهة إعدادات لها بعد):
+
+```js
+localStorage.setItem('ins_sync_outbox', '1'); // تسجيل العمليات
+localStorage.setItem('ins_sync_v8', '1');     // بروتوكول v8
+```
+
+ثم «مزامنة الآن» من بطاقة السحابة. التراجع الفوري بلا بناء: `ins_sync_v8='0'` يعيد v7 (الطابور يبقى محلياً ولا يُرسل).

@@ -32,7 +32,7 @@ const INSERT_ORDER = [
   'companies', 'employees', 'employee_moves', 'entry_requests',
   'payroll_runs', 'payroll_items', 'tasks', 'vehicles', 'insurance_rules', 'users',
 ];
-export const LATEST_MIGRATION_TAG = '0006';
+export const LATEST_MIGRATION_TAG = '0007';
 // 3 انحرافات متتالية في نفس المجموعة توقف الخطاف تلقائيًا (§4.4).
 export const DRIFT_LIMIT = 3;
 // علامة اكتمال بناء search_text (تُضبط بعد أول rebuildSearchText).
@@ -300,13 +300,30 @@ export function createMirror(opts = {}) {
     const { id, version, deleted_at, created_at_ms, ...rest } = row;
     return JSON.stringify(sortDeep(rest));
   }
-  function upsertRow(table, row) {
+  function upsertRow(table, row, exactVersion = false) {
     const cols = Object.keys(row);
     const sets = cols
       .filter((c) => c !== 'id' && c !== 'version' && c !== 'deleted_at')
       .map((c) => `"${c}"=excluded."${c}"`)
       .join(', ');
-    const sql = `INSERT INTO "${table}" (${cols.map((c) => `"${c}"`).join(', ')}) VALUES (${cols.map(() => '?').join(', ')}) ON CONFLICT(id) DO UPDATE SET ${sets}, deleted_at=NULL, version=version+1`;
+    // الموجة 4 — الخطوة 4-1: الإصدار لا يرجع أبداً — MAX(القديم+1،
+    // الوارد). الوارد = 1 أو إصدار S قديم (تعديل محلي) فيعطي القديم+1
+    // كما قبل؛ و= إصدار الخادم (صف مسحوب) فيقفز إليه المرآة بدل
+    // القديم+1، فتبقى base_version للعملية التالية صحيحة.
+    // COALESCE لأن صفوفاً بلا مفتاح version (الحركات في toRows) تُدخل
+    // NULL في excluded — وMAX مع NULL يعيد NULL فيكسر قيد NOT NULL.
+    // exactVersion (تطبيق بيانات مسحوبة فقط): الإصدار الوارد هو
+    // إصدار الخادم نفسه فيُضبط حرفياً — فإصدار مساوٍ للمرآة (صف
+    // مسحوب بمحتوى مختلف) لا يرفع المرآة إلى +1 زوراً فتتعارض
+    // العملية التالية بلا سبب. وMAX مع الإصدار الحالي تحفظ الثابت
+    // الأعم (الإصدار لا يرجع أبداً): صف قديم بلا إصدار لا يخفض مرآة
+    // أحدث. بلا مفتاح version (الحركات) يبقى +1.
+    // (ملاحظة: MAX متعدد الوسائط هو دالة SQLite القياسية؛ أما
+    // GREATEST فليست دالة فيها.)
+    const versionExpr = exactVersion
+      ? 'version=MAX(COALESCE(excluded.version, version+1), version)'
+      : 'version=MAX(version+1, COALESCE(excluded.version, 0))';
+    const sql = `INSERT INTO "${table}" (${cols.map((c) => `"${c}"`).join(', ')}) VALUES (${cols.map(() => '?').join(', ')}) ON CONFLICT(id) DO UPDATE SET ${sets}, deleted_at=NULL, ${versionExpr}`;
     db.run(sql, cols.map((c) => {
       const v = row[c];
       if (v === null || v === undefined) return null;
@@ -314,33 +331,52 @@ export function createMirror(opts = {}) {
       return v;
     }));
   }
-  // الموجة 4 — الخطوة 4-0: تسجيل عملية Outbox لكل صف متغير، داخل
+  // الموجة 4 — الخطوة 4-1: تسجيل عملية Outbox لكل صف متغير، داخل
   // معاملة mirrorSave نفسها (البيانات + العملية معاً أو لا شيء —
   // §4.1). recordOps=false لإعادة بناء search_text (تغيير داخلي
-  // للمرآة لا تعديل مستخدم — بلا عمليات). عند إغلاق المفتاح
+  // للمرآة لا تعديل مستخدم — بلا عمليات) ولتطبيق بيانات مسحوبة من
+  // الخادم (applyData — الصفوف الواردة ليست تعديلات محلية، فتسجيلها
+  // يعيد إرسال تغييرات الجهاز الآخر باسمنا). عند إغلاق المفتاح
   // (ins_sync_outbox) لا يُسجَّل شيء إطلاقاً — سلوك 2ب كما هو.
   // base_version من الصف السابق *بما فيه المحذوف ناعماً* (الإحياء
   // update بـ version+1 لا insert — يطابق upsertRow)؛ وnew_version
-  // = base_version+1 دائماً. الحذف الناعم يختم updated_at_ms أيضاً
-  // (تثبيت §3.2: كل مسار كتابة يرفع version وupdated_at_ms).
-  function mergeGroup(table, newRows, nowMs, recordOps = true) {
+  // = MAX(السابق+1، version الوارد) ليطابق upsertRow تماماً (صف
+  // مسحوب بإصدار أعلى يقفز إليه بدل السابق+1). الحذف الناعم يختم
+  // updated_at_ms أيضاً (تثبيت §3.2: كل مسار كتابة يرفع version
+  // وupdated_at_ms).
+  // الحمولة بلا search_text (عمود مشتق لا يسافر)؛ وbase_payload هي
+  // الصف السابق كاملاً (أساس حسم التعارض على الخادم — بدونه يتعذر
+  // الدمج الحقلي للصفوف القديمة قبل v8 فيحال للمراجعة).
+  // users لا تُسجَّل لها عمليات إطلاقاً (بيانات دخول محلية ليست في
+  // workspace.data — لا يمكن لـ aman-sync تطبيقها).
+  function mergeGroup(table, newRows, nowMs, recordOps = true, opts = {}) {
     const existing = readRows(table);
     const live = existing.filter((r) => r.deleted_at === null || r.deleted_at === undefined);
     const newById = new Map(newRows.map((r) => [r.id, r]));
     const liveById = new Map(live.map((r) => [r.id, r]));
     const existingById = new Map(existing.map((r) => [r.id, r]));
-    const record = recordOps && syncEnabled();
+    const record = recordOps && syncEnabled() && table !== 'users';
     const ob = record ? ensureOutbox() : null;
+    const cleanPayload = (r) => {
+      const p = { ...r };
+      delete p.search_text;
+      return p;
+    };
     let upserted = 0;
     let softDeleted = 0;
     for (const row of newRows) {
       const old = liveById.get(row.id);
-      if (!old || rowContentKey(old) !== rowContentKey(row)) {
-        upsertRow(table, row);
+      const contentChanged = !old || rowContentKey(old) !== rowContentKey(row);
+      // تقارب الإصدار عند السحب: الصف المسحوب قد يطابق المحتوى المحلي
+      // بإصدار أعلى (دمج حقلي أنتج القيم نفسها) — يُحدَّث إصدار المرآة
+      // بلا عملية Outbox (تغيير إصدار فقط لا يولّد عملية أبداً).
+      const versionAhead = !!old && (row.version || 0) > (old.version || 0);
+      if (contentChanged || versionAhead) {
+        upsertRow(table, row, !!opts.exactVersion);
         upserted += 1;
-        if (ob) {
+        if (ob && contentChanged) {
           const prior = existingById.get(row.id);
-          const newVersion = (prior ? prior.version || 0 : 0) + 1;
+          const newVersion = Math.max((prior ? prior.version || 0 : 0) + 1, row.version || 0);
           ob.enqueue({
             op: old || prior ? 'update' : 'insert',
             table_name: table,
@@ -349,7 +385,8 @@ export function createMirror(opts = {}) {
             new_version: newVersion,
             // الحمولة هي الصف المخزَّن نفسه: updated_at_ms فيها إن كان
             // للجدول هذا العمود (من toRows) — ولا يُختلق لجدول بلا عمود.
-            payload: { ...row, version: newVersion },
+            payload: { ...cleanPayload(row), version: newVersion },
+            base_payload: old || prior ? cleanPayload(old || prior) : null,
             device_id: ob.deviceId,
             created_at_ms: nowMs,
           });
@@ -371,7 +408,7 @@ export function createMirror(opts = {}) {
         }
         softDeleted += 1;
         if (ob) {
-          const payload = { ...row, deleted_at: nowMs, version: (row.version || 0) + 1 };
+          const payload = { ...cleanPayload(row), deleted_at: nowMs, version: (row.version || 0) + 1 };
           if (hasUpdated) payload.updated_at_ms = nowMs;
           ob.enqueue({
             op: 'delete',
@@ -380,6 +417,7 @@ export function createMirror(opts = {}) {
             base_version: row.version || 0,
             new_version: (row.version || 0) + 1,
             payload,
+            base_payload: cleanPayload(row),
             device_id: ob.deviceId,
             created_at_ms: nowMs,
           });
@@ -419,7 +457,7 @@ export function createMirror(opts = {}) {
     return full;
   }
 
-  function mirrorSave(getStore, getUsers) {
+  function mirrorSave(getStore, getUsers, opts = {}) {
     if (!enabled) return { ok: false, skipped: 'disabled' };
     if (!opened || !db) return { ok: false, skipped: 'not-open' };
     const S = typeof getStore === 'function' ? getStore() : getStore;
@@ -480,7 +518,7 @@ export function createMirror(opts = {}) {
         // بترتيب التبعية (MIRROR_GROUPS: الآباء قبل الأبناء).
         for (const g of changed) {
           if (g === 'insurance_rules') continue; // تُدار كصفوف مؤرخة أدناه
-          mergeGroup(g, rows[g], nowMs);
+          mergeGroup(g, rows[g], nowMs, opts.recordOps !== false, { exactVersion: !!opts.exactVersion });
           setMeta(`hash:${g}`, newHashes[g]);
         }
         // القواعد المؤرخة: إغلاق + فتح، لا إعادة كتابة.

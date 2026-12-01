@@ -25,6 +25,12 @@ const num = (v) => {
 const msOrNull = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const digitsOnly = (v) => String(v ?? '').replace(/\D/g, '');
 const trim = (v) => String(v ?? '').trim();
+// الموجة 4 — الخطوة 4-1: إصدار الصف كما جاء في S (من الخادم بعد سحب)
+// لا 1 دائماً. صف بلا version صحيح (كل الصفوف المحلية قبل v8) ← 1.
+// بهذا يبقى إصدار المرآة مساوياً لإصدار الخادم بعد السحب، فتكون
+// base_version للعملية التالية صحيحة (لا تعارض وهمي). انظر upsertRow
+// في mirror.js (MAX) وmergeGroup (newVersion).
+const verOf = (o) => (o && Number.isInteger(o.version) && o.version >= 1 ? o.version : 1);
 
 function empToRow(e) {
   return {
@@ -65,7 +71,7 @@ function empToRow(e) {
     notes: str(e.notes),
     nid_exp: str(e.nidExp),
     deleted_at: null,
-    version: 1,
+    version: verOf(e),
     created_at_ms: null,
     updated_at_ms: msOrNull(e._u),
   };
@@ -229,6 +235,48 @@ export function moveFromRow(mv) {
   };
 }
 
+// ---------- صف مرآة ← صف سلك v8 (الموجة 4، الخطوة 4-1) ----------
+// يحوّل صف المرآة (أعمدة علائقية: wage_piasters/company_id/...) إلى
+// شكل JSON المخزَّن في workspace.data (wage/cid/...) — لأن الخادم
+// (aman-sync) يعمل على صف JSON الواحد، لا على صفوف علائقية.
+// القواعد:
+//   - بلا مجموعات متداخلة: صف الموظف بلا moves، وصف الكشف بلا rows —
+//     الحركات وصفوف الكشوف عمليات مستقلة (employee_moves/payroll_items)
+//     تُطبَّق على مواضعها؛ ولو حملت الحمولة المجموعة كاملة لمسح
+//     الخادم عناصر لم تصل بعد (دفعة مقسومة).
+//   - payroll_items وemployee_moves يحملان معرّف الأب (run_id /
+//     employee_id) — صفوف S المتداخلة بلا id خاص بها (معرّف المرآة
+//     موضعي: runId:r3 وempId:m2)، فيُستدل على الموضع من row_id.
+//   - version يُنسخ من الصف (وهو new_version العملية في الطابور)؛
+//     وdeleted_at لا يُنسخ هنا — يضيفه المرسِل لعمليات الحذف فقط.
+//   - users: لا تُزامَن (بيانات دخول محلية، ليست في workspace.data)
+//     — يرمي صراحةً بدل إرسال عملية لا يمكن تطبيقها.
+//   - search_text لا يظهر هنا أصلاً (المحوّلات لا تُصدره) — عمود
+//     مشتق يُعاد حسابه عند الكتابة.
+export function mirrorRowToJson(table, row) {
+  if (!row || typeof row !== 'object') throw new Error('sync: صف غير صالح للتحويل');
+  const withVersion = (out) => {
+    if (Number.isInteger(row.version) && row.version >= 1) out.version = row.version;
+    return out;
+  };
+  switch (table) {
+    case 'companies': return withVersion(companyFromRow(row));
+    case 'employees': return withVersion(empFromRow(row));
+    case 'employee_moves': return withVersion({ ...moveFromRow(row), employee_id: row.employee_id ?? '' });
+    case 'entry_requests': return withVersion(requestFromRow(row));
+    case 'payroll_runs': {
+      const out = runFromRow(row, []);
+      delete out.rows; // تُحفظ صفوف الكشف على الخادم — لا تُمسح بغيابها
+      return withVersion(out);
+    }
+    case 'payroll_items': return withVersion({ ...itemFromRow(row), run_id: row.run_id ?? '' });
+    case 'tasks': return withVersion(taskFromRow(row));
+    case 'vehicles': return withVersion(vehicleFromRow(row));
+    case 'users': throw new Error('sync: الجدول users لا يُزامَن (بيانات دخول محلية)');
+    default: throw new Error(`sync: جدول غير معروف للتحويل (${table})`);
+  }
+}
+
 // مدخل تدقيق ← شكل S.log ({t, a, d, eid, u}) — التفصيل في meta.d
 // (buildAuditEntry). meta قد يصل نصًا (sql.js) أو كائنًا (readRows).
 export function auditFromRow(a) {
@@ -256,7 +304,7 @@ export function toRows(S, extra = {}) {
     sector: str(c.sector),
     addr: str(c.addr),
     deleted_at: null,
-    version: 1,
+    version: verOf(c),
     created_at_ms: null,
     updated_at_ms: msOrNull(c._u),
   }));
@@ -289,7 +337,7 @@ export function toRows(S, extra = {}) {
     company_id: str(q.cid),
     status: str(q.status) ?? '',
     deleted_at: null,
-    version: 1,
+    version: verOf(q),
     created_at_ms: null,
     updated_at_ms: null,
   }));
@@ -306,7 +354,7 @@ export function toRows(S, extra = {}) {
       uploaded_at_ms: null,
       row_count: kept.length,
       deleted_at: null,
-      version: 1,
+      version: verOf(b),
     });
     kept.forEach((p, i) => {
       payroll_items.push({
@@ -318,7 +366,7 @@ export function toRows(S, extra = {}) {
         wage_piasters: p.wage === null || p.wage === undefined || p.wage === '' ? null : toPiasters(p.wage),
         ded_piasters: toPiasters(p.ded),
         deleted_at: null,
-        version: 1,
+        version: verOf(p),
       });
     });
   });
@@ -333,7 +381,7 @@ export function toRows(S, extra = {}) {
     rep: str(x.rep),
     done: x.done ? 1 : 0,
     deleted_at: null,
-    version: 1,
+    version: verOf(x),
     created_at_ms: null,
     updated_at_ms: null,
   }));
@@ -353,7 +401,7 @@ export function toRows(S, extra = {}) {
     office: str(c.office),
     notes: str(c.notes),
     deleted_at: null,
-    version: 1,
+    version: verOf(c),
     created_at_ms: null,
     updated_at_ms: null,
   }));
