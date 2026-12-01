@@ -18,7 +18,7 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(res);
 }).listen(PORT);
 let bad = 0;
-for (const f of ['suite.mjs', 'vue-integration.mjs', 'forms.mjs', 'forms-search.mjs']) {
+for (const f of ['suite.mjs', 'vue-integration.mjs', 'forms.mjs', 'forms-search.mjs', 'keyboard.mjs']) {
   console.log('\n########', f);
   bad += (await runNode(path.join(HERE, f))) ? 1 : 0;
 }

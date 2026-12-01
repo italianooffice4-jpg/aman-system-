@@ -5,6 +5,8 @@ import { applyPrefs, resolveStart, rememberPage, getViewMode, setViewMode } from
 import { notify, classify } from './notify.js';
 import { advCount, advPredicate } from './search.js';
 import { installShortcuts } from './shortcuts.js';
+import { installGridNav } from './gridnav.js';
+import { installCustomShortcuts } from './custom-shortcuts.js';
 import { navItems, curPage } from './legacy.js';
 import { host } from './host.js';
 import { debounce } from './util.js';
@@ -52,6 +54,8 @@ export function installAll() {
   safe('store', installStore);
   safe('prefs', applyPrefs);
   safe('shortcuts', installShortcuts);
+  safe('gridnav', installGridNav);                 // التنقل بالأسهم في الجداول (data-gridnav)
+  safe('custom-shortcuts', installCustomShortcuts); // ربطات المستخدم من ins_shortcuts
 
   /* (51) Toast */
   safe('toast', () => {

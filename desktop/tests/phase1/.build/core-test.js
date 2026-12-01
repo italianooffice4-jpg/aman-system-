@@ -716,6 +716,386 @@
     document.addEventListener("keydown", onKey);
   }
 
+  // ui/src/core/gridnav.js
+  var gridnav_exports = {};
+  __export(gridnav_exports, {
+    GRID_ATTR: () => GRID_ATTR,
+    GRID_KEYS: () => GRID_KEYS,
+    applyRoving: () => applyRoving,
+    cellPos: () => cellPos,
+    focusCell: () => focusCell,
+    gridRows: () => gridRows,
+    installGridNav: () => installGridNav,
+    nextCell: () => nextCell,
+    onGridKey: () => onGridKey
+  });
+  var GRID_ATTR = "data-gridnav";
+  var GRID_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter"];
+  function nextCell(pos, key, rtl) {
+    const { rows, cols, row, col } = pos;
+    let r = row, c = col;
+    if (key === "ArrowUp") r--;
+    else if (key === "ArrowDown" || key === "Enter") r++;
+    else if (key === "ArrowLeft") c += rtl ? 1 : -1;
+    else if (key === "ArrowRight") c += rtl ? -1 : 1;
+    else return null;
+    if (r < 0 || r >= rows || c < 0 || c >= cols) return null;
+    return { row: r, col: c };
+  }
+  function gridRows(grid) {
+    return [...grid.querySelectorAll("tr")].map((tr) => [...tr.querySelectorAll("td, th")]).filter((cells) => cells.length);
+  }
+  function cellPos(grid, cell) {
+    const rows = gridRows(grid);
+    for (let r = 0; r < rows.length; r++) {
+      const c = rows[r].indexOf(cell);
+      if (c >= 0) return { rows: rows.length, cols: rows[r].length, row: r, col: c };
+    }
+    return null;
+  }
+  function isRtl(grid) {
+    try {
+      const d = grid.ownerDocument || document;
+      const el = grid.closest("[dir]") || d && d.documentElement;
+      if (el && el.dir) return el.dir.toLowerCase() === "rtl";
+      if (typeof getComputedStyle === "function") return getComputedStyle(grid).direction === "rtl";
+    } catch (e) {
+    }
+    return true;
+  }
+  function applyRoving(grid, active2) {
+    gridRows(grid).forEach((cells) => cells.forEach((cell) => {
+      try {
+        cell.tabIndex = cell === active2 ? 0 : -1;
+      } catch (e) {
+      }
+    }));
+  }
+  function focusCell(grid, row, col) {
+    const rows = gridRows(grid);
+    const cell = rows[row] && rows[row][col];
+    if (!cell) return false;
+    applyRoving(grid, cell);
+    try {
+      cell.focus();
+    } catch (e) {
+      return false;
+    }
+    return true;
+  }
+  function atCaretEdge(target, key, rtl) {
+    if (target.selectionStart == null || target.selectionEnd == null) return false;
+    if (target.selectionStart !== target.selectionEnd) return false;
+    if (key === "ArrowLeft") return rtl ? target.selectionStart >= (target.value || "").length : target.selectionStart === 0;
+    if (key === "ArrowRight") return rtl ? target.selectionStart === 0 : target.selectionStart >= (target.value || "").length;
+    return true;
+  }
+  function onGridKey(e) {
+    if (!e || e.defaultPrevented) return false;
+    if (!GRID_KEYS.includes(e.key)) return false;
+    const t = e.target;
+    if (!t || !t.closest) return false;
+    const grid = t.closest("[" + GRID_ATTR + "]");
+    if (!grid) return false;
+    if (t === grid) {
+      if (e.key === "Enter") return false;
+      e.preventDefault();
+      return focusCell(grid, 0, 0);
+    }
+    const tag = t.tagName;
+    if (tag === "SELECT" || tag === "TEXTAREA") return false;
+    if (tag === "INPUT" && (t.type === "checkbox" || t.type === "radio" || t.type === "file" || t.type === "button" || t.type === "submit")) return false;
+    if (t.isContentEditable) return false;
+    if (tag === "INPUT" && (e.key === "ArrowLeft" || e.key === "ArrowRight") && !atCaretEdge(t, e.key, isRtl(grid))) return false;
+    if ((tag === "BUTTON" || tag === "A") && e.key === "Enter") return false;
+    const cell = t.closest("td, th");
+    if (!cell || !grid.contains(cell)) return false;
+    const pos = cellPos(grid, cell);
+    if (!pos) return false;
+    const next = nextCell(pos, e.key, isRtl(grid));
+    if (!next) return false;
+    e.preventDefault();
+    return focusCell(grid, next.row, next.col);
+  }
+  function onGridPointerDown(e) {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const grid = t.closest("[" + GRID_ATTR + "]");
+    if (!grid) return;
+    if (typing(t) || t.tagName === "BUTTON" || t.tagName === "A") return;
+    const cell = t.closest("td, th");
+    if (!cell || !grid.contains(cell)) return;
+    applyRoving(grid, cell);
+    try {
+      cell.focus();
+    } catch (err) {
+    }
+  }
+  function onGridFocusIn(e) {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const grid = t.closest("[" + GRID_ATTR + "]");
+    if (!grid || t === grid) return;
+    const cell = t.closest("td, th");
+    if (cell && grid.contains(cell)) applyRoving(grid, cell);
+  }
+  var installed2 = false;
+  function installGridNav() {
+    if (installed2 || typeof document === "undefined") return;
+    installed2 = true;
+    document.addEventListener("keydown", onGridKey);
+    document.addEventListener("pointerdown", onGridPointerDown);
+    document.addEventListener("focusin", onGridFocusIn);
+  }
+
+  // ui/src/core/custom-shortcuts.js
+  var custom_shortcuts_exports = {};
+  __export(custom_shortcuts_exports, {
+    CUSTOM_ACTIONS: () => CUSTOM_ACTIONS,
+    MAX_CUSTOM: () => MAX_CUSTOM,
+    RESERVED: () => RESERVED,
+    SHORTCUTS_KEY: () => SHORTCUTS_KEY,
+    actionLabel: () => actionLabel,
+    addBinding: () => addBinding,
+    comboFromEvent: () => comboFromEvent,
+    comboKey: () => comboKey,
+    formatCombo: () => formatCombo,
+    installCustomShortcuts: () => installCustomShortcuts,
+    isReserved: () => isReserved,
+    listCustomShortcuts: () => listCustomShortcuts,
+    loadCustomShortcuts: () => loadCustomShortcuts,
+    matchCustom: () => matchCustom,
+    onCustomKey: () => onCustomKey,
+    onCustomShortcuts: () => onCustomShortcuts,
+    parseCombo: () => parseCombo,
+    removeBinding: () => removeBinding,
+    resetCustomShortcuts: () => resetCustomShortcuts,
+    runCustomAction: () => runCustomAction,
+    sanitizeBindings: () => sanitizeBindings,
+    saveCustomShortcuts: () => saveCustomShortcuts,
+    validateBinding: () => validateBinding
+  });
+  var SHORTCUTS_KEY = "ins_shortcuts";
+  var MAX_CUSTOM = 30;
+  var gotoPage = (id) => {
+    if (typeof nv === "function") nv(id);
+    else if (typeof go === "function") go(id);
+  };
+  var callFn = (name) => {
+    try {
+      if (typeof window !== "undefined" && typeof window[name] === "function") {
+        window[name]();
+        return true;
+      }
+      if (typeof globalThis !== "undefined" && typeof globalThis[name] === "function") {
+        globalThis[name]();
+        return true;
+      }
+    } catch (e) {
+    }
+    return false;
+  };
+  var CUSTOM_ACTIONS = [
+    { id: "go:dash", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u0644\u0648\u062D\u0629 \u0627\u0644\u062A\u062D\u0643\u0645", run: () => gotoPage("dash") },
+    { id: "go:emp", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u0627\u0644\u0645\u0648\u0638\u0641\u0648\u0646 \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645", run: () => gotoPage("emp") },
+    { id: "go:comp", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u0627\u0644\u0634\u0631\u0643\u0627\u062A", run: () => gotoPage("comp") },
+    { id: "go:req", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u0637\u0644\u0628\u0627\u062A \u0627\u0644\u062F\u062E\u0648\u0644", run: () => gotoPage("req") },
+    { id: "go:rec", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u0645\u0637\u0627\u0628\u0642\u0629 \u0643\u0634\u0648\u0641 \u0627\u0644\u0645\u0631\u062A\u0628\u0627\u062A", run: () => gotoPage("rec") },
+    { id: "go:fin", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u0627\u0644\u062A\u0642\u0627\u0631\u064A\u0631 \u0627\u0644\u0645\u0627\u0644\u064A\u0629", run: () => gotoPage("fin") },
+    { id: "go:log", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u0633\u062C\u0644 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A", run: () => gotoPage("log") },
+    { id: "go:set", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A", run: () => gotoPage("set") },
+    { id: "go:frm", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u0627\u0633\u062A\u0645\u0627\u0631\u0627\u062A \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u0627\u062A", run: () => gotoPage("frm") },
+    { id: "go:cars", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u062A\u0631\u0627\u062E\u064A\u0635 \u0627\u0644\u0633\u064A\u0627\u0631\u0627\u062A", run: () => gotoPage("cars") },
+    { id: "go:asst", label: "\u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u0649 \u0627\u0644\u0645\u0633\u0627\u0639\u062F \u0627\u0644\u0634\u062E\u0635\u064A", run: () => gotoPage("asst") },
+    { id: "new:emp", label: "\u0645\u0648\u0638\u0641 \u062C\u062F\u064A\u062F", run: () => callFn("editE") },
+    { id: "new:comp", label: "\u0634\u0631\u0643\u0629 \u062C\u062F\u064A\u062F\u0629", run: () => callFn("editC") },
+    { id: "new:req", label: "\u0637\u0644\u0628 \u062F\u062E\u0648\u0644 \u062C\u062F\u064A\u062F", run: () => callFn("editQ") },
+    { id: "new:asst", label: "\u0645\u0647\u0645\u0629 \u062C\u062F\u064A\u062F\u0629", run: () => callFn("editT") },
+    { id: "new:cars", label: "\u0633\u064A\u0627\u0631\u0629 \u062C\u062F\u064A\u062F\u0629", run: () => callFn("editCar") },
+    { id: "upload:pay", label: "\u0631\u0641\u0639 \u0643\u0634\u0641 \u0645\u0631\u062A\u0628\u0627\u062A", run: () => callFn("impP") },
+    { id: "quick:fin", label: "\u062A\u0642\u0631\u064A\u0631 \u0633\u0631\u064A\u0639 (\u0627\u0644\u062A\u0642\u0627\u0631\u064A\u0631 \u0627\u0644\u0645\u0627\u0644\u064A\u0629)", run: () => gotoPage("fin") },
+    { id: "search:quick", label: "\u0627\u0644\u0628\u062D\u062B \u0627\u0644\u0633\u0631\u064A\u0639", run: () => {
+      if (!callFn("gs") && typeof window !== "undefined" && window.AmanCore && window.AmanCore.host) window.AmanCore.host.openSearch();
+    } },
+    { id: "theme:toggle", label: "\u062A\u0628\u062F\u064A\u0644 \u0627\u0644\u0648\u0636\u0639 \u0627\u0644\u0641\u0627\u062A\u062D / \u0627\u0644\u062F\u0627\u0643\u0646", run: () => callFn("th") }
+  ];
+  var actionLabel = (id) => {
+    const a = CUSTOM_ACTIONS.find((x) => x.id === id);
+    return a ? a.label : id;
+  };
+  var RESERVED = /* @__PURE__ */ new Set([
+    "Ctrl+KeyW",
+    "Ctrl+KeyT",
+    "Ctrl+KeyN",
+    "Ctrl+KeyR",
+    "Ctrl+KeyP",
+    "Ctrl+KeyF",
+    "Ctrl+KeyA",
+    "Ctrl+KeyC",
+    "Ctrl+KeyV",
+    "Ctrl+KeyX",
+    "Ctrl+KeyZ",
+    "Ctrl+KeyY",
+    "Ctrl+KeyS",
+    "Ctrl+KeyK",
+    "Ctrl+KeyL",
+    "Ctrl+Shift+KeyQ",
+    "Alt+KeyT",
+    "Alt+KeyB",
+    "F5",
+    "F11",
+    "Ctrl+F5"
+  ]);
+  var KEY_LABEL = (code) => {
+    if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+    if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+    if (/^F\d+$/.test(code)) return code;
+    return code;
+  };
+  function parseCombo(s) {
+    if (typeof s !== "string") return null;
+    const parts = s.split("+").map((x) => x.trim()).filter(Boolean);
+    if (parts.length < 2) return null;
+    let ctrl = false, shift = false, alt = false, code = null;
+    for (const p of parts) {
+      const l = p.toLowerCase();
+      if (l === "ctrl" || l === "control") ctrl = true;
+      else if (l === "shift") shift = true;
+      else if (l === "alt") alt = true;
+      else if (l === "meta" || l === "cmd" || l === "win") return null;
+      else if (code) return null;
+      else if (/^[a-z0-9]$/.test(l)) code = /[0-9]/.test(l) ? "Digit" + l : "Key" + l.toUpperCase();
+      else if (/^key[a-z]$/.test(l)) code = "Key" + l.slice(3).toUpperCase();
+      else if (/^digit[0-9]$/.test(l)) code = "Digit" + l.slice(5);
+      else if (/^f([2-9]|1[0-2])$/.test(l)) code = "F" + l.slice(1);
+      else return null;
+    }
+    if (!code || !ctrl && !alt) return null;
+    return { ctrl, shift, alt, code };
+  }
+  function comboFromEvent(e) {
+    if (!e || !e.code) return null;
+    return { ctrl: !!(e.ctrlKey || e.metaKey), shift: !!e.shiftKey, alt: !!e.altKey, code: e.code };
+  }
+  function comboKey(c) {
+    if (!c || !c.code) return "";
+    return [c.ctrl ? "Ctrl" : "", c.shift ? "Shift" : "", c.alt ? "Alt" : "", c.code].filter(Boolean).join("+");
+  }
+  function formatCombo(c) {
+    const o = typeof c === "string" ? parseCombo(c) : c;
+    if (!o) return "";
+    return [o.ctrl ? "Ctrl" : "", o.shift ? "Shift" : "", o.alt ? "Alt" : "", KEY_LABEL(o.code)].filter(Boolean).join(" + ");
+  }
+  function isReserved(c) {
+    if (typeof c === "string") {
+      const t = c.trim();
+      if (/^f\d+$/i.test(t)) return RESERVED.has(t.toUpperCase());
+      return RESERVED.has(comboKey(parseCombo(t)));
+    }
+    return RESERVED.has(comboKey(c));
+  }
+  function validateBinding(b, list) {
+    const c = typeof b.combo === "string" ? parseCombo(b.combo) : b.combo;
+    if (!c) return "\u0627\u062E\u062A\u0635\u0627\u0631 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D: \u0627\u0636\u063A\u0637 Ctrl \u0623\u0648 Alt \u0645\u0639 \u062D\u0631\u0641 \u0623\u0648 \u0631\u0642\u0645 \u0623\u0648 F2\u2013F12";
+    if (!CUSTOM_ACTIONS.some((a) => a.id === b.action)) return "\u0625\u062C\u0631\u0627\u0621 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641";
+    if (isReserved(c)) return "\u0647\u0630\u0627 \u0627\u0644\u0627\u062E\u062A\u0635\u0627\u0631 \u0645\u062D\u062C\u0648\u0632 \u0644\u0644\u0645\u062A\u0635\u0641\u062D \u0623\u0648 \u0627\u0644\u0646\u0638\u0627\u0645 \u0623\u0648 \u0644\u0627\u062E\u062A\u0635\u0627\u0631 \u0645\u062F\u0645\u062C \u2014 \u0627\u062E\u062A\u0631 \u063A\u064A\u0631\u0647";
+    const k = comboKey(c);
+    if ((list || []).some((x) => comboKey(typeof x.combo === "string" ? parseCombo(x.combo) : x.combo) === k)) return "\u0647\u0630\u0627 \u0627\u0644\u0627\u062E\u062A\u0635\u0627\u0631 \u0645\u0631\u0628\u0648\u0637 \u0628\u0625\u062C\u0631\u0627\u0621 \u0622\u062E\u0631 \u0628\u0627\u0644\u0641\u0639\u0644";
+    return null;
+  }
+  function sanitizeBindings(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    for (const b of raw) {
+      if (!b || typeof b !== "object") continue;
+      const c = typeof b.combo === "string" ? parseCombo(b.combo) : b.combo;
+      if (!c || isReserved(c)) continue;
+      if (!CUSTOM_ACTIONS.some((a) => a.id === b.action)) continue;
+      const combo = comboKey(c);
+      if (out.some((x) => x.combo === combo)) continue;
+      out.push({ combo, action: b.action });
+      if (out.length >= MAX_CUSTOM) break;
+    }
+    return out;
+  }
+  var bus4 = createBus();
+  var onCustomShortcuts = (fn) => bus4.on(fn);
+  function loadCustomShortcuts() {
+    try {
+      return sanitizeBindings(JSON.parse(lsGet(SHORTCUTS_KEY, "null")));
+    } catch (e) {
+      return [];
+    }
+  }
+  function saveCustomShortcuts(list) {
+    const clean = sanitizeBindings(list);
+    const ok = lsSet(SHORTCUTS_KEY, JSON.stringify(clean));
+    if (ok) bus4.emit(clean);
+    return clean;
+  }
+  function addBinding(combo, action) {
+    const list = loadCustomShortcuts();
+    const err = validateBinding({ combo, action }, list);
+    if (err) return { ok: false, error: err };
+    const c = typeof combo === "string" ? parseCombo(combo) : combo;
+    return { ok: true, list: saveCustomShortcuts([...list, { combo: comboKey(c), action }]) };
+  }
+  function removeBinding(combo) {
+    const k = typeof combo === "string" ? comboKey(parseCombo(combo)) : comboKey(combo);
+    return saveCustomShortcuts(loadCustomShortcuts().filter((x) => x.combo !== k));
+  }
+  function resetCustomShortcuts() {
+    return saveCustomShortcuts([]);
+  }
+  var listCustomShortcuts = () => loadCustomShortcuts();
+  var blocked2 = () => {
+    try {
+      return !!(typeof document !== "undefined" && document.body && document.body.classList.contains("lo"));
+    } catch (e) {
+      return false;
+    }
+  };
+  var modalOpen2 = () => {
+    try {
+      const m = typeof document !== "undefined" ? document.getElementById("modal") : null;
+      return !!(m && m.classList.contains("on") || typeof document !== "undefined" && document.querySelector(".ef-ov"));
+    } catch (e) {
+      return false;
+    }
+  };
+  function matchCustom(e) {
+    if (!e || e.defaultPrevented || blocked2() || modalOpen2()) return null;
+    if (typing(e.target) || typing(typeof document !== "undefined" ? document.activeElement : null)) return null;
+    const c = comboFromEvent(e);
+    if (!c || !c.ctrl && !c.alt) return null;
+    const k = comboKey(c);
+    const hit = loadCustomShortcuts().find((x) => x.combo === k);
+    return hit ? hit.action : null;
+  }
+  function runCustomAction(id) {
+    const a = CUSTOM_ACTIONS.find((x) => x.id === id);
+    if (!a) return false;
+    try {
+      a.run();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+  function onCustomKey(e) {
+    const id = matchCustom(e);
+    if (!id) return;
+    e.preventDefault();
+    e.stopPropagation();
+    runCustomAction(id);
+  }
+  var installed3 = false;
+  function installCustomShortcuts() {
+    if (installed3 || typeof document === "undefined") return;
+    installed3 = true;
+    document.addEventListener("keydown", onCustomKey, true);
+  }
+
   // ui/src/core/dash.js
   var EXP_FIELDS = [["licExp", "\u0631\u062E\u0635\u0629 \u0627\u0644\u0633\u064A\u0627\u0631\u0629"], ["insExp", "\u0627\u0644\u062A\u0623\u0645\u064A\u0646 \u0627\u0644\u0625\u062C\u0628\u0627\u0631\u064A"], ["inspExp", "\u0627\u0644\u0641\u062D\u0635 \u0627\u0644\u0641\u0646\u064A"]];
   function expiries() {
@@ -4635,9 +5015,9 @@
   // node_modules/pinia/dist/pinia.mjs
   var activePinia;
   var setActivePinia = (pinia) => activePinia = pinia;
-  var piniaSymbol = true ? Symbol("pinia") : (
+  var piniaSymbol = true ? /* @__PURE__ */ Symbol("pinia") : (
     /* istanbul ignore next */
-    Symbol()
+    /* @__PURE__ */ Symbol()
   );
   function isPlainObject2(o) {
     return o && typeof o === "object" && Object.prototype.toString.call(o) === "[object Object]" && typeof o.toJSON !== "function";
@@ -4822,8 +5202,8 @@
     });
   }
   var fallbackRunWithContext = (fn) => fn();
-  var ACTION_MARKER = Symbol();
-  var ACTION_NAME = Symbol();
+  var ACTION_MARKER = /* @__PURE__ */ Symbol();
+  var ACTION_NAME = /* @__PURE__ */ Symbol();
   function mergeReactiveObjects(target, patchToApply) {
     if (target instanceof Map && patchToApply instanceof Map) {
       patchToApply.forEach((value, key) => target.set(key, value));
@@ -4843,9 +5223,9 @@
     }
     return target;
   }
-  var skipHydrateSymbol = true ? Symbol("pinia:skipHydration") : (
+  var skipHydrateSymbol = true ? /* @__PURE__ */ Symbol("pinia:skipHydration") : (
     /* istanbul ignore next */
-    Symbol()
+    /* @__PURE__ */ Symbol()
   );
   function shouldHydrate(obj) {
     return !isPlainObject2(obj) || !obj.hasOwnProperty(skipHydrateSymbol);
@@ -4944,7 +5324,7 @@
           events: debuggerEvents
         };
       }
-      const myListenerId = activeListener = Symbol();
+      const myListenerId = activeListener = /* @__PURE__ */ Symbol();
       nextTick().then(() => {
         if (activeListener === myListenerId) {
           isListening = true;
@@ -5444,6 +5824,8 @@ This will fail in production.`);
     safe("store", installStore);
     safe("prefs", applyPrefs);
     safe("shortcuts", installShortcuts);
+    safe("gridnav", installGridNav);
+    safe("custom-shortcuts", installCustomShortcuts);
     safe("toast", () => {
       const _toast = window.toast;
       window.toast = function(m, ok) {
@@ -5599,7 +5981,7 @@ This will fail in production.`);
     };
     host.ready = true;
   }
-  window.AmanCore = { store: store_exports, prefs: prefs_exports, notify: notify_exports, search: search_exports, shortcuts: shortcuts_exports, host, install: install_exports };
+  window.AmanCore = { store: store_exports, prefs: prefs_exports, notify: notify_exports, search: search_exports, shortcuts: shortcuts_exports, gridnav: gridnav_exports, customShortcuts: custom_shortcuts_exports, host, install: install_exports };
   installAll();
 })();
 /*! Bundled license information:
