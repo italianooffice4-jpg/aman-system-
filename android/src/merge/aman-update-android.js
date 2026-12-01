@@ -7,7 +7,12 @@
    من معرّف ثابت ins_upd_device_id (يُولَّد مرة واحدة)؛ والجهاز المعلَّم «جهازي الرئيسي»
    (ins_upd_owner_device) يصله التحديث أخيراً عند 100% (R10). غياب update.json من
    الإصدار = تدرج مكتمل كما قبل التدرج. التراجع الآلي غير ممكن هنا (التثبيت عبر نظام
-   أندرويد بموافقة المستخدم) — انظر ADR-039. */
+   أندرويد بموافقة المستخدم) — انظر ADR-039.
+   الموجة 4 — الخطوة 4-5ب (ADR-042): التحقق من توقيع البيان عبر WebCrypto — نفس
+   السلسلة القانونية من النواة؛ والمفتاح العام المضمّن من update-pubkey.json في
+   www/ (ينسخه prepare-www إن وُجد). بلا مفتاح أو بلا دعم Ed25519 في WebCrypto
+   يبقى سلوك اليوم (توقيع الـ APK نفسه يتحقق منه نظام أندرويد عند التثبيت)؛
+   والفشل = لا يُعرض التحديث. */
 (function () {
   'use strict';
   var C = window.Capacitor;
@@ -46,19 +51,69 @@
     return id;
   }
 
+  // التحقق من توقيع البيان (4-5ب — ADR-042) عبر WebCrypto — نفس
+  // السلسلة القانونية وتحليل المفتاح من النواة (window.amanCore)؛
+  // والمفتاح العام المضمّن من update-pubkey.json في www/ (ينسخه
+  // prepare-www إن وُجد). بلا مفتاح أو بلا دعم Ed25519 في WebCrypto
+  // يبقى سلوك اليوم (توقيع الـ APK نفسه يتحقق منه نظام أندرويد عند
+  // التثبيت). الفشل = لا يُعرض التحديث. تُرجع { status, error? } حيث
+  // status: 'verified' | 'unsigned' | 'none' | 'unsupported' | 'error'.
+  function hexToBytes(h) {
+    var s = String(h || '').trim().toLowerCase();
+    if (!/^[0-9a-f]+$/.test(s) || s.length % 2 !== 0) return null;
+    var out = new Uint8Array(s.length / 2);
+    for (var i = 0; i < out.length; i++) out[i] = parseInt(s.slice(i * 2, i * 2 + 2), 16);
+    return out;
+  }
+  function bytesToB64url(b) {
+    var s = '', i;
+    for (i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  async function verifyManifest(m) {
+    try {
+      var c = window.amanCore;
+      if (!c || typeof c.canonicalManifestString !== 'function' || typeof c.parseUpdatePubkey !== 'function') return { status: 'unsupported' };
+      var sig = (m && typeof m.signature === 'string') ? m.signature : '';
+      var pr = await fetch('update-pubkey.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+      if (!pr) return { status: 'none' };
+      var pk = c.parseUpdatePubkey(pr);
+      if (!pk.ok) return { status: 'error', error: 'ملف المفتاح العام للتحديثات غير صالح' };
+      if (!sig) {
+        if (pk.required) return { status: 'error', error: 'التحديث بلا توقيع والمفتاح المضمّن يتطلب توقيعاً' };
+        return { status: 'unsigned' };
+      }
+      if (typeof m.sigKeyId === 'string' && m.sigKeyId !== '' && pk.keyId && m.sigKeyId.trim().toLowerCase() !== pk.keyId) return { status: 'error', error: 'مفتاح توقيع البيان لا يطابق المفتاح المضمّن' };
+      if (m.sigAlg !== undefined && m.sigAlg !== 'ed25519') return { status: 'error', error: 'خوارزمية توقيع البيان غير مدعومة' };
+      var sigBytes = hexToBytes(sig);
+      if (!sigBytes || sigBytes.length !== 64) return { status: 'error', error: 'توقيع البيان غير صالح الشكل' };
+      var sub = window.crypto && window.crypto.subtle;
+      if (!sub || typeof sub.importKey !== 'function' || typeof sub.verify !== 'function') return { status: 'unsupported' };
+      var key;
+      try { key = await sub.importKey('jwk', { kty: 'OKP', crv: 'Ed25519', x: bytesToB64url(pk.publicKey) }, { name: 'Ed25519' }, false, ['verify']); }
+      catch (e) { return { status: 'unsupported' }; }
+      var canon = c.canonicalManifestString(m);
+      if (canon === null) return { status: 'error', error: 'بيان التحديث غير صالح' };
+      var ok = await sub.verify({ name: 'Ed25519' }, key, sigBytes, new TextEncoder().encode(canon));
+      return ok ? { status: 'verified' } : { status: 'error', error: 'فشل التحقق من توقيع التحديث' };
+    } catch (e) { return { status: 'unsupported' }; }
+  }
+
   // حقول التدرج من update.json في الإصدار نفسه؛ غيابه = مكتمل (100%).
   async function rolloutOf(rel) {
-    var fallback = { rolloutPct: 100, rolloutPaused: false };
+    var fallback = { rolloutPct: 100, rolloutPaused: false, sigStatus: 'none' };
     try {
       var a = (rel.assets || []).filter(function (x) { return (x.name || '') === 'update.json'; })[0];
       if (!a || !/^https:\/\/github\.com\//.test(a.browser_download_url || '')) return fallback;
       var r = await fetch(a.browser_download_url, { headers: { Accept: 'application/octet-stream' } });
       if (!r.ok) return fallback;
       var m = await r.json();
+      var sig = await verifyManifest(m);
+      if (sig.status === 'error') return { rolloutPct: 100, rolloutPaused: false, sigStatus: 'error', sigError: sig.error };
       var c = window.amanCore;
-      if (c && typeof c.parseManifestRollout === 'function') return c.parseManifestRollout(m);
+      if (c && typeof c.parseManifestRollout === 'function') { var pr2 = c.parseManifestRollout(m); return { rolloutPct: pr2.rolloutPct, rolloutPaused: pr2.rolloutPaused, sigStatus: sig.status }; }
       var pct = (m && isFinite(+m.rollout)) ? Math.max(0, Math.min(100, Math.floor(+m.rollout))) : 100;
-      return { rolloutPct: pct, rolloutPaused: !!(m && m.rolloutPaused === true) };
+      return { rolloutPct: pct, rolloutPaused: !!(m && m.rolloutPaused === true), sigStatus: sig.status };
     } catch (e) { return fallback; }
   }
 
@@ -85,6 +140,9 @@
       if (out.status === 'available') {
         var roll = await rolloutOf(best.rel);
         out.rolloutPct = roll.rolloutPct; out.rolloutPaused = roll.rolloutPaused;
+        out.sigStatus = roll.sigStatus || 'none';
+        // التوقيع (4-5ب): فشل التحقق من توقيع البيان = لا يُعرض التحديث.
+        if (roll.sigStatus === 'error') { out.status = 'error'; out.message = roll.sigError || 'فشل التحقق من توقيع التحديث'; return out; }
         var c2 = window.amanCore;
         if (ls.get('ins_sync_upd') === '1' && c2 && typeof c2.updateEligible === 'function') {
           var el = c2.updateEligible({ deviceId: deviceId(), ownerDeviceId: ls.get('ins_upd_owner_device') || '', rolloutPct: roll.rolloutPct, rolloutPaused: roll.rolloutPaused });

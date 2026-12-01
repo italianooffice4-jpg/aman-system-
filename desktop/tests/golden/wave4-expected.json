@@ -242,6 +242,21 @@
       "ok": 1,
       "failed": 3,
       "failRate": 0.75
+    },
+    "sig": {
+      "canonical": "{\"version\":\"99.0.0\",\"shellApi\":4,\"date\":\"2026-12-01T00:00:00Z\",\"asset\":\"aman-web-99.0.0.tar.gz\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size\":123456,\"files\":42,\"rollout\":10,\"rolloutPaused\":false,\"notes\":\"ملاحظات الإصدار\"}",
+      "fields": [
+        "version",
+        "shellApi",
+        "date",
+        "asset",
+        "sha256",
+        "size",
+        "files",
+        "rollout",
+        "rolloutPaused",
+        "notes"
+      ]
     }
   }
 }
