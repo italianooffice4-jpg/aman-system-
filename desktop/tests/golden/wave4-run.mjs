@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // اختبارات ذهبية لقلب المزامنة — الموجة 4، الخطوات 4-1 (بروتوكول v8)
-// و4-2 (المستندات بالبصمة).
+// و4-2 (المستندات بالبصمة) و4-3 (ثقة المطابقة وطابور المراجعة).
 // node فقط بلا متصفح وبلا شبكة: جهازان محاكيان = نسختان من المرآة +
 // طابورين + خادم محاكى يشغّل applySyncBatch نفسه (المرجع النقي الذي
 // تنقله دالة aman-sync حرفياً) + مخزن مستندات محاكى (المسار = البصمة).
@@ -16,6 +16,9 @@
 //         الرفع بإزالة التكرار + السحب عند الطلب + الحذف الناعم)
 //   E1/E2/E3 سيناريوهات جهازين كاملة (§6 من المسودة)
 //   E5 المستندات ببصمة — سيناريو جهازين كامل (§1.2 من المسودة)
+//   W4-5 ثقة المطابقة (§4.6 — الخطوة 4-3: الدرجات والعتبات والطابور
+//         والقرارات وتقرير الفروقات والمفتاح والغراء والواجهة)
+//   E4 مطابقة في دقائق بتقرير فروقات (§1.2 — البذرة الذهبية نفسها)
 // الاستخدام (من مجلد desktop):  node tests/golden/wave4-run.mjs [--root <جذر المستودع>] [--update]
 // --update يعيد توليد الأجزاء المحسوبة في wave4-expected.json من الكود
 // الحالي — راجع الفروق قبل تثبيتها.
@@ -1016,6 +1019,167 @@ console.log('\n— E5: المستندات ببصمة (جهازان) —');
   await pull(a, server);
   const aE1After = a.getS().emps.find((e) => e.id === 'e1');
   check('E5-f: A سحب مستند B الوصفي (3 مستندات) بلا تنزيل ثنائياته', aE1After.docs && aE1After.docs.length === 3 && !aBin.has('doc-e5-b'), JSON.stringify(aE1After.docs && aE1After.docs.length));
+}
+
+
+// ================= W4-5/E4: استخراج محرك المطابقة الحقيقي =================
+// reconAll يعيش في index.html (كالحزمة الذهبية للمطابقة run.mjs) —
+// الاستخراج حرفي من هناك (نفس التعابير النمطية) فيُختبر المحرك
+// الفعلي لا نسخة منه؛ وأي تغيير في شكله يكسر الاستخراج بصوت عالٍ.
+function mustFind(src, re, what, file) {
+  const m = src.match(re);
+  if (!m) throw new Error(`تعذّر استخراج ${what} من ${file} — تغيّر شكل الكود؟ راجع tests/golden/run.mjs`);
+  return m[0];
+}
+
+// محرك المطابقة من index.html: Q/PY/TOL وcn وbl وcalc وinsIn وreconAll وTT/GOOD.
+function extractMatching(html, file) {
+  const parts = {
+    qpy: mustFind(html, /const Q=\(\)=>[^\n]*,TOL=[0-9.]+;/, 'Q/PY/TOL', file),
+    cn: mustFind(html, /const cn=id=>[^\n]*\n/, 'cn', file),
+    bl: mustFind(html, /function bl\(b\)\{[^\n]*\n/, 'bl', file),
+    calc: mustFind(html, /function calc\(e\)\{[^\n]*\n/, 'calc', file),
+    insIn: mustFind(html, /const insIn=\(e,mo\)=>[^\n]*\n/, 'insIn', file),
+    reconAll: mustFind(
+      html,
+      /function reconAll\(mo\)\{[\s\S]*?return\{it,bs,s:\{n,exp:ex,ded:rows\.reduce\(\(a,p\)=>a\+p\.ded,0\)\}\}\}\n/,
+      'reconAll',
+      file,
+    ),
+    tt: mustFind(html, /const TT=\{[^\n]*?,GOOD=\['ok'\];\n/, 'TT/GOOD', file),
+  };
+  const cfsLit = mustFind(html, /const CFS=(\[[^\]]*\]);/, 'CFS', file)
+    .replace('const CFS=', '')
+    .replace(/;$/, '');
+  const src = [parts.qpy, parts.cn, parts.bl, parts.calc, parts.insIn, parts.reconAll, parts.tt].join('\n');
+  const factory = new Function('S', `${src}\n;return { reconAll, calc, insIn, TT, GOOD, TOL };`);
+  const cfs = new Function(`return ${cfsLit};`)();
+  return { factory, src, cfs };
+}
+
+// حالة المطابقة من بذرة الحزمة الذهبية للمطابقة (15 موظفاً + كشفان)
+// مع كشفي الثقة الاختياريين من wave4-cases.json.
+const mCases = JSON.parse(readFileSync(path.join(HERE, 'cases.json'), 'utf8'));
+function buildMatchingState(extraSheets = []) {
+  return {
+    cfg: { ...mCases.cfg },
+    companies: mCases.companies.map((c) => ({ ...c })),
+    emps: mCases.employees.map((e) => ({ ...e })),
+    reqs: (mCases.reqs || []).map((r) => ({ ...r })),
+    pay: [
+      ...mCases.sheets.map((s) => ({ ...s, rows: s.rows.map((r) => ({ ...r })) })),
+      ...extraSheets.map((s) => ({ ...s, rows: s.rows.map((r) => ({ ...r })) })),
+    ],
+    log: [],
+  };
+}
+const matchCtx = (S, autoThreshold, decisions) => ({ month: mCases.month, companies: S.companies, autoThreshold, decisions });
+const mDeskHtml = readFileSync(path.join(ROOT, 'desktop', 'index.html'), 'utf8');
+const mAndrHtml = readFileSync(path.join(ROOT, 'android', 'index.html'), 'utf8');
+const mDesk = extractMatching(mDeskHtml, 'desktop/index.html');
+const mAndr = extractMatching(mAndrHtml, 'android/index.html');
+
+
+// ================= W4-5: ثقة المطابقة (§4.6 — الخطوة 4-3) =================
+console.log('\n— W4-5: ثقة المطابقة (§4.6) —');
+{
+  const S5 = buildMatchingState(cases.confidenceSheets || []);
+  const engD = mDesk.factory(clone(S5));
+  const engA = mAndr.factory(clone(S5));
+  const rD = engD.reconAll(mCases.month);
+  const rA = engA.reconAll(mCases.month);
+  check('W4-5.0a: مصدر محرك المطابقة متطابق بين المنصتين (reconAll نفسه بلا تغيير)', mDesk.src === mAndr.src, '');
+  check('W4-5.0b: مخرجات reconAll متطابقة بين المنصتين على حالات الثقة', JSON.stringify(rD.it.map((i) => [i.t, i.e && i.e.id, i.ded, i.exp])) === JSON.stringify(rA.it.map((i) => [i.t, i.e && i.e.id, i.ded, i.exp])), '');
+  check('W4-5.0c: البذرة + كشفا الثقة = 16 بنداً (15 + موظف مستقيل بصف)', rD.it.length === 16, String(rD.it.length));
+
+  // W4-5.1: درجات الثقة الأربع على البنود نفسها.
+  const ann = core.annotateRecon(rD, matchCtx(S5, 0.95));
+  const byCode = {};
+  ann.items.forEach((i) => { byCode[i.code || 'unk'] = i; });
+  check('W4-5.1a: الرقم القومي = 1.00 (e01 أحمد)', byCode['1001'].conf === 1 && byCode['1001'].status === 'auto', JSON.stringify(byCode['1001']));
+  check('W4-5.1b: الكود = 0.95 (e04 فاطمة — بلا قومي في الكشف)', byCode['1004'].conf === 0.95 && byCode['1004'].status === 'auto', JSON.stringify(byCode['1004']));
+  check('W4-5.1c: الاسم+الشركة = 0.70 (e07 مصطفى — كشف بتسمية شركته)', byCode['1007'].conf === 0.7 && byCode['1007'].status === 'review', JSON.stringify(byCode['1007']));
+  check('W4-5.1d: الاسم فقط = 0.60 (e05 كريم — تطبيع ى/ي بلا شركة مطابقة)', byCode['1005'].conf === 0.6 && byCode['1005'].status === 'review', JSON.stringify(byCode['1005']));
+  check('W4-5.1e: الاسم فقط = 0.60 (e15 حسن — مستقيل بكشف شركة أخرى)', byCode['1015'].conf === 0.6 && byCode['1015'].status === 'review', JSON.stringify(byCode['1015']));
+  check('W4-5.1f: القومي يفوز رغم اختلاف الاسم والكود (e06 هدى — صف «اسم مختلف تماماً» بكود 9999)', byCode['1006'].conf === 1, JSON.stringify(byCode['1006']));
+  check('W4-5.1g: كل بند في هذه الحالات له ثقة (بلا missing بعد كشفي الثقة)', ann.items.every((i) => i.status !== 'unscored'), JSON.stringify(ann.items.filter((i) => i.status === 'unscored')));
+
+  // W4-5.2: العتبات في الإعدادات لا في الكود.
+  check('W4-5.2a: parseMatchConf الافتراضي 0.95 (فارغ/نص/خارج النطاق)', core.parseMatchConf('') === 0.95 && core.parseMatchConf('x') === 0.95 && core.parseMatchConf('1.5') === 0.95 && core.parseMatchConf(null) === 0.95 && core.parseMatchConf(0) === 0.95, '');
+  check('W4-5.2b: عتبة 0.70 من الإعدادات تجعل 0.70 تلقائياً وتبقي 0.60 مراجعة', (() => { const a70 = core.annotateRecon(rD, matchCtx(S5, 0.7)); return a70.report.auto === 13 && a70.report.review === 2 && a70.queue.length === 2; })(), JSON.stringify(core.annotateRecon(rD, matchCtx(S5, 0.7)).report));
+
+  // W4-5.3: الطابور — المحتوى والترتيب والقبول الافتراضي.
+  check('W4-5.3a: الطابور 3 بنود: 0.60 ثم 0.60 ثم 0.70 (الأدنى ثقة أولاً)', ann.queue.length === 3 && ann.queue[0].conf === 0.6 && ann.queue[1].conf === 0.6 && ann.queue[2].conf === 0.7, JSON.stringify(ann.queue.map((q) => [q.emp.code, q.conf])));
+  check('W4-5.3b: القبول الافتراضي للـ 0.70 فقط (تمييز) لا للـ 0.60', ann.queue[2].defaultAccept === true && ann.queue[0].defaultAccept === false && ann.queue[1].defaultAccept === false, JSON.stringify(ann.queue.map((q) => q.defaultAccept)));
+  check('W4-5.3c: كل بند يحمل الصف الأصلي والمرشح والثقة وسببها', ann.queue.every((q) => q.rows.length > 0 && q.rows[0].name && q.emp.id && typeof q.conf === 'number' && q.reason), JSON.stringify(ann.queue.map((q) => q.rows.length)));
+  check('W4-5.3d: مفاتيح الطابور مستقرة ومميزة وبلا فاصل الرمز', new Set(ann.queue.map((q) => q.key)).size === 3 && ann.queue.every((q) => !q.key.includes('|') && !q.key.includes(']')), JSON.stringify(ann.queue.map((q) => q.key)));
+
+  // W4-5.4: القرارات والتسجيل في السجل.
+  const revLog = [];
+  const store = core.createReviewStore({ logFn: (e) => revLog.push(e), now: () => 1796000001000, actor: 'المدير' });
+  const q07 = ann.queue.find((q) => q.emp.id === 'e07');
+  const q05 = ann.queue.find((q) => q.emp.id === 'e05');
+  const q15 = ann.queue.find((q) => q.emp.id === 'e15');
+  const badReassign = store.decide(q15, 'reassign');
+  check('W4-5.4a: إعادة إسناد بلا موظف تُرفض', badReassign.ok === false, JSON.stringify(badReassign));
+  const d07 = store.decide(q07, 'confirm');
+  const d05 = store.decide(q05, 'reject');
+  const d15 = store.decide(q15, 'reassign', { id: 'e02', name: 'منى حسن إبراهيم', code: '1002' });
+  check('W4-5.4b: القرارات الثلاث تُقبل وتُسجَّل (3 مدخلات)', d07.ok && d05.ok && d15.ok && revLog.length === 3, JSON.stringify([d07.ok, d05.ok, d15.ok, revLog.length]));
+  check('W4-5.4c: مدخل السجل يحمل الفعل والموظف والمراجع والوقت', revLog.every((e) => e.a === 'مراجعة مطابقة' && e.u === 'المدير' && e.t === 1796000001000 && e.eid), JSON.stringify(revLog.map((e) => e.eid)));
+  check('W4-5.4d: التفصيل يحمل رمز القرار القابل للتحليل', revLog.every((e) => /\[rev\|[^\]]+\|(confirm|reject|reassign)\|/.test(e.d)), JSON.stringify(revLog.map((e) => e.d)));
+  const parsed = core.parseReviewLog(revLog);
+  check('W4-5.4e: parseReviewLog يسترجع القرارات الثلاث من السجل', parsed[q07.key] && parsed[q07.key].decision === 'confirm' && parsed[q05.key].decision === 'reject' && parsed[q15.key].decision === 'reassign' && parsed[q15.key].newEmpId === 'e02', JSON.stringify(parsed));
+  const store2 = core.createReviewStore({ logFn: () => {}, now: () => 0, actor: '' });
+  store2.mergeDecisions(parsed);
+  check('W4-5.4f: دمج قرارات السجل يملأ مخزناً فارغاً بلا كتابة جديدة', Object.keys(store2.decisions).length === 3 && store2.decisions[q05.key].decision === 'reject', JSON.stringify(Object.keys(store2.decisions).length));
+
+  // W4-5.5: تقرير الفروقات قبل القرارات وبعدها.
+  check('W4-5.5a: التقرير قبل القرارات: تلقائي 12 · مراجعة 3 · بانتظار 3 · غير مسجل 1', ann.report.auto === 12 && ann.report.review === 3 && ann.report.pending === 3 && ann.report.decided === 0 && ann.report.unk === 1 && ann.report.total === 16, JSON.stringify(ann.report));
+  const annAfter = core.annotateRecon(rD, matchCtx(S5, 0.95, store.decisions));
+  check('W4-5.5b: التقرير بعد القرارات: بانتظار 0 · مؤكد 1 · مرفوض 1 · معاد إسناده 1', annAfter.report.pending === 0 && annAfter.report.confirmed === 1 && annAfter.report.rejected === 1 && annAfter.report.reassigned === 1 && annAfter.report.decided === 3, JSON.stringify(annAfter.report));
+
+  // W4-5.6: المفتاح والترجمة.
+  check('W4-5.6a: ins_sync_review محجوز في SYNC_FLIP_KEYS وافتراضياً مغلق', core.SYNC_FLIP_KEYS.review === 'ins_sync_review' && core.syncReviewEnabled({ getItem: () => null }) === false, core.SYNC_FLIP_KEYS.review);
+  check('W4-5.6b: المفتاح = 1 يفعّل الطابور', core.syncReviewEnabled({ getItem: (k) => (k === 'ins_sync_review' ? '1' : null) }) === true, '');
+  check('W4-5.6c: إجراء السجل يُترجم إلى payroll.review (كيان payroll_run)', core.mapAction('مراجعة مطابقة') === 'payroll.review', core.mapAction('مراجعة مطابقة'));
+
+  // W4-5.7: فحوصات ثابتة — الغراء والواجهة.
+  const revBlock = (html) => { const m = html.match(/\/\*== wave4-review:start ==\*\/[\s\S]*?\/\*== wave4-review:end ==\*\//); return m ? m[0] : ''; };
+  check('W4-5.7a: غراء المراجعة في index.html متطابق بايتاً بين المنصتين ويسجل القرار', revBlock(mDeskHtml) === revBlock(mAndrHtml) && revBlock(mDeskHtml).includes("lg('مراجعة مطابقة'"), 'الغراء ناقص/غير متطابق');
+  const recD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'RecPage.vue'), 'utf8');
+  const recA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'RecPage.vue'), 'utf8');
+  check('W4-5.7b: RecPage.vue متطابق ويحمل الطابور والتقرير والأزرار الثلاثة', recD === recA && recD.includes('طابور المراجعة') && recD.includes('تقرير الفروقات') && recD.includes('تأكيد') && recD.includes('رفض') && recD.includes('اختيار موظف آخر') && recD.includes('matchReviewState(') && recD.includes('reviewDecide('), 'RecPage ناقص/غير متطابق');
+  const setD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'SetPage.vue'), 'utf8');
+  const setA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'SetPage.vue'), 'utf8');
+  check('W4-5.7c: SetPage.vue متطابق ويحمل عتبة ins_match_conf ومفتاح ins_sync_review', setD === setA && setD.includes('ins_match_conf') && setD.includes('ins_sync_review') && setD.includes('مطابقة المرتبات'), 'SetPage ناقص/غير متطابق');
+}
+
+// ================= E4: مطابقة في دقائق بتقرير فروقات (§1.2) =================
+console.log('\n— E4: مطابقة في دقائق بتقرير فروقات (البذرة الذهبية) —');
+{
+  clock = 1796000000000;
+  const S = buildMatchingState(); // البذرة وحدها: 15 موظفاً + كشفان.
+  const engD = mDesk.factory(clone(S));
+  const engA = mAndr.factory(clone(S));
+  const rD = engD.reconAll(mCases.month);
+  const rA = engA.reconAll(mCases.month);
+  check('E4-a: البذرة نفسها: 15 بنداً على المنصتين بمخرجات متطابقة', rD.it.length === 15 && JSON.stringify(rD.it.map((i) => [i.t, i.e && i.e.id, i.ded, i.exp])) === JSON.stringify(rA.it.map((i) => [i.t, i.e && i.e.id, i.ded, i.exp])), String(rD.it.length));
+  const ann = core.annotateRecon(rD, matchCtx(S, 0.95));
+  check('E4-b: التقرير يفرّق التلقائي (12) عن المحال للمراجعة (1) وغير المسجل (1)', ann.report.auto === 12 && ann.report.review === 1 && ann.report.unk === 1 && ann.report.total === 15, JSON.stringify(ann.report));
+  check('E4-c: المحال الوحيد هو e05 (اسم فقط 0.60 — تطبيع ى/ي) والـ missing بلا ثقة', ann.queue.length === 1 && ann.queue[0].emp.id === 'e05' && ann.queue[0].conf === 0.6 && ann.items.find((i) => i.code === '1007').status === 'unscored', JSON.stringify(ann.queue.map((q) => [q.emp.code, q.conf])));
+  // قرار المراجعة الوحيد: تأكيد e05 (المطابقة صحيحة فعلاً — الخصم 660 = المستحق).
+  const revLog = [];
+  const store = core.createReviewStore({ logFn: (e) => revLog.push(e), now: () => ++clock, actor: 'المدير' });
+  const d = store.decide(ann.queue[0], 'confirm');
+  check('E4-d: تأكيد المراجعة يُسجَّل (قرار واحد)', d.ok === true && revLog.length === 1, JSON.stringify(d));
+  const after = core.annotateRecon(rD, matchCtx(S, 0.95, store.decisions));
+  check('E4-e: بعد القرار: بانتظار 0 · مؤكد 1 · والتلقائي ثابت 12', after.report.pending === 0 && after.report.confirmed === 1 && after.report.auto === 12, JSON.stringify(after.report));
+  // القرار في audit_log: تحويل السجل + التحقق من السلسلة.
+  const conv = core.convertLog(revLog, { hashFn: sha256Hex, device: 'test', idFn: (() => { let n = 0; return () => `e4-${++n}`; })() });
+  const chain = core.verifyAuditChain(conv.rows, sha256Hex);
+  check('E4-f: قرار المراجعة في audit_log بسلسلة سليمة (payroll.review)', conv.rows.length === 1 && conv.rows[0].action === 'payroll.review' && conv.rows[0].entity_type === 'payroll_run' && conv.rows[0].actor_name === 'المدير' && chain.ok === true, JSON.stringify(conv.rows.map((r) => [r.action, r.entity_type, r.actor_name])));
+  check('E4-g: تفصيل القرار في audit_log يحمل الثقة والرمز', (conv.rows[0].meta.d || '').includes('0.6') && conv.rows[0].meta.d.includes('[rev|'), conv.rows[0].meta.d);
 }
 
 // ================= التحديث والخلاصة =================

@@ -35,6 +35,11 @@ var amanCore = (() => {
     FTS_TABLES: () => FTS_TABLES,
     GOOD: () => GOOD,
     LATEST_MIGRATION_TAG: () => LATEST_MIGRATION_TAG,
+    MATCH_AUTO_DEFAULT: () => MATCH_AUTO_DEFAULT,
+    MATCH_CONFIDENCE: () => MATCH_CONFIDENCE,
+    MATCH_DECISION_LABELS: () => MATCH_DECISION_LABELS,
+    MATCH_REVIEW_DECISIONS: () => MATCH_REVIEW_DECISIONS,
+    MATCH_REVIEW_LOG_ACTION: () => MATCH_REVIEW_LOG_ACTION,
     MIGRATIONS: () => MIGRATIONS,
     MIGRATIONS_SOURCE_HASH: () => MIGRATIONS_SOURCE_HASH,
     MIRROR_GROUPS: () => MIRROR_GROUPS,
@@ -61,6 +66,7 @@ var amanCore = (() => {
     addRequest: () => addRequest,
     addTask: () => addTask,
     addVehicle: () => addVehicle,
+    annotateRecon: () => annotateRecon,
     appendAudit: () => appendAudit,
     applyResolvedRow: () => applyResolvedRow,
     applySyncBatch: () => applySyncBatch,
@@ -68,6 +74,7 @@ var amanCore = (() => {
     auditHash: () => auditHash,
     buildAuditEntry: () => buildAuditEntry,
     buildResolution: () => buildResolution,
+    buildReviewQueue: () => buildReviewQueue,
     calc: () => calc,
     calcPiasters: () => calcPiasters,
     canonicalEntry: () => canonicalEntry,
@@ -77,9 +84,11 @@ var amanCore = (() => {
     changedFields: () => changedFields,
     chk: () => chk,
     clampW: () => clampW,
+    classifyConfidence: () => classifyConfidence,
     clearPayrollMonth: () => clearPayrollMonth,
     companyFromRow: () => companyFromRow,
     companyName: () => companyName,
+    companyNameFor: () => companyNameFor,
     compareOutputs: () => compareOutputs,
     compatSnapshot: () => compatSnapshot,
     conflictCurrentSide: () => conflictCurrentSide,
@@ -89,9 +98,11 @@ var amanCore = (() => {
     createMirror: () => createMirror,
     createOutbox: () => createOutbox,
     createReplay: () => createReplay,
+    createReviewStore: () => createReviewStore,
     createShadowReport: () => createShadowReport,
     createSqlReader: () => createSqlReader,
     createUser: () => createUser,
+    defaultAccept: () => defaultAccept,
     deleteCompany: () => deleteCompany,
     deleteEmployee: () => deleteEmployee,
     deletePayroll: () => deletePayroll,
@@ -115,6 +126,7 @@ var amanCore = (() => {
     insIn: () => insIn,
     inventoryS: () => inventoryS,
     itemFromRow: () => itemFromRow,
+    itemMatchConfidence: () => itemMatchConfidence,
     makeEnvelope: () => makeEnvelope,
     mapAction: () => mapAction,
     maskNid: () => maskNid,
@@ -123,16 +135,23 @@ var amanCore = (() => {
     mny: () => mnyDefault,
     moveFromRow: () => moveFromRow,
     nm: () => nm,
+    normalizeMatchName: () => normalizeMatchName,
     normalizeS: () => normalizeS,
     normalizeSearchText: () => normalizeSearchText,
     parseFileQuery: () => parseFileQuery,
+    parseMatchConf: () => parseMatchConf,
+    parseReviewLog: () => parseReviewLog,
     readFlip: () => readFlip,
     reconAll: () => reconAll,
     requestFromRow: () => requestFromRow,
     resignEmployee: () => resignEmployee,
     resolveConflict: () => resolveConflict,
     restoreRow: () => restoreRow,
+    reviewLogDetail: () => reviewLogDetail,
+    reviewLogToken: () => reviewLogToken,
+    reviewQueueKey: () => reviewQueueKey,
     roundHalfUp: () => roundHalfUp,
+    rowMatchConfidence: () => rowMatchConfidence,
     ruleAt: () => ruleAt,
     ruleFromCfg: () => ruleFromCfg,
     ruleFromRow: () => ruleFromRow,
@@ -156,6 +175,7 @@ var amanCore = (() => {
     syncDocsEnabled: () => syncDocsEnabled,
     syncFlipEnabled: () => syncFlipEnabled,
     syncOutboxEnabled: () => syncOutboxEnabled,
+    syncReviewEnabled: () => syncReviewEnabled,
     syncV8Enabled: () => syncV8Enabled,
     taskFromRow: () => taskFromRow,
     toJSON: () => toJSON,
@@ -1131,6 +1151,8 @@ ${canonicalEntry(entry)}`);
     "\u0631\u0641\u0639 \u0645\u0633\u062A\u0646\u062F\u0627\u062A": "employees.docs_upload",
     "\u0631\u0641\u0639 \u0645\u0633\u062A\u0646\u062F \u0633\u064A\u0627\u0631\u0629": "vehicles.docs_upload",
     "\u0631\u0641\u0639 \u0643\u0634\u0641 \u0645\u0631\u062A\u0628\u0627\u062A": "payroll.import",
+    // الموجة 4، الخطوة 4-3: قرارات طابور مراجعة المطابقة (lg في index.html).
+    "\u0645\u0631\u0627\u062C\u0639\u0629 \u0645\u0637\u0627\u0628\u0642\u0629": "payroll.review",
     "\u0631\u0641\u0636 \u062A\u0633\u062C\u064A\u0644 \u0645\u0633\u062A\u062E\u062F\u0645 \u062C\u062F\u064A\u062F": "auth.register_rejected",
     "\u062D\u0641\u0638 \u062A\u0642\u0631\u064A\u0631 HTML": "report.save",
     "\u062D\u0630\u0641 \u0645\u0648\u0638\u0641": "employee.delete",
@@ -1378,6 +1400,9 @@ ${canonicalEntry(entry)}`);
   }
   function syncDocsEnabled(storage) {
     return syncFlipEnabled(storage, SYNC_FLIP_KEYS.docs);
+  }
+  function syncReviewEnabled(storage) {
+    return syncFlipEnabled(storage, SYNC_FLIP_KEYS.review);
   }
   function makeEnvelope(o = {}) {
     if (!SYNC_OPS.includes(o.op)) throw new Error(`sync: \u0639\u0645\u0644\u064A\u0629 \u063A\u064A\u0631 \u0642\u0627\u0646\u0648\u0646\u064A\u0629 (${o.op})`);
@@ -4553,6 +4578,232 @@ ${JSON.stringify(sortDeep(rest))}`);
         verify: (rows, extra) => verify(S(), rows, extra)
       }
     };
+  }
+
+  // src/matching.js
+  var MATCH_CONFIDENCE = {
+    NID: 1,
+    CODE: 0.95,
+    NAME_COMPANY: 0.7,
+    NAME_ONLY: 0.6
+  };
+  var MATCH_AUTO_DEFAULT = 0.95;
+  var MATCH_REVIEW_LOG_ACTION = "\u0645\u0631\u0627\u062C\u0639\u0629 \u0645\u0637\u0627\u0628\u0642\u0629";
+  var MATCH_REVIEW_DECISIONS = ["confirm", "reject", "reassign"];
+  var MATCH_DECISION_LABELS = {
+    confirm: "\u062A\u0623\u0643\u064A\u062F",
+    reject: "\u0631\u0641\u0636",
+    reassign: "\u0627\u062E\u062A\u064A\u0627\u0631 \u0645\u0648\u0638\u0641 \u0622\u062E\u0631"
+  };
+  function normalizeMatchName(s) {
+    return String(s || "").replace(/[\s\u064B-\u065F]/g, "").replace(/[أإآ]/g, "\u0627").replace(/ى/g, "\u064A").replace(/ة/g, "\u0647");
+  }
+  function parseMatchConf(raw, fallback = MATCH_AUTO_DEFAULT) {
+    const v = typeof raw === "string" ? Number(raw.trim()) : Number(raw);
+    if (!Number.isFinite(v) || v <= 0 || v > 1) return fallback;
+    return v;
+  }
+  function companyNameFor(companies, cid) {
+    if (!companies || !cid) return "";
+    if (typeof companies === "function") {
+      try {
+        return String(companies(cid) || "");
+      } catch {
+        return "";
+      }
+    }
+    if (typeof companies.get === "function") {
+      const c2 = companies.get(cid);
+      return c2 ? String(c2 && c2.name || c2 || "") : "";
+    }
+    if (Array.isArray(companies)) {
+      const c2 = companies.find((x) => x && x.id === cid);
+      return c2 ? String(c2.name || "") : "";
+    }
+    const c = companies[cid];
+    return c ? String(c && c.name || c || "") : "";
+  }
+  function rowMatchConfidence(row, emp, companyName2) {
+    const p = row || {};
+    const e = emp || {};
+    const nid = String(p.nid || "");
+    const code = String(p.code || "").trim();
+    if (e.nid && nid && nid === String(e.nid)) {
+      return { conf: MATCH_CONFIDENCE.NID, key: "nid", reason: "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A \u0645\u0637\u0627\u0628\u0642 \u062A\u0645\u0627\u0645\u0627\u064B" };
+    }
+    if (e.code && code && code === String(e.code).trim()) {
+      return { conf: MATCH_CONFIDENCE.CODE, key: "code", reason: "\u0627\u0644\u0643\u0648\u062F \u0645\u0637\u0627\u0628\u0642 \u062A\u0645\u0627\u0645\u0627\u064B" };
+    }
+    const nmRow = normalizeMatchName(p.name);
+    if (nmRow && nmRow === normalizeMatchName(e.name)) {
+      if (companyName2 && p.pc && String(p.pc) === String(companyName2)) {
+        return { conf: MATCH_CONFIDENCE.NAME_COMPANY, key: "name-company", reason: "\u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u0645\u0637\u0628\u064E\u0651\u0639 + \u0627\u0644\u0634\u0631\u0643\u0629 \u0645\u0637\u0627\u0628\u0642\u0627\u0646" };
+      }
+      return { conf: MATCH_CONFIDENCE.NAME_ONLY, key: "name-only", reason: "\u0627\u0644\u0627\u0633\u0645 \u0645\u0637\u0627\u0628\u0642 \u0628\u0644\u0627 \u0634\u0631\u0643\u0629 \u0645\u0637\u0627\u0628\u0642\u0629" };
+    }
+    return { conf: 0, key: "none", reason: "\u0644\u0627 \u064A\u0637\u0627\u0628\u0642 \u0627\u0644\u0645\u0648\u0638\u0641 \u0628\u0623\u064A \u0645\u0641\u062A\u0627\u062D" };
+  }
+  function itemMatchConfidence(item, companies) {
+    if (!item || !item.e || !Array.isArray(item.ps) || !item.ps.length) return null;
+    const companyName2 = companyNameFor(companies, item.e.cid);
+    const rows = item.ps.map((p) => rowMatchConfidence(p, item.e, companyName2));
+    let worst = rows[0];
+    for (const r of rows) if (r.conf < worst.conf) worst = r;
+    return { conf: worst.conf, key: worst.key, reason: worst.reason, rows };
+  }
+  function classifyConfidence(conf, autoThreshold) {
+    if (conf === null || conf === void 0) return "unscored";
+    return conf >= autoThreshold ? "auto" : "review";
+  }
+  function defaultAccept(conf) {
+    return conf !== null && conf !== void 0 && conf >= MATCH_CONFIDENCE.NAME_COMPANY;
+  }
+  function reviewQueueKey(month, item) {
+    const rows = (item.ps || []).map((p) => `${String(p.nid || "")}:${String(p.code || "").trim()}:${normalizeMatchName(p.name)}`).join("+");
+    return `${String(month)}#${item.e.id}#${rows}`;
+  }
+  function buildReviewQueue(recon, ctx = {}) {
+    const companies = ctx.companies;
+    const autoThreshold = parseMatchConf(ctx.autoThreshold);
+    const decisions = ctx.decisions || {};
+    const month = ctx.month || "";
+    const out = [];
+    for (const item of recon && recon.it || []) {
+      const scored = itemMatchConfidence(item, companies);
+      if (!scored) continue;
+      if (classifyConfidence(scored.conf, autoThreshold) !== "review") continue;
+      const key = reviewQueueKey(month, item);
+      out.push({
+        key,
+        month,
+        conf: scored.conf,
+        reason: scored.reason,
+        matchKey: scored.key,
+        defaultAccept: defaultAccept(scored.conf),
+        emp: {
+          id: item.e.id,
+          code: item.e.code || "",
+          name: item.e.name || "",
+          cid: item.e.cid || "",
+          company: companyNameFor(companies, item.e.cid)
+        },
+        rows: (item.ps || []).map((p, i) => ({
+          nid: String(p.nid || ""),
+          code: String(p.code || "").trim(),
+          name: String(p.name || ""),
+          wage: Number(p.wage) || 0,
+          ded: Number(p.ded) || 0,
+          pc: String(p.pc || ""),
+          conf: scored.rows[i] ? scored.rows[i].conf : scored.conf
+        })),
+        itemType: item.t || "",
+        decision: decisions[key] || null
+      });
+    }
+    out.sort((a, b) => a.conf - b.conf || String(a.emp.name).localeCompare(String(b.emp.name), "ar"));
+    return out;
+  }
+  function annotateRecon(recon, ctx = {}) {
+    const companies = ctx.companies;
+    const autoThreshold = parseMatchConf(ctx.autoThreshold);
+    const decisions = ctx.decisions || {};
+    const month = ctx.month || "";
+    const items = [];
+    let auto = 0;
+    let unk = 0;
+    for (const item of recon && recon.it || []) {
+      if (!item.e) {
+        unk++;
+        items.push({ t: item.t, code: "", name: item.ps && item.ps[0] && item.ps[0].name || "", conf: null, reason: "", status: "unk" });
+        continue;
+      }
+      const scored = itemMatchConfidence(item, companies);
+      if (!scored) {
+        items.push({ t: item.t, code: item.e.code || "", name: item.e.name || "", conf: null, reason: "", status: "unscored" });
+        continue;
+      }
+      const status = classifyConfidence(scored.conf, autoThreshold);
+      if (status === "auto") auto++;
+      items.push({
+        t: item.t,
+        code: item.e.code || "",
+        name: item.e.name || "",
+        conf: scored.conf,
+        reason: scored.reason,
+        status
+      });
+    }
+    const queue = buildReviewQueue(recon, { companies, autoThreshold, decisions, month });
+    let confirmed = 0;
+    let rejected = 0;
+    let reassigned = 0;
+    for (const q of queue) {
+      if (!q.decision) continue;
+      if (q.decision.decision === "confirm") confirmed++;
+      else if (q.decision.decision === "reject") rejected++;
+      else if (q.decision.decision === "reassign") reassigned++;
+    }
+    const report = {
+      month,
+      autoThreshold,
+      total: items.length,
+      auto,
+      review: queue.length,
+      pending: queue.length - confirmed - rejected - reassigned,
+      decided: confirmed + rejected + reassigned,
+      confirmed,
+      rejected,
+      reassigned,
+      unk
+    };
+    return { items, queue, report };
+  }
+  function reviewLogToken(key, decision, newEmpId) {
+    return `[rev|${key}|${decision}|${newEmpId || ""}]`;
+  }
+  function reviewLogDetail(entry, decision, newEmp) {
+    const label = MATCH_DECISION_LABELS[decision] || decision;
+    const reassign = newEmp ? ` \u2190 ${newEmp.name || ""} (${newEmp.code || ""})` : "";
+    const detail = `${label} \u0645\u0637\u0627\u0628\u0642\u0629 \xAB${entry.emp.name}\xBB (${entry.emp.code || ""}) \u2014 \u062B\u0642\u0629 ${entry.conf} \u2014 ${entry.reason}${reassign} ${reviewLogToken(entry.key, decision, newEmp ? newEmp.id : "")}`;
+    return { action: MATCH_REVIEW_LOG_ACTION, detail, eid: entry.emp.id };
+  }
+  var REV_TOKEN_RE = /\[rev\|([^\]|]+)\|(confirm|reject|reassign)\|([^\]]*)\]/;
+  function parseReviewLog(logEntries) {
+    const out = {};
+    for (const e of logEntries || []) {
+      if (!e || e.a !== MATCH_REVIEW_LOG_ACTION || typeof e.d !== "string") continue;
+      const m = REV_TOKEN_RE.exec(e.d);
+      if (!m) continue;
+      out[m[1]] = {
+        decision: m[2],
+        by: e.u || "",
+        at: typeof e.t === "number" ? e.t : 0,
+        newEmpId: m[3] || ""
+      };
+    }
+    return out;
+  }
+  function createReviewStore(opts = {}) {
+    const logFn = typeof opts.logFn === "function" ? opts.logFn : () => {
+    };
+    const now = typeof opts.now === "function" ? opts.now : () => Date.now();
+    const actor = opts.actor || "";
+    const decisions = {};
+    function decide(entry, decision, newEmp) {
+      if (!entry || typeof entry.key !== "string" || !entry.key) return { ok: false, error: "\u0628\u0646\u062F \u0645\u0631\u0627\u062C\u0639\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" };
+      if (!MATCH_REVIEW_DECISIONS.includes(decision)) return { ok: false, error: "\u0642\u0631\u0627\u0631 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641" };
+      if (decision === "reassign" && (!newEmp || !newEmp.id)) return { ok: false, error: "\u0627\u062E\u062A\u064A\u0627\u0631 \u0645\u0648\u0638\u0641 \u0622\u062E\u0631 \u064A\u062A\u0637\u0644\u0628 \u0645\u0648\u0638\u0641\u0627\u064B" };
+      const rec = { decision, by: actor, at: now(), newEmpId: newEmp ? newEmp.id : "" };
+      decisions[entry.key] = rec;
+      const built = reviewLogDetail(entry, decision, newEmp || null);
+      logFn({ t: rec.at, a: built.action, d: built.detail, eid: built.eid, u: actor });
+      return { ok: true, record: rec };
+    }
+    function mergeDecisions(map) {
+      for (const [k, v] of Object.entries(map || {})) if (!decisions[k]) decisions[k] = v;
+      return decisions;
+    }
+    return { decisions, decide, mergeDecisions };
   }
   return __toCommonJS(bundle_entry_exports);
 })();

@@ -23,6 +23,12 @@
 //   نفسه، وتحرّسه الحزمة الذهبية للمطابقة 12/12 (بوابة هذه الشاشة).
 // - زر «رفع كشوف المرتبات» في الشريط العلوي (ACTX) لا في الصفحة —
 //   كما في القديم؛ ومعالج الرفع (impP) وحوار Excel (wiz) خارج Vue.
+// الموجة 4 — الخطوة 4-3: طابور مراجعة المطابقة (§4.6 + ADR-036) فوق
+// reconAll بلا مساس بالمحرك: درجات الثقة (1.00 قومي / 0.95 كود /
+// 0.70 اسم+شركة / 0.60 اسم فقط) والعتبة في الإعدادات (ins_match_conf)
+// والمفتاح ins_sync_review افتراضياً مغلق؛ والقرارات تُسجَّل في
+// audit_log عبر reviewDecide؛ وتقرير الفروقات يُطبع ويُصدَّر مع
+// الصفحة كما هي لأن الطباعة تنسخ العرض كاملاً.
 // ملاحظة: السكربت بصياغة JS متوافقة (بلا تعليقات أنواع) لأن lint_sfc.py
 // يفحص سكربت SFCs كـ JS؛ تعليقات الأنواع تحتاج تحديث الفاحص أولاً.
 import { ref, computed } from 'vue';
@@ -129,6 +135,41 @@ const diffTotal = computed(() => {
   ver.value;
   return money2(sum.value.ded - sum.value.exp);
 });
+// الموجة 4 — الخطوة 4-3: طابور المراجعة وتقرير الفروقات (فوق reconAll
+// بلا مساس بالمحرك؛ والغلاف matchReviewState/reviewDecide في index.html).
+const reviewOn = computed(() => {
+  ver.value;
+  try { return (typeof reviewEnabled === 'function') ? !!reviewEnabled() : false; } catch (e) { return false; }
+});
+const reviewState = computed(() => {
+  ver.value;
+  try { return rc.value ? matchReviewState(rc.value) : null; } catch (e) { return null; }
+});
+const queuePending = computed(() => {
+  ver.value;
+  try { return (reviewState.value && reviewState.value.queue ? reviewState.value.queue : []).filter((q) => !q.decision); } catch (e) { return []; }
+});
+const queueDecided = computed(() => {
+  ver.value;
+  try { return (reviewState.value && reviewState.value.queue ? reviewState.value.queue : []).filter((q) => !!q.decision); } catch (e) { return []; }
+});
+const diffReport = computed(() => {
+  ver.value;
+  try { return (reviewState.value && reviewState.value.report) || null; } catch (e) { return null; }
+});
+const empsList = computed(() => {
+  ver.value;
+  try { return (typeof S !== 'undefined' && Array.isArray(S.emps)) ? [...S.emps].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ar')) : []; } catch (e) { return []; }
+});
+const reassignSel = ref({});
+const decLabel = (d) => ({ confirm: 'مؤكد', reject: 'مرفوض', reassign: 'معاد إسناده' }[d] || d || '');
+const fmtTs = (ts) => { try { return ts ? new Date(ts).toLocaleString('ar-EG') : '—'; } catch (e) { return '—'; } };
+const confTxt = (c) => { try { return (typeof c === 'number') ? c.toFixed(2) : '—'; } catch (e) { return '—'; } };
+Object.assign(A, {
+  revConfirm: (k) => reviewDecide(k, 'confirm'),
+  revReject: (k) => reviewDecide(k, 'reject'),
+  revReassign: (k) => reviewDecide(k, 'reassign', (reassignSel.value[k] || '')),
+});
 function refresh() { ver.value++; }
 defineExpose({ refresh });
 </script>
@@ -176,6 +217,43 @@ defineExpose({ refresh });
         <div class="card kpi"><div class="ic" :style="{ background: kpiBg('var(--info)') }" v-html="icon('clip', 23)"></div><div><b :data-n="Math.round(sum.ded)" data-m="1">{{ money(sum.ded) }}</b><span>المخصوم فعليًا بالكشوف</span></div></div>
         <div class="card kpi"><div class="ic" :style="{ background: kpiBg(badCount ? 'var(--warn)' : 'var(--ok)') }" v-html="icon('alert', 23)"></div><div><b :data-n="badCount">{{ num(badCount) }}</b><span>عدد الملاحظات</span></div></div>
       </div>
+      <div v-if="rc && diffReport" class="card mt">
+        <h3><span v-html="icon('clip', 18)"></span> تقرير الفروقات — شهر {{ rc }}</h3>
+        <p class="mut">يُطبع ويُصدَّر مع الصفحة من زر الطباعة / التصدير أعلى الشاشة. العتبة الحالية للتلقائي: {{ confTxt(diffReport.autoThreshold) }} (من الإعدادات — ins_match_conf).</p>
+        <div class="chips">
+          <span class="tag a">تلقائي: {{ num(diffReport.auto) }}</span>
+          <span class="tag w">مُحال للمراجعة: {{ num(diffReport.review) }}</span>
+          <span class="tag i">تمت مراجعته: {{ num(diffReport.decided) }} (مؤكد {{ num(diffReport.confirmed) }} · مرفوض {{ num(diffReport.rejected) }} · معاد إسناده {{ num(diffReport.reassigned) }})</span>
+          <span class="tag w">بانتظار المراجعة: {{ num(diffReport.pending) }}</span>
+          <span class="tag w">خصم على اسم غير مسجل: {{ num(diffReport.unk) }}</span>
+        </div>
+      </div>
+      <div v-if="rc && reviewOn" class="card mt">
+        <h3><span v-html="icon('users', 18)"></span> طابور المراجعة ({{ num(queuePending.length) }} بانتظار)</h3>
+        <p class="mut">صفوف دون عتبة التلقائي: ثقة 0.70 (اسم + شركة) تظهر مقبولة افتراضياً مع تمييز، وأقل من 0.70 مراجعة إجبارية — لا يُطبَّق شيء تلقائياً هنا. كل قرار يُسجَّل في سجل التدقيق (من راجع؟ ومتى؟ وماذا قرر؟).</p>
+        <div v-if="queuePending.length" class="tw"><table>
+          <tr><th>الكشف الأصلي</th><th>الموظف المرشح</th><th>الثقة والسبب</th><th class="noprint">القرار</th></tr>
+          <tr v-for="q in queuePending" :key="q.key">
+            <td><div v-for="r in q.rows" :key="r.nid + r.code + r.name"><b>{{ r.name }}</b><span class="mut"> · {{ r.code || 'بلا كود' }} · {{ r.pc }}</span><br><span class="mut">الأجر {{ money(r.wage) }} · المخصوم {{ money(r.ded) }}</span></div></td>
+            <td><b>{{ q.emp.name }}</b><br><span class="mut">{{ q.emp.code }} · {{ q.emp.company || '—' }}</span></td>
+            <td><b>{{ confTxt(q.conf) }}</b><br><span class="mut">{{ q.reason }}</span><span v-if="q.defaultAccept" class="tag i"> مقبول افتراضياً</span></td>
+            <td class="noprint">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                <button class="btn s" @click="A.revConfirm(q.key)">تأكيد</button>
+                <button class="btn s d" @click="A.revReject(q.key)">رفض</button>
+                <select v-model="reassignSel[q.key]" style="max-width:180px"><option value="">اختر موظفاً آخر…</option><option v-for="e in empsList" :key="e.id" :value="e.id">{{ e.name }} — {{ e.code }}</option></select>
+                <button class="btn s" @click="A.revReassign(q.key)">اختيار موظف آخر</button>
+              </div>
+            </td>
+          </tr>
+        </table></div>
+        <p v-else class="mut">لا توجد بنود بانتظار المراجعة لهذا الشهر.</p>
+        <div v-if="queueDecided.length" style="margin-top:12px">
+          <h3 style="font-size:15px">قرارات مسجلة ({{ num(queueDecided.length) }})</h3>
+          <div v-for="q in queueDecided" :key="q.key" class="mut" style="padding:4px 0"><b>{{ q.emp.name }}</b> — {{ decLabel(q.decision.decision) }} · {{ q.decision.by || '—' }} · {{ fmtTs(q.decision.at) }}<span v-if="q.decision.newEmpId"> · إلى موظف آخر</span></div>
+        </div>
+      </div>
+      <div v-else-if="rc" class="card mt"><p class="mut">طابور المراجعة متوقف — فعّله من الإعدادات (ins_sync_review) لتظهر هنا الصفوف المحالة للمراجعة البشرية. تقرير الفروقات أعلاه يعمل دائماً.</p></div>
       <div class="card mt">
         <h3><span v-html="icon('layers', 18)"></span> تفاصيل المطابقة (الفرق الإجمالي: {{ diffTotal }})</h3>
         <div class="chips"><button v-for="c in chips" :key="c.k" class="chip" :class="{ on: rf === c.k }" @click="A.sf(c.k)">{{ c.label }} ({{ num(c.n) }})</button></div>

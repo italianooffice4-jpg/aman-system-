@@ -694,6 +694,8 @@ export const ACTION_MAP = {
   'رفع مستندات': 'employees.docs_upload',
   'رفع مستند سيارة': 'vehicles.docs_upload',
   'رفع كشف مرتبات': 'payroll.import',
+  // الموجة 4، الخطوة 4-3: قرارات طابور مراجعة المطابقة (lg في index.html).
+  'مراجعة مطابقة': 'payroll.review',
   'رفض تسجيل مستخدم جديد': 'auth.register_rejected',
   'حفظ تقرير HTML': 'report.save',
   'حذف موظف': 'employee.delete',

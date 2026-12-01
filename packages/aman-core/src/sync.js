@@ -110,6 +110,9 @@ export function syncV8Enabled(storage) {
 export function syncDocsEnabled(storage) {
   return syncFlipEnabled(storage, SYNC_FLIP_KEYS.docs);
 }
+export function syncReviewEnabled(storage) {
+  return syncFlipEnabled(storage, SYNC_FLIP_KEYS.review);
+}
 
 // ---------- غلاف العملية (envelope — §4.2) ----------
 export function makeEnvelope(o = {}) {
