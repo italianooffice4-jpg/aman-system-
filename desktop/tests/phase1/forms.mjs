@@ -24,12 +24,23 @@ await newP.page.waitForFunction(() => !!FSPEC && !/جارٍ تحميل/.test(doc
 const snap = await newP.page.evaluate(() => JSON.stringify(S));
 await oldP.page.evaluate((j) => { S = JSON.parse(j); }, snap);
 await newP.page.evaluate((j) => { S = JSON.parse(j); }, snap);
-const grab = (p) => p.evaluate(async () => {
-  const out = {};
-  const forms = Object.keys(FSPEC);
-  for (const f of forms) { FS.form = f; FS.emp = (S.emps[0] || {}).id; go('frm'); await new Promise(r => setTimeout(r, 30)); out[f] = document.getElementById('view').innerHTML.replace(/\s+/g, ' '); }
+// مربع بحث الموظف (PR 33) إضافة مقصودة في الصفحة الجديدة — يُستثنى من المقارنة بايتاً
+// (حقل الإدخال + رسالة «لا يوجد موظف مطابق» + معرّف القائمة id=empSel)،
+// فيبقى الاختبار حارساً لباقي HTML الصفحة.
+const stripEmpSearch = h => h
+  .replace(/<input[^>]*oninput="fempQ\(this\.value\)"[^>]*>/, '')
+  .replace(/<div id="empNoRes"[^>]*>[^<]*<\/div>/, '')
+  .replace(' id="empSel"', '');
+const grab = async (p) => {
+  const out = await p.evaluate(async () => {
+    const out = {};
+    const forms = Object.keys(FSPEC);
+    for (const f of forms) { FS.form = f; FS.emp = (S.emps[0] || {}).id; go('frm'); await new Promise(r => setTimeout(r, 30)); out[f] = document.getElementById('view').innerHTML.replace(/\s+/g, ' '); }
+    return out;
+  });
+  for (const f of Object.keys(out)) out[f] = stripEmpSearch(out[f]);
   return out;
-});
+};
 await oldP.page.evaluate(() => nv('frm')); await oldP.page.waitForTimeout(300);
 const [h1, h2] = [await grab(newP.page), await grab(oldP.page)];
 const keys = Object.keys(h2);
