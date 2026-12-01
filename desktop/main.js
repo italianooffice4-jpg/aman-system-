@@ -558,8 +558,8 @@ function scheduleUpdateChecks() {
   setInterval(run, 6 * 60 * 60 * 1000);
 }
 const noUpd = { status: 'error', message: 'نظام التحديث غير متاح' };
-ipcMain.handle('desk:updInfo', () => UPD ? UPD.info() : null);
-ipcMain.handle('desk:updCheck', () => UPD ? UPD.check({ force: true }) : noUpd);
+ipcMain.handle('desk:updInfo', (_e, o = {}) => UPD ? UPD.info(o) : null);
+ipcMain.handle('desk:updCheck', (_e, o = {}) => UPD ? UPD.check({ force: true, ...(o || {}) }) : noUpd);
 ipcMain.handle('desk:updInstall', async (_e, o = {}) => {
   if (!UPD) return noUpd;
   try {
@@ -571,6 +571,14 @@ ipcMain.handle('desk:updInstall', async (_e, o = {}) => {
   } catch (e) { return { ok: false, err: String(e.message || e) }; }
 });
 ipcMain.handle('desk:updOk', () => UPD ? UPD.markOk() : false);
+// الموجة 4 — الخطوة 4-5أ: فشل فحص السلامة الموسَّع بعد التحديث —
+// تراجع فوري للإصدار السابق ثم إعادة تحميل الواجهة عليه.
+ipcMain.handle('desk:updFail', (_e, reason, detail) => {
+  if (!UPD) return noUpd;
+  const r = UPD.failHealth(String(reason || ''), detail);
+  if (r.ok) setTimeout(() => { try { if (win) win.webContents.reloadIgnoringCache(); } catch (e) {} }, 400);
+  return r;
+});
 ipcMain.handle('desk:updAck', () => { if (UPD) UPD.ackJustUpdated(); return true; });
 ipcMain.handle('desk:updSkip', (_e, v) => { if (UPD) UPD.skip(String(v || '')); return true; });
 ipcMain.handle('desk:updAuto', (_e, on) => { if (UPD) UPD.setAuto(on); return true; });

@@ -1,7 +1,13 @@
 /* تحديث نسخة الأندرويد من GitHub Releases.
    يعمل فقط داخل تطبيق الأندرويد (Capacitor). يفحص إصدارات الأندرويد (وسمها android-vX.Y.Z) ويعرض إشعارًا
    فيه زر تنزيل الـAPK؛ التثبيت يتم بموافقة المستخدم عبر نظام أندرويد (لا يوجد تثبيت صامت).
-   لا يلمس بيانات التطبيق. مفاتيح التخزين: ins_upd_skip / ins_upd_last. */
+   لا يلمس بيانات التطبيق. مفاتيح التخزين: ins_upd_skip / ins_upd_last.
+   الموجة 4 — الخطوة 4-5أ: تدرج التحديثات خلف ins_sync_upd — قناة الإصدار من ملف update.json
+   في الإصدار نفسه (rollout + rolloutPaused، ينشره make-release --rollout)؛ وشريحة الجهاز
+   من معرّف ثابت ins_upd_device_id (يُولَّد مرة واحدة)؛ والجهاز المعلَّم «جهازي الرئيسي»
+   (ins_upd_owner_device) يصله التحديث أخيراً عند 100% (R10). غياب update.json من
+   الإصدار = تدرج مكتمل كما قبل التدرج. التراجع الآلي غير ممكن هنا (التثبيت عبر نظام
+   أندرويد بموافقة المستخدم) — انظر ADR-039. */
 (function () {
   'use strict';
   var C = window.Capacitor;
@@ -24,6 +30,38 @@
     return false;
   }
 
+  // معرّف ثابت لهذا الجهاز (أساس شريحة التدرج) — يُولَّد مرة واحدة
+  // ويُحفظ في localStorage؛ عشوائي خالص بلا أي بيانات شخصية.
+  function deviceId() {
+    var id = ls.get('ins_upd_device_id');
+    if (!id) {
+      try {
+        var a = new Uint8Array(8);
+        if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(a);
+        else for (var i = 0; i < 8; i++) a[i] = Math.floor(Math.random() * 256);
+        id = Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+      } catch (e) { id = 'and-' + Date.now().toString(16) + '-' + Math.floor(Math.random() * 1e9).toString(16); }
+      ls.set('ins_upd_device_id', id);
+    }
+    return id;
+  }
+
+  // حقول التدرج من update.json في الإصدار نفسه؛ غيابه = مكتمل (100%).
+  async function rolloutOf(rel) {
+    var fallback = { rolloutPct: 100, rolloutPaused: false };
+    try {
+      var a = (rel.assets || []).filter(function (x) { return (x.name || '') === 'update.json'; })[0];
+      if (!a || !/^https:\/\/github\.com\//.test(a.browser_download_url || '')) return fallback;
+      var r = await fetch(a.browser_download_url, { headers: { Accept: 'application/octet-stream' } });
+      if (!r.ok) return fallback;
+      var m = await r.json();
+      var c = window.amanCore;
+      if (c && typeof c.parseManifestRollout === 'function') return c.parseManifestRollout(m);
+      var pct = (m && isFinite(+m.rollout)) ? Math.max(0, Math.min(100, Math.floor(+m.rollout))) : 100;
+      return { rolloutPct: pct, rolloutPaused: !!(m && m.rolloutPaused === true) };
+    } catch (e) { return fallback; }
+  }
+
   async function latest() {
     var ctl = new AbortController(); var t = setTimeout(function () { ctl.abort(); }, 12000);
     try {
@@ -42,6 +80,24 @@
       var page = /^https:\/\/github\.com\//.test(best.rel.html_url || '') ? best.rel.html_url : '';
       var out = { version: best.version, notes: String(best.rel.body || ''), apkUrl: url, pageUrl: page, size: apk ? apk.size : 0 };
       out.status = newer(best.version, VER) ? 'available' : 'uptodate';
+      // التدرج (4-5أ): يُطبَّق فقط عندما يكون مفتاح القلب مفعَّلاً
+      // (ins_sync_upd='1')؛ والمغلق = الإصدار متاح للكل كما اليوم.
+      if (out.status === 'available') {
+        var roll = await rolloutOf(best.rel);
+        out.rolloutPct = roll.rolloutPct; out.rolloutPaused = roll.rolloutPaused;
+        var c2 = window.amanCore;
+        if (ls.get('ins_sync_upd') === '1' && c2 && typeof c2.updateEligible === 'function') {
+          var el = c2.updateEligible({ deviceId: deviceId(), ownerDeviceId: ls.get('ins_upd_owner_device') || '', rolloutPct: roll.rolloutPct, rolloutPaused: roll.rolloutPaused });
+          out.bucket = el.bucket; out.ownerLast = el.reason === 'owner-last';
+          if (!el.eligible) {
+            out.status = el.reason === 'paused' ? 'paused' : 'notyet';
+            out.message = el.reason === 'paused' ? 'التدرج متوقف مؤقتاً (تقارير فشل أو إيقاف من الناشر) — لن يُنزَّل الآن'
+              : el.reason === 'owner-last' ? 'هذا جهازك الرئيسي — يصله التحديث عند اكتمال التدرج (100%)'
+              : el.reason === 'no-device-id' ? 'تعذّر تحديد قناة هذا الجهاز — يصله التحديث عند اكتمال التدرج'
+              : 'التحديث لم يصل لقناتك بعد (التدرج ' + roll.rolloutPct + '% — جهازك في الشريحة ' + el.bucket + '%)';
+          }
+        } else if (c2 && typeof c2.deviceBucket === 'function') { out.bucket = c2.deviceBucket(deviceId()); }
+      }
       return out;
     } catch (e) { return { status: 'error', message: String(e && e.message || e) }; }
     finally { clearTimeout(t); }
@@ -74,7 +130,7 @@
       bn.appendChild(row);
       bn.appendChild(el('div', 'بعد التنزيل افتح ملف الـAPK واضغط «تثبيت». بياناتك تبقى كما هي. خد نسخة احتياطية قبل التحديث كإجراء احتياطي.', 'h'));
     } else {
-      var msg = r.status === 'uptodate' ? '✔ أنت على أحدث إصدار (' + VER + ')' : r.status === 'none' ? 'لا توجد إصدارات منشورة لنسخة الأندرويد بعد.' : 'تعذر فحص التحديثات: ' + (r.message || '');
+      var msg = r.status === 'uptodate' ? '✔ أنت على أحدث إصدار (' + VER + ')' : r.status === 'none' ? 'لا توجد إصدارات منشورة لنسخة الأندرويد بعد.' : (r.status === 'notyet' || r.status === 'paused') ? ('الإصدار ' + r.version + ' متاح لكن ' + (r.message || 'لم يصل لقناتك بعد.')) : 'تعذر فحص التحديثات: ' + (r.message || '');
       bn.appendChild(el('b', msg)); var r2 = el('div', null, 'r'); r2.appendChild(el('span', null, 'sp')); r2.appendChild(btn('حسنًا', close)); bn.appendChild(r2);
     }
     document.body.appendChild(bn);
@@ -87,7 +143,10 @@
     else if (manual) show(r, true);
     return r;
   }
-  window.amanUpdate = { check: function () { return check(true); }, version: VER };
+  window.amanUpdate = { check: function () { return check(true); }, version: VER,
+    deviceId: deviceId,
+    // تعليم هذا الجهاز «جهازي الرئيسي» (R10): يصله التحديث أخيراً عند 100%.
+    setOwnerDevice: function (on) { ls.set('ins_upd_owner_device', on ? deviceId() : ''); } };
 
   function auto() { var last = +ls.get('ins_upd_last') || 0; if (Date.now() - last > EVERY) check(false); }
   function start() { setTimeout(auto, 6000); setInterval(auto, 30 * 60 * 1000); }

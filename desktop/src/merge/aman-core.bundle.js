@@ -69,11 +69,19 @@ var amanCore = (() => {
     S_ORDER: () => S_ORDER,
     TOL: () => TOL,
     TT: () => TT,
+    UPD_ELIGIBILITY_REASONS: () => UPD_ELIGIBILITY_REASONS,
+    UPD_FAIL_MAX_RATE: () => UPD_FAIL_MAX_RATE,
+    UPD_FAIL_MIN_REPORTS: () => UPD_FAIL_MIN_REPORTS,
+    UPD_HEALTH_REASONS: () => UPD_HEALTH_REASONS,
+    UPD_KEYS: () => UPD_KEYS,
+    UPD_REPORT_CAP: () => UPD_REPORT_CAP,
+    UPD_ROLLOUT_STAGES: () => UPD_ROLLOUT_STAGES,
     addCompany: () => addCompany,
     addEmployee: () => addEmployee,
     addRequest: () => addRequest,
     addTask: () => addTask,
     addVehicle: () => addVehicle,
+    aggregateReports: () => aggregateReports,
     alertsEnabled: () => alertsEnabled,
     annotateRecon: () => annotateRecon,
     appendAudit: () => appendAudit,
@@ -121,6 +129,7 @@ var amanCore = (() => {
     deleteTask: () => deleteTask,
     deleteUser: () => deleteUser,
     deleteVehicle: () => deleteVehicle,
+    deviceBucket: () => deviceBucket,
     dmy: () => dmy,
     empFromRow: () => empFromRow,
     fileNumberMap: () => fileNumberMap,
@@ -128,6 +137,7 @@ var amanCore = (() => {
     findRowInStore: () => findRowInStore,
     flipKey: () => flipKey,
     fm: () => fmDefault,
+    fnv1a32: () => fnv1a32,
     fts5Available: () => fts5Available,
     fts5MatchExpr: () => fts5MatchExpr,
     hasProblem: () => hasProblem,
@@ -137,12 +147,14 @@ var amanCore = (() => {
     inferEntityType: () => inferEntityType,
     insIn: () => insIn,
     inventoryS: () => inventoryS,
+    isOwnerDevice: () => isOwnerDevice,
     isoDay: () => isoDay,
     isoWeekKey: () => isoWeekKey,
     itemFromRow: () => itemFromRow,
     itemMatchConfidence: () => itemMatchConfidence,
     licenseAlerts: () => licenseAlerts,
     makeEnvelope: () => makeEnvelope,
+    makeRunReport: () => makeRunReport,
     mapAction: () => mapAction,
     maskNid: () => maskNid,
     maskNidInText: () => maskNidInText,
@@ -156,9 +168,12 @@ var amanCore = (() => {
     parseAlertDays: () => parseAlertDays,
     parseAlertSettings: () => parseAlertSettings,
     parseFileQuery: () => parseFileQuery,
+    parseManifestRollout: () => parseManifestRollout,
     parseMatchConf: () => parseMatchConf,
     parseReportFreq: () => parseReportFreq,
     parseReviewLog: () => parseReviewLog,
+    parseRolloutPct: () => parseRolloutPct,
+    parseUpdSettings: () => parseUpdSettings,
     payAlerts: () => payAlerts,
     readFlip: () => readFlip,
     reconAll: () => reconAll,
@@ -177,6 +192,7 @@ var amanCore = (() => {
     ruleFromRow: () => ruleFromRow,
     ruleRowToCalc: () => ruleRowToCalc,
     runFromRow: () => runFromRow,
+    runUpdateHealthCheck: () => runUpdateHealthCheck,
     scheduledAlertCount: () => scheduledAlertCount,
     searchCondition: () => searchCondition,
     searchTextForCompanyRow: () => searchTextForCompanyRow,
@@ -190,6 +206,7 @@ var amanCore = (() => {
     setRequestStatus: () => setRequestStatus,
     sha256Sync: () => sha256Sync,
     sheetLabel: () => sheetLabel,
+    shouldPauseRollout: () => shouldPauseRollout,
     softDelete: () => softDelete,
     stateOf: () => stateOf,
     stats: () => stats,
@@ -203,10 +220,12 @@ var amanCore = (() => {
     toPiasters: () => toPiasters,
     toRows: () => toRows,
     updateCompany: () => updateCompany,
+    updateEligible: () => updateEligible,
     updateEmployee: () => updateEmployee,
     updateRules: () => updateRules,
     updateTask: () => updateTask,
     updateVehicle: () => updateVehicle,
+    updatesEnabled: () => updatesEnabled,
     validateDocMeta: () => validateDocMeta,
     validateRules: () => validateRules,
     validateWage: () => validateWage,
@@ -5000,6 +5019,120 @@ ${JSON.stringify(sortDeep(rest))}`);
   function scheduledAlertCount(computed) {
     if (!computed) return 0;
     return (computed.license || []).length + (computed.confirm || []).length + (computed.pay || []).length + (computed.reports || []).length;
+  }
+
+  // src/updates.js
+  var UPD_KEYS = {
+    upd: "ins_sync_upd",
+    // مفتاح القلب (4-5أ) — افتراضياً مغلق
+    deviceId: "ins_upd_device_id",
+    // معرّف ثابت لكل جهاز (يُولَّد مرة واحدة)
+    ownerDevice: "ins_upd_owner_device"
+    // = معرّف الجهاز إن كان «جهازي الرئيسي»
+  };
+  var UPD_ROLLOUT_STAGES = [10, 50, 100];
+  var UPD_FAIL_MIN_REPORTS = 4;
+  var UPD_FAIL_MAX_RATE = 0.25;
+  var UPD_REPORT_CAP = 20;
+  var UPD_HEALTH_REASONS = ["ui-errors", "ui-missing", "mirror-drift", "verify-live", "boot-timeout"];
+  var UPD_ELIGIBILITY_REASONS = ["ok", "paused", "not-in-channel", "owner-last", "no-device-id"];
+  function fnv1a32(str2) {
+    let h = 2166136261;
+    const s = String(str2 == null ? "" : str2);
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+  function deviceBucket(deviceId) {
+    if (deviceId == null) return null;
+    const id = String(deviceId).trim();
+    if (!id) return null;
+    return fnv1a32(id) % 100;
+  }
+  function parseRolloutPct(raw, fallback = 100) {
+    if (raw == null) return fallback;
+    if (typeof raw === "string" && raw.trim() === "") return fallback;
+    const v = typeof raw === "string" ? Number(raw.trim()) : Number(raw);
+    if (!Number.isFinite(v)) return fallback;
+    const n = Math.floor(v);
+    if (n < 0) return 0;
+    if (n > 100) return 100;
+    return n;
+  }
+  function parseManifestRollout(manifest) {
+    const m = manifest && typeof manifest === "object" ? manifest : {};
+    return {
+      rolloutPct: parseRolloutPct(m.rollout, 100),
+      rolloutPaused: m.rolloutPaused === true
+    };
+  }
+  function updatesEnabled(raw) {
+    return raw === "1" || raw === 1 || raw === true;
+  }
+  function parseUpdSettings(raw) {
+    const r = raw && typeof raw === "object" ? raw : {};
+    const deviceId = typeof r[UPD_KEYS.deviceId] === "string" ? r[UPD_KEYS.deviceId].trim() : "";
+    const ownerDeviceId = typeof r[UPD_KEYS.ownerDevice] === "string" ? r[UPD_KEYS.ownerDevice].trim() : "";
+    return {
+      enabled: updatesEnabled(r[UPD_KEYS.upd]),
+      deviceId,
+      ownerDeviceId,
+      bucket: deviceBucket(deviceId),
+      isOwner: deviceId !== "" && ownerDeviceId !== "" && deviceId === ownerDeviceId
+    };
+  }
+  function isOwnerDevice(deviceId, ownerDeviceId) {
+    const d = String(deviceId == null ? "" : deviceId).trim();
+    const o = String(ownerDeviceId == null ? "" : ownerDeviceId).trim();
+    return d !== "" && o !== "" && d === o;
+  }
+  function updateEligible({ deviceId, ownerDeviceId, rolloutPct, rolloutPaused }) {
+    const pct = parseRolloutPct(rolloutPct, 100);
+    const bucket = deviceBucket(deviceId);
+    if (rolloutPaused === true) return { eligible: false, reason: "paused", bucket };
+    if (isOwnerDevice(deviceId, ownerDeviceId) && pct < 100) {
+      return { eligible: false, reason: "owner-last", bucket };
+    }
+    if (bucket === null) {
+      return pct >= 100 ? { eligible: true, reason: "ok", bucket } : { eligible: false, reason: "no-device-id", bucket };
+    }
+    return bucket < pct ? { eligible: true, reason: "ok", bucket } : { eligible: false, reason: "not-in-channel", bucket };
+  }
+  function makeRunReport({ version, ok, reason, at }) {
+    const v = String(version == null ? "" : version).slice(0, 64);
+    const code = UPD_HEALTH_REASONS.includes(reason) ? reason : ok ? "ok" : "unknown";
+    const ts = Number.isFinite(Number(at)) ? Math.floor(Number(at)) : 0;
+    return { v, ok: ok === true, reason: code, at: ts };
+  }
+  function aggregateReports(reports) {
+    const list = Array.isArray(reports) ? reports : [];
+    const total = list.length;
+    const failed = list.filter((r) => r && r.ok === false).length;
+    const ok = total - failed;
+    return { total, ok, failed, failRate: total > 0 ? failed / total : 0 };
+  }
+  function shouldPauseRollout(reports, opts = {}) {
+    const min = Number.isFinite(opts.minReports) ? Math.floor(opts.minReports) : UPD_FAIL_MIN_REPORTS;
+    const maxRate = Number.isFinite(opts.maxFailRate) ? opts.maxFailRate : UPD_FAIL_MAX_RATE;
+    const agg = aggregateReports(reports);
+    return agg.total >= min && agg.failRate > maxRate;
+  }
+  function runUpdateHealthCheck(env) {
+    const e = env && typeof env === "object" ? env : {};
+    const failures = [];
+    if (Number(e.errors || 0) > 0) failures.push("ui-errors");
+    if (e.uiOk === false) failures.push("ui-missing");
+    const m = e.mirror;
+    if (m !== null && m !== void 0) {
+      if (m.ok === false) {
+        const probs = Array.isArray(m.problems) ? m.problems : [];
+        const drift = probs.some((p) => String(p).includes("\u0627\u0646\u062D\u0631\u0627\u0641"));
+        failures.push(drift ? "mirror-drift" : "verify-live");
+      }
+    }
+    return { ok: failures.length === 0, failures };
   }
   return __toCommonJS(bundle_entry_exports);
 })();

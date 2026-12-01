@@ -141,6 +141,13 @@
       if (window.go) go('set');
     } catch (e) { toast('تعذر التحقق: ' + (e && e.message), 0); }
   };
+  // الموجة 4 — الخطوة 4-5أ: فحص سلامة برمجي بلا واجهة لفحص ما بعد
+  // التحديث (aman-update.js): null = المرآة غير جاهزة بعد فتُتخطى
+  // لا تُفشِل التحديث؛ وإلا نتيجة verifyLive كما هي.
+  G.verifyLiveNow = function () {
+    if (!ds || !ready) return null;
+    try { return ds.verifyLive(); } catch (e) { return { ok: false, counts: {}, problems: ['تعذر فحص المرآة: ' + (e && e.message || e)] }; }
+  };
   G.backfillNow = function () {
     if (!ds || !ready) { toast('المرآة غير جاهزة بعد', 0); return; }
     try {
