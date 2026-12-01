@@ -1518,7 +1518,7 @@ console.log('\n— W3-10: شاشة مطابقة كشوف المرتبات —');
     const lines = html.split('\n');
     const owners = [];
     const mark = (pre) => {
-      const cands = [['openRec', pre.lastIndexOf('const openRec=')], ['recBack', pre.lastIndexOf('recBack=()=>')], ['sf', pre.lastIndexOf('sf=k=>')], ['sc', pre.lastIndexOf('sc=v=>')], ['delP', pre.lastIndexOf('function delP(')], ['clrP', pre.lastIndexOf('function clrP(')], ['impP', pre.lastIndexOf("done:()=>{save();RC=null")]];
+      const cands = [['openRec', pre.lastIndexOf('const openRec=')], ['recBack', pre.lastIndexOf('recBack=()=>')], ['sf', pre.lastIndexOf('sf=k=>')], ['sc', pre.lastIndexOf('sc=v=>')], ['delP', pre.lastIndexOf('function delP(')], ['clrP', pre.lastIndexOf('function clrP(')], ['impP', pre.lastIndexOf("done:()=>{save();RC=null")], ['reviewDecide', pre.lastIndexOf('function reviewDecide(')]];
       cands.sort((a, b) => b[1] - a[1]);
       return cands[0][1] >= 0 ? cands[0][0] : '?';
     };
@@ -1530,8 +1530,8 @@ console.log('\n— W3-10: شاشة مطابقة كشوف المرتبات —');
         rest = rest.slice(idx + 9);
       }
     });
-    const want = ['impP', 'openRec', 'recBack', 'sf', 'sc', 'delP', 'clrP'].sort();
-    check(`W3-10.6a: نقاط دخول rec في index.html (${plat}) — go('rec') في 7 مواضع كلها من دوال معروفة`, JSON.stringify(owners.sort()) === JSON.stringify(want), owners.join(', '));
+    const want = ['impP', 'openRec', 'recBack', 'sf', 'sc', 'delP', 'clrP', 'reviewDecide'].sort();
+    check(`W3-10.6a: نقاط دخول rec في index.html (${plat}) — go('rec') في 8 مواضع كلها من دوال معروفة`, JSON.stringify(owners.sort()) === JSON.stringify(want), owners.join(', '));
     check(`W3-10.6b: القائمة (${plat}) تضم rec في «التأمينات والمالية»`, html.includes("['rec','layers','مطابقة كشوف المرتبات']"));
     check(`W3-10.6c: الموزّع (${plat}) يبدّل بين recList والتفاصيل حسب RC`, html.includes('const _rec=R.rec;R.rec=()=>RC?_rec():recList();'));
     check(`W3-10.6d: لا استدعاء مباشر لـ R.rec() (${plat})`, !html.includes('R.rec('));

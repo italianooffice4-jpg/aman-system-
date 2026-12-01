@@ -98,6 +98,15 @@ const aiExtraSet = computed(() => {
   ver.value;
   try { return !!(localStorage.getItem('ins_ai_extra') || '').trim(); } catch (e) { return false; }
 });
+// الموجة 4 — الخطوة 4-3: عتبة ثقة المطابقة ومفتاح طابور المراجعة (§4.6).
+const matchConfVal = computed(() => {
+  ver.value;
+  try { return localStorage.getItem('ins_match_conf') || '0.95'; } catch (e) { return '0.95'; }
+});
+const reviewOnVal = computed(() => {
+  ver.value;
+  try { return localStorage.getItem('ins_sync_review') === '1'; } catch (e) { return false; }
+});
 const hasLib = computed(() => {
   try { return !!(typeof window !== 'undefined' && window.desk && window.desk.libInfo); } catch (e) { return false; }
 });
@@ -154,6 +163,8 @@ const A = {
   fnFreeze: (on) => fnFreeze(on),
   sortFn: () => sortFn(),
   aiKeyM: () => aiKeyM(),
+  matchConfSave: (ev) => { const v = parseFloat(ev.target.value); if (!(v > 0 && v <= 1)) { ev.target.value = matchConfVal.value; return toast('اكتب عتبة بين 0 و1 (مثال 0.95)'); } try { localStorage.setItem('ins_match_conf', String(v)); } catch (e) {} toast('تم حفظ عتبة المطابقة التلقائية', 1); refresh(); },
+  reviewToggle: (ev) => { try { localStorage.setItem('ins_sync_review', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'طابور المراجعة مفعّل' : 'طابور المراجعة متوقف', 1); refresh(); },
   old: () => amanSwitchSet(false),
   lockSetup: () => amanLock.setupPin(),
   lockNow: () => amanLock.lock('manual'),
@@ -236,6 +247,13 @@ defineExpose({ refresh });
         <p>المصدر: <b>{{ aiProvLabel }}</b> · النموذج: <b>{{ aiModelText }}</b></p>
         <p v-if="aiExtraSet" class="mut">تعليمات إضافية للمساعد: مكتوبة — تُلحق بكل سؤال.</p>
         <div style="display:flex;gap:8px"><button class="btn" @click="A.aiKeyM"><span v-html="icon('sliders', 15)"></span> إعداد الذكاء الاصطناعي</button></div>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('layers', 18)"></span> مطابقة المرتبات</h3>
+        <p class="mut">درجات الثقة: 1.00 رقم قومي · 0.95 كود · 0.70 اسم + شركة (مراجعة، مقبول افتراضياً) · أقل من 0.70 اسم فقط (مراجعة إجبارية). ما دون العتبة يُحال لطابور المراجعة في شاشة المطابقة، وكل قرار يُسجَّل في سجل التدقيق.</p>
+        <label class="mut">عتبة التلقائي (ins_match_conf) — تلقائي ≥ هذه القيمة</label>
+        <input type="number" step="0.05" min="0.05" max="1" :value="matchConfVal" @change="A.matchConfSave">
+        <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="reviewOnVal" @change="A.reviewToggle"> تفعيل طابور مراجعة المطابقة (ins_sync_review)</label>
       </div>
       <div v-if="lockCfg" class="card" id="lock_card">
         <h3>🔒 الأمان والقفل</h3>

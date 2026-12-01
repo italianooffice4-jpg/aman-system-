@@ -421,6 +421,24 @@ function clrP(m){ask('مسح كل كشوف شهر '+m+' المرفوعة؟',()=>
 function recList(){const ms=[...new Set(PY().map(b=>b.month))].sort().reverse();
 return `<div class=card><h3>${ic('layers',18)} الخطوة 1: رفع كشوف المرتبات (ذاكرة مؤقتة)</h3><p class=mut>ارفع كشوف كل الشركات واحدًا تلو الآخر. تُحفظ الكشوف هنا مؤقتًا بدون أي مطابقة، وعند الانتهاء اضغط «بدء المطابقة الشاملة» لتُراجع كل الكشوف مرة واحدة على كل الموظفين المسجلين بالبرنامج، أيًّا كانت الشركة التي ورد اسم الموظف في كشفها.</p><div class=tool><button class=btn onclick=impP()>${ic('up',16)} رفع كشف / كشوف جديدة</button></div>${ms.map(m=>{const bs=PY().filter(b=>b.month==m),miss=S.companies.filter(c=>!bs.some(b=>b.cid==c.id));return `<div class=card style='margin-top:12px;box-shadow:none'><div style='display:flex;align-items:center;gap:12px;flex-wrap:wrap'><b style='font-size:16px'>شهر ${esc(m)}</b><span class='tag i'>${fm(bs.length)} كشف · ${fm(bs.reduce((a,b)=>a+b.rows.length,0))} سطر</span><span style='margin-inline-start:auto;display:flex;gap:8px'><button class=btn onclick=openRec('${m}')>${ic('layers',15)} بدء المطابقة الشاملة</button><button class='btn s d' onclick=clrP('${m}')>${ic('trash',15)} مسح كشوف الشهر</button></span></div><div class=tw><table><tr><th>اسم الكشف</th><th>الملف</th><th>عدد الأسطر</th><th>تاريخ الرفع</th><th class=noprint></th></tr>${bs.map(b=>`<tr><td>${esc(bl(b))}</td><td>${esc(b.file)}</td><td>${fm(b.rows.length)}</td><td>${esc(b.at)}</td><td class=noprint>${ab('trash','حذف الكشف',`delP('${b.id}')`,'d')}</td></tr>`).join('')}</table></div></div>`}).join('')||`<p class=mut>لم يتم رفع أي كشف بعد. اضغط «رفع كشف / كشوف جديدة».</p>`}</div>`}
 const _rec=R.rec;R.rec=()=>RC?_rec():recList();
+/*== wave4-review:start ==*/
+/* الموجة 4 — الخطوة 4-3: طابور مراجعة المطابقة (§4.6 + ADR-036).
+   طبقة ثقة فوق reconAll بلا أي تغيير في المحرك نفسه: درجة الثقة لكل
+   بند (1.00 قومي / 0.95 كود / 0.70 اسم+شركة / 0.60 اسم فقط)، والعتبة
+   في الإعدادات (ins_match_conf، تلقائي >= 0.95 افتراضياً)، والمفتاح
+   ins_sync_review افتراضياً مغلق. كل قرار يُسجَّل في السجل بإجراء
+   'مراجعة مطابقة' فيصل إلى audit_log عبر المرآة (من راجع؟
+   ومتى؟ وماذا قرر؟)، وحالة الطابور على الجهاز في localStorage
+   (ins_match_rev) تُدمج مع ما في السجل نفسه فيُرى قرار الجهاز الآخر
+   بعد المزامنة (السجل اتحاد في v7). */
+let RCREV=null;
+function revStore(){try{if(RCREV)return RCREV;RCREV=JSON.parse(localStorage.getItem('ins_match_rev')||'{}')||{}}catch(e){RCREV={}}return RCREV}
+function revSave(){try{localStorage.setItem('ins_match_rev',JSON.stringify(RCREV||{}))}catch(e){}}
+function matchConfThreshold(){try{return amanCore.parseMatchConf(localStorage.getItem('ins_match_conf'))}catch(e){return 0.95}}
+function reviewEnabled(){try{return amanCore.syncReviewEnabled(localStorage)}catch(e){return false}}
+function matchReviewState(mo){const r=reconAll(mo);let dec={};try{dec=amanCore.parseReviewLog(S.log||[])}catch(e){}const mine=revStore();Object.keys(mine).forEach(k=>{if(!dec[k])dec[k]=mine[k]});return amanCore.annotateRecon(r,{month:mo,companies:S.companies,autoThreshold:matchConfThreshold(),decisions:dec})}
+function reviewDecide(key,decision,newEmpId){const st=matchReviewState(RC);const en=(st.queue||[]).find(q=>q.key==key);if(!en)return toast('انتهت صلاحية هذا البند — أعد فتح المطابقة');let ne=null;if(decision=='reassign'){ne=S.emps.find(e=>e.id==newEmpId);if(!ne)return toast('اختر موظفاً أولاً')}const rec={decision,by:CU?CU.name:'',at:Date.now(),newEmpId:ne?ne.id:''};const d=amanCore.reviewLogDetail(en,decision,ne);const m=revStore();m[key]=rec;revSave();lg('مراجعة مطابقة',d.detail,en.emp.id);save();go('rec');toast('تم تسجيل القرار في سجل التدقيق',1)}
+/*== wave4-review:end ==*/
 const UK='ins_users',SK='ins_sess';let CU=null;
 const US=()=>{try{return JSON.parse(localStorage.getItem(UK))||[]}catch(e){return[]}},sU=a=>{try{localStorage.setItem(UK,JSON.stringify(a))}catch(e){}try{if(window.__amanRel)__amanRel.mirrorSave()}catch(x){}};
 /*== wave1-auth:start ==*/

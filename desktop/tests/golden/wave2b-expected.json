@@ -31,8 +31,8 @@
     "truncated_before": 1796000000000
   },
   "lgCalls": {
-    "desktop": 49,
-    "android": 49
+    "desktop": 50,
+    "android": 50
   },
   "bundleSourceHash": "d86e6d59c72c082c",
   "migrations": [
