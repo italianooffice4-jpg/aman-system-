@@ -50,6 +50,8 @@
       "zip.js",
       "updater.js",
       "scanwatch.js",
+      "security.js",
+      "secrets.js",
       "index.html",
       "version.json",
       "update-config.json",
