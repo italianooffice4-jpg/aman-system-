@@ -20,6 +20,8 @@ import { getViewMode, setViewMode } from '../../ui/src/core/prefs.js';
 import * as DH from '../../ui/src/core/dash.js';
 import { createPinia, setActivePinia } from 'pinia';
 import { useUiStore, usePrefsStore, useViewsStore } from '../../ui/src/core/stores.js';
+import { nextCell, GRID_KEYS } from '../../ui/src/core/gridnav.js';
+import { parseCombo, comboKey, formatCombo, isReserved, validateBinding, sanitizeBindings, loadCustomShortcuts, saveCustomShortcuts, addBinding, removeBinding, resetCustomShortcuts, CUSTOM_ACTIONS, SHORTCUTS_KEY, MAX_CUSTOM } from '../../ui/src/core/custom-shortcuts.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -862,6 +864,10 @@ console.log('\n— W3-9: شاشة استمارات التأمينات —');
     pd: mustFindFrm(html, /const pd=s=>\{[^\n]*\n/, 'pd'),
     dg2: mustFindFrm(html, /const dg2=s=>[^;]+;/, 'dg2'),
     esc: mustFindFrm(html, /const esc=s=>[^\n]*\n/, 'esc'),
+    nz: mustFindFrm(html, /const nz=s=>[^;]+;/, 'nz'),
+    hsk: mustFindFrm(html, /const HSK=\[[^\]]*\];/, 'HSK'),
+    hay: mustFindFrm(html, /function hay\(o\)\{[\s\S]*?return nz\(p\.join\(' '\)\)\}/, 'hay'),
+    fempMatch: mustFindFrm(html, /function fempMatch\(e,cur\)\{[^\n]*\n/, 'fempMatch'),
     fval: mustFindFrm(html, /function fval\(f,ctx\)\{[^\n]*\n/, 'fval'),
     isAuto: mustFindFrm(html, /const isAuto=\(fk,f\)=>\{[^\n]*\n/, 'isAuto'),
     fctx: mustFindFrm(html, /const fctx=\(\)=>\{[^\n]*\n/, 'fctx'),
@@ -886,7 +892,7 @@ console.log('\n— W3-9: شاشة استمارات التأمينات —');
   const dFrm = extractFrm(deskHtml9);
   const aFrm = extractFrm(andrHtml9);
   const diffFrm = Object.keys(dFrm).filter((k) => dFrm[k] !== aFrm[k]);
-  check('W3-9.1a: منطق الاستمارات المستخرج متطابق بين المنصتين (fval/fctx/warns/fbox/fmPage/fmDoc/cvv/cvInput/R.frm/fcalc/fcv/newEmpPrep/resignPrep/frmPrint)', diffFrm.length === 0, diffFrm.join(', '));
+  check('W3-9.1a: منطق الاستمارات المستخرج متطابق بين المنصتين (fval/fctx/warns/fbox/fmPage/fmDoc/cvv/cvInput/R.frm/fcalc/fcv/newEmpPrep/resignPrep/frmPrint + nz/HSK/hay/fempMatch لمربع البحث)', diffFrm.length === 0, diffFrm.join(', '));
   check('W3-9.1b: ملف بيانات الاستمارات src/forms/forms-data.js متطابق بين المنصتين', readFileSync(path.join(ROOT, 'desktop', 'src', 'forms', 'forms-data.js'), 'utf8') === readFileSync(path.join(ROOT, 'android', 'src', 'forms', 'forms-data.js'), 'utf8'));
   check('W3-9.1c: frmPrint وsaveNewEmp مكرران — الأول بلا autoreg/newEmpPrep والثاني الفعّال بهما', (deskHtml9.match(/function frmPrint\(w\)\{/g) || []).length === 2 && (deskHtml9.match(/function saveNewEmp\(pr\)\{/g) || []).length === 2 && !dFrm.frmPrint1.includes('autoreg') && !dFrm.frmPrint1.includes('newEmpPrep') && dFrm.frmPrint.includes('FM().autoreg') && dFrm.frmPrint.includes('newEmpPrep()') && dFrm.saveNewEmp1.includes('اكتب أولًا') && dFrm.saveNewEmp.includes('newEmpPrep()'));
 
@@ -900,7 +906,7 @@ console.log('\n— W3-9: شاشة استمارات التأمينات —');
 
   // سياق تشغيل مشترك: الدوال المستخرجة داخل with(ctx) على نمط W3-8؛
   // today مثبّت على تاريخ الحالات، وchk مزيف بلا خطأ، وuid ثابت.
-  const frmPieces = [dFrm.adg, dFrm.setmap, dFrm.fcss, dFrm.dmy, dFrm.pd, dFrm.dg2, dFrm.esc, dFrm.fval, dFrm.isAuto, dFrm.fctx, dFrm.warns, dFrm.fbox, dFrm.fmPage, dFrm.fmDoc, dFrm.cvv, dFrm.cvInput, dFrm.newPanel, dFrm.sample, dFrm.rfrm, dFrm.fcalc, dFrm.fcv, dFrm.newEmpPrep, dFrm.resignPrep, dFrm.saveNewEmp, dFrm.frmPrint].join('\n');
+  const frmPieces = [dFrm.adg, dFrm.setmap, dFrm.fcss, dFrm.dmy, dFrm.pd, dFrm.dg2, dFrm.esc, dFrm.nz, dFrm.hsk, dFrm.hay, dFrm.fempMatch, dFrm.fval, dFrm.isAuto, dFrm.fctx, dFrm.warns, dFrm.fbox, dFrm.fmPage, dFrm.fmDoc, dFrm.cvv, dFrm.cvInput, dFrm.newPanel, dFrm.sample, dFrm.rfrm, dFrm.fcalc, dFrm.fcv, dFrm.newEmpPrep, dFrm.resignPrep, dFrm.saveNewEmp, dFrm.frmPrint].join('\n');
   const runFrm = (ret) => new Function('ctx', 'with(ctx){\n' + frmPieces + '\nreturn (' + ret + ');\n}');
   const frmRet = '{ fval, isAuto, fctx, warns, fmPage, fmDoc, cvv, fcv, fcalc, newEmpPrep, resignPrep, saveNewEmp, frmPrint, R, dmy, pd, SAMPLE }';
   const mkFrmCtx = (over = {}) => {
@@ -933,6 +939,7 @@ console.log('\n— W3-9: شاشة استمارات التأمينات —');
     const ctx = mkFrmCtx(over);
     if (over.form) ctx.FS.form = over.form;
     if (over.emp !== undefined) ctx.FS.emp = over.emp;
+    if (over.empQ !== undefined) ctx.FS.empQ = over.empQ;
     if (over.pg !== undefined) ctx.FS.pg = over.pg;
     if (over.newVals) ctx.S.fm.vals['new|entry'] = clone(over.newVals);
     const F = runFrm(frmRet)(ctx);
@@ -1087,6 +1094,14 @@ console.log('\n— W3-9: شاشة استمارات التأمينات —');
   const missingEntry = needEntry.filter((t) => !rEntry.html.includes(t));
   check('W3-9.3d: الشاشة الكاملة R.frm (دخول/وجه) تحمل نصوص القديم نفسها (مبدّل/موظف/طباعة/معايرة/خانات/معاينة)', missingEntry.length === 0, missingEntry.join('، '));
   check('W3-9.3e: الشاشة الكاملة R.frm (دخول/وجه) بلا «قلب الظهر» وبلا تحذير أطوال', !rEntry.html.includes('قلب الظهر 180°') && !rEntry.html.includes('الرقم أطول من المربعات'));
+  // W3-9.3d2..d4: مربع بحث الموظفين (PR 33) — يظهر في R.frm ويصفّي
+  // الخيارات عند العرض عبر fempMatch (كان غيابها من الاستخراج يكسر
+  // الحزمة بـ ReferenceError قبل هذا الإصلاح).
+  check('W3-9.3d2: R.frm تعرض مربع البحث (نص القديم + id=empSel + رسالة بلا مطابقة)', rEntry.html.includes("placeholder='ابحث بالاسم أو الكود أو الشركة…'") && rEntry.html.includes('id=empSel') && rEntry.html.includes('id=empNoRes') && rEntry.html.includes('لا يوجد موظف مطابق للبحث'));
+  const rNoMatch = renderFrm({ emp: 'e2', empQ: 'zzz' });
+  check('W3-9.3d3: بحث بلا مطابقة «zzz» — المختار الحالي (سارة) يبقى وغيره يختفي', rNoMatch.html.includes('سارة محمود إبراهيم') && !rNoMatch.html.includes('محمد أحمد علي حسن'));
+  const rMatch = renderFrm({ emp: 'e2', empQ: 'محمد' });
+  check('W3-9.3d4: بحث «محمد» — المطابق يظهر مع المختار الحالي', rMatch.html.includes('محمد أحمد علي حسن') && rMatch.html.includes('سارة محمود إبراهيم'));
   const rExit = renderFrm({ form: 'exit', emp: 'e2' });
   const needExit = ['إخطار بانتهاء اشتراك مؤمن عليه (نموذج 6)', 'سارة محمود إبراهيم', 'عند الطباعة: تسجيل خروج الموظف تلقائيًا', 'الرقم أطول من المربعات', 'الرقم التأميني للمؤمن عليه (9 أرقام والمربعات 8)'];
   const missingExit = needExit.filter((t) => !rExit.html.includes(t));
@@ -1189,9 +1204,13 @@ console.log('\n— W3-9: شاشة استمارات التأمينات —');
   check('W3-9.7i: الصفحة توثّق حارس FSPEC وPR 33 (مربع البحث غير منقول) والتحقق اليدوي A4', sfcD.includes("typeof FSPEC !== 'undefined'") && sfcD.includes('PR 33') && sfcD.includes('A4'));
 
   // W3-9.8: جرد نقاط دخول frm — كلها تمر عبر go()/nv() (أي عبر تغليف R.frm).
-  // ملاحظة: fsel/selF/fcmp/fsel2 أسهم const لا إعلانات function، فيُبلَّغ
-  // عنها enclosingFn باسم الدالة الإعلانية فوقها (frmFor/newPanel/saveNewEmp).
+  // النسبة دقيقة: السهم const الذي يحمل go('frm') في سطره نفسه يُنسب
+  // لنفسه (fsel/selF/fcmp/fsel2/fin)، وإلا يُنسب لأقرب إعلان function
+  // فوقه؛ فإدخال دالتي البحث fempMatch/fempQ (PR 33) فوق selF كان
+  // يُنسب go('frm') الخاص بـ selF خطأً إلى fempQ قبل هذا التصحيح.
   const enclosingFn9 = (lines, i) => {
+    const selfArrow = /^\s*const (\w+)\s*=\s*(?:async\s+)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/.exec(lines[i]);
+    if (selfArrow) return selfArrow[1];
     for (let j = i; j >= Math.max(0, i - 25); j--) {
       const m = /(?:async )?function (\w+)/.exec(lines[j]) || /G\.(\w+) = function/.exec(lines[j]);
       if (m) return m[1];
@@ -1202,9 +1221,9 @@ console.log('\n— W3-9: شاشة استمارات التأمينات —');
     const html = plat === 'desktop' ? deskHtml9 : andrHtml9;
     const lines = html.split('\n');
     const goIdx = lines.map((l, i) => (l.includes("go('frm')") ? i : -1)).filter((i) => i >= 0);
-    const allowedFrm = ['frmFor', 'fmode', 'fcal', 'fopt', 'nudge', 'fshift', 'fcalc', 'fcopyCal', 'nudge0', 'fcv', 'clrVals', 'newPanel', 'saveNewEmp', 'frmPrint'];
+    const allowedFrm = ['frmFor', 'fmode', 'fcal', 'fopt', 'nudge', 'fshift', 'fcalc', 'fcopyCal', 'nudge0', 'fcv', 'clrVals', 'newPanel', 'saveNewEmp', 'frmPrint', 'fsel', 'selF', 'fcmp', 'fsel2', 'fin', 'fempPick'];
     const strayFrm = goIdx.filter((i) => !allowedFrm.includes(enclosingFn9(lines, i)));
-    check(`W3-9.8a: نقاط دخول frm في index.html (${plat}) — go('frm') في 17 موضعاً كلها من دوال معروفة`, goIdx.length === 17 && strayFrm.length === 0, strayFrm.map((i) => `${i + 1}:${enclosingFn9(lines, i)}`).join(' | '));
+    check(`W3-9.8a: نقاط دخول frm في index.html (${plat}) — go('frm') في 18 موضعاً كلها من دوال معروفة (أسهم const تُنسب لنفسها)`, goIdx.length === 18 && strayFrm.length === 0, strayFrm.map((i) => `${i + 1}:${enclosingFn9(lines, i)}`).join(' | '));
     check(`W3-9.8b: frmFor (${plat}) يفتح frm عبر nv('frm') (مرة واحدة)`, (html.match(/nv\('frm'\)/g) || []).length === 1 && html.includes('function frmFor(id)'));
     check(`W3-9.8c: القائمة (${plat}) تضم frm في «التأمينات والمالية»`, html.includes("['frm','form','استمارات التأمينات']"));
     check(`W3-9.8d: جدول الموظفين (${plat}) يفتح frm بزر «طباعة استمارة التأمينات»`, html.includes('طباعة استمارة التأمينات') && html.includes("frmFor('${e.id}')"));
@@ -1956,6 +1975,247 @@ console.log('\n— W3-11: لوحة التحكم (تحقق فقط) —');
     check('W3-11.5g: الصفحة تستورد المكونات الستة + DashModal + host', dashSfc.includes("import DashModal from './DashModal.vue';") && dashSfc.includes("import CountUp from './CountUp.vue';") && dashSfc.includes("import Spark from './Spark.vue';") && dashSfc.includes("import TrendChart from './TrendChart.vue';") && dashSfc.includes("import DistChart from './DistChart.vue';") && dashSfc.includes("import CompareChart from './CompareChart.vue';") && dashSfc.includes("import { host } from './core/host.js';"));
   }
 }
+
+// ================= W3-12: مربع بحث الموظفين في FrmPage.vue =================
+console.log('\n— W3-12: مربع بحث الموظفين في شاشة الاستمارات —');
+{
+  // W3-12.1: nz وhay مستخرجان حرفياً من index.html المنصتين (المُطبِّع
+  // نفسه الذي يستخدمه مربع البحث القديم في PR 33 والصفحة الجديدة).
+  const deskHtml12 = readFileSync(path.join(ROOT, 'desktop', 'index.html'), 'utf8');
+  const andrHtml12 = readFileSync(path.join(ROOT, 'android', 'index.html'), 'utf8');
+  const mustFind12 = (src, re, what) => {
+    const m = src.match(re);
+    if (!m) throw new Error(`تعذّر استخراج ${what} من index.html — تغيّر شكل الكود؟`);
+    return m[0];
+  };
+  const nzSrcD = mustFind12(deskHtml12, /const nz=s=>[^;]+;/, 'nz');
+  const nzSrcA = mustFind12(andrHtml12, /const nz=s=>[^;]+;/, 'nz');
+  const haySrcD = mustFind12(deskHtml12, /function hay\(o\)\{[\s\S]*?return nz\(p\.join\(' '\)\)\}/, 'hay');
+  const haySrcA = mustFind12(andrHtml12, /function hay\(o\)\{[\s\S]*?return nz\(p\.join\(' '\)\)\}/, 'hay');
+  const hskSrcD = mustFind12(deskHtml12, /const HSK=\[[^\]]*\];/, 'HSK');
+  const hskSrcA = mustFind12(andrHtml12, /const HSK=\[[^\]]*\];/, 'HSK');
+  const dmySrcD = mustFind12(deskHtml12, /const dmy=s=>\{[^\n]*\n/, 'dmy');
+  const dmySrcA = mustFind12(andrHtml12, /const dmy=s=>\{[^\n]*\n/, 'dmy');
+  check('W3-12.1a: nz وhay وHSK وdmy مستخرجة متطابقة بين المنصتين', nzSrcD === nzSrcA && haySrcD === haySrcA && hskSrcD === hskSrcA && dmySrcD === dmySrcA);
+  // سياق تشغيل: cn من شركات الحالات، وdmy كما في القديم.
+  const frmCases12 = cases.frm;
+  const searchCtx = { cn: (id) => (frmCases12.companies.find((c) => c.id === id) || {}).name || '' };
+  vm.createContext(searchCtx);
+  vm.runInContext([nzSrcD, hskSrcD, dmySrcD, haySrcD].join('\n'), searchCtx);
+  const nz12 = vm.runInContext('nz', searchCtx);
+  const hay12 = vm.runInContext('hay', searchCtx);
+  // مرشح الصفحة كما في FrmPage.vue حرفياً: النص في FS.empQ، والمختار
+  // الحالي وFS.emp يبقيان ظاهرين دائماً.
+  const fmatch = (e, qRaw, cur, sel) => {
+    const q = nz12(qRaw || '');
+    if (!q) return true;
+    return e.id === cur || e.id === sel || hay12(e).includes(q);
+  };
+  const ids = (qRaw, cur = '', sel = '') => frmCases12.emps.filter((e) => fmatch(e, qRaw, cur, sel)).map((e) => e.id).join(',');
+  check('W3-12.1b: بلا نص — كل الموظفين ظاهرون', ids('') === 'e1,e2');
+  check('W3-12.1c: بالاسم «محمد» — الأول فقط', ids('محمد') === 'e1');
+  check('W3-12.1d: توحيد الهمزة — «احمد» بلا همزة يطابق «أحمد»', ids('احمد') === 'e1');
+  check('W3-12.1e: بالشركة «النيل» — الاثنان (اسم الشركة في نص البحث)', ids('النيل') === 'e1,e2');
+  check('W3-12.1f: بالرقم التأميني «123456789» — الأول فقط', ids('123456789') === 'e1');
+  check('W3-12.1g: بالرقم القومي «29901011234567» — الأول فقط', ids('29901011234567') === 'e1');
+  check('W3-12.1h: أرقام مشرقية «٢٩٩٠» — الأول فقط (توحيد الأرقام)', ids('٢٩٩٠') === 'e1');
+  check('W3-12.1i: بالوظيفة «سكرتيرة» — الثانية فقط', ids('سكرتيرة') === 'e2');
+  check('W3-12.1j: بالحالة «مستقيل» — الثانية فقط', ids('مستقيل') === 'e2');
+  check('W3-12.1k: بلا مطابقة «zzz» — لا أحد', ids('zzz') === '');
+  check('W3-12.1l: المختار الحالي يبقى ظاهراً رغم عدم المطابقة (بحث «سارة» والسياق e1)', ids('سارة', 'e1', 'e1') === 'e1,e2');
+  check('W3-12.1m: المحدد FS.emp يبقى ظاهراً رغم عدم المطابقة (بحث «سارة» وFS.emp=e1)', ids('سارة', '', 'e1') === 'e1,e2');
+
+  // W3-12.2: بنية FrmPage.vue — المربع كما في القديم حرفياً.
+  const sfcD12 = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'FrmPage.vue'), 'utf8');
+  const sfcA12 = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'FrmPage.vue'), 'utf8');
+  check('W3-12.2a: FrmPage.vue متطابق بايتاً بين المنصتين', sfcD12 === sfcA12);
+  const labelIdx = sfcD12.indexOf('<label class="mut">الموظف</label>');
+  const inputIdx = sfcD12.indexOf('placeholder="ابحث بالاسم أو الكود أو الشركة…"');
+  const selectIdx = sfcD12.indexOf('<select id="empSel"');
+  check('W3-12.2b: مربع البحث فوق القائمة مباشرة بنص القديم نفسه (بعد تسمية «الموظف» وقبل <select>)', labelIdx >= 0 && inputIdx > labelIdx && selectIdx > inputIdx);
+  check('W3-12.2c: القائمة معرّفة id="empSel" وقيمتها من empSelVal', sfcD12.includes('<select id="empSel" :value="empSelVal"'));
+  check('W3-12.2d: الخيارات من القائمة المصفّاة empsFiltered لا من emps الكاملة', sfcD12.includes('v-for="e in empsFiltered"') && !/v-for="e in emps"/.test(sfcD12));
+  check('W3-12.2e: خيار «موظف جديد» غير مصفّى (v-if على الاستمارة فقط) و«لا يوجد موظفون» محفوظ', sfcD12.includes('<option v-if="fk === \'entry\'" value="new">') && sfcD12.includes('<option v-if="!emps.length">لا يوجد موظفون</option>'));
+  check('W3-12.2f: رسالة «لا يوجد موظف مطابق للبحث» بعد القائمة وتظهر عند empNoRes', sfcD12.indexOf('لا يوجد موظف مطابق للبحث') > selectIdx && sfcD12.includes('v-if="empNoRes"'));
+  check('W3-12.2g: المُصفّاة empsFiltered بنفس مساواة القديم (nz على FS.empQ، وhay، والمختار الحالي وFS.emp مستثنيان)', sfcD12.includes('nz(empQ.value') && sfcD12.includes('hay(e).includes(q)') && sfcD12.includes('e.id === cur') && sfcD12.includes('e.id === sel'));
+  check('W3-12.2h: الإدخال يحدّث FS.empQ ويعيد الرسم (onEmpQ)', sfcD12.includes('@input="onEmpQ($event.target.value)"') && sfcD12.includes('FS.empQ = v'));
+  check('W3-12.2i: التبديل بين الاستمارتين يصفّر FS.empQ قبل fsel (switchForm)', sfcD12.includes('@click="switchForm(k)"') && sfcD12.includes("FS.empQ = ''") && sfcD12.includes("A.fsel('form', k)"));
+  check('W3-12.2j: الصفحة توثّق مربع البحث (PR 33) بنفس سلوك القديم', sfcD12.includes('PR 33') && sfcD12.includes('FS.empQ'));
+
+  // W3-12.3: قائمة المطابقة الظاهرة في الشاشة القديمة — بلا اختيار تلقائي.
+  const fempMaxSrcD = mustFind12(deskHtml12, /const FEMP_MAX=\d+;/, 'FEMP_MAX');
+  const fempMaxSrcA = mustFind12(andrHtml12, /const FEMP_MAX=\d+;/, 'FEMP_MAX');
+  const fempListSrcD = mustFind12(deskHtml12, /function fempList\(\)\{[^\n]*\n/, 'fempList');
+  const fempListSrcA = mustFind12(andrHtml12, /function fempList\(\)\{[^\n]*\n/, 'fempList');
+  const fempSugSrcD = mustFind12(deskHtml12, /function fempSugHtml\(\)\{[^\n]*\n/, 'fempSugHtml');
+  const fempSugSrcA = mustFind12(andrHtml12, /function fempSugHtml\(\)\{[^\n]*\n/, 'fempSugHtml');
+  const fempQSrcD = mustFind12(deskHtml12, /function fempQ\(q\)\{[^\n]*\n/, 'fempQ');
+  const fempQSrcA = mustFind12(andrHtml12, /function fempQ\(q\)\{[^\n]*\n/, 'fempQ');
+  check('W3-12.3a: FEMP_MAX وfempList وfempSugHtml وfempQ مستخرجة متطابقة بين المنصتين', fempMaxSrcD === fempMaxSrcA && fempListSrcD === fempListSrcA && fempSugSrcD === fempSugSrcA && fempQSrcD === fempQSrcA);
+  // سياق تشغيل fempList/fempSugHtml حرفياً: 12 موظفاً كلهم يطابقون «اختبار».
+  const sugCtx = { cn: (id) => (frmCases12.companies.find((c) => c.id === id) || {}).name || '', esc: (x) => String(x ?? '') };
+  vm.createContext(sugCtx);
+  vm.runInContext([nzSrcD, hskSrcD, dmySrcD, haySrcD, fempMaxSrcD, fempListSrcD, fempSugSrcD].join('\n'), sugCtx);
+  const manyEmps = Array.from({ length: 12 }, (_, i) => ({ id: 't' + (i + 1), name: 'موظف اختبار ' + (i + 1), cid: 'c1', code: 'C' + (i + 1), insno: '', nid: '', job: '', status: 'active' }));
+  sugCtx.FS = { empQ: '', form: 'entry', empSug: 0 };
+  sugCtx.S = { emps: [...frmCases12.emps, ...manyEmps] };
+  const fempList12 = vm.runInContext('fempList', sugCtx);
+  const fempSugHtml12 = vm.runInContext('fempSugHtml', sugCtx);
+  const sugIds = (q) => { sugCtx.FS.empQ = q; return fempList12().map((e) => e.id).join(','); };
+  check('W3-12.3b: بلا نص — القائمة فارغة (لا تظهر قبل الكتابة)', sugIds('') === '' && fempSugHtml12() === '');
+  check('W3-12.3c: «محمد» — تطابق واحد فقط (الأول)', sugIds('محمد') === 'e1');
+  check('W3-12.3d: «اختبار» — القائمة تُقصّ عند 8 رغم 12 مطابِقاً', sugIds('اختبار').split(',').length === 8);
+  check('W3-12.3e: «zzz» — بلا مطابقين', sugIds('zzz') === '');
+  const sugHtml = (q, form) => { sugCtx.FS.empQ = q; sugCtx.FS.form = form; return fempSugHtml12(); };
+  const hMoh = sugHtml('محمد', 'entry');
+  check('W3-12.3f: عنصر الاقتراح يعرض الاسم + الشركة + الكود', hMoh.includes('محمد أحمد علي حسن') && hMoh.includes('شركة النيل للمقاولات'));
+  check('W3-12.3g: «موظف جديد» أول القائمة في استمارة الدخول فقط', hMoh.includes('موظف جديد') && !sugHtml('محمد', 'exit').includes('موظف جديد'));
+  check('W3-12.3h: بلا مطابقين في الدخول — القائمة «موظف جديد» فقط', (sugHtml('zzz', 'entry').match(/class=gi/g) || []).length === 1);
+  check('W3-12.3i: الضغط يستدعي fempPick بالمعرّف (بلا اختيار تلقائي في fempQ)', hMoh.includes("onclick=fempPick('e1')") && !/FS\.emp\s*=/.test(fempQSrcD));
+  check('W3-12.3j: القالب: المربع id=empQ مع onkeydown، والقائمة #empSug بينه وبين القائمة', deskHtml12.includes("id=empQ placeholder='ابحث بالاسم أو الكود أو الشركة…'") && deskHtml12.includes('onkeydown=fempKey(event)') && deskHtml12.indexOf('<div id=empSug') > deskHtml12.indexOf('id=empQ') && deskHtml12.indexOf('<div id=empSug') < deskHtml12.indexOf('<select id=empSel'));
+  const fempPickSrcD = mustFind12(deskHtml12, /function fempPick\(id\)\{[^\n]*\n/, 'fempPick');
+  const fempKeySrcD = mustFind12(deskHtml12, /function fempKey\(e\)\{[^\n]*\n/, 'fempKey');
+  check('W3-12.3k: fempPick يحدّث FS.emp ويعيد العرض ويعيد التركيز ومكان المؤشر للمربع', fempPickSrcD.includes('FS.emp=id') && fempPickSrcD.includes("go('frm')") && fempPickSrcD.includes("getElementById('empQ')") && fempPickSrcD.includes('setSelectionRange'));
+  check('W3-12.3l: Enter يختار أول تطابق، وEsc يغلق القائمة بلا مسح النص', fempKeySrcD.includes("fempList()") && fempKeySrcD.includes('fempPick(m[0].id)') && fempKeySrcD.includes('FS.empSug=0') && fempKeySrcD.includes('fempSugShow()'));
+  check('W3-12.3m: FS.empSug يبدأ 0 ويُصفَّر عند التبديل بين الاستمارتين وعند اختيار موظف', deskHtml12.includes("empQ:'',empSug:0") && deskHtml12.includes("FS.empSug=0;nv('frm')") && deskHtml12.includes("if(k=='emp')FS.empSug=0"));
+  check('W3-12.3n: fempQ يعيد بناء خيارات القائمة من S.emps عبر fempMatch (بلا خيارات قديمة بعد المسح)', fempQSrcD.includes('s.innerHTML') && fempQSrcD.includes('fempMatch(e,E.id)') && fempQSrcD.includes('s.value=cur||E.id') && !/for\(const o of s\.options\)/.test(fempQSrcD));
+
+  // W3-12.4: قائمة المطابقة الظاهرة في FrmPage.vue — نفس السلوك.
+  check('W3-12.4a: empMatches بنفس مطابقة القديم (nz/hay) ومقصوصة عند 8', sfcD12.includes('nz(empQ.value') && sfcD12.includes('hay(e).includes(q)') && sfcD12.includes('.slice(0, 8)'));
+  check('W3-12.4b: القائمة تحت المربع (class=gr) وتظهر عند الكتابة (sugOpen)', sfcD12.indexOf('class="gr"') > sfcD12.indexOf('placeholder="ابحث بالاسم أو الكود أو الشركة…"') && sfcD12.includes("v-if=\"sugOpen && (empMatches.length || fk === 'entry')\""));
+  check('W3-12.4c: «موظف جديد» أول القائمة في الدخول، والمطابقون من empMatches (الاسم + الشركة + الكود)', sfcD12.includes("<button v-if=\"fk === 'entry'\" type=\"button\" class=\"gi\" @click=\"pickEmp('new')\">") && sfcD12.includes('v-for="e in empMatches"') && sfcD12.includes('@click="pickEmp(e.id)"') && sfcD12.includes("{{ e.name }}") && sfcD12.includes("{{ compName(e.cid) }}"));
+  check('W3-12.4d: pickEmp يحدّث FS.emp ويغلق القائمة ويعيد التركيز للمربع', sfcD12.includes('FS.emp = id') && sfcD12.includes('sugOpen.value = false') && sfcD12.includes('nextTick') && sfcD12.includes('empSearchInput.value'));
+  check('W3-12.4e: Enter يختار أول تطابق وEsc يغلق القائمة', sfcD12.includes('@keydown.enter="onEmpEnter"') && sfcD12.includes('@keydown.esc="onEmpEsc"') && sfcD12.includes('pickEmp(m[0].id)'));
+  check('W3-12.4f: onEmpQ تفتح القائمة مع الكتابة ولا تختار تلقائياً (لا pickEmp فيها)', /const onEmpQ = \(v\) => \{[\s\S]*?\n\};/.test(sfcD12) && !/pickEmp/.test(sfcD12.match(/const onEmpQ = \(v\) => \{[\s\S]*?\n\};/)[0]) && sfcD12.includes('sugOpen.value = !!'));
+  check('W3-12.4g: التبديل بين الاستمارتين يغلق القائمة', (sfcD12.match(/sugOpen\.value = false/g) || []).length >= 3);
+}
+
+// ================= W3-13: التنقل بالأسهم + اختصارات مخصصة (PR-B) =================
+console.log('\n— W3-13: التنقل بالأسهم بين خلايا الجداول + اختصارات يختارها المستخدم —');
+{
+  // W3-13.1: منطق nextCell الخالص — LTR وRTL والحافات وEnter.
+  const P = { rows: 4, cols: 10, row: 1, col: 2 };
+  const eq = (a, b) => !!a && !!b && a.row === b.row && a.col === b.col;
+  check('W3-13.1a: LTR — يمين/يسار/أعلى/أسفل في نفس الصف/العمود', eq(nextCell(P, 'ArrowRight', false), { row: 1, col: 3 }) && eq(nextCell(P, 'ArrowLeft', false), { row: 1, col: 1 }) && eq(nextCell(P, 'ArrowUp', false), { row: 0, col: 2 }) && eq(nextCell(P, 'ArrowDown', false), { row: 2, col: 2 }));
+  check('W3-13.1b: RTL — اليمين للعمود السابق والأيسر للتالي (معكوس DOM)', eq(nextCell(P, 'ArrowRight', true), { row: 1, col: 1 }) && eq(nextCell(P, 'ArrowLeft', true), { row: 1, col: 3 }) && eq(nextCell(P, 'ArrowDown', true), { row: 2, col: 2 }) && eq(nextCell(P, 'ArrowUp', true), { row: 0, col: 2 }));
+  check('W3-13.1c: Enter ينزل للصف التالي في نفس العمود', eq(nextCell(P, 'Enter', true), { row: 2, col: 2 }));
+  check('W3-13.1d: الحافات — بلا التفاف (أعلى الصف 0، يمين العمود 0 في RTL، أسفل آخر صف، يسار آخر عمود في RTL)', nextCell({ rows: 4, cols: 10, row: 0, col: 2 }, 'ArrowUp', true) === null && nextCell({ rows: 4, cols: 10, row: 1, col: 0 }, 'ArrowRight', true) === null && nextCell({ rows: 4, cols: 10, row: 3, col: 2 }, 'ArrowDown', true) === null && nextCell({ rows: 4, cols: 10, row: 1, col: 9 }, 'ArrowLeft', true) === null && nextCell({ rows: 4, cols: 10, row: 3, col: 2 }, 'Enter', true) === null);
+  check('W3-13.1e: مفتاح غير مدعوم ← null، والمفاتيح المدعومة خمسة', nextCell(P, 'Tab', true) === null && nextCell(P, 'Escape', false) === null && GRID_KEYS.length === 5 && GRID_KEYS.includes('Enter'));
+
+  // W3-13.2: تحليل الاختصارات وتنسيقها والتعارضات.
+  check('W3-13.2a: parseCombo يقبل Ctrl/Alt مع حرف/رقم/F، ويرفض بلا معدِّل وMeta والمنفرد', JSON.stringify(parseCombo('Ctrl+Shift+KeyN')) === JSON.stringify({ ctrl: true, shift: true, alt: false, code: 'KeyN' }) && parseCombo('Ctrl + Shift + N').code === 'KeyN' && parseCombo('Alt+F2').code === 'F2' && parseCombo('Ctrl+Digit1').code === 'Digit1' && parseCombo('KeyN') === null && parseCombo('Ctrl+Meta+KeyN') === null && parseCombo('Ctrl+Enter') === null && parseCombo('Ctrl+F1') === null && parseCombo('Ctrl+F5') !== null);
+  check('W3-13.2b: comboKey ثابت الترتيب وformatCombo عربي العرض', comboKey(parseCombo('Shift+Ctrl+KeyN')) === 'Ctrl+Shift+KeyN' && formatCombo('Ctrl+Shift+KeyN') === 'Ctrl + Shift + N' && formatCombo('Alt+F2') === 'Alt + F2');
+  check('W3-13.2c: المحجوز — متصفح/نظام (W/T/N/R/P/F/A/C/V/X/Z) ومدمج (S/K/L وShift+Q وAlt+T/B وF5/F11)', ['Ctrl+KeyW', 'Ctrl+KeyT', 'Ctrl+KeyN', 'Ctrl+KeyR', 'Ctrl+KeyP', 'Ctrl+KeyF', 'Ctrl+KeyS', 'Ctrl+KeyK', 'Ctrl+KeyL', 'Ctrl+Shift+KeyQ', 'Alt+KeyT', 'Alt+KeyB', 'F5', 'F11'].every((k) => isReserved(k)) && !isReserved('Ctrl+Shift+KeyN') && !isReserved('Alt+KeyN'));
+  check('W3-13.2d: validateBinding — الصالح null، والمحجوز والمكرر وغير المعروف لهم رسائل', validateBinding({ combo: 'Ctrl+Shift+KeyN', action: 'new:emp' }, []) === null && /محجوز/.test(validateBinding({ combo: 'Ctrl+KeyK', action: 'new:emp' }, []) || '') && /مربوط/.test(validateBinding({ combo: 'Ctrl+Shift+KeyN', action: 'go:emp' }, [{ combo: 'Ctrl+Shift+KeyN', action: 'new:emp' }]) || '') && /غير معروف/.test(validateBinding({ combo: 'Ctrl+Shift+KeyN', action: 'nope' }, []) || ''));
+  check('W3-13.2e: sanitizeBindings — يوحّد الصيغة، ويسقط المحجوز والمكرر وغير المعروف، ويقصّ عند الحد', (() => { const s = sanitizeBindings([{ combo: 'Shift+Ctrl+KeyN', action: 'new:emp' }, { combo: 'Ctrl+KeyK', action: 'go:emp' }, { combo: 'Ctrl+Shift+KeyN', action: 'go:emp' }, { combo: 'Ctrl+Shift+KeyM', action: 'nope' }, ...Array.from({ length: 26 }, (_, i) => ({ combo: 'Ctrl+Shift+Key' + String.fromCharCode(65 + i), action: 'go:emp' })), ...Array.from({ length: 14 }, (_, i) => ({ combo: 'Alt+Key' + String.fromCharCode(65 + i), action: 'go:emp' }))]); return s.length === MAX_CUSTOM && s[0].combo === 'Ctrl+Shift+KeyN'; })());
+  check('W3-13.2f: سجل الإجراءات — تنقّل لكل الصفحات + جديد/رفع/تقرير سريع/بحث/مظهر (20 إجراءً)', CUSTOM_ACTIONS.length === 20 && ['go:dash', 'go:emp', 'go:comp', 'go:req', 'go:rec', 'go:fin', 'go:log', 'go:set', 'go:frm', 'go:cars', 'go:asst', 'new:emp', 'new:comp', 'new:req', 'new:asst', 'new:cars', 'upload:pay', 'quick:fin', 'search:quick', 'theme:toggle'].every((id) => CUSTOM_ACTIONS.some((a) => a.id === id)));
+
+  // W3-13.3: ذهاب وعودة التخزين في مفتاح مستقل ins_shortcuts (تخزين وهمي في node).
+  {
+    const mem = new Map();
+    globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => { mem.set(k, String(v)); } };
+    try {
+      check('W3-13.3a: المفتاح ins_shortcuts مستقل عن ins_ui_prefs والافتراضي فارغ', SHORTCUTS_KEY === 'ins_shortcuts' && SHORTCUTS_KEY !== 'ins_ui_prefs' && loadCustomShortcuts().length === 0);
+      const r1 = addBinding('Ctrl+Shift+KeyN', 'new:emp');
+      check('W3-13.3b: addBinding يحفظ ويعيد القائمة (والقراءة تعيدها)', r1.ok === true && loadCustomShortcuts().length === 1 && JSON.parse(mem.get(SHORTCUTS_KEY))[0].action === 'new:emp', mem.get(SHORTCUTS_KEY));
+      const r2 = addBinding('Ctrl+Shift+KeyN', 'go:emp');
+      check('W3-13.3c: تكرار الاختصار يُرفض ولا يغيّر التخزين', r2.ok === false && loadCustomShortcuts().length === 1);
+      check('W3-13.3d: removeBinding يحذف، وresetCustomShortcuts يعيد الافتراضي الفارغ', removeBinding('Ctrl+Shift+KeyN').length === 0 && resetCustomShortcuts().length === 0 && mem.get(SHORTCUTS_KEY) === '[]');
+      const r3 = saveCustomShortcuts([{ combo: 'Ctrl+KeyK', action: 'go:emp' }, { combo: 'Alt+KeyQ', action: 'go:rec' }]);
+      check('W3-13.3e: saveCustomShortcuts يعقّم عند الكتابة (المحجوز يُسقط والصالح يبقى)', r3.length === 1 && r3[0].combo === 'Alt+KeyQ');
+      resetCustomShortcuts();
+    } finally { delete globalThis.localStorage; }
+  }
+
+  // W3-13.4: التوصيل الثابت — المنصتان والتثبيت والإعدادات والجداول.
+  for (const plat of ['desktop', 'android']) {
+    const gridD = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'core', 'gridnav.js'), 'utf8');
+    const custD = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'core', 'custom-shortcuts.js'), 'utf8');
+    const inst = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'core', 'install.js'), 'utf8');
+    const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
+    const recSfc = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'RecPage.vue'), 'utf8');
+    const setSfc = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'SetPage.vue'), 'utf8');
+    const extraSfc = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'SettingsExtra.vue'), 'utf8');
+    const helpSfc = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'ShortcutsHelp.vue'), 'utf8');
+    const html = readFileSync(path.join(ROOT, plat, 'index.html'), 'utf8');
+    check(`W3-13.4a: gridnav.js (${plat}) — مستمع واحد + روفينج + RTL + Enter ينزل`, gridD.includes("document.addEventListener('keydown', onGridKey)") && gridD.includes('applyRoving') && gridD.includes('rtl') && gridD.includes("key === 'Enter'"));
+    check(`W3-13.4b: custom-shortcuts.js (${plat}) — مفتاح ins_shortcuts + التقاط قبل المدمج + بلا عمل أثناء الكتابة`, custD.includes("SHORTCUTS_KEY = 'ins_shortcuts'") && custD.includes("document.addEventListener('keydown', onCustomKey, true)") && custD.includes('typing(e.target)'));
+    check(`W3-13.4c: install.js (${plat}) يثبّت الاثنين بعد المدمج`, inst.includes("import { installGridNav } from './gridnav.js';") && inst.includes("import { installCustomShortcuts } from './custom-shortcuts.js';") && inst.includes("safe('gridnav', installGridNav)") && inst.includes("safe('custom-shortcuts', installCustomShortcuts)"));
+    check(`W3-13.4d: main.js (${plat}) يصدّر gridnav وcustomShortcuts في AmanCore`, main.includes("import * as gridnav from './core/gridnav.js';") && main.includes("import * as customShortcuts from './core/custom-shortcuts.js';") && main.includes('gridnav, customShortcuts,'));
+    check(`W3-13.4e: RecPage.vue (${plat}) — جدولا rec شبكيان (قائمة الكشوف + التفاصيل)`, (recSfc.match(/<table data-gridnav tabindex="0">/g) || []).length === 2);
+    check(`W3-13.4f: SetPage.vue وSettingsExtra.vue (${plat}) — بطاقة الاختصارات المشتركة في الاثنتين`, setSfc.includes("import ShortcutsSettings from './ShortcutsSettings.vue';") && setSfc.includes('<ShortcutsSettings />') && extraSfc.includes("import ShortcutsSettings from './ShortcutsSettings.vue';") && extraSfc.includes('<ShortcutsSettings />'));
+    check(`W3-13.4g: ShortcutsHelp.vue (${plat}) — يعرض الربطات المخصصة مع المدمجة`, helpSfc.includes('listCustomShortcuts') && helpSfc.includes('formatCombo') && helpSfc.includes('(مخصص)'));
+    check(`W3-13.4h: index.html (${plat}) — جداول rec (تفاصيل + قائمة كشوف) وemp وreq وfin وlog وcompTable شبكية`, (html.match(/<table data-gridnav tabindex=0>/g) || []).length === 7);
+  }
+  {
+    const gridD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'core', 'gridnav.js'), 'utf8');
+    const gridA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'core', 'gridnav.js'), 'utf8');
+    const custD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'core', 'custom-shortcuts.js'), 'utf8');
+    const custA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'core', 'custom-shortcuts.js'), 'utf8');
+    const ssD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'ShortcutsSettings.vue'), 'utf8');
+    const ssA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'ShortcutsSettings.vue'), 'utf8');
+    check('W3-13.4i: الملفات الجديدة متطابقة بايتاً بين المنصتين (gridnav + custom-shortcuts + ShortcutsSettings)', gridD === gridA && custD === custA && ssD === ssA);
+    const empSfc = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'EmpPage.vue'), 'utf8');
+    check('W3-13.4j: EmpPage.vue — جدول DataTable شبكي (تعميم على شاشة الموظفين)', empSfc.includes('<DataTable data-gridnav tabindex="0"'));
+    check('W3-13.4k: ShortcutsSettings.vue — التقاط + حفظ + حذف فردي + إعادة تعيين الكل', ssD.includes('startCap') && ssD.includes('addBinding') && ssD.includes('removeBinding') && ssD.includes('resetCustomShortcuts') && ssD.includes('إعادة تعيين الكل'));
+  }
+}
+
+// ================= W3-14: Gemini المجاني على الديسكتوب (PR-C) =================
+console.log('\n— W3-14: Gemini المجاني على الديسكتوب —');
+{
+  const deskMain14 = readFileSync(path.join(ROOT, 'desktop', 'main.js'), 'utf8');
+  const deskPreload14 = readFileSync(path.join(ROOT, 'desktop', 'preload.js'), 'utf8');
+  const geminiSrc14 = readFileSync(path.join(ROOT, 'desktop', 'gemini.js'), 'utf8');
+  const secureD14 = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v16-secure.js'), 'utf8');
+  const secureA14 = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-v16-secure.js'), 'utf8');
+  const deskHtml14 = readFileSync(path.join(ROOT, 'desktop', 'index.html'), 'utf8');
+
+  // W3-14.1: التوصيل في العملية الرئيسية والجسر (بلا مفتاح مضمّن).
+  check('W3-14.1a: main.js يستدعي عميل Gemini ويمرر prov=gemini', deskMain14.includes("require('./gemini')") && deskMain14.includes("prov === 'gemini'") && deskMain14.includes('GEM.geminiAi'));
+  check('W3-14.1b: main.js يقرأ مفتاح Gemini من الخزنة عند «__vault__» أو غيابه', deskMain14.includes("vault().get('ai.gemini')") && deskMain14.includes("k === '__vault__'"));
+  check('W3-14.1c: preload يعرّض desk.ai العام (بلا تغيير خاص بـ Gemini)', deskPreload14.includes("ai: (opts) => ipcRenderer.invoke('desk:ai', opts)"));
+  check('W3-14.1d: بلا مفتاح مضمّن في الكود (لا AIza في main/preload/gemini/secure/index)', [deskMain14, deskPreload14, geminiSrc14, secureD14, deskHtml14].every((s) => !s.includes('AIza')));
+  check('W3-14.1e: الموديل الافتراضي gemini-3.5-flash-lite في العميل والواجهة', geminiSrc14.includes("GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite'") && deskHtml14.includes("LS('ins_ai_model_gemini','gemini-3.5-flash-lite')"));
+  check('W3-14.1f: contextIsolation مفعّل وnodeIntegration مغلق (توصيل PR 18 لم يُكسر)', deskMain14.includes('contextIsolation: true') && deskMain14.includes('nodeIntegration: false'));
+
+  // W3-14.2: الخزنة تغطي Gemini، وamanAiCall يمرره إلى desk.ai.
+  check('W3-14.2a: الخزنة تشمل gemini (LSK + ai.gemini + st.gemini)', secureD14.includes("gemini: ['ins_ai_key_gemini']") && secureD14.includes("r.names.includes('ai.gemini')") && secureD14.includes('gemini: false'));
+  check('W3-14.2b: amanAiCall يمرر Gemini إلى desk.ai بموديله', secureD14.includes('window.amanAiCall') && secureD14.includes("prov: 'gemini'") && secureD14.includes('geminiModel()'));
+
+  // W3-14.3: إعدادات الواجهة تعرض Gemini أولاً وتحفظ موديله وتعليماته الإضافية.
+  check('W3-14.3a: شاشة الإعداد تعرض Gemini أولاً', deskHtml14.includes("['gemini','Gemini (مجاني — Google AI Studio)']"));
+  check('W3-14.3b: الحفظ يشمل موديل Gemini والتعليمات الإضافية والمفتاح عبر amanAiSave', deskHtml14.includes("localStorage.setItem('ins_ai_model_gemini',v.mg||'gemini-3.5-flash-lite')") && deskHtml14.includes("localStorage.setItem('ins_ai_extra',v.ix||'')") && deskHtml14.includes("amanAiSave('gemini',v.kg)"));
+  check('W3-14.3c: aiKey يستشير amanAiKey (الخزنة) وaiModel يفرّع Gemini', deskHtml14.includes('window.amanAiKey?amanAiKey(aiProv())') && deskHtml14.includes("aiProv()=='gemini'?LS('ins_ai_model_gemini','gemini-3.5-flash-lite')"));
+  check('W3-14.3d: aiAsk يفتح الإعداد عند غياب مفتاح Gemini', deskHtml14.includes("aiProv()=='gemini')if(!aiKey())return aiKeyM()"));
+
+  // W3-14.4: السياق الكامل — قسم amanFullCtx في الديسكتوب مطابق بايتاً للأندرويد،
+  // ويُختبر سلوكياً بتحميل الملف في vm ببدائل مزيفة (بلا متصفح وبلا بيانات حقيقية).
+  const ctxSlice14 = (src) => src.slice(src.indexOf('  var WORK_PHONE'), src.indexOf('  var _aiCtxOrig'));
+  check('W3-14.4a: قسم السياق الكامل مطابق بايتاً للأندرويد', ctxSlice14(secureD14) === ctxSlice14(secureA14) && ctxSlice14(secureD14).length > 1000);
+  const emp13a = { id: 'e1', name: 'محمد أحمد علي', cid: 'c1', code: 'A101', insno: '111', nid: '29901011234567', job: 'محاسب', status: 'active', start: '2026-01-01', end: '', wage: 5000, phone: '01000000001', _u: Date.UTC(2026, 10, 29, 12, 0) };
+  const emp13b = { id: 'e2', name: 'سارة محمود', cid: 'c1', code: 'A102', insno: '', nid: '', job: '', status: 'active', start: '2026-02-01', end: '', wage: 3000, phone: '01201087984', _u: Date.UTC(2026, 10, 28, 12, 0) };
+  const data14 = { companies: [{ id: 'c1', name: 'شركة النيل للمقاولات' }], emps: [emp13a, emp13b], reqs: [{ name: 'محمد أحمد علي', type: 'دخول' }], cars: [{ plate: 'س 1234', licExp: '2027-01-01', insExp: '', inspExp: '' }], tasks: [{ title: 'تجديد الرخصة', due: '2026-12-05', time: '', pri: 'مهمة', done: false }], pay: [{ month: '2026-11', total: 8000 }] };
+  const store14 = { ins_sys_v1: JSON.stringify(data14), ins_ai_extra: 'أجب باختصار دائماً', ins_ai_key_gemini: 'k-test-plain' };
+  const sb14 = { console, setTimeout: () => 0, clearTimeout: () => {}, localStorage: { getItem: (k) => (k in store14 ? store14[k] : null), setItem: (k, v) => { store14[k] = String(v); }, removeItem: (k) => { delete store14[k]; } } };
+  sb14.window = sb14;
+  sb14.aiCtx = () => 'ملخص تجريبي';
+  sb14.desk = { secretStatus: async () => ({ available: true, names: [] }), secretSet: async () => ({ ok: true }), secretDelete: async () => ({ ok: true }) };
+  vm.createContext(sb14);
+  vm.runInContext(secureD14, sb14);
+  const ctx14 = sb14.aiCtx();
+  check('W3-14.4b: السياق يغلّف الملخص ويضيف سطر كل موظف بتليفونه', typeof ctx14 === 'string' && ctx14.startsWith('ملخص تجريبي') && ctx14.includes('موظف: محمد أحمد علي') && ctx14.includes('تليفون: 01000000001'), ctx14.slice(0, 200));
+  check('W3-14.4c: رقم شغل صاحب البرنامج لا يظهر كتليفون موظف أبداً', !ctx14.includes('تليفون: 01201087984'), ctx14.slice(0, 400));
+  check('W3-14.4d: حداثة البيانات من _u ظاهرة (آخر تحديث بتاريخه)', ctx14.includes('آخر تحديث: 2026-11-29'), ctx14.slice(0, 400));
+  check('W3-14.4e: السياق يشمل الشركات والطلبات والسيارات والمهام والمرتبات', ctx14.includes('شركة: شركة النيل للمقاولات') && ctx14.includes('طلب دخول: ') && ctx14.includes('سيارة: س 1234') && ctx14.includes('مهمة: تجديد الرخصة') && ctx14.includes('كشف مرتبات: '), '');
+  check('W3-14.4f: التعليمات الإضافية (ins_ai_extra) تُلحق مع كل سؤال', ctx14.includes('أجب باختصار دائماً'), '');
+  check('W3-14.4g: amanAiKey(gemini) يعيد قيمة localStorage قبل الخزنة', sb14.amanAiKey('gemini') === 'k-test-plain', String(sb14.amanAiKey('gemini')));
+  sb14.desk.secretStatus = async () => ({ available: true, names: ['ai.gemini'] });
+  await sb14.amanAiVault.refresh();
+  check('W3-14.4h: مع وجود المفتاح في الخزنة يعيد «__vault__» لا القيمة', sb14.amanAiKey('gemini') === '__vault__', String(sb14.amanAiKey('gemini')));
+  store14.ins_sys_v1 = JSON.stringify({ ...data14, emps: Array.from({ length: 3000 }, (_, i) => ({ ...emp13a, id: 'x' + i, name: 'موظف اختبار بطول اسم كبير جداً ' + i + ' — ' + 'نص إضافي '.repeat(10), phone: '0100000' + String(1000 + (i % 9000)) })) });
+  const big14 = sb14.aiCtx();
+  check('W3-14.4i: السياق الطويل يُقصّ عند 150 ألف حرف مع علامة الاختصار', big14.length <= 150000 + 60 && big14.endsWith('[تم اختصار باقي البيانات لطولها]'), String(big14.length));}
 
 // ================= التحديث والخلاصة =================
 if (updateMode) {

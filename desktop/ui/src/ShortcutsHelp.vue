@@ -1,7 +1,11 @@
 <script setup>
+import { ref, watch } from 'vue';
 import { SHORTCUTS } from './core/shortcuts.js';
-defineProps({ open: Boolean });
+import { listCustomShortcuts, formatCombo, actionLabel } from './core/custom-shortcuts.js';
+const props = defineProps({ open: Boolean });
 const emit = defineEmits(['close']);
+const custom = ref([]);
+watch(() => props.open, (o) => { if (o) custom.value = listCustomShortcuts(); });
 </script>
 
 <template>
@@ -15,6 +19,12 @@ const emit = defineEmits(['close']);
         </div>
       </div>
       <p class="at-note">الاختصارات لا تعمل أثناء الكتابة داخل حقل، وتعمل مع لوحة المفاتيح العربية.</p>
+      <div v-if="custom.length" class="at-sc" style="margin-top:10px">
+        <div v-for="(s, i) in custom" :key="i" class="at-sr">
+          <span class="at-keys"><kbd>{{ formatCombo(s.combo) }}</kbd></span>
+          <span>{{ actionLabel(s.action) }} (مخصص)</span>
+        </div>
+      </div>
     </div>
   </div>
 </template>

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
+import ShortcutsSettings from './ShortcutsSettings.vue';
 import { useDataVersion, usePrefs } from './core/bridge.js';
 import { THEMES, BGS, FONTS, SIZES, NAV_PROTECTED, setTheme, setColors, setPrefs, resetAppearance, setNavHidden, setViewMode } from './core/prefs.js';
 import { navItems, companies, emps } from './core/legacy.js';
@@ -127,6 +128,7 @@ const curCars = () => prefs.value.view.cars || (typeof cm !== 'undefined' ? cm :
       </div>
       <label v-for="k in ALERT_KINDS" :key="k[0]" class="mut" style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" style="width:auto" :checked="alOn(k[0])" @change="alToggle(k[0])" /> {{ k[2] }} <small>(بند {{ k[1] }})</small></label>
     </div>
+    <ShortcutsSettings />
     <div class="card">
       <h3>مراقبة مجلد الماسح (66)</h3>
       <p v-if="!swAvail" class="mut">تتطلب نسخة سطح المكتب المحدّثة (مثبّت 15.5 أو أحدث).</p>
