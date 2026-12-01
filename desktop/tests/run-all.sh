@@ -22,6 +22,8 @@ run "phase7 datastore" node tests/phase7/datastore.test.mjs
 run "phase7 sqljs-shim" node tests/phase7/sqljs-shim.test.mjs
 run "phase7 page" python3 tests/phase7/run.py
 run "golden (matching)" node tests/golden/run.mjs
+# golden (wave4) هنا لا بعد wave3: سطر packaging (PR 45) أُضيف بعد wave3، فوضع wave4 في الموضع نفسه يعيد التعارض عند كل دمج مع main.
+run "golden (wave4)" node tests/golden/wave4-run.mjs
 run "golden (wave1)" node tests/golden/wave1-run.mjs
 run "golden (wave2a)" node tests/golden/wave2a-run.mjs
 run "golden (wave2b)" node tests/golden/wave2b-run.mjs

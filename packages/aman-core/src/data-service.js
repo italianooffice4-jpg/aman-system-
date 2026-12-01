@@ -32,6 +32,7 @@ import {
 import { toRows, toJSON, verify as verifyConversion, buildAuditEntry, inventoryS } from './convert.js';
 import { verifyAuditChain } from './audit.js';
 import { createMirror } from './mirror.js';
+import { createReplay, syncOutboxEnabled, SYNC_RETENTION_MS } from './sync.js';
 import { createSqlReader } from './read-sql.js';
 import { compareOutputs, createShadowReport, compatSnapshot, readFlip, setFlip, SHADOW_SCREENS } from './shadow.js';
 import * as repos from './repositories.js';
@@ -55,6 +56,9 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
   let legacyForm = false;
   // تخزين مفاتيح القلب (localStorage في المتصفح؛ بديل ذاكرة في Node).
   let storage = null;
+  // الموجة 4 — الخطوة 4-0: معرّف الجهاز ومولّد معرّفات العمليات.
+  let syncDeviceId = '';
+  let syncOpIdFn = null;
 
   if (storeOrOpts && typeof storeOrOpts === 'object' && typeof storeOrOpts.getStore === 'function') {
     // صيغة 2ب الكاملة.
@@ -71,6 +75,8 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
     if (typeof o.onEvent === 'function') emit = o.onEvent;
     if (typeof o.idFn === 'function') idFn = o.idFn;
     if (o.storage && typeof o.storage.getItem === 'function') storage = o.storage;
+    if (typeof o.syncDeviceId === 'string') syncDeviceId = o.syncDeviceId;
+    if (typeof o.syncOpIdFn === 'function') syncOpIdFn = o.syncOpIdFn;
   } else if (storeOrOpts && typeof storeOrOpts === 'object') {
     // صيغة 2أ (كائن S مباشرة) — للتوافق مع اختبارات wave2a الذهبية.
     // لكن من مرّر getStore كقيمة (لا دالة) قصد صيغة 2ب وأخطأ — يُرفض
@@ -85,6 +91,15 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
     throw new Error('createDataService: يلزم getStore: () => S أو كائن S — لا تمرّر شيئًا آخر (فخ المرجعية §2.5)');
   }
   if (!idFn) idFn = () => `audit-${now()}-${++n}`;
+  // التخزين يُهيَّأ هنا (قبل المرآة) لأن مفتاح قلب Outbox يُقرأ منه
+  // حياً عند كل حفظة (الموجة 4 — الخطوة 4-0).
+  if (!storage) {
+    const mem = new Map();
+    storage = {
+      getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+      setItem: (k, v) => { mem.set(k, String(v)); },
+    };
+  }
 
   // ---- المرآة (2ب فقط؛ تُبنى عند وجود SQL + hashFn) ----
   let mirror = null;
@@ -95,6 +110,14 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
       hashFn,
       now,
       device,
+      // الموجة 4 — الخطوة 4-0: تسجيل Outbox خلف ins_sync_outbox
+      // (افتراضياً مغلق — لا عمليات إطلاقاً). deviceId ثابت لكل جهاز
+      // ويُحفظ في app_meta عند أول فتح إن لم يُمرَّر صراحةً.
+      sync: {
+        enabled: () => { try { return syncOutboxEnabled(storage); } catch { return false; } },
+        deviceId: syncDeviceId,
+        opIdFn: syncOpIdFn,
+      },
       onEvent: (ev) => {
         // الانحراف يُسجَّل في S.log أيضًا (§4.4) — في الذاكرة فقط،
         // ويُحفظ في الحفظة التالية؛ لا استدعاء save() هنا أبدًا
@@ -119,13 +142,6 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
   // القارئ SQL يُبنى فوق المرآة نفسها (getDb دالة — لا يتيتم بعد
   // importBytes). بلا مرآة (صيغة 2أ) لا يوجد قارئ: sql = null.
   const sqlReader = mirror ? createSqlReader(() => mirror.getDb()) : null;
-  if (!storage) {
-    const mem = new Map();
-    storage = {
-      getItem: (k) => (mem.has(k) ? mem.get(k) : null),
-      setItem: (k, v) => { mem.set(k, String(v)); },
-    };
-  }
   const shadowReport = createShadowReport();
   // مقارنة مخرجات شاشة (قديم S مقابل جديد SQL) وتسجيلها في التقرير.
   function shadowCompare(screen, queryLabel, oldOut, newOut) {
@@ -380,6 +396,33 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
       setFlip: (screen, value) => setFlip(storage, screen, value),
     },
     status: () => needMirror().status(),
+    // المزامنة (الموجة 4 — الخطوة 4-0): الطابور والتعارضات وإعادة التشغيل.
+    // replay(send): بلا مرسِل يعيد {reason:'no-sender'} بلا لمس الطابور؛
+    // والإرسال الحقيقي في 4-1 (aman-sync). التعارض يُسجَّل في
+    // sync_conflicts ويظهر في S.log كحدث «تعارض مزامنة» (لا فقد صامت).
+    sync: {
+      enabled: () => { try { return syncOutboxEnabled(storage); } catch { return false; } },
+      deviceId: () => (mirror ? mirror.syncDeviceId : null),
+      pendingCount: () => { try { return mirror ? mirror.status().sync.pending : 0; } catch { return 0; } },
+      openConflicts: () => { try { return mirror ? mirror.status().sync.openConflicts : 0; } catch { return 0; } },
+      listPending: (limit) => needMirror().getOutbox().listPending(limit),
+      listConflicts: (status) => needMirror().getOutbox().listConflicts(status),
+      recordConflict: (c) => {
+        const rec = needMirror().getOutbox().recordConflict(c);
+        log('تعارض مزامنة', `${rec.table_name} ${rec.row_id} — يحتاج مراجعتك`, rec.row_id);
+        return rec;
+      },
+      replay: (send) => createReplay({
+        outbox: needMirror().getOutbox(),
+        send,
+        now,
+        onEvent: emit,
+        onConflict: (rec) => {
+          log('تعارض مزامنة', `${rec.table_name} ${rec.row_id} — يحتاج مراجعتك`, rec.row_id);
+        },
+      }).replayOnce(),
+      pruneAcked: () => needMirror().getOutbox().pruneAcked(now() - SYNC_RETENTION_MS),
+    },
     needsRemirror: () => needMirror().needsRemirror(getStore()),
     exportBytes: () => needMirror().exportBytes(),
     importBytes: (bytes) => needMirror().importBytes(bytes),

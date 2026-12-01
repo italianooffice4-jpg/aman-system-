@@ -1,4 +1,4 @@
-/* aman-core bundle — built from packages/aman-core (MIGRATIONS_SOURCE_HASH=0d8e30b9d4ec5b24, 6 migrations: 0000_nice_dormammu.sql, 0001_tricky_micromax.sql, 0002_wakeful_thanos.sql, 0003_mysterious_norrin_radd.sql, 0004_rainy_talkback.sql, 0005_fts5_trigram.sql) — DO NOT EDIT BY HAND; run: npm run build:bundle */
+/* aman-core bundle — built from packages/aman-core (MIGRATIONS_SOURCE_HASH=3df9656cc886a309, 7 migrations: 0000_nice_dormammu.sql, 0001_tricky_micromax.sql, 0002_wakeful_thanos.sql, 0003_mysterious_norrin_radd.sql, 0004_rainy_talkback.sql, 0005_fts5_trigram.sql, 0006_outbox.sql) — DO NOT EDIT BY HAND; run: npm run build:bundle */
 var amanCore = (() => {
   var __defProp = Object.defineProperty;
   var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -40,6 +40,11 @@ var amanCore = (() => {
     SEARCH_TEXT_FLAG: () => SEARCH_TEXT_FLAG,
     SEED_RULE_ROW: () => SEED_RULE_ROW,
     SHADOW_SCREENS: () => SHADOW_SCREENS,
+    SYNC_BATCH_SIZE: () => SYNC_BATCH_SIZE,
+    SYNC_FLIP_KEYS: () => SYNC_FLIP_KEYS,
+    SYNC_OPS: () => SYNC_OPS,
+    SYNC_RETENTION_MS: () => SYNC_RETENTION_MS,
+    SYNC_TABLES: () => SYNC_TABLES,
     S_ORDER: () => S_ORDER,
     TOL: () => TOL,
     TT: () => TT,
@@ -58,6 +63,7 @@ var amanCore = (() => {
     canonicalRowsHash: () => canonicalRowsHash,
     cfOf: () => cfOf,
     cfRank: () => cfRank,
+    changedFields: () => changedFields,
     chk: () => chk,
     clampW: () => clampW,
     clearPayrollMonth: () => clearPayrollMonth,
@@ -69,6 +75,8 @@ var amanCore = (() => {
     createDataService: () => createDataService,
     createDx: () => createDx,
     createMirror: () => createMirror,
+    createOutbox: () => createOutbox,
+    createReplay: () => createReplay,
     createShadowReport: () => createShadowReport,
     createSqlReader: () => createSqlReader,
     createUser: () => createUser,
@@ -94,6 +102,7 @@ var amanCore = (() => {
     insIn: () => insIn,
     inventoryS: () => inventoryS,
     itemFromRow: () => itemFromRow,
+    makeEnvelope: () => makeEnvelope,
     mapAction: () => mapAction,
     maskNid: () => maskNid,
     maskNidInText: () => maskNidInText,
@@ -107,6 +116,7 @@ var amanCore = (() => {
     reconAll: () => reconAll,
     requestFromRow: () => requestFromRow,
     resignEmployee: () => resignEmployee,
+    resolveConflict: () => resolveConflict,
     restoreRow: () => restoreRow,
     roundHalfUp: () => roundHalfUp,
     ruleAt: () => ruleAt,
@@ -129,6 +139,8 @@ var amanCore = (() => {
     softDelete: () => softDelete,
     stateOf: () => stateOf,
     stats: () => stats,
+    syncFlipEnabled: () => syncFlipEnabled,
+    syncOutboxEnabled: () => syncOutboxEnabled,
     taskFromRow: () => taskFromRow,
     toJSON: () => toJSON,
     toPiasters: () => toPiasters,
@@ -148,8 +160,8 @@ var amanCore = (() => {
   });
 
   // aman:aman:migrations
-  var MIGRATIONS = [{ "tag": "0000", "sql": "CREATE TABLE `app_meta` (\n	`key` text PRIMARY KEY NOT NULL,\n	`value` text\n);\n--> statement-breakpoint\nCREATE TABLE `audit_log` (\n	`id` text PRIMARY KEY NOT NULL,\n	`ts` integer NOT NULL,\n	`actor_u` text,\n	`actor_name` text,\n	`actor_role` text,\n	`device` text,\n	`action` text NOT NULL,\n	`entity_type` text,\n	`entity_id` text,\n	`company_id` text,\n	`before` text,\n	`after` text,\n	`meta` text,\n	`result` text,\n	`hash_prev` text NOT NULL,\n	`hash` text NOT NULL,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"audit_log_result_check\" CHECK(result IN ('ok', 'denied'))\n);\n--> statement-breakpoint\nCREATE INDEX `audit_log_ts_idx` ON `audit_log` (`ts`);--> statement-breakpoint\nCREATE INDEX `audit_log_entity_idx` ON `audit_log` (`entity_type`,`entity_id`);--> statement-breakpoint\nCREATE INDEX `audit_log_action_idx` ON `audit_log` (`action`);--> statement-breakpoint\nCREATE TABLE `companies` (\n	`id` text PRIMARY KEY NOT NULL,\n	`name` text NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `companies_name_idx` ON `companies` (`name`);--> statement-breakpoint\nCREATE TABLE `employee_moves` (\n	`id` text PRIMARY KEY NOT NULL,\n	`employee_id` text NOT NULL,\n	`from_company_id` text,\n	`to_company_id` text,\n	`from_name` text,\n	`to_name` text,\n	`move_date` text NOT NULL,\n	`note` text,\n	`by_user` text,\n	`created_at_ms` integer NOT NULL,\n	FOREIGN KEY (`employee_id`) REFERENCES `employees`(`id`) ON UPDATE no action ON DELETE no action,\n	FOREIGN KEY (`from_company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	FOREIGN KEY (`to_company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `employee_moves_employee_idx` ON `employee_moves` (`employee_id`);--> statement-breakpoint\nCREATE TABLE `employees` (\n	`id` text PRIMARY KEY NOT NULL,\n	`code` text,\n	`name` text NOT NULL,\n	`job` text,\n	`company_id` text,\n	`insno` text,\n	`nid` text,\n	`start_date` text,\n	`wage_piasters` integer DEFAULT 0 NOT NULL,\n	`status` text,\n	`end_date` text,\n	`req_in` text,\n	`req_in_date` text,\n	`req_out` text,\n	`req_out_date` text,\n	`rtype` text,\n	`phone` text,\n	`nat` text,\n	`qual` text,\n	`ptype` text,\n	`addr_b` text,\n	`addr_d` text,\n	`addr_g` text,\n	`addr_s` text,\n	`addr_v` text,\n	`sector` text,\n	`subcode` text,\n	`dep` text,\n	`in_st` text,\n	`in_dt` text,\n	`in_note` text,\n	`out_st` text,\n	`out_dt` text,\n	`out_note` text,\n	`notes` text,\n	`nid_exp` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"employees_status_check\" CHECK(status IN ('active', 'resigned'))\n);\n--> statement-breakpoint\nCREATE INDEX `employees_company_id_idx` ON `employees` (`company_id`);--> statement-breakpoint\nCREATE INDEX `employees_nid_idx` ON `employees` (`nid`);--> statement-breakpoint\nCREATE INDEX `employees_code_idx` ON `employees` (`code`);--> statement-breakpoint\nCREATE INDEX `employees_insno_idx` ON `employees` (`insno`);--> statement-breakpoint\nCREATE INDEX `employees_status_idx` ON `employees` (`status`);--> statement-breakpoint\nCREATE INDEX `employees_status_company_idx` ON `employees` (`status`,`company_id`);--> statement-breakpoint\nCREATE INDEX `employees_updated_at_idx` ON `employees` (`updated_at_ms`);--> statement-breakpoint\nCREATE TABLE `entry_requests` (\n	`id` text PRIMARY KEY NOT NULL,\n	`name` text NOT NULL,\n	`code` text,\n	`job` text,\n	`hdate` text,\n	`cname` text,\n	`company_id` text,\n	`status` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"entry_requests_status_check\" CHECK(status IN ('\u0642\u064A\u062F \u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631', '\u0645\u0639\u062A\u0645\u062F', '\u0645\u0631\u0641\u0648\u0636'))\n);\n--> statement-breakpoint\nCREATE INDEX `entry_requests_status_idx` ON `entry_requests` (`status`);--> statement-breakpoint\nCREATE TABLE `insurance_rules` (\n	`id` text PRIMARY KEY NOT NULL,\n	`effective_from` text NOT NULL,\n	`effective_to` text,\n	`min_piasters` integer NOT NULL,\n	`max_piasters` integer NOT NULL,\n	`emp_bp` integer NOT NULL,\n	`er_bp` integer NOT NULL,\n	`note` text,\n	`created_at_ms` integer\n);\n--> statement-breakpoint\nCREATE TABLE `payroll_items` (\n	`id` text PRIMARY KEY NOT NULL,\n	`run_id` text NOT NULL,\n	`nid` text,\n	`code` text,\n	`name` text,\n	`wage_piasters` integer,\n	`ded_piasters` integer NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	FOREIGN KEY (`run_id`) REFERENCES `payroll_runs`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `payroll_items_run_idx` ON `payroll_items` (`run_id`);--> statement-breakpoint\nCREATE INDEX `payroll_items_nid_idx` ON `payroll_items` (`nid`);--> statement-breakpoint\nCREATE INDEX `payroll_items_code_idx` ON `payroll_items` (`code`);--> statement-breakpoint\nCREATE TABLE `payroll_runs` (\n	`id` text PRIMARY KEY NOT NULL,\n	`month` text NOT NULL,\n	`file_name` text,\n	`label` text,\n	`company_id` text,\n	`uploaded_at_ms` integer,\n	`row_count` integer,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `payroll_runs_month_idx` ON `payroll_runs` (`month`);--> statement-breakpoint\nCREATE TABLE `tasks` (\n	`id` text PRIMARY KEY NOT NULL,\n	`title` text NOT NULL,\n	`notes` text,\n	`due_date` text,\n	`time` text,\n	`priority` text,\n	`rem` text,\n	`rep` text,\n	`done` integer DEFAULT false NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `tasks_due_done_idx` ON `tasks` (`due_date`,`done`);--> statement-breakpoint\nCREATE TABLE `users` (\n	`id` text PRIMARY KEY NOT NULL,\n	`username` text NOT NULL,\n	`name` text,\n	`salt` text NOT NULL,\n	`hash` text NOT NULL,\n	`role` text DEFAULT '\u0645\u062F\u064A\u0631' NOT NULL,\n	`status` text DEFAULT 'active' NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	CONSTRAINT \"users_status_check\" CHECK(status IN ('active', 'disabled'))\n);\n--> statement-breakpoint\nCREATE UNIQUE INDEX `users_username_unique` ON `users` (`username`);--> statement-breakpoint\nCREATE TABLE `vehicles` (\n	`id` text PRIMARY KEY NOT NULL,\n	`plate` text NOT NULL,\n	`type` text,\n	`model` text,\n	`color` text,\n	`owner` text,\n	`chassis` text,\n	`lic_no` text,\n	`lic_issue` text,\n	`licence_exp` text,\n	`insurance_exp` text,\n	`inspection_exp` text,\n	`office` text,\n	`notes` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `vehicles_licence_exp_idx` ON `vehicles` (`licence_exp`);" }, { "tag": "0001", "sql": "ALTER TABLE `companies` ADD `no` text;--> statement-breakpoint\nALTER TABLE `companies` ADD `sector` text;--> statement-breakpoint\nALTER TABLE `companies` ADD `addr` text;" }, { "tag": "0002", "sql": "ALTER TABLE `employee_moves` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `employee_moves` ADD `version` integer DEFAULT 1 NOT NULL;--> statement-breakpoint\nALTER TABLE `users` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `users` ADD `version` integer DEFAULT 1 NOT NULL;" }, { "tag": "0003", "sql": "ALTER TABLE `insurance_rules` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `insurance_rules` ADD `version` integer DEFAULT 1 NOT NULL;" }, { "tag": "0004", "sql": "ALTER TABLE `companies` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `employees` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `entry_requests` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `tasks` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `vehicles` ADD `search_text` text;" }, { "tag": "0005", "sql": "-- aman:requires-fts5\n-- \u0627\u0644\u0645\u0648\u062C\u0629 2\u062C: \u062C\u062F\u0627\u0648\u0644 FTS5 (\u0645\u062D\u062A\u0648\u0649 \u062E\u0627\u0631\u062C\u064A + trigram) \u0648\u0645\u062D\u0641\u0632\u0627\u062A \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629.\n-- \u0627\u0646\u062D\u0631\u0627\u0641 \u0645\u0648\u062B\u0642 \u0639\u0646 \u0627\u0644\u0645\u0633\u0648\u062F\u0629 \xA75.2: \u0627\u0644\u0645\u064F\u062C\u0632\u0650\u0651\u0626 trigram \u0644\u0627 unicode61 \u2014\n-- \u0623\u062B\u0628\u062A \u0627\u0644\u0640 Spike (docs/wave-2/sqlite-spike.md) \u0623\u0646 unicode61-prefix\n-- \u0644\u0627 \u064A\u0637\u0627\u0628\u0642 \u0627\u0644\u0633\u0644\u0627\u0633\u0644 \u0627\u0644\u062C\u0632\u0626\u064A\u0629 \u062F\u0627\u062E\u0644 \u0627\u0644\u0643\u0644\u0645\u0629 (\u0645\u062B\u0644 \xAB\u062D\u0645\u062F\xBB \u062F\u0627\u062E\u0644 \xAB\u0645\u062D\u0645\u062F\xBB)\u060C\n-- \u0628\u064A\u0646\u0645\u0627 trigram \u064A\u0637\u0627\u0628\u0642 \u062F\u0644\u0627\u0644\u0627\u062A hay() \u0643\u0633\u0644\u0633\u0644\u0629 \u062C\u0632\u0626\u064A\u0629 \u062A\u0645\u0627\u0645\u064B\u0627 (C4).\n-- \u0627\u0644\u0645\u062D\u0641\u0632\u0627\u062A \u062A\u064F\u0628\u0642\u064A \u0627\u0644\u0641\u0647\u0631\u0633 \u0645\u062A\u0632\u0627\u0645\u0646\u064B\u0627 \u0645\u0639 \u0643\u0644 \u0643\u062A\u0627\u0628\u0629 (\u0628\u0645\u0627 \u0641\u064A\u0647\u0627 upsert\n-- \u0627\u0644\u0645\u0631\u0622\u0629)\u061B \u0648\u0627\u0644\u062A\u0639\u0628\u0626\u0629 \u0627\u0644\u0623\u0648\u0644\u064A\u0629 \u0623\u062F\u0646\u0627\u0647 \u062A\u0641\u0647\u0631\u0633 \u0627\u0644\u0635\u0641\u0648\u0641 \u0627\u0644\u0645\u0648\u062C\u0648\u062F\u0629.\nCREATE VIRTUAL TABLE `employees_fts` USING fts5(`search_text`, content=`employees`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `employees_fts_ai` AFTER INSERT ON `employees` BEGIN\n  INSERT INTO `employees_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `employees_fts_ad` AFTER DELETE ON `employees` BEGIN\n  INSERT INTO `employees_fts`(`employees_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `employees_fts_au` AFTER UPDATE ON `employees` BEGIN\n  INSERT INTO `employees_fts`(`employees_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `employees_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `companies_fts` USING fts5(`search_text`, content=`companies`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `companies_fts_ai` AFTER INSERT ON `companies` BEGIN\n  INSERT INTO `companies_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `companies_fts_ad` AFTER DELETE ON `companies` BEGIN\n  INSERT INTO `companies_fts`(`companies_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `companies_fts_au` AFTER UPDATE ON `companies` BEGIN\n  INSERT INTO `companies_fts`(`companies_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `companies_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `entry_requests_fts` USING fts5(`search_text`, content=`entry_requests`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `entry_requests_fts_ai` AFTER INSERT ON `entry_requests` BEGIN\n  INSERT INTO `entry_requests_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `entry_requests_fts_ad` AFTER DELETE ON `entry_requests` BEGIN\n  INSERT INTO `entry_requests_fts`(`entry_requests_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `entry_requests_fts_au` AFTER UPDATE ON `entry_requests` BEGIN\n  INSERT INTO `entry_requests_fts`(`entry_requests_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `entry_requests_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `vehicles_fts` USING fts5(`search_text`, content=`vehicles`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `vehicles_fts_ai` AFTER INSERT ON `vehicles` BEGIN\n  INSERT INTO `vehicles_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `vehicles_fts_ad` AFTER DELETE ON `vehicles` BEGIN\n  INSERT INTO `vehicles_fts`(`vehicles_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `vehicles_fts_au` AFTER UPDATE ON `vehicles` BEGIN\n  INSERT INTO `vehicles_fts`(`vehicles_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `vehicles_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `tasks_fts` USING fts5(`search_text`, content=`tasks`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `tasks_fts_ai` AFTER INSERT ON `tasks` BEGIN\n  INSERT INTO `tasks_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `tasks_fts_ad` AFTER DELETE ON `tasks` BEGIN\n  INSERT INTO `tasks_fts`(`tasks_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `tasks_fts_au` AFTER UPDATE ON `tasks` BEGIN\n  INSERT INTO `tasks_fts`(`tasks_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `tasks_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nINSERT INTO `employees_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `employees` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `companies_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `companies` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `entry_requests_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `entry_requests` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `vehicles_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `vehicles` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `tasks_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `tasks` WHERE `search_text` IS NOT NULL;\n" }];
-  var MIGRATIONS_SOURCE_HASH = "0d8e30b9d4ec5b24";
+  var MIGRATIONS = [{ "tag": "0000", "sql": "CREATE TABLE `app_meta` (\n	`key` text PRIMARY KEY NOT NULL,\n	`value` text\n);\n--> statement-breakpoint\nCREATE TABLE `audit_log` (\n	`id` text PRIMARY KEY NOT NULL,\n	`ts` integer NOT NULL,\n	`actor_u` text,\n	`actor_name` text,\n	`actor_role` text,\n	`device` text,\n	`action` text NOT NULL,\n	`entity_type` text,\n	`entity_id` text,\n	`company_id` text,\n	`before` text,\n	`after` text,\n	`meta` text,\n	`result` text,\n	`hash_prev` text NOT NULL,\n	`hash` text NOT NULL,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"audit_log_result_check\" CHECK(result IN ('ok', 'denied'))\n);\n--> statement-breakpoint\nCREATE INDEX `audit_log_ts_idx` ON `audit_log` (`ts`);--> statement-breakpoint\nCREATE INDEX `audit_log_entity_idx` ON `audit_log` (`entity_type`,`entity_id`);--> statement-breakpoint\nCREATE INDEX `audit_log_action_idx` ON `audit_log` (`action`);--> statement-breakpoint\nCREATE TABLE `companies` (\n	`id` text PRIMARY KEY NOT NULL,\n	`name` text NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `companies_name_idx` ON `companies` (`name`);--> statement-breakpoint\nCREATE TABLE `employee_moves` (\n	`id` text PRIMARY KEY NOT NULL,\n	`employee_id` text NOT NULL,\n	`from_company_id` text,\n	`to_company_id` text,\n	`from_name` text,\n	`to_name` text,\n	`move_date` text NOT NULL,\n	`note` text,\n	`by_user` text,\n	`created_at_ms` integer NOT NULL,\n	FOREIGN KEY (`employee_id`) REFERENCES `employees`(`id`) ON UPDATE no action ON DELETE no action,\n	FOREIGN KEY (`from_company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	FOREIGN KEY (`to_company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `employee_moves_employee_idx` ON `employee_moves` (`employee_id`);--> statement-breakpoint\nCREATE TABLE `employees` (\n	`id` text PRIMARY KEY NOT NULL,\n	`code` text,\n	`name` text NOT NULL,\n	`job` text,\n	`company_id` text,\n	`insno` text,\n	`nid` text,\n	`start_date` text,\n	`wage_piasters` integer DEFAULT 0 NOT NULL,\n	`status` text,\n	`end_date` text,\n	`req_in` text,\n	`req_in_date` text,\n	`req_out` text,\n	`req_out_date` text,\n	`rtype` text,\n	`phone` text,\n	`nat` text,\n	`qual` text,\n	`ptype` text,\n	`addr_b` text,\n	`addr_d` text,\n	`addr_g` text,\n	`addr_s` text,\n	`addr_v` text,\n	`sector` text,\n	`subcode` text,\n	`dep` text,\n	`in_st` text,\n	`in_dt` text,\n	`in_note` text,\n	`out_st` text,\n	`out_dt` text,\n	`out_note` text,\n	`notes` text,\n	`nid_exp` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"employees_status_check\" CHECK(status IN ('active', 'resigned'))\n);\n--> statement-breakpoint\nCREATE INDEX `employees_company_id_idx` ON `employees` (`company_id`);--> statement-breakpoint\nCREATE INDEX `employees_nid_idx` ON `employees` (`nid`);--> statement-breakpoint\nCREATE INDEX `employees_code_idx` ON `employees` (`code`);--> statement-breakpoint\nCREATE INDEX `employees_insno_idx` ON `employees` (`insno`);--> statement-breakpoint\nCREATE INDEX `employees_status_idx` ON `employees` (`status`);--> statement-breakpoint\nCREATE INDEX `employees_status_company_idx` ON `employees` (`status`,`company_id`);--> statement-breakpoint\nCREATE INDEX `employees_updated_at_idx` ON `employees` (`updated_at_ms`);--> statement-breakpoint\nCREATE TABLE `entry_requests` (\n	`id` text PRIMARY KEY NOT NULL,\n	`name` text NOT NULL,\n	`code` text,\n	`job` text,\n	`hdate` text,\n	`cname` text,\n	`company_id` text,\n	`status` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"entry_requests_status_check\" CHECK(status IN ('\u0642\u064A\u062F \u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631', '\u0645\u0639\u062A\u0645\u062F', '\u0645\u0631\u0641\u0648\u0636'))\n);\n--> statement-breakpoint\nCREATE INDEX `entry_requests_status_idx` ON `entry_requests` (`status`);--> statement-breakpoint\nCREATE TABLE `insurance_rules` (\n	`id` text PRIMARY KEY NOT NULL,\n	`effective_from` text NOT NULL,\n	`effective_to` text,\n	`min_piasters` integer NOT NULL,\n	`max_piasters` integer NOT NULL,\n	`emp_bp` integer NOT NULL,\n	`er_bp` integer NOT NULL,\n	`note` text,\n	`created_at_ms` integer\n);\n--> statement-breakpoint\nCREATE TABLE `payroll_items` (\n	`id` text PRIMARY KEY NOT NULL,\n	`run_id` text NOT NULL,\n	`nid` text,\n	`code` text,\n	`name` text,\n	`wage_piasters` integer,\n	`ded_piasters` integer NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	FOREIGN KEY (`run_id`) REFERENCES `payroll_runs`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `payroll_items_run_idx` ON `payroll_items` (`run_id`);--> statement-breakpoint\nCREATE INDEX `payroll_items_nid_idx` ON `payroll_items` (`nid`);--> statement-breakpoint\nCREATE INDEX `payroll_items_code_idx` ON `payroll_items` (`code`);--> statement-breakpoint\nCREATE TABLE `payroll_runs` (\n	`id` text PRIMARY KEY NOT NULL,\n	`month` text NOT NULL,\n	`file_name` text,\n	`label` text,\n	`company_id` text,\n	`uploaded_at_ms` integer,\n	`row_count` integer,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `payroll_runs_month_idx` ON `payroll_runs` (`month`);--> statement-breakpoint\nCREATE TABLE `tasks` (\n	`id` text PRIMARY KEY NOT NULL,\n	`title` text NOT NULL,\n	`notes` text,\n	`due_date` text,\n	`time` text,\n	`priority` text,\n	`rem` text,\n	`rep` text,\n	`done` integer DEFAULT false NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `tasks_due_done_idx` ON `tasks` (`due_date`,`done`);--> statement-breakpoint\nCREATE TABLE `users` (\n	`id` text PRIMARY KEY NOT NULL,\n	`username` text NOT NULL,\n	`name` text,\n	`salt` text NOT NULL,\n	`hash` text NOT NULL,\n	`role` text DEFAULT '\u0645\u062F\u064A\u0631' NOT NULL,\n	`status` text DEFAULT 'active' NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	CONSTRAINT \"users_status_check\" CHECK(status IN ('active', 'disabled'))\n);\n--> statement-breakpoint\nCREATE UNIQUE INDEX `users_username_unique` ON `users` (`username`);--> statement-breakpoint\nCREATE TABLE `vehicles` (\n	`id` text PRIMARY KEY NOT NULL,\n	`plate` text NOT NULL,\n	`type` text,\n	`model` text,\n	`color` text,\n	`owner` text,\n	`chassis` text,\n	`lic_no` text,\n	`lic_issue` text,\n	`licence_exp` text,\n	`insurance_exp` text,\n	`inspection_exp` text,\n	`office` text,\n	`notes` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `vehicles_licence_exp_idx` ON `vehicles` (`licence_exp`);" }, { "tag": "0001", "sql": "ALTER TABLE `companies` ADD `no` text;--> statement-breakpoint\nALTER TABLE `companies` ADD `sector` text;--> statement-breakpoint\nALTER TABLE `companies` ADD `addr` text;" }, { "tag": "0002", "sql": "ALTER TABLE `employee_moves` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `employee_moves` ADD `version` integer DEFAULT 1 NOT NULL;--> statement-breakpoint\nALTER TABLE `users` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `users` ADD `version` integer DEFAULT 1 NOT NULL;" }, { "tag": "0003", "sql": "ALTER TABLE `insurance_rules` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `insurance_rules` ADD `version` integer DEFAULT 1 NOT NULL;" }, { "tag": "0004", "sql": "ALTER TABLE `companies` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `employees` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `entry_requests` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `tasks` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `vehicles` ADD `search_text` text;" }, { "tag": "0005", "sql": "-- aman:requires-fts5\n-- \u0627\u0644\u0645\u0648\u062C\u0629 2\u062C: \u062C\u062F\u0627\u0648\u0644 FTS5 (\u0645\u062D\u062A\u0648\u0649 \u062E\u0627\u0631\u062C\u064A + trigram) \u0648\u0645\u062D\u0641\u0632\u0627\u062A \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629.\n-- \u0627\u0646\u062D\u0631\u0627\u0641 \u0645\u0648\u062B\u0642 \u0639\u0646 \u0627\u0644\u0645\u0633\u0648\u062F\u0629 \xA75.2: \u0627\u0644\u0645\u064F\u062C\u0632\u0650\u0651\u0626 trigram \u0644\u0627 unicode61 \u2014\n-- \u0623\u062B\u0628\u062A \u0627\u0644\u0640 Spike (docs/wave-2/sqlite-spike.md) \u0623\u0646 unicode61-prefix\n-- \u0644\u0627 \u064A\u0637\u0627\u0628\u0642 \u0627\u0644\u0633\u0644\u0627\u0633\u0644 \u0627\u0644\u062C\u0632\u0626\u064A\u0629 \u062F\u0627\u062E\u0644 \u0627\u0644\u0643\u0644\u0645\u0629 (\u0645\u062B\u0644 \xAB\u062D\u0645\u062F\xBB \u062F\u0627\u062E\u0644 \xAB\u0645\u062D\u0645\u062F\xBB)\u060C\n-- \u0628\u064A\u0646\u0645\u0627 trigram \u064A\u0637\u0627\u0628\u0642 \u062F\u0644\u0627\u0644\u0627\u062A hay() \u0643\u0633\u0644\u0633\u0644\u0629 \u062C\u0632\u0626\u064A\u0629 \u062A\u0645\u0627\u0645\u064B\u0627 (C4).\n-- \u0627\u0644\u0645\u062D\u0641\u0632\u0627\u062A \u062A\u064F\u0628\u0642\u064A \u0627\u0644\u0641\u0647\u0631\u0633 \u0645\u062A\u0632\u0627\u0645\u0646\u064B\u0627 \u0645\u0639 \u0643\u0644 \u0643\u062A\u0627\u0628\u0629 (\u0628\u0645\u0627 \u0641\u064A\u0647\u0627 upsert\n-- \u0627\u0644\u0645\u0631\u0622\u0629)\u061B \u0648\u0627\u0644\u062A\u0639\u0628\u0626\u0629 \u0627\u0644\u0623\u0648\u0644\u064A\u0629 \u0623\u062F\u0646\u0627\u0647 \u062A\u0641\u0647\u0631\u0633 \u0627\u0644\u0635\u0641\u0648\u0641 \u0627\u0644\u0645\u0648\u062C\u0648\u062F\u0629.\nCREATE VIRTUAL TABLE `employees_fts` USING fts5(`search_text`, content=`employees`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `employees_fts_ai` AFTER INSERT ON `employees` BEGIN\n  INSERT INTO `employees_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `employees_fts_ad` AFTER DELETE ON `employees` BEGIN\n  INSERT INTO `employees_fts`(`employees_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `employees_fts_au` AFTER UPDATE ON `employees` BEGIN\n  INSERT INTO `employees_fts`(`employees_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `employees_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `companies_fts` USING fts5(`search_text`, content=`companies`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `companies_fts_ai` AFTER INSERT ON `companies` BEGIN\n  INSERT INTO `companies_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `companies_fts_ad` AFTER DELETE ON `companies` BEGIN\n  INSERT INTO `companies_fts`(`companies_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `companies_fts_au` AFTER UPDATE ON `companies` BEGIN\n  INSERT INTO `companies_fts`(`companies_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `companies_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `entry_requests_fts` USING fts5(`search_text`, content=`entry_requests`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `entry_requests_fts_ai` AFTER INSERT ON `entry_requests` BEGIN\n  INSERT INTO `entry_requests_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `entry_requests_fts_ad` AFTER DELETE ON `entry_requests` BEGIN\n  INSERT INTO `entry_requests_fts`(`entry_requests_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `entry_requests_fts_au` AFTER UPDATE ON `entry_requests` BEGIN\n  INSERT INTO `entry_requests_fts`(`entry_requests_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `entry_requests_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `vehicles_fts` USING fts5(`search_text`, content=`vehicles`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `vehicles_fts_ai` AFTER INSERT ON `vehicles` BEGIN\n  INSERT INTO `vehicles_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `vehicles_fts_ad` AFTER DELETE ON `vehicles` BEGIN\n  INSERT INTO `vehicles_fts`(`vehicles_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `vehicles_fts_au` AFTER UPDATE ON `vehicles` BEGIN\n  INSERT INTO `vehicles_fts`(`vehicles_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `vehicles_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `tasks_fts` USING fts5(`search_text`, content=`tasks`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `tasks_fts_ai` AFTER INSERT ON `tasks` BEGIN\n  INSERT INTO `tasks_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `tasks_fts_ad` AFTER DELETE ON `tasks` BEGIN\n  INSERT INTO `tasks_fts`(`tasks_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `tasks_fts_au` AFTER UPDATE ON `tasks` BEGIN\n  INSERT INTO `tasks_fts`(`tasks_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `tasks_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nINSERT INTO `employees_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `employees` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `companies_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `companies` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `entry_requests_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `entry_requests` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `vehicles_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `vehicles` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `tasks_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `tasks` WHERE `search_text` IS NOT NULL;\n" }, { "tag": "0006", "sql": "-- aman:handwritten\n-- \u0627\u0644\u0645\u0648\u062C\u0629 4 \u2014 \u0627\u0644\u062E\u0637\u0648\u0629 4-0: \u0637\u0627\u0628\u0648\u0631 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A (Outbox) + \u0633\u062C\u0644 \u0627\u0644\u062A\u0639\u0627\u0631\u0636\u0627\u062A + \u062A\u062A\u0628\u0639 \u0627\u0644\u0645\u0633\u062A\u0646\u062F\u0627\u062A.\n-- \u0645\u0633\u0648\u062F\u0629 \u0627\u0644\u0645\u0648\u062C\u0629 4 \xA74.2/\xA73.2 \u2014 ADR-031/032/033/035.\n-- \u0645\u0644\u0627\u062D\u0638\u0629 \u0639\u0646 \u0627\u0644\u062A\u0648\u0644\u064A\u062F: \u0647\u0630\u0647 \u0627\u0644\u0647\u062C\u0631\u0629 \u0645\u0643\u062A\u0648\u0628\u0629 \u064A\u062F\u0648\u064A\u0627\u064B \u0639\u0644\u0649 \u0646\u0645\u0637 0005 (FTS5) \u0644\u0627\n-- \u0645\u0648\u0644\u064E\u0651\u062F\u0629 \u0645\u0646 drizzle-kit \u2014 \u062C\u062F\u0627\u0648\u0644 \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629 \u0628\u0646\u064A\u0629 \u062A\u062D\u062A\u064A\u0629 \u0645\u062D\u0644\u064A\u0629 \u0644\u0644\u0645\u0631\u0622\u0629\n-- (\u0645\u062B\u0644 \u062C\u062F\u0627\u0648\u0644 FTS5) \u0644\u0627 \u062C\u062F\u0627\u0648\u0644 \u0634\u063A\u0644 \u0641\u064A schema-core.ts\u061B \u0648\u062D\u0632\u0645\u0629 wave2a\n-- \u062A\u0633\u062A\u062B\u0646\u064A \u0627\u0644\u0647\u062C\u0631\u0627\u062A \u0627\u0644\u062D\u0627\u0645\u0644\u0629 \u0644\u0647\u0630\u0647 \u0627\u0644\u0639\u0644\u0627\u0645\u0629 \u0645\u0646 \u0641\u062D\u0635 \xAB\u0627\u0644\u0645\u062E\u0637\u0637 \u0627\u0644\u0645\u0648\u0644\u064E\u0651\u062F =\n-- \u0627\u0644\u0645\u062E\u0637\u0637 \u0627\u0644\u0645\u0624\u0644\u064E\u0651\u0641\xBB (\u0648\u062A\u064F\u062E\u062A\u0628\u064E\u0631 \u0627\u0644\u062C\u062F\u0627\u0648\u0644 \u0647\u0646\u0627 \u0641\u064A \u062D\u0632\u0645\u0629 wave4 W4-0.3).\n-- \u0643\u0644 \u0627\u0644\u062C\u062F\u0627\u0648\u0644 \u0627\u0644\u062B\u0644\u0627\u062B\u0629 \u0628\u0644\u0627 \u0645\u0641\u0627\u062A\u064A\u062D \u062E\u0627\u0631\u062C\u064A\u0629 \u0639\u0645\u062F\u0627\u064B: \u0635\u0641\u0648\u0641 Outbox \u062A\u0634\u064A\u0631 \u0625\u0644\u0649\n-- \u0633\u062C\u0644\u0627\u062A \u0642\u062F \u062A\u064F\u062D\u0630\u0641 \u0646\u0627\u0639\u0645\u0627\u064B \u0623\u0648 \u062A\u064F\u0639\u0627\u062F \u0643\u062A\u0627\u0628\u062A\u0647\u0627\u060C \u0648\u0627\u0644\u0637\u0627\u0628\u0648\u0631 \u064A\u062C\u0628 \u0623\u0646 \u064A\u0628\u0642\u0649\n-- \u0634\u0627\u0647\u062F\u0627\u064B \u0639\u0644\u064A\u0647\u0627 \u0644\u0627 \u0623\u0646 \u064A\u064F\u0633\u0642\u0637\u0647 \u0642\u064A\u062F \u0645\u0631\u062C\u0639\u064A.\nCREATE TABLE `outbox` (\n	`op_id` text PRIMARY KEY NOT NULL,\n	`device_id` text NOT NULL,\n	`op` text NOT NULL,\n	`table_name` text NOT NULL,\n	`row_id` text NOT NULL,\n	`base_version` integer NOT NULL,\n	`new_version` integer NOT NULL,\n	`payload` text NOT NULL,\n	`created_at_ms` integer NOT NULL,\n	`status` text DEFAULT 'pending' NOT NULL,\n	`attempts` integer DEFAULT 0 NOT NULL,\n	`last_error` text,\n	CONSTRAINT `outbox_op_check` CHECK(`op` IN ('insert', 'update', 'delete', 'doc', 'doc-delete')),\n	CONSTRAINT `outbox_status_check` CHECK(`status` IN ('pending', 'sent', 'acked', 'failed'))\n);--> statement-breakpoint\nCREATE INDEX `outbox_pending_idx` ON `outbox` (`status`);--> statement-breakpoint\nCREATE INDEX `outbox_row_idx` ON `outbox` (`table_name`, `row_id`);--> statement-breakpoint\nCREATE TABLE `sync_conflicts` (\n	`id` text PRIMARY KEY NOT NULL,\n	`op_id` text,\n	`table_name` text NOT NULL,\n	`row_id` text NOT NULL,\n	`device_id` text,\n	`base_version` integer NOT NULL,\n	`local_version` integer,\n	`server_version` integer,\n	`local_payload` text,\n	`server_payload` text,\n	`resolution` text,\n	`status` text DEFAULT 'open' NOT NULL,\n	`created_at_ms` integer NOT NULL,\n	`resolved_at_ms` integer,\n	`resolved_by` text,\n	CONSTRAINT `sync_conflicts_status_check` CHECK(`status` IN ('open', 'resolved')),\n	CONSTRAINT `sync_conflicts_resolution_check` CHECK(`resolution` IS NULL OR `resolution` IN ('merged', 'local-wins', 'server-wins', 'review', 'delete-wins', 'delete-conflict'))\n);--> statement-breakpoint\nCREATE INDEX `sync_conflicts_open_idx` ON `sync_conflicts` (`status`);--> statement-breakpoint\nCREATE INDEX `sync_conflicts_row_idx` ON `sync_conflicts` (`table_name`, `row_id`);--> statement-breakpoint\nCREATE TABLE `doc_sync` (\n	`sha256` text PRIMARY KEY NOT NULL,\n	`name` text,\n	`size` integer,\n	`status` text DEFAULT 'pending' NOT NULL,\n	`created_at_ms` integer NOT NULL,\n	`uploaded_at_ms` integer,\n	CONSTRAINT `doc_sync_status_check` CHECK(`status` IN ('pending', 'uploaded', 'downloaded', 'deleted'))\n);--> statement-breakpoint\nCREATE INDEX `doc_sync_status_idx` ON `doc_sync` (`status`);--> statement-breakpoint\n" }];
+  var MIGRATIONS_SOURCE_HASH = "3df9656cc886a309";
 
   // src/rules.js
   var TOL = 1;
@@ -1250,6 +1262,296 @@ ${canonicalEntry(entry)}`);
     return words.map((w) => '"' + w.replace(/"/g, '""') + '"').join(" AND ");
   }
 
+  // src/sync.js
+  var SYNC_OPS = ["insert", "update", "delete", "doc", "doc-delete"];
+  var SYNC_TABLES = ["companies", "emps", "reqs", "pay", "tasks", "cars"];
+  var SYNC_FLIP_KEYS = {
+    outbox: "ins_sync_outbox",
+    // L2: إيقاف تسجيل عمليات جديدة (المزامنة تعود v7 خالصاً)
+    v8: "ins_sync_v8",
+    // بروتوكول v8 (4-1) — '0'/غائب = v7 كما اليوم
+    docs: "ins_sync_docs",
+    // المستندات (4-2)
+    review: "ins_sync_review",
+    // طابور مراجعة المطابقة (4-3)
+    alerts: "ins_sync_alerts",
+    // التنبيهات والتقارير الدورية (4-4)
+    upd: "ins_sync_upd"
+    // تدرج التحديثات (4-5)
+  };
+  var SYNC_RETENTION_MS = 7 * 24 * 3600 * 1e3;
+  var SYNC_BATCH_SIZE = 50;
+  var META_KEYS = ["version", "updated_at_ms", "created_at_ms", "search_text"];
+  function syncFlipEnabled(storage, key) {
+    try {
+      if (!storage || typeof storage.getItem !== "function") return false;
+      return storage.getItem(key) === "1";
+    } catch {
+      return false;
+    }
+  }
+  function syncOutboxEnabled(storage) {
+    return syncFlipEnabled(storage, SYNC_FLIP_KEYS.outbox);
+  }
+  function makeEnvelope(o = {}) {
+    if (!SYNC_OPS.includes(o.op)) throw new Error(`sync: \u0639\u0645\u0644\u064A\u0629 \u063A\u064A\u0631 \u0642\u0627\u0646\u0648\u0646\u064A\u0629 (${o.op})`);
+    if (!o.table_name || !o.row_id) throw new Error("sync: \u064A\u0644\u0632\u0645 table_name \u0648row_id");
+    if (!o.op_id) throw new Error("sync: \u064A\u0644\u0632\u0645 op_id (\u0623\u0633\u0627\u0633 \u0639\u062F\u0645 \u0627\u0644\u062A\u0643\u0631\u0627\u0631)");
+    if (!o.device_id) throw new Error("sync: \u064A\u0644\u0632\u0645 device_id");
+    const baseVersion = Number(o.base_version) || 0;
+    const newVersion = Number(o.new_version) || baseVersion + 1;
+    if (newVersion <= baseVersion) throw new Error(`sync: new_version (${newVersion}) \u064A\u062C\u0628 \u0623\u0646 \u064A\u0641\u0648\u0642 base_version (${baseVersion})`);
+    return {
+      op_id: String(o.op_id),
+      device_id: String(o.device_id),
+      op: o.op,
+      table_name: String(o.table_name),
+      row_id: String(o.row_id),
+      base_version: baseVersion,
+      new_version: newVersion,
+      payload: typeof o.payload === "string" ? o.payload : JSON.stringify(o.payload || {}),
+      created_at_ms: Number(o.created_at_ms) || 0,
+      status: "pending",
+      attempts: 0,
+      last_error: null
+    };
+  }
+  function qAll(db, sql, params = []) {
+    const stmt = db.prepare(sql);
+    try {
+      stmt.bind(params);
+      const out = [];
+      while (stmt.step()) out.push(stmt.getAsObject());
+      return out;
+    } finally {
+      stmt.free();
+    }
+  }
+  function qOne(db, sql, params = []) {
+    const rows = qAll(db, sql, params);
+    return rows.length ? rows[0] : null;
+  }
+  function parseOp(row) {
+    if (!row) return null;
+    let payload = row.payload;
+    if (typeof payload === "string" && payload) {
+      try {
+        payload = JSON.parse(payload);
+      } catch {
+      }
+    }
+    return { ...row, payload };
+  }
+  function parseConflict(row) {
+    if (!row) return null;
+    const out = { ...row };
+    for (const k of ["local_payload", "server_payload"]) {
+      if (typeof out[k] === "string" && out[k]) {
+        try {
+          out[k] = JSON.parse(out[k]);
+        } catch {
+        }
+      }
+    }
+    return out;
+  }
+  function createOutbox(db, opts = {}) {
+    if (!db) throw new Error("createOutbox: \u064A\u0644\u0632\u0645 \u0642\u0627\u0639\u062F\u0629 sql.js");
+    const now = typeof opts.now === "function" ? opts.now : () => Date.now();
+    const deviceId = opts.deviceId || "";
+    let seq = 0;
+    const idFn = typeof opts.idFn === "function" ? opts.idFn : () => `op-${deviceId || "dev"}-${now()}-${++seq}`;
+    const emit = typeof opts.onEvent === "function" ? opts.onEvent : () => {
+    };
+    function enqueue(env) {
+      const e = makeEnvelope({ ...env, op_id: env.op_id || idFn() });
+      db.run(
+        "INSERT INTO outbox (op_id, device_id, op, table_name, row_id, base_version, new_version, payload, created_at_ms, status, attempts, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [e.op_id, e.device_id, e.op, e.table_name, e.row_id, e.base_version, e.new_version, e.payload, e.created_at_ms, e.status, e.attempts, e.last_error]
+      );
+      return e;
+    }
+    function listPending(limit = SYNC_BATCH_SIZE) {
+      return qAll(db, "SELECT * FROM outbox WHERE status = ? ORDER BY rowid ASC LIMIT ?", ["pending", limit]).map(parseOp);
+    }
+    function countPending() {
+      const r = qOne(db, "SELECT COUNT(*) AS n FROM outbox WHERE status = 'pending'");
+      return r ? r.n : 0;
+    }
+    function countByStatus() {
+      const out = { pending: 0, sent: 0, acked: 0, failed: 0 };
+      for (const r of qAll(db, "SELECT status, COUNT(*) AS n FROM outbox GROUP BY status")) out[r.status] = r.n;
+      return out;
+    }
+    function markSent(opIds) {
+      if (!opIds.length) return;
+      db.run(`UPDATE outbox SET status = 'sent' WHERE op_id IN (${opIds.map(() => "?").join(", ")})`, opIds);
+    }
+    function markAcked(opIds) {
+      if (!opIds.length) return;
+      db.run(`UPDATE outbox SET status = 'acked' WHERE op_id IN (${opIds.map(() => "?").join(", ")})`, opIds);
+    }
+    function markFailed(opId, error) {
+      db.run("UPDATE outbox SET status = ?, attempts = attempts + 1, last_error = ? WHERE op_id = ?", ["failed", String(error || ""), opId]);
+    }
+    function markPending(opIds, error) {
+      if (!opIds.length) return;
+      db.run(`UPDATE outbox SET status = 'pending', attempts = attempts + 1, last_error = ? WHERE op_id IN (${opIds.map(() => "?").join(", ")})`, [String(error || ""), ...opIds]);
+    }
+    function pruneAcked(cutoffMs) {
+      db.run("DELETE FROM outbox WHERE status = ? AND created_at_ms < ?", ["acked", cutoffMs]);
+      const r = qOne(db, "SELECT changes() AS n");
+      return r ? r.n : 0;
+    }
+    function recordConflict(c = {}) {
+      if (!c.table_name || !c.row_id) throw new Error("sync: \u064A\u0644\u0632\u0645 table_name \u0648row_id \u0644\u0644\u062A\u0639\u0627\u0631\u0636");
+      const row = {
+        id: c.id || idFn(),
+        op_id: c.op_id || null,
+        table_name: String(c.table_name),
+        row_id: String(c.row_id),
+        device_id: c.device_id || deviceId || null,
+        base_version: Number(c.base_version) || 0,
+        local_version: c.local_version == null ? null : Number(c.local_version),
+        server_version: c.server_version == null ? null : Number(c.server_version),
+        local_payload: typeof c.local_payload === "string" ? c.local_payload : JSON.stringify(c.local_payload ?? null),
+        server_payload: typeof c.server_payload === "string" ? c.server_payload : JSON.stringify(c.server_payload ?? null),
+        resolution: c.resolution || null,
+        status: c.status || "open",
+        created_at_ms: Number(c.created_at_ms) || now(),
+        resolved_at_ms: c.resolved_at_ms == null ? null : Number(c.resolved_at_ms),
+        resolved_by: c.resolved_by || null
+      };
+      db.exec("BEGIN");
+      try {
+        db.run(
+          "INSERT INTO sync_conflicts (id, op_id, table_name, row_id, device_id, base_version, local_version, server_version, local_payload, server_payload, resolution, status, created_at_ms, resolved_at_ms, resolved_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          [row.id, row.op_id, row.table_name, row.row_id, row.device_id, row.base_version, row.local_version, row.server_version, row.local_payload, row.server_payload, row.resolution, row.status, row.created_at_ms, row.resolved_at_ms, row.resolved_by]
+        );
+        db.exec("COMMIT");
+      } catch (e) {
+        try {
+          db.exec("ROLLBACK");
+        } catch {
+        }
+        throw e;
+      }
+      emit({ type: "sync-conflict", table: row.table_name, row: row.row_id, id: row.id });
+      return parseConflict(row);
+    }
+    function listConflicts(status = "open") {
+      const rows = status ? qAll(db, "SELECT * FROM sync_conflicts WHERE status = ? ORDER BY created_at_ms ASC, rowid ASC", [status]) : qAll(db, "SELECT * FROM sync_conflicts ORDER BY created_at_ms ASC, rowid ASC");
+      return rows.map(parseConflict);
+    }
+    function countOpenConflicts() {
+      const r = qOne(db, "SELECT COUNT(*) AS n FROM sync_conflicts WHERE status = 'open'");
+      return r ? r.n : 0;
+    }
+    function resolveConflict2(id, resolution, by) {
+      db.run("UPDATE sync_conflicts SET status = ?, resolution = ?, resolved_at_ms = ?, resolved_by = ? WHERE id = ?", ["resolved", resolution, now(), by || null, id]);
+    }
+    return {
+      enqueue,
+      listPending,
+      countPending,
+      countByStatus,
+      markSent,
+      markAcked,
+      markFailed,
+      markPending,
+      pruneAcked,
+      recordConflict,
+      listConflicts,
+      countOpenConflicts,
+      resolveConflict: resolveConflict2,
+      get deviceId() {
+        return deviceId;
+      }
+    };
+  }
+  function changedFields(base, row) {
+    const out = [];
+    if (!row) return out;
+    const keys = /* @__PURE__ */ new Set([...Object.keys(base || {}), ...Object.keys(row)]);
+    for (const k of keys) {
+      if (META_KEYS.includes(k) || k === "deleted_at") continue;
+      if (JSON.stringify((base || {})[k]) !== JSON.stringify(row[k])) out.push(k);
+    }
+    return out.sort();
+  }
+  var isDeleted = (r) => !!r && r.deleted_at !== null && r.deleted_at !== void 0;
+  function resolveConflict(base, local, server) {
+    const localDeleted = isDeleted(local);
+    const serverDeleted = isDeleted(server);
+    if (localDeleted || serverDeleted) {
+      const lv2 = local ? local.version || 0 : 0;
+      const sv2 = server ? server.version || 0 : 0;
+      if (localDeleted && serverDeleted) {
+        const row = lv2 >= sv2 ? local : server;
+        return { outcome: "merged", row, loser: null, changedLocal: [], changedServer: [] };
+      }
+      if (localDeleted && lv2 > sv2) return { outcome: "delete-wins", row: local, loser: server, changedLocal: ["deleted_at"], changedServer: changedFields(base, server) };
+      if (serverDeleted && sv2 > lv2) return { outcome: "delete-wins", row: server, loser: local, changedLocal: changedFields(base, local), changedServer: ["deleted_at"] };
+      return { outcome: "delete-conflict", row: null, loser: localDeleted ? local : server, changedLocal: changedFields(base, local), changedServer: changedFields(base, server) };
+    }
+    const cl = changedFields(base, local);
+    const cs = changedFields(base, server);
+    const overlap = cl.filter((k) => cs.includes(k) && JSON.stringify(local[k]) !== JSON.stringify(server[k]));
+    if (!overlap.length) {
+      const merged = { ...server || {}, ...local || {} };
+      for (const k of cs) merged[k] = (server || {})[k];
+      for (const k of cl) merged[k] = (local || {})[k];
+      delete merged.search_text;
+      merged.version = Math.max(local ? local.version || 0 : 0, server ? server.version || 0 : 0) + 1;
+      merged.updated_at_ms = Math.max(local ? local.updated_at_ms || 0 : 0, server ? server.updated_at_ms || 0 : 0);
+      return { outcome: "merged", row: merged, loser: null, changedLocal: cl, changedServer: cs };
+    }
+    const lv = local ? local.version || 0 : 0;
+    const sv = server ? server.version || 0 : 0;
+    if (lv > sv) return { outcome: "local-wins", row: local, loser: server, changedLocal: cl, changedServer: cs };
+    if (sv > lv) return { outcome: "server-wins", row: server, loser: local, changedLocal: cl, changedServer: cs };
+    return { outcome: "review", row: null, loser: local, changedLocal: cl, changedServer: cs };
+  }
+  function createReplay(opts = {}) {
+    const { outbox, send } = opts;
+    if (!outbox) throw new Error("createReplay: \u064A\u0644\u0632\u0645 outbox (createOutbox)");
+    const batchSize = opts.batchSize || SYNC_BATCH_SIZE;
+    const now = typeof opts.now === "function" ? opts.now : () => Date.now();
+    const onEvent = typeof opts.onEvent === "function" ? opts.onEvent : () => {
+    };
+    const onConflict = typeof opts.onConflict === "function" ? opts.onConflict : null;
+    async function replayOnce() {
+      const pending = outbox.listPending(batchSize);
+      if (!pending.length) return { ok: true, sent: 0, acked: 0, conflicts: 0 };
+      if (typeof send !== "function") return { ok: false, reason: "no-sender", pending: pending.length };
+      const ids = pending.map((o) => o.op_id);
+      outbox.markSent(ids);
+      let res;
+      try {
+        res = await send(pending);
+      } catch (e) {
+        const msg = String(e && e.message || e);
+        outbox.markPending(ids, msg);
+        return { ok: false, error: msg, failed: pending.length, pending: pending.length };
+      }
+      const acked = res && res.acked || [];
+      if (acked.length) outbox.markAcked(acked);
+      const rejected = res && res.rejected || [];
+      for (const r of rejected) outbox.markFailed(r.op_id, r.error || "\u0645\u0631\u0641\u0648\u0636\u0629 \u0645\u0646 \u0627\u0644\u062E\u0627\u062F\u0645");
+      const conflicts = res && res.conflicts || [];
+      for (const c of conflicts) {
+        const rec = outbox.recordConflict({ ...c, created_at_ms: c.created_at_ms || now() });
+        if (onConflict) onConflict(rec, c);
+        onEvent({ type: "sync-conflict", table: rec.table_name, row: rec.row_id, id: rec.id });
+      }
+      return { ok: true, sent: pending.length, acked: acked.length, conflicts: conflicts.length, rejected: rejected.length };
+    }
+    function prune() {
+      return outbox.pruneAcked(now() - SYNC_RETENTION_MS);
+    }
+    return { replayOnce, prune };
+  }
+
   // src/mirror.js
   var MIRROR_GROUPS = [
     "companies",
@@ -1275,7 +1577,7 @@ ${canonicalEntry(entry)}`);
     "insurance_rules",
     "users"
   ];
-  var LATEST_MIGRATION_TAG = "0005";
+  var LATEST_MIGRATION_TAG = "0006";
   var DRIFT_LIMIT = 3;
   var SEARCH_TEXT_FLAG = "search_text_v1";
   function enrichSearchText(rows) {
@@ -1310,6 +1612,31 @@ ${canonicalEntry(entry)}`);
     const emit = typeof onEvent === "function" ? onEvent : () => {
     };
     const device = opts.device || "";
+    const syncCfg = opts.sync || {};
+    const syncEnabled = typeof syncCfg.enabled === "function" ? syncCfg.enabled : () => false;
+    const syncDeviceIdOpt = syncCfg.deviceId || "";
+    const syncOpIdFn = typeof syncCfg.opIdFn === "function" ? syncCfg.opIdFn : null;
+    let outbox = null;
+    function ensureOutbox() {
+      if (!db) return null;
+      if (!outbox) {
+        let deviceId = getMeta("sync_device_id");
+        if (!deviceId) {
+          deviceId = syncDeviceIdOpt || `sync-${stamp().toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`;
+          try {
+            setMeta("sync_device_id", deviceId);
+          } catch {
+          }
+        }
+        outbox = createOutbox(db, {
+          deviceId,
+          now: stamp,
+          idFn: syncOpIdFn,
+          onEvent: (ev) => emit(ev)
+        });
+      }
+      return outbox;
+    }
     let db = null;
     let meta = /* @__PURE__ */ new Map();
     let enabled = true;
@@ -1440,6 +1767,7 @@ ${canonicalEntry(entry)}`);
     }
     function open(bytes) {
       db = bytes && bytes.length ? new SQL.Database(new Uint8Array(bytes)) : new SQL.Database();
+      outbox = null;
       db.exec("PRAGMA foreign_keys = ON");
       readMeta();
       const current = getMeta("schema_version");
@@ -1492,11 +1820,14 @@ ${canonicalEntry(entry)}`);
         return v;
       }));
     }
-    function mergeGroup(table, newRows, nowMs) {
+    function mergeGroup(table, newRows, nowMs, recordOps = true) {
       const existing = readRows(table);
       const live = existing.filter((r) => r.deleted_at === null || r.deleted_at === void 0);
       const newById = new Map(newRows.map((r) => [r.id, r]));
       const liveById = new Map(live.map((r) => [r.id, r]));
+      const existingById = new Map(existing.map((r) => [r.id, r]));
+      const record = recordOps && syncEnabled();
+      const ob = record ? ensureOutbox() : null;
       let upserted = 0;
       let softDeleted = 0;
       for (const row of newRows) {
@@ -1504,12 +1835,47 @@ ${canonicalEntry(entry)}`);
         if (!old || rowContentKey(old) !== rowContentKey(row)) {
           upsertRow(table, row);
           upserted += 1;
+          if (ob) {
+            const prior = existingById.get(row.id);
+            const newVersion = (prior ? prior.version || 0 : 0) + 1;
+            ob.enqueue({
+              op: old || prior ? "update" : "insert",
+              table_name: table,
+              row_id: row.id,
+              base_version: prior ? prior.version || 0 : 0,
+              new_version: newVersion,
+              // الحمولة هي الصف المخزَّن نفسه: updated_at_ms فيها إن كان
+              // للجدول هذا العمود (من toRows) — ولا يُختلق لجدول بلا عمود.
+              payload: { ...row, version: newVersion },
+              device_id: ob.deviceId,
+              created_at_ms: nowMs
+            });
+          }
         }
       }
       for (const row of live) {
         if (!newById.has(row.id)) {
-          db.run(`UPDATE "${table}" SET deleted_at = ?, version = version + 1 WHERE id = ?`, [nowMs, row.id]);
+          const hasUpdated = Object.prototype.hasOwnProperty.call(row, "updated_at_ms");
+          if (hasUpdated) {
+            db.run(`UPDATE "${table}" SET deleted_at = ?, updated_at_ms = ?, version = version + 1 WHERE id = ?`, [nowMs, nowMs, row.id]);
+          } else {
+            db.run(`UPDATE "${table}" SET deleted_at = ?, version = version + 1 WHERE id = ?`, [nowMs, row.id]);
+          }
           softDeleted += 1;
+          if (ob) {
+            const payload = { ...row, deleted_at: nowMs, version: (row.version || 0) + 1 };
+            if (hasUpdated) payload.updated_at_ms = nowMs;
+            ob.enqueue({
+              op: "delete",
+              table_name: table,
+              row_id: row.id,
+              base_version: row.version || 0,
+              new_version: (row.version || 0) + 1,
+              payload,
+              device_id: ob.deviceId,
+              created_at_ms: nowMs
+            });
+          }
         }
       }
       return { upserted, softDeleted };
@@ -1688,7 +2054,7 @@ ${JSON.stringify(sortDeep(rest))}`);
       try {
         tx(() => {
           for (const g of SEARCHABLE_TABLES) {
-            const r = mergeGroup(g, rows[g], stamp());
+            const r = mergeGroup(g, rows[g], stamp(), false);
             counts[g] = { upserted: r.upserted, softDeleted: r.softDeleted };
             setMeta(`hash:${g}`, canonicalRowsHash(rows[g], hashFn));
           }
@@ -1735,6 +2101,7 @@ ${JSON.stringify(sortDeep(rest))}`);
       } catch {
       }
       db = new SQL.Database(new Uint8Array(bytes));
+      outbox = null;
       db.exec("PRAGMA foreign_keys = ON");
       readMeta();
       try {
@@ -1769,6 +2136,32 @@ ${JSON.stringify(sortDeep(rest))}`);
           }
         }
       }
+      let sync = { enabled: false, deviceId: null, pending: 0, openConflicts: 0 };
+      if (db) {
+        try {
+          sync = {
+            enabled: syncEnabled(),
+            deviceId: getMeta("sync_device_id"),
+            pending: (() => {
+              try {
+                const r = db.exec("SELECT COUNT(*) FROM outbox WHERE status = 'pending'");
+                return r.length ? r[0].values[0][0] : 0;
+              } catch {
+                return 0;
+              }
+            })(),
+            openConflicts: (() => {
+              try {
+                const r = db.exec("SELECT COUNT(*) FROM sync_conflicts WHERE status = 'open'");
+                return r.length ? r[0].values[0][0] : 0;
+              } catch {
+                return 0;
+              }
+            })()
+          };
+        } catch {
+        }
+      }
       return {
         enabled,
         opened,
@@ -1777,7 +2170,8 @@ ${JSON.stringify(sortDeep(rest))}`);
         lastMirrorAt: +(getMeta("last_mirror_at") || 0),
         drift: { ...drift, consecutive: { ...drift.consecutive } },
         stagedAudit: staged.length,
-        counts
+        counts,
+        sync
       };
     }
     function disable(reason) {
@@ -1815,6 +2209,12 @@ ${JSON.stringify(sortDeep(rest))}`);
       getMeta,
       readRows,
       readAllRows,
+      // الموجة 4 — الخطوة 4-0: الطابور وحالة القلب.
+      getOutbox: () => ensureOutbox(),
+      syncEnabled: () => syncEnabled(),
+      get syncDeviceId() {
+        return getMeta("sync_device_id");
+      },
       // القاعدة الخام للقارئ SQL (read-sql.js) — تُحلّ عند كل استدعاء
       // عبر getDb في DataService فلا تتيتم بعد importBytes.
       getDb: () => db,
@@ -2898,6 +3298,8 @@ ${JSON.stringify(sortDeep(rest))}`);
     let idFn = null;
     let legacyForm = false;
     let storage = null;
+    let syncDeviceId = "";
+    let syncOpIdFn = null;
     if (storeOrOpts && typeof storeOrOpts === "object" && typeof storeOrOpts.getStore === "function") {
       const o = storeOrOpts;
       getStore = o.getStore;
@@ -2912,6 +3314,8 @@ ${JSON.stringify(sortDeep(rest))}`);
       if (typeof o.onEvent === "function") emit = o.onEvent;
       if (typeof o.idFn === "function") idFn = o.idFn;
       if (o.storage && typeof o.storage.getItem === "function") storage = o.storage;
+      if (typeof o.syncDeviceId === "string") syncDeviceId = o.syncDeviceId;
+      if (typeof o.syncOpIdFn === "function") syncOpIdFn = o.syncOpIdFn;
     } else if (storeOrOpts && typeof storeOrOpts === "object") {
       if ("getStore" in storeOrOpts) {
         throw new Error("createDataService: getStore \u064A\u062C\u0628 \u0623\u0646 \u062A\u0643\u0648\u0646 \u062F\u0627\u0644\u0629 () => S \u2014 \u0645\u0631\u0651\u0631\u062A \u0642\u064A\u0645\u0629 \u0644\u064A\u0633\u062A \u062F\u0627\u0644\u0629 (\u0641\u062E \u0627\u0644\u0645\u0631\u062C\u0639\u064A\u0629 \xA72.5)");
@@ -2923,6 +3327,15 @@ ${JSON.stringify(sortDeep(rest))}`);
       throw new Error("createDataService: \u064A\u0644\u0632\u0645 getStore: () => S \u0623\u0648 \u0643\u0627\u0626\u0646 S \u2014 \u0644\u0627 \u062A\u0645\u0631\u0651\u0631 \u0634\u064A\u0626\u064B\u0627 \u0622\u062E\u0631 (\u0641\u062E \u0627\u0644\u0645\u0631\u062C\u0639\u064A\u0629 \xA72.5)");
     }
     if (!idFn) idFn = () => `audit-${now()}-${++n}`;
+    if (!storage) {
+      const mem = /* @__PURE__ */ new Map();
+      storage = {
+        getItem: (k) => mem.has(k) ? mem.get(k) : null,
+        setItem: (k, v) => {
+          mem.set(k, String(v));
+        }
+      };
+    }
     let mirror = null;
     if (SQL && typeof hashFn === "function") {
       mirror = createMirror({
@@ -2931,6 +3344,20 @@ ${JSON.stringify(sortDeep(rest))}`);
         hashFn,
         now,
         device,
+        // الموجة 4 — الخطوة 4-0: تسجيل Outbox خلف ins_sync_outbox
+        // (افتراضياً مغلق — لا عمليات إطلاقاً). deviceId ثابت لكل جهاز
+        // ويُحفظ في app_meta عند أول فتح إن لم يُمرَّر صراحةً.
+        sync: {
+          enabled: () => {
+            try {
+              return syncOutboxEnabled(storage);
+            } catch {
+              return false;
+            }
+          },
+          deviceId: syncDeviceId,
+          opIdFn: syncOpIdFn
+        },
         onEvent: (ev) => {
           if (ev.type === "drift" || ev.type === "auto-disabled") {
             try {
@@ -2949,15 +3376,6 @@ ${JSON.stringify(sortDeep(rest))}`);
       return mirror;
     };
     const sqlReader = mirror ? createSqlReader(() => mirror.getDb()) : null;
-    if (!storage) {
-      const mem = /* @__PURE__ */ new Map();
-      storage = {
-        getItem: (k) => mem.has(k) ? mem.get(k) : null,
-        setItem: (k, v) => {
-          mem.set(k, String(v));
-        }
-      };
-    }
     const shadowReport = createShadowReport();
     function shadowCompare(screen, queryLabel, oldOut, newOut) {
       const r = compareOutputs(oldOut, newOut, screen);
@@ -3209,6 +3627,51 @@ ${JSON.stringify(sortDeep(rest))}`);
         setFlip: (screen, value) => setFlip(storage, screen, value)
       },
       status: () => needMirror().status(),
+      // المزامنة (الموجة 4 — الخطوة 4-0): الطابور والتعارضات وإعادة التشغيل.
+      // replay(send): بلا مرسِل يعيد {reason:'no-sender'} بلا لمس الطابور؛
+      // والإرسال الحقيقي في 4-1 (aman-sync). التعارض يُسجَّل في
+      // sync_conflicts ويظهر في S.log كحدث «تعارض مزامنة» (لا فقد صامت).
+      sync: {
+        enabled: () => {
+          try {
+            return syncOutboxEnabled(storage);
+          } catch {
+            return false;
+          }
+        },
+        deviceId: () => mirror ? mirror.syncDeviceId : null,
+        pendingCount: () => {
+          try {
+            return mirror ? mirror.status().sync.pending : 0;
+          } catch {
+            return 0;
+          }
+        },
+        openConflicts: () => {
+          try {
+            return mirror ? mirror.status().sync.openConflicts : 0;
+          } catch {
+            return 0;
+          }
+        },
+        listPending: (limit) => needMirror().getOutbox().listPending(limit),
+        listConflicts: (status) => needMirror().getOutbox().listConflicts(status),
+        recordConflict: (c) => {
+          const rec = needMirror().getOutbox().recordConflict(c);
+          log("\u062A\u0639\u0627\u0631\u0636 \u0645\u0632\u0627\u0645\u0646\u0629", `${rec.table_name} ${rec.row_id} \u2014 \u064A\u062D\u062A\u0627\u062C \u0645\u0631\u0627\u062C\u0639\u062A\u0643`, rec.row_id);
+          return rec;
+        },
+        replay: (send) => createReplay({
+          outbox: needMirror().getOutbox(),
+          send,
+          now,
+          onEvent: emit,
+          onConflict: (rec) => {
+            log("\u062A\u0639\u0627\u0631\u0636 \u0645\u0632\u0627\u0645\u0646\u0629", `${rec.table_name} ${rec.row_id} \u2014 \u064A\u062D\u062A\u0627\u062C \u0645\u0631\u0627\u062C\u0639\u062A\u0643`, rec.row_id);
+          }
+        }).replayOnce(),
+        pruneAcked: () => needMirror().getOutbox().pruneAcked(now() - SYNC_RETENTION_MS)
+      },
       needsRemirror: () => needMirror().needsRemirror(getStore()),
       exportBytes: () => needMirror().exportBytes(),
       importBytes: (bytes) => needMirror().importBytes(bytes),
