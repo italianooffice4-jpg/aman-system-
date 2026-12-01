@@ -208,7 +208,7 @@ a04af1f0b709e2e128e804022dc930a96edf5646329520881fa4c1d206806083  ./AmanSystem_v
 66f2d42bc6658bda4f541a1b50ec65d82718c4b00f433996fd1b8a9970afdb73  ./BUILD_AND_RUN.md
 87f8a32817d5304fbd40282e32136686e7006dd316e3129acda4146870e6b9e7  ./FX_NOTES.md
 ab91b8d2131e9767a369bc925f23d377f9431b5848ce8746c9e682dfd9644744  ./HANDOFF.md
-380c7f29b256fd906ba831e2bddc2f7640bffee7dc9a924ea526b15efb6a0bc8  ./MANIFEST.sha256
+56a81aa14809bab61c9462ec2573df5981301d13f47e7f2967afd668535dc976  ./MANIFEST.sha256
 bbc5547b71c0d79ef2cb8b400bc5274569229628de9432f07e6797f10427a9d5  ./NEXT_STEPS.md
 c206f18e93eed85f4b05505b4b83f3412c1700d062d21354aef443dc150564ec  ./PHASE1_NOTES.md
 84cc1c9ad5e80f840b7ea6e8df7992fb4f9c24ca01ecc25ca8e1376710cac0ef  ./PHASE2_NOTES.md
@@ -287,7 +287,7 @@ edff4322759ffa2d90fa63af6704e94a02173a9268c054d86b2e56caab2dad51  ./android/src/
 ffd5b1c7e1d63f5dc8a30997cd049a760043e0d0974693b6088a5584da24562a  ./android/src/merge/aman-pwa.js
 d4a9fb46018934edade2fdd92370079c22c8113ec77e196b7ebf553c763b3cfe  ./android/src/merge/aman-update-android.js
 199a45f466ce3a70230928db7c2814718db4a49e65fa6baaab98d9342a3851d6  ./android/src/merge/aman-update.js
-6d20de3444633e10c7ec18be51f1121282d48dec096e769a4aceb01176e5c3a6  ./android/src/merge/aman-v10.js
+302d3ce43cd8b44a141a5c5975a5cc5ea8cb0e68d8bb21b193da53a85b3342de  ./android/src/merge/aman-v10.js
 0c5d5ba215a3d290aa3969b646db6e06451f41bef5863f005d77ffa105d3ca4b  ./android/src/merge/aman-v12-library.js
 7e49741b24472f9b32567de72c63025e9af9f73eb5e8bb78882ca6a57578256f  ./android/src/merge/aman-v13-ui.js
 e2c6e7eee8244c7507191b758f6b248b2fb6b8755a7fe78422d1e98ab581f15e  ./android/src/merge/aman-v15-data.css
@@ -451,7 +451,7 @@ edff4322759ffa2d90fa63af6704e94a02173a9268c054d86b2e56caab2dad51  ./desktop/src/
 7084bf63f36d9350e9e5c5ab34e542a88a730ed9da20f114a906f48acb70fe77  ./desktop/src/merge/aman-navbar.js
 0c410c0e9bba09a6673aadd9e0b96627934ab555f18f642b38013e25e24d489b  ./desktop/src/merge/aman-ocr-parse.js
 f48331c094bddbd082ff53fed29201a625503be3fea360328b7038a51efdb5ff  ./desktop/src/merge/aman-update.js
-6d20de3444633e10c7ec18be51f1121282d48dec096e769a4aceb01176e5c3a6  ./desktop/src/merge/aman-v10.js
+302d3ce43cd8b44a141a5c5975a5cc5ea8cb0e68d8bb21b193da53a85b3342de  ./desktop/src/merge/aman-v10.js
 0c5d5ba215a3d290aa3969b646db6e06451f41bef5863f005d77ffa105d3ca4b  ./desktop/src/merge/aman-v12-library.js
 7e49741b24472f9b32567de72c63025e9af9f73eb5e8bb78882ca6a57578256f  ./desktop/src/merge/aman-v13-ui.js
 e2c6e7eee8244c7507191b758f6b248b2fb6b8755a7fe78422d1e98ab581f15e  ./desktop/src/merge/aman-v15-data.css
@@ -510,7 +510,8 @@ c77123453beed491218900b3032cb372a043d550e0ecf1c053ce7bfd1517376b  ./desktop/test
 debbdc517f0eb9bd8967ef71c579c190b5c5b23cf192d25ee049f5f68fffb61f  ./desktop/tests/phase1/keyboard.mjs
 ed0ebb128bf8cf05065f10168edab719111d65bd2f86c3a332b3d7ad6fa88998  ./desktop/tests/phase1/lib.mjs
 53dad6d0ce1d08be446ba98c43d8fb2c83c080076ef273e9959d39cf6a1ca47e  ./desktop/tests/phase1/lint_sfc.py
-98c998995e65dc224de592b8c4a9eae4a186d228bdbaa85911d66e8d27df95ec  ./desktop/tests/phase1/run.mjs
+5f01547174b70f801ec2e0a00db53a714b38c8ac4816cb2be3e9ca239137c0a0  ./desktop/tests/phase1/ocr.mjs
+48f4e1440adfb5f6a51f036aa0824887e933876020b2e1f7c139987e7b7ca95b  ./desktop/tests/phase1/run.mjs
 bbe7999e41db805888028c95416a21e1633976887e0ce94ed02f4b485f7966df  ./desktop/tests/phase1/scan.mjs
 64c7fecc8094380b3d645edfe11bc4118e3c55dd2b5517705ddb843e7442c969  ./desktop/tests/phase1/suite.mjs
 7bb50fcc0ec7e3f8ec369641cbe258a40dd6d9c963db26e0356ddb3d526bb5b0  ./desktop/tests/phase1/vue-integration.mjs
