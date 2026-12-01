@@ -1548,7 +1548,7 @@ console.log('\n— W4-8: PWA بلا ازدواج (الكود المشترك فع
   const uiDiff = [...new Set([...Object.keys(uiA), ...Object.keys(uiD)])].filter((k) => uiA[k] !== uiD[k]);
   check('W4-8.3b: ui/src متطابق بين المنصتين (قائمة + بايتات)', uiDiff.length === 0 && Object.keys(uiA).length > 0, `${uiDiff.slice(0, 5).join(', ')} (${Object.keys(uiA).length} ملفاً)`);
   const DIVERGENT_MERGE = { 'aman-update.js': 'محدِّث المنصة (Electron مقابل APK)', 'aman-v16-secure.js': 'جسر Gemini على أندرويد (desk.ai) — غير موجود على سطح المكتب', 'aman-v17-lock.js': 'تحديث زر القفل فور التفعيل (أندرويد)' };
-  const ANDROID_ONLY_MERGE = { 'aman-android-back.js': 'زر الرجوع (Capacitor App)', 'aman-navbar.css': 'شريط التنقل (أندرويد)', 'aman-navbar.js': 'شريط التنقل (أندرويد)', 'aman-update-android.js': 'محدِّث APK (GitHub Releases)', 'aman-pwa.js': 'غراء PWA (متصفح فقط)' };
+  const ANDROID_ONLY_MERGE = { 'aman-android-back.js': 'زر الرجوع (Capacitor App)', 'aman-update-android.js': 'محدِّث APK (GitHub Releases)', 'aman-pwa.js': 'غراء PWA (متصفح فقط)' };
   const isFile = (d, f) => { try { return statSync(path.join(d, f)).isFile(); } catch { return false; } };
   const mergeDirA = path.join(ROOT, 'android', 'src', 'merge');
   const mergeDirD = path.join(ROOT, 'desktop', 'src', 'merge');
