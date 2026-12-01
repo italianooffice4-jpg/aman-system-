@@ -1,5 +1,5 @@
 // غلاف سطح المكتب (Electron) لنظام Aman — يوفّر الواجهة window.desk التي تتوقعها الصفحة.
-const { app, BrowserWindow, protocol, ipcMain, dialog, shell, Menu } = require('electron');
+const { app, BrowserWindow, protocol, ipcMain, dialog, shell, Menu, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -8,6 +8,9 @@ const { Library } = require('./library');
 const { Updater } = require('./updater');
 const { DataStore } = require('./datastore');
 const SW = require('./scanwatch');
+const SEC = require('./security');
+const GEM = require('./gemini');
+const { Vault, electronBackend } = require('./secrets');
 
 const ROOT = app.getAppPath();
 const SCHEME = 'app';
@@ -34,7 +37,7 @@ function createWindow() {
     title: 'Aman System', backgroundColor: '#12101a',
     icon: path.join(ROOT, 'icon-512.png'),
     autoHideMenuBar: true,
-    webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false }
+    webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   Menu.setApplicationMenu(null);
   win.maximize();
@@ -49,9 +52,19 @@ function createWindow() {
 
   // الروابط الخارجية تُفتح بالمتصفح، وبقية النوافذ (معاينة/طباعة) داخل البرنامج
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/i.test(url)) { shell.openExternal(url); return { action: 'deny' }; }
-    return { action: 'allow' };
+    const d = SEC.navDecision(url);
+    if (d === 'external') { try { shell.openExternal(url); } catch (e) { /* لا شيء */ } return { action: 'deny' }; }
+    return d === 'allow' ? { action: 'allow' } : { action: 'deny' };
   });
+  // التنقل: صفحات التطبيق فقط؛ الخارجي يُفتح بالمتصفح، والباقي يُمنع
+  win.webContents.on('will-navigate', (e, url) => {
+    const d = SEC.navDecision(url);
+    if (d === 'allow') return;
+    e.preventDefault();
+    if (d === 'external') { try { shell.openExternal(url); } catch (err) { /* لا شيء */ } }
+  });
+  // الأذونات: الإشعارات والحافظة والشاشة الكاملة فقط
+  win.webContents.session.setPermissionRequestHandler((_wc, permission, callback) => callback(SEC.permAllowed(permission)));
   win.on('closed', () => { win = null; });
 }
 
@@ -68,7 +81,7 @@ app.whenReady().then(async () => {
       if (!file.startsWith(ROOT) && !(UPD && file.startsWith(UPD.dir))) return new Response('forbidden', { status: 403 });
       if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return new Response('not found', { status: 404 });
       const buf = fs.readFileSync(file);
-      return new Response(buf, { headers: { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream' } });
+      return new Response(buf, { headers: { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Security-Policy': SEC.CSP, 'X-Content-Type-Options': 'nosniff' } });
     } catch (e) { return new Response('error: ' + e.message, { status: 500 }); }
   });
   await firstRunLibrary();
@@ -153,16 +166,27 @@ ipcMain.handle('desk:cfgSet', (_e, patch = {}) => {
   return { ok: true };
 });
 
-// ---------- فتح مستند بالبرنامج الافتراضي ----------
+// ---------- فتح مستند بالبرنامج الافتراضي (امتدادات آمنة فقط) ----------
 ipcMain.handle('desk:openDoc', async (_e, name, dataUrl) => {
   try {
-    const safe = String(name || 'document').replace(/[\\/:*?"<>|]/g, '_');
-    const f = path.join(tmpDir(), Date.now() + '-' + safe);
+    const chk = SEC.safeDocName(name);
+    if (!chk.ok) return { ok: false, err: chk.err };
+    const f = path.join(tmpDir(), Date.now() + '-' + chk.name);
     fs.writeFileSync(f, Buffer.from(String(dataUrl).split(',')[1] || '', 'base64'));
     const err = await shell.openPath(f);
     return err ? { ok: false, err } : { ok: true };
   } catch (e) { return { ok: false, err: String(e.message || e) }; }
 });
+
+// ---------- الخزنة (secrets.js): مفاتيح الذكاء الاصطناعي مشفّرة بحماية النظام ----------
+let VAULT = null;
+function vault() {
+  if (!VAULT) VAULT = new Vault(path.join(app.getPath('userData'), 'secrets.json'), electronBackend(safeStorage));
+  return VAULT;
+}
+ipcMain.handle('desk:secretStatus', async () => { try { return await vault().status(); } catch (e) { return { available: false, count: 0, names: [] }; } });
+ipcMain.handle('desk:secretSet', async (_e, name, value) => { try { return await vault().set(name, value); } catch (e) { return { ok: false, err: String(e.message || e) }; } });
+ipcMain.handle('desk:secretDelete', async (_e, name) => { try { return await vault().delete(name); } catch (e) { return { ok: false, err: String(e.message || e) }; } });
 
 // ---------- آخر ملف ممسوح من مجلد ----------
 ipcMain.handle('desk:latestScan', async (_e, dir) => {
@@ -191,7 +215,10 @@ const scanLog = () => path.join(app.getPath('userData'), 'scan.log');
 const logScan = (m) => { try { fs.appendFileSync(scanLog(), new Date().toISOString() + ' ' + m + '\n'); } catch (e) { /* لا شيء */ } };
 // <runProc>
 // تشغيل عملية خارجية بحيث يرجع الوعد دائمًا: لا ننتظر العمليات الفرعية التي ترث الأنابيب (تعريفات HP تفعل ذلك)،
-// والمهلة تقتل شجرة العملية كلها، و stdin مغلق حتى لا ينتظر PowerShell مدخلات.
+// و stdin مغلق حتى لا ينتظر PowerShell مدخلات.
+// إيقاف عملية مسح: نقتل PowerShell نفسها أولاً (TerminateProcess) فتُحرَّر جلسة WIA
+// من جهة خدمة WIA؛ وقتل الشجرة كلها (/T /F) احتياط فقط إن لم تمت خلال ثانيتين،
+// لأن قتلها مع مساعدي التعريف في منتصف النقل يترك الجهاز مشغولاً حتى إعادة تشغيل الطابعة.
 const killTree = (c) => {
   try {
     if (!c) return;
@@ -199,7 +226,16 @@ const killTree = (c) => {
     else c.kill();
   } catch (e) { /* لا شيء */ }
 };
-const runProc = (bin, argv, timeout) => new Promise((resolve) => {
+const killScanChild = (c) => {
+  try {
+    if (!c) return;
+    if (process.platform === 'win32' && c.pid) {
+      try { c.kill(); } catch (e) { /* لا شيء */ }
+      const t = setTimeout(() => killTree(c), 2000); if (t.unref) t.unref();
+    } else c.kill();
+  } catch (e) { /* لا شيء */ }
+};
+const runProc = (bin, argv, timeout, opts = {}) => new Promise((resolve) => {
   const t0 = Date.now();
   let out = '', errText = '', done = false, timedOut = false, code = null, child = null, tm = null, grace = null;
   const clean = (t) => String(t || '').replace(/^\uFEFF/, '').trim();
@@ -210,7 +246,9 @@ const runProc = (bin, argv, timeout) => new Promise((resolve) => {
     logScan('ps exit pid=' + (child && child.pid) + ' code=' + code + ' timedOut=' + timedOut + ' ms=' + (Date.now() - t0));
     resolve({ err, timedOut, ms: Date.now() - t0, out: clean(out), errText: clean(errText) });
   };
-  try { child = spawn(bin, argv, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); }
+  // showWindow: نافذة ظاهرة (لمسح نافذة التعريف فقط) حتى تظهر نافذة WIA في المقدمة
+  // ويقدر المستخدم على إكمال المسح منها؛ باقي الاستدعاءات مخفية كما كانت.
+  try { child = spawn(bin, argv, { windowsHide: !(opts && opts.showWindow), stdio: ['ignore', 'pipe', 'pipe'] }); }
   catch (e) { errText = String((e && e.message) || e); return finish(); }
   psChild = child;
   logScan('ps spawn pid=' + child.pid);
@@ -220,10 +258,10 @@ const runProc = (bin, argv, timeout) => new Promise((resolve) => {
   child.on('error', (e) => { errText += String((e && e.message) || e); finish(); });
   child.on('exit', (c) => { code = c; grace = setTimeout(finish, 800); if (grace.unref) grace.unref(); });   // نمهل الأنابيب 0.8 ثانية لتفرغ ثم نكمل
   child.on('close', finish);
-  tm = setTimeout(() => { timedOut = true; killTree(child); const g = setTimeout(finish, 1500); if (g.unref) g.unref(); }, timeout);
+  tm = setTimeout(() => { timedOut = true; killScanChild(child); const g = setTimeout(finish, 1500); if (g.unref) g.unref(); }, timeout);
 });
 // </runProc>
-const runPS = (args, timeout) => runProc('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', SCRIPT(), ...args], timeout);
+const runPS = (args, timeout, opts) => runProc('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', SCRIPT(), ...args], timeout, opts);
 async function listScanners() {
   if (process.platform !== 'win32') return [];
   const r = await runPS(['-Mode', 'list'], 20000);
@@ -235,7 +273,7 @@ ipcMain.handle('desk:scanners', () => listScanners());
 let scanning = 0, scanCancelled = false;
 ipcMain.handle('desk:scanCancel', () => {
   scanCancelled = true;
-  killTree(psChild);
+  killScanChild(psChild);
   logScan('cancel requested by user');
   return { ok: true, wasBusy: !!scanning };
 });
@@ -243,7 +281,7 @@ ipcMain.handle('desk:scan', async (_e, opts = {}) => {
   if (process.platform !== 'win32') return { err: 'المسح الضوئي المباشر يعمل على Windows فقط' };
   logScan('scan request adf=' + !!opts.adf + ' legacy=' + !!opts.legacy + ' lockAge=' + (scanning ? Date.now() - scanning : 0) + ' child=' + !!psChild);
   if (scanning && psChild && Date.now() - scanning < 6 * 60 * 1000) return { err: 'يوجد مسح جارٍ الآن. انتظر انتهاءه أو اضغط «إلغاء المسح السابق».', busy: true };
-  if (scanning) { logScan('stale scan lock released'); killTree(psChild); psChild = null; }   // قفل قديم بلا عملية شغالة: نتجاوزه بدل أن يعلق المسح للأبد
+  if (scanning) { logScan('stale scan lock released'); killScanChild(psChild); psChild = null; }   // قفل قديم بلا عملية شغالة: نتجاوزه بدل أن يعلق المسح للأبد
   const myLock = scanning = Date.now(); scanCancelled = false;
   let out = '';
   try {
@@ -270,7 +308,7 @@ ipcMain.handle('desk:scan', async (_e, opts = {}) => {
     const timeout = legacy ? 5 * 60 * 1000 : (opts.adf ? 4 * 60 * 1000 : 90 * 1000);
     out = fs.mkdtempSync(path.join(tmpDir(), 'scan-'));
     logScan('start dev=' + dev.name + ' adf=' + !!opts.adf + ' dpi=' + dpi + ' legacy=' + legacy + ' timeout=' + timeout / 1000 + 's');
-    const r = await runPS(['-Mode', 'scan', '-Adf', opts.adf ? '1' : '0', '-OutDir', out, '-DeviceId', dev.id, '-Dpi', String(dpi), '-Intent', String(intent), '-Legacy', legacy ? '1' : '0', '-Log', scanLog()], timeout);
+    const r = await runPS(['-Mode', 'scan', '-Adf', opts.adf ? '1' : '0', '-OutDir', out, '-DeviceId', dev.id, '-Dpi', String(dpi), '-Intent', String(intent), '-Legacy', legacy ? '1' : '0', '-Log', scanLog()], timeout, { showWindow: legacy });
     logScan('end ms=' + r.ms + ' timedOut=' + r.timedOut + ' out=' + r.out.slice(0, 120) + ' err=' + r.errText.slice(0, 200));
     if (scanCancelled) return { cancel: true };
     if (/^CANCEL/m.test(r.out)) return { cancel: true };
@@ -318,10 +356,20 @@ ipcMain.handle('desk:scanWatchStop', () => { stopScanWatch(); const c = readCfg(
 ipcMain.handle('desk:scanWatchRead', (_e, name) => SW.readIncoming(scanWatchDir, name));
 app.on('will-quit', () => { killTree(psChild); stopScanWatch(); try { if (DS) { DS.flush(); DS.close(); } } catch (e) { /* لا شيء */ } });
 
-// ---------- الذكاء الاصطناعي (OpenAI / Claude / Ollama) ----------
+// ---------- الذكاء الاصطناعي (Gemini المجاني / OpenAI / Claude / Ollama) ----------
+// Gemini: الاستدعاء يتم هنا في العملية الرئيسية (desktop/gemini.js) حتى يبقى
+// المفتاح في الخزنة المشفّرة ولا يصل للواجهة أبداً: الواجهة تمرر '__vault__'
+// (أو لا تمرر مفتاحاً) فتُقرأ القيمة من الخزنة هنا فقط؛ والمفتاح النصي القديم
+// في localStorage يُقبل كما هو حتى ترحيله للخزنة.
 ipcMain.handle('desk:ai', async (_e, o = {}) => {
   const { prov, url, key, model, system, messages = [] } = o;
   try {
+    if (prov === 'gemini') {
+      let k = String(key || '').trim();
+      if (!k || k === '__vault__') { try { k = await vault().get('ai.gemini'); } catch (e) { k = ''; } }
+      return await GEM.geminiAi({ key: k, model, system, messages });
+    }
+    if (prov !== 'claude' && prov !== 'ollama' && prov !== 'openai') return { err: 'مصدر غير معروف: ' + String(prov) };
     let r, j;
     if (prov === 'claude') {
       r = await fetch('https://api.anthropic.com/v1/messages', {
@@ -334,7 +382,8 @@ ipcMain.handle('desk:ai', async (_e, o = {}) => {
       return { text: (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n') };
     }
     if (prov === 'ollama') {
-      const base = String(url || 'http://localhost:11434').replace(/\/+$/, '');
+      const base = SEC.cleanServiceUrl(url, 'http://localhost:11434');
+      if (!base) return { err: 'عنوان Ollama غير صالح' };
       r = await fetch(base + '/api/chat', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ model, stream: false, messages: [{ role: 'system', content: system }, ...messages] })
@@ -477,6 +526,31 @@ ipcMain.handle('desk:dbImportApply', dbw((o) => {
 }));
 ipcMain.handle('desk:docsAudit', (_e, ids) => { try { return { ok: true, ...lib().audit(Array.isArray(ids) ? ids : []) }; } catch (e) { return { ok: false, err: String(e.message || e) }; } });
 
+// ======================================================================
+// الموجة 2ب: ملف المرآة العلائقية (aman-relational.db) — بجانب aman.db.
+// القراءة تعيد {ok:true, bytes:[...]} أو {ok:true, bytes:null} إن لم
+// يوجد الملف بعد؛ والحفظ ذرّي (ملف مؤقت + إعادة تسمية) حتى لا يتلف
+// الملف بانقطاع أثناء الكتابة. الملف قابل لإعادة البناء من JSON دائمًا.
+// ======================================================================
+const relDbFile = () => path.join(lib().meta, 'aman-relational.db');
+ipcMain.handle('desk:readRelationalFile', () => {
+  try {
+    const f = relDbFile();
+    if (!fs.existsSync(f)) return { ok: true, bytes: null };
+    return { ok: true, bytes: Array.from(fs.readFileSync(f)) };
+  } catch (e) { return { ok: false, err: String(e.message || e) }; }
+});
+ipcMain.handle('desk:saveRelationalFile', (_e, o) => {
+  try {
+    const bytes = Buffer.from(o && o.bytes ? o.bytes : []);
+    const f = relDbFile();
+    const tmp = f + '.tmp';
+    fs.writeFileSync(tmp, bytes);
+    fs.renameSync(tmp, f);
+    return { ok: true, size: bytes.length };
+  } catch (e) { return { ok: false, err: String(e.message || e) }; }
+});
+
 
 // ======================================================================
 // التحديث من GitHub (طبقة الواجهة فقط) — التفاصيل في updater.js و UPDATES_AR.md
@@ -508,8 +582,8 @@ function scheduleUpdateChecks() {
   setInterval(run, 6 * 60 * 60 * 1000);
 }
 const noUpd = { status: 'error', message: 'نظام التحديث غير متاح' };
-ipcMain.handle('desk:updInfo', () => UPD ? UPD.info() : null);
-ipcMain.handle('desk:updCheck', () => UPD ? UPD.check({ force: true }) : noUpd);
+ipcMain.handle('desk:updInfo', (_e, o = {}) => UPD ? UPD.info(o) : null);
+ipcMain.handle('desk:updCheck', (_e, o = {}) => UPD ? UPD.check({ force: true, ...(o || {}) }) : noUpd);
 ipcMain.handle('desk:updInstall', async (_e, o = {}) => {
   if (!UPD) return noUpd;
   try {
@@ -521,6 +595,14 @@ ipcMain.handle('desk:updInstall', async (_e, o = {}) => {
   } catch (e) { return { ok: false, err: String(e.message || e) }; }
 });
 ipcMain.handle('desk:updOk', () => UPD ? UPD.markOk() : false);
+// الموجة 4 — الخطوة 4-5أ: فشل فحص السلامة الموسَّع بعد التحديث —
+// تراجع فوري للإصدار السابق ثم إعادة تحميل الواجهة عليه.
+ipcMain.handle('desk:updFail', (_e, reason, detail) => {
+  if (!UPD) return noUpd;
+  const r = UPD.failHealth(String(reason || ''), detail);
+  if (r.ok) setTimeout(() => { try { if (win) win.webContents.reloadIgnoringCache(); } catch (e) {} }, 400);
+  return r;
+});
 ipcMain.handle('desk:updAck', () => { if (UPD) UPD.ackJustUpdated(); return true; });
 ipcMain.handle('desk:updSkip', (_e, v) => { if (UPD) UPD.skip(String(v || '')); return true; });
 ipcMain.handle('desk:updAuto', (_e, on) => { if (UPD) UPD.setAuto(on); return true; });

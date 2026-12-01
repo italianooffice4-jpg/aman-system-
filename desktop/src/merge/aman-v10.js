@@ -71,8 +71,16 @@ try{if(typeof CU!=='undefined'&&CU)A.syncAvatar()}catch(e){}
    2) محرك OCR (Tesseract.js) — محلي أولاً، ثم CDN إن لم توجد الملفات المحلية
    ====================================================================== */
 const LOCAL=new URL('src/vendor/tesseract/',document.baseURI).href;
-const CDN='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const CDN='https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js';
 const BEST='https://cdn.jsdelivr.net/npm/@tesseract.js-data/ara/4.0.0_best_int';
+/* تثبيت متغير الـ core: إصدارا relaxed-simd في tesseract.js-core 7.0.0
+   معطوبان (غلاف JS يتوقع الدالة _ZN9tesseract13DotProductSSEEPKfS1_i
+   بينما الـ wasm المضمّن لا يصدّرها)، فيُجهَض التعرّف على أي متصفح يدعم
+   relaxed SIMD. نمرّر ملف الـ core مباشرة (مسار ينتهي بـ .js يُحمَّل
+   كما هو بلا كشف تلقائي)، ونثبّت simd-lstm مع تراجع إلى lstm ثم CDN. */
+const CORE_PINNED='tesseract-core-simd-lstm.wasm.js';
+const CORE_SAFE='tesseract-core-lstm.wasm.js';
+const CDN_CORE='https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0/';
 const E={worker:null,ready:null,local:true};
 const loadScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('تعذر تحميل '+src));document.head.appendChild(s)});
 const ST={'loading tesseract core':'تحميل محرك القراءة','initializing tesseract':'تجهيز المحرك','initialized tesseract':'تجهيز المحرك','loading language traineddata':'تحميل بيانات اللغة العربية','loaded language traineddata':'تحميل بيانات اللغة','initializing api':'تجهيز المحرك','initialized api':'تجهيز المحرك','recognizing text':'قراءة النص'};
@@ -89,11 +97,11 @@ async function engine(onStatus){
     const mk=o=>Tesseract.createWorker('ara',1,Object.assign({logger},o)); /* عربي فقط: خلط الإنجليزية يُدخل حروفاً لاتينية بين الأرقام والكلمات */
     let w;
     if(E.local){
-      try{w=await mk({workerPath:LOCAL+'worker.min.js',corePath:LOCAL,langPath:LOCAL+'lang',gzip:true,workerBlobURL:false})}
-      catch(e){w=await mk({})} /* ملفات اللغة المحلية ناقصة → جرّب التنزيل من الإنترنت */
+      try{w=await mk({workerPath:LOCAL+'worker.min.js',corePath:LOCAL+CORE_PINNED,langPath:LOCAL+'lang',gzip:true,workerBlobURL:false})}
+      catch(e){try{w=await mk({workerPath:LOCAL+'worker.min.js',corePath:LOCAL+CORE_SAFE,langPath:LOCAL+'lang',gzip:true,workerBlobURL:false})}catch(e2){w=await mk({corePath:CDN_CORE+CORE_PINNED})}} /* المحلي ناقص → تراجع ثم CDN مثبّت */
     }else{
-      /* لا ملفات محلية: نموذج العربية الدقيق (best) من الشبكة، ثم الافتراضي إن تعذر */
-      try{w=await mk({langPath:BEST})}catch(e){w=await mk({})}
+      /* لا ملفات محلية: نموذج العربية الدقيق (best) من الشبكة، والـ core مثبّت كما في المحلي */
+      try{w=await mk({corePath:CDN_CORE+CORE_PINNED,langPath:BEST})}catch(e){w=await mk({corePath:CDN_CORE+CORE_SAFE,langPath:BEST})}
     }
     await w.setParameters({preserve_interword_spaces:'1',user_defined_dpi:'300'});
     E.worker=w;return w;
@@ -106,6 +114,146 @@ async function recog(w,img,params){
   const r=await w.recognize(img,{},{text:true,blocks:true});
   return r.data;
 }
+
+/* ======================================================================
+   2ب) PaddleOCR للشرائط (الرقم القومي + الاسم) — تعرّف فقط، بلا كشف
+   ====================================================================== */
+/* خلفية: Tesseract يقرأ البطاقة كاملة 0/14 رقماً قومياً، وعلى الشريط
+   المقصوص أفضل 4/14؛ بينما PaddleOCR (نموذج التعرّف العربي PP-OCRv5)
+   يقرأ الشريط 14/14 في كل المتغيرات، والاسم 4/4 كلمات مقابل 2/4.
+   لذلك تُقرأ الشرائط بـ PaddleOCR ويبقى Tesseract لباقي الحقول.
+   أي فشل هنا (ملفات ناقصة، نموذج لم يُحمَّل) يرجع صامتاً للمسار
+   الحالي بلا أي تغيير في السلوك. الشريط أرقام فقط فلا قلب bidi
+   للرقم القومي؛ الاسم يُقلب سطراً بسطر (انظر flipText). */
+const PADDLE_DIR=new URL('src/vendor/paddle/',document.baseURI).href;
+const PD_MODEL='arabic_PP-OCRv5_mobile_rec_infer.onnx';
+const PD_DICT='ppocrv5_arabic_dict.txt';
+/* هندسة الشرائط على البطاقة المطبَّعة (كسور من أبعاد البطاقة بعد تجهيزها):
+   الرقم القومي: صف الأرقام عند y ‎.708–.787 (بهامش آمن ‎.67–.81).
+   الاسم الأول: y ‎.355–.402 (بهامش ‎.34–.41)؛ باقي الاسم: y ‎.406–.476
+   (بهامش ‎.40–.48). تنبيه: شريطا الاسم الحاليان في التطبيق
+   [.255,.35] و[.335,.44] لا يغطيان سطري الاسم أصلاً (الأول يغطي
+   سطر العنوان الفرعي فيُسقطه مرشح STOP في المحلل)، فهندسة PaddleOCR
+   هنا مصحَّحة ولا تُستخدم لشرائط Tesseract. */
+const PD_NID=[0.03,0.67,0.98,0.81];
+const PD_NAME1=[0.38,0.34,0.98,0.41];
+const PD_NAME2=[0.38,0.40,0.98,0.48];
+const PD={ready:null,session:null,dict:null,ort:null,failed:false};
+
+async function paddleLoad(){
+  if(PD.session)return PD;
+  if(PD.failed)return null;
+  if(PD.ready)return PD.ready;
+  PD.ready=(async()=>{
+    if(!window.ort){await loadScript(PADDLE_DIR+'ort.wasm.min.js')}
+    const ort=window.ort;if(!ort)throw new Error('ort missing');
+    /* مسارات wasm محلية فقط (لا CDN)؛ يعمل بلا SharedArrayBuffer */
+    ort.env.wasm.wasmPaths=PADDLE_DIR;
+    const session=await ort.InferenceSession.create(PADDLE_DIR+PD_MODEL,{executionProviders:['wasm']});
+    const dict=(await (await fetch(PADDLE_DIR+PD_DICT)).text()).split('\n');
+    PD.session=session;PD.dict=dict;PD.ort=ort;return PD;
+  })().catch(e=>{PD.failed=true;PD.ready=null;return null});
+  return PD.ready;
+}
+/* محاذاة القاموس مع أصناف النموذج (749 صنفاً، 0 = فراغ CTC) */
+function pdAlignDict(dict,numClasses){
+  if(dict.length===numClasses)return dict;
+  let entries=dict.slice();
+  while(entries.length&&entries[entries.length-1]==='')entries.pop();
+  if(entries.length===numClasses)return entries;
+  const aligned=['',...(entries[0]===''?entries.slice(1):entries)];
+  if(aligned.length===numClasses-1)aligned.push('');
+  return aligned;
+}
+const pdCharClass=ch=>/\p{L}/u.test(ch)?0:(/\p{N}/u.test(ch)?1:2);
+/* إدخال مسافات بين الكلمات عند الفجوات الكبيرة بين مواضع الحروف */
+function pdGapSpaces(chars,positions){
+  if(chars.length<4)return;
+  const deltas=[];for(let i=1;i<positions.length;i++)deltas.push((positions[i]??0)-(positions[i-1]??0));
+  const sorted=[...deltas].sort((a,b)=>a-b),median=sorted[Math.floor(sorted.length/2)]??0;
+  if(median<=0)return;
+  const quantum=sorted.find(d=>d>0)??0;if(quantum<=0)return;
+  for(let i=chars.length-1;i>=1;i--){
+    const prev=positions[i-1]??0,curr=positions[i]??0,k=pdCharClass(chars[i]??'')===pdCharClass(chars[i-1]??'')?2.5:1.5;
+    if(curr-prev>median+k*quantum&&chars[i]!==' '&&chars[i-1]!==' '&&chars[i]!==chars[i-1]){chars.splice(i,0,' ');positions.splice(i,0,(prev+curr)/2)}
+  }
+}
+function pdRefine(chars,positions){
+  for(let i=chars.length-1;i>=1;i--)if(chars[i]===' '&&chars[i-1]===' '){chars.splice(i,1);positions.splice(i,1)}
+  if(/[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF]/.test(chars.join('')))return;
+  for(let i=0;i<chars.length;i++){
+    const code=chars[i]?.codePointAt(0)??0;
+    if(code>=65281&&code<=65374)chars[i]=String.fromCodePoint(code-65248);
+    else if(code===12288)chars[i]=' ';
+  }
+}
+/* فك CTC جشع: أعلى احتمال في كل خطوة زمنية، مع تجاهل الفراغ والتكرار */
+function pdCtc(logits,seqLen,numClasses,charDict){
+  const dictLen=charDict.length,lastDictIndex=dictLen-1,emitted=[];let lastCharIndex=-1,confidenceSum=0,confidenceCount=0;
+  const positions=[];
+  for(let t=0;t<seqLen;t++){
+    const base=t*numClasses;let maxProb=logits[base],maxIndex=0;
+    for(let c=1;c<numClasses;c++){const prob=logits[base+c];if(prob>maxProb){maxProb=prob;maxIndex=c}}
+    if(maxIndex===0||maxIndex===lastCharIndex){lastCharIndex=maxIndex;continue}
+    if(maxIndex>=0&&maxIndex<dictLen){
+      const char=charDict[maxIndex]??'';
+      if(maxIndex===lastDictIndex){if(char!=='<unk>'){emitted.push(' ');confidenceSum+=maxProb;confidenceCount++;positions.push((t+0.5)/seqLen)}}
+      else{emitted.push(char);confidenceSum+=maxProb;confidenceCount++;positions.push((t+0.5)/seqLen)}
+    }
+    lastCharIndex=maxIndex;
+  }
+  pdGapSpaces(emitted,positions);pdRefine(emitted,positions);
+  return{text:emitted.join(''),confidence:confidenceCount>0?confidenceSum/confidenceCount:0};
+}
+/* تعرّف على قصاصة واحدة (سطر نص واحد): إدخال h=48، القناة الحمراء
+   (القصاصات رمادية من prepCard فالقنوات الثلاث متطابقة) ×3، قيم ‎/127.5-1 */
+async function paddleRec(cv){
+  const pd=PD.session?PD:await paddleLoad();
+  if(!pd||!pd.session)throw new Error('paddle not ready');
+  const H=48,W=Math.max(8,Math.round(H*cv.width/cv.height));
+  const o=document.createElement('canvas');o.width=W;o.height=H;
+  o.getContext('2d').drawImage(cv,0,0,W,H);
+  const px=o.getContext('2d').getImageData(0,0,W,H).data,ch=H*W,t=new Float32Array(3*ch);
+  for(let i=0,p=0;i<ch;i++,p+=4)t[i]=px[p]/127.5-1;
+  t.copyWithin(ch,0,ch);t.copyWithin(ch*2,0,ch);
+  const out=await pd.session.run({x:new pd.ort.Tensor('float32',t,[1,3,H,W])});
+  const key=Object.keys(out)[0],oo=out[key];
+  return pdCtc(oo.data,oo.dims[1],oo.dims[2],pdAlignDict(pd.dict,oo.dims[2]));
+}
+/* قلب bidi: النص العربي يخرج من النموذج بالترتيب البصري (من اليسار)،
+   فيُقلب كل سطر (مكافئ get_display لسطر واحد — على 1x يأتي السطر
+   مقطعاً واحداً فيكفي القلب)؛ الأسطر غير العربية تُترك كما هي */
+const pdFlipLine=line=>/[\u0621-\u064A]/.test(line)?[...line].reverse().join(''):line;
+const flipText=t=>String(t||'').split(/\r?\n/).map(pdFlipLine).join('\n');
+/* تنظيف سطر اسم (نفس قواعد cleanAr/cleanName في المحلل، بلا مرشح STOP:
+   مرشح STOP في parseCard يسقط سطر الاسم الأول إن احتوى كلمة توقف) */
+const pdCleanAr=s=>String(s||'').replace(/[^\u0621-\u064A\u0660-\u0669\d\s\-\/.,،]/g,' ').replace(/[\u064B-\u065F\u0640]/g,'').replace(/\s+/g,' ').trim();
+const pdCleanName=s=>pdCleanAr(s).replace(/[\d\-\/.,،]/g,' ').split(/\s+/).filter(w=>w.length>=2).join(' ');
+/* يقرأ الشريطين من البطاقة المطبَّعة (cv رمادية من prepCard)؛
+   يُرجع null إن تعذّر التحميل، وإلا {nid,nidValid,nidCands,name} */
+async function paddleStrips(cv,say){
+  const pd=await paddleLoad();if(!pd)return null;
+  const out={nid:'',nidValid:false,nidCands:[],name:''};
+  try{
+    say&&say('قراءة شريط الرقم القومي');
+    const nidCv=cropCv(cv,PD_NID[0],PD_NID[1],PD_NID[2]-PD_NID[0],PD_NID[3]-PD_NID[1],1);
+    const r=await paddleRec(nidCv),f=PRS.findNID(r.text);
+    if(f.valid){out.nid=f.id;out.nidValid=true;out.nidCands=f.cands||[]}
+  }catch(e){}
+  try{
+    say&&say('قراءة سطري الاسم');
+    const words=[];
+    for(const g of [PD_NAME1,PD_NAME2]){
+      const lineCv=cropCv(cv,g[0],g[1],g[2]-g[0],g[3]-g[1],1);
+      const r=await paddleRec(lineCv),w=pdCleanName(flipText(r.text));
+      if(w)words.push(...w.split(' '));
+    }
+    out.name=words.join(' ');
+  }catch(e){}
+  return out;
+}
+/* تُستخدم في الاختبارات (desktop/tests/phase1/ocr.mjs) */
+A.paddle={load:paddleLoad,rec:paddleRec,flip:flipText,cleanName:pdCleanName,strips:paddleStrips,geom:{NID:PD_NID,NAME1:PD_NAME1,NAME2:PD_NAME2}};
 
 /* ---------- تجهيز صورة البطاقة: قص الحدود + تدوير + تكبير + تحسين التباين ---------- */
 const sniff=u=>(u[0]===0x89&&u[1]===0x50)?'image/png':'image/jpeg';
@@ -203,6 +351,19 @@ async function readCanvas(w,cv,say){
       const tx=(dd.text||'').trim(),ex=PRS.parseExpiry?PRS.parseExpiry(tx):'';if(ex)r.exp=ex;raw+='\n\n— شريط التاريخ —\n'+tx;
     }catch(e){}
   }
+  /* شرائط PaddleOCR (الرقم القومي + الاسم): تُقرأ منفردة بدقة أعلى من
+     البطاقة كاملة؛ أي فشل هنا يرجع للمسار الحالي بلا أي تغيير. */
+  try{
+    const pd=await paddleStrips(cv,say);
+    if(pd){
+      if(pd.nidValid){r.nid=pd.nid;r.nidValid=true;r.nidCands=pd.nidCands||[pd.nid]}
+      if(pd.name){
+        const pw=pd.name.split(/\s+/).filter(Boolean).length,tw=(r.name||'').split(/\s+/).filter(Boolean).length;
+        if(pw>tw)r.name=pd.name;
+      }
+      raw+='\n\n— شرائط PaddleOCR —\nالرقم القومي: '+(pd.nidValid?'صالح':'غير مقروء')+'\nالاسم: '+(pd.name||'—');
+    }
+  }catch(e){}
   r.raw=raw;
   return r;
 }
@@ -231,7 +392,7 @@ A.ocrReadPages=async function(pages,say){
    3) المسح الضوئي (نفس سلوك النسخة السابقة) + OCR
    ====================================================================== */
 async function scanPages(mode){
-  if(!window.desk){toast('المسح الضوئي متاح في نسخة البرنامج على سطح المكتب (exe) فقط. هنا اختر الملف من جهازك.');return[]}
+  if(!(window.desk&&desk.scan)){toast('المسح الضوئي متاح في نسخة البرنامج على سطح المكتب (exe) فقط. هنا اختر الملف من جهازك.');return[]}
   /* قفل المسح: يتحرر دائمًا في finally؛ وإن بقي قفل قديم نعرض خيار إلغائه بدل رسالة «انتظر» الدائمة */
   if(scBusy&&Date.now()-scBusy<150000){
     if(await askYN('يوجد مسح سابق لم ينتهِ بعد.\nهل تريد إلغاءه والبدء من جديد؟','إلغاء السابق والمسح من جديد','انتظار')){try{if(desk.scanCancel)await desk.scanCancel()}catch(e){}scBusy=0;await new Promise(r=>setTimeout(r,400))}

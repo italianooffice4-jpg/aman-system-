@@ -14,6 +14,10 @@ export function touch() {
   if (timer) return;
   timer = setTimeout(() => { timer = 0; ver++; bus.emit(ver); }, 30);   // تجميع الحفظات المتتالية (استيراد Excel مثلًا) في إعلان واحد
 }
+// إعلان حفظ بلا كتابة localStorage (الموجة 3 §6.3): بعد العقد تتوقف
+// كتابة JSON فيُستدعى هذا من حدث DataService 'saved' عبر الغراء؛
+// يعيد استخدام touch() نفسه (تجميع 30ms) فيمنع الإعلان المزدوج.
+export function notifySave() { touch(); }
 export function installStore() {
   if (hooked) return; hooked = true;
   const si = Storage.prototype.setItem;

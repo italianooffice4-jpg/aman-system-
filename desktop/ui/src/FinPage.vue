@@ -43,17 +43,19 @@ defineExpose({ refresh });
   <div class="grid k4 mt" v-html="kpis.join('')"></div>
   <div class="card mt aman-ui">
     <h3><span v-html="icon('layers')"></span> تفصيل لكل شركة (شهريًا / سنويًا)</h3>
-    <DataTable :value="rows" dataKey="id" scrollable>
-      <template #empty>لا توجد شركات</template>
-      <Column field="name" header="الشركة" sortable />
-      <Column field="act" header="مؤمن عليهم" sortable><template #body="{ data: r }">{{ num(r.act) }}</template><template #footer><b>{{ num(sum.act) }}</b></template></Column>
-      <Column field="w" header="الأجور التأمينية" sortable><template #body="{ data: r }">{{ money(r.w) }}</template><template #footer><b>{{ money(sum.w) }}</b></template></Column>
-      <Column field="a" header="حصة العامل" sortable><template #body="{ data: r }">{{ money(r.a) }}</template><template #footer><b>{{ money(sum.a) }}</b></template></Column>
-      <Column field="b" header="حصة صاحب العمل" sortable><template #body="{ data: r }">{{ money(r.b) }}</template><template #footer><b>{{ money(sum.b) }}</b></template></Column>
-      <Column field="t" header="الإجمالي الشهري" sortable><template #body="{ data: r }"><b>{{ money(r.t) }}</b></template><template #footer><b>{{ money(sum.t) }}</b></template></Column>
-      <Column field="y" header="الإجمالي السنوي" sortable><template #body="{ data: r }">{{ money(r.y) }}</template><template #footer><b>{{ money(sum.y) }}</b></template></Column>
-      <Column field="share" header="النسبة من الإجمالي" sortable><template #body="{ data: r }">{{ pct(r.share) }}</template></Column>
-    </DataTable>
+    <div data-gridnav tabindex="0">
+      <DataTable :value="rows" dataKey="id" scrollable>
+        <template #empty>لا توجد شركات</template>
+        <Column field="name" header="الشركة" sortable />
+        <Column field="act" header="مؤمن عليهم" sortable><template #body="{ data: r }">{{ num(r.act) }}</template><template #footer><b>{{ num(sum.act) }}</b></template></Column>
+        <Column field="w" header="الأجور التأمينية" sortable><template #body="{ data: r }">{{ money(r.w) }}</template><template #footer><b>{{ money(sum.w) }}</b></template></Column>
+        <Column field="a" header="حصة العامل" sortable><template #body="{ data: r }">{{ money(r.a) }}</template><template #footer><b>{{ money(sum.a) }}</b></template></Column>
+        <Column field="b" header="حصة صاحب العمل" sortable><template #body="{ data: r }">{{ money(r.b) }}</template><template #footer><b>{{ money(sum.b) }}</b></template></Column>
+        <Column field="t" header="الإجمالي الشهري" sortable><template #body="{ data: r }"><b>{{ money(r.t) }}</b></template><template #footer><b>{{ money(sum.t) }}</b></template></Column>
+        <Column field="y" header="الإجمالي السنوي" sortable><template #body="{ data: r }">{{ money(r.y) }}</template><template #footer><b>{{ money(sum.y) }}</b></template></Column>
+        <Column field="share" header="النسبة من الإجمالي" sortable><template #body="{ data: r }">{{ pct(r.share) }}</template></Column>
+      </DataTable>
+    </div>
     <p class="mut">يُحتسب الخصم على الأجر التأميني بين الحد الأدنى والأقصى المحدّدين في الإعدادات، ويشمل المؤمن عليهم الحاليين فقط.</p>
   </div>
 </template>

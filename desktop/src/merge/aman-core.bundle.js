@@ -1,0 +1,5206 @@
+/* aman-core bundle — built from packages/aman-core (MIGRATIONS_SOURCE_HASH=d86e6d59c72c082c, 8 migrations: 0000_nice_dormammu.sql, 0001_tricky_micromax.sql, 0002_wakeful_thanos.sql, 0003_mysterious_norrin_radd.sql, 0004_rainy_talkback.sql, 0005_fts5_trigram.sql, 0006_outbox.sql, 0007_outbox_base.sql) — DO NOT EDIT BY HAND; run: npm run build:bundle */
+var amanCore = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // src/bundle-entry.js
+  var bundle_entry_exports = {};
+  __export(bundle_entry_exports, {
+    ACTION_MAP: () => ACTION_MAP,
+    ALERT_CHECK_MS: () => ALERT_CHECK_MS,
+    ALERT_CONFIRM_DAYS_DEFAULT: () => ALERT_CONFIRM_DAYS_DEFAULT,
+    ALERT_CONFIRM_PENDING: () => ALERT_CONFIRM_PENDING,
+    ALERT_KEYS: () => ALERT_KEYS,
+    ALERT_LICENSE_DAYS_DEFAULT: () => ALERT_LICENSE_DAYS_DEFAULT,
+    ALERT_PAY_DAYS_DEFAULT: () => ALERT_PAY_DAYS_DEFAULT,
+    ALERT_REPORT_FREQS: () => ALERT_REPORT_FREQS,
+    ALERT_REPORT_FREQ_DEFAULT: () => ALERT_REPORT_FREQ_DEFAULT,
+    BY_RECENT_ORDER: () => BY_RECENT_ORDER,
+    CFS: () => CFS,
+    DEFAULT_RULES: () => DEFAULT_RULES,
+    DOC_MAX_BYTES: () => DOC_MAX_BYTES,
+    DOC_OWNER_LISTS: () => DOC_OWNER_LISTS,
+    DOC_OWNER_TABLES: () => DOC_OWNER_TABLES,
+    DRIFT_LIMIT: () => DRIFT_LIMIT,
+    DX_EXPORTED: () => DX_EXPORTED,
+    DX_FUNCTIONS: () => DX_FUNCTIONS,
+    EXCLUDED_FROM_VERIFY: () => EXCLUDED_FROM_VERIFY,
+    FTS_TABLES: () => FTS_TABLES,
+    GOOD: () => GOOD,
+    LATEST_MIGRATION_TAG: () => LATEST_MIGRATION_TAG,
+    MATCH_AUTO_DEFAULT: () => MATCH_AUTO_DEFAULT,
+    MATCH_CONFIDENCE: () => MATCH_CONFIDENCE,
+    MATCH_DECISION_LABELS: () => MATCH_DECISION_LABELS,
+    MATCH_REVIEW_DECISIONS: () => MATCH_REVIEW_DECISIONS,
+    MATCH_REVIEW_LOG_ACTION: () => MATCH_REVIEW_LOG_ACTION,
+    MIGRATIONS: () => MIGRATIONS,
+    MIGRATIONS_SOURCE_HASH: () => MIGRATIONS_SOURCE_HASH,
+    MIRROR_GROUPS: () => MIRROR_GROUPS,
+    SEARCHABLE_TABLES: () => SEARCHABLE_TABLES,
+    SEARCH_SKIP_KEYS: () => SEARCH_SKIP_KEYS,
+    SEARCH_TEXT_FLAG: () => SEARCH_TEXT_FLAG,
+    SEED_RULE_ROW: () => SEED_RULE_ROW,
+    SHADOW_SCREENS: () => SHADOW_SCREENS,
+    SYNC_APPLIED_CAP: () => SYNC_APPLIED_CAP,
+    SYNC_BATCH_SIZE: () => SYNC_BATCH_SIZE,
+    SYNC_DATA_KEYS: () => SYNC_DATA_KEYS,
+    SYNC_FLIP_KEYS: () => SYNC_FLIP_KEYS,
+    SYNC_LOG_CAP: () => SYNC_LOG_CAP,
+    SYNC_OPS: () => SYNC_OPS,
+    SYNC_REMOTE_CAP: () => SYNC_REMOTE_CAP,
+    SYNC_RETENTION_MS: () => SYNC_RETENTION_MS,
+    SYNC_SERVER_LOG_CAP: () => SYNC_SERVER_LOG_CAP,
+    SYNC_TABLES: () => SYNC_TABLES,
+    S_ORDER: () => S_ORDER,
+    TOL: () => TOL,
+    TT: () => TT,
+    UPD_ELIGIBILITY_REASONS: () => UPD_ELIGIBILITY_REASONS,
+    UPD_FAIL_MAX_RATE: () => UPD_FAIL_MAX_RATE,
+    UPD_FAIL_MIN_REPORTS: () => UPD_FAIL_MIN_REPORTS,
+    UPD_HEALTH_REASONS: () => UPD_HEALTH_REASONS,
+    UPD_KEYS: () => UPD_KEYS,
+    UPD_REPORT_CAP: () => UPD_REPORT_CAP,
+    UPD_ROLLOUT_STAGES: () => UPD_ROLLOUT_STAGES,
+    UPD_SIG_ALG: () => UPD_SIG_ALG,
+    UPD_SIG_FIELDS: () => UPD_SIG_FIELDS,
+    UPD_SIG_REASONS: () => UPD_SIG_REASONS,
+    addCompany: () => addCompany,
+    addEmployee: () => addEmployee,
+    addRequest: () => addRequest,
+    addTask: () => addTask,
+    addVehicle: () => addVehicle,
+    aggregateReports: () => aggregateReports,
+    alertsEnabled: () => alertsEnabled,
+    annotateRecon: () => annotateRecon,
+    appendAudit: () => appendAudit,
+    applyResolvedRow: () => applyResolvedRow,
+    applySyncBatch: () => applySyncBatch,
+    auditFromRow: () => auditFromRow,
+    auditHash: () => auditHash,
+    buildAuditEntry: () => buildAuditEntry,
+    buildResolution: () => buildResolution,
+    buildReviewQueue: () => buildReviewQueue,
+    calc: () => calc,
+    calcPiasters: () => calcPiasters,
+    canonicalEntry: () => canonicalEntry,
+    canonicalManifestString: () => canonicalManifestString,
+    canonicalRowsHash: () => canonicalRowsHash,
+    cfOf: () => cfOf,
+    cfRank: () => cfRank,
+    changedFields: () => changedFields,
+    chk: () => chk,
+    clampW: () => clampW,
+    classifyConfidence: () => classifyConfidence,
+    clearPayrollMonth: () => clearPayrollMonth,
+    companyFromRow: () => companyFromRow,
+    companyName: () => companyName,
+    companyNameFor: () => companyNameFor,
+    compareOutputs: () => compareOutputs,
+    compatSnapshot: () => compatSnapshot,
+    computeScheduledAlerts: () => computeScheduledAlerts,
+    confirmAlerts: () => confirmAlerts,
+    conflictCurrentSide: () => conflictCurrentSide,
+    convertLog: () => convertLog,
+    createDataService: () => createDataService,
+    createDx: () => createDx,
+    createMirror: () => createMirror,
+    createOutbox: () => createOutbox,
+    createReplay: () => createReplay,
+    createReviewStore: () => createReviewStore,
+    createShadowReport: () => createShadowReport,
+    createSqlReader: () => createSqlReader,
+    createUser: () => createUser,
+    daysBetween: () => daysBetween3,
+    defaultAccept: () => defaultAccept,
+    deleteCompany: () => deleteCompany,
+    deleteEmployee: () => deleteEmployee,
+    deletePayroll: () => deletePayroll,
+    deleteTask: () => deleteTask,
+    deleteUser: () => deleteUser,
+    deleteVehicle: () => deleteVehicle,
+    deviceBucket: () => deviceBucket,
+    dmy: () => dmy,
+    empFromRow: () => empFromRow,
+    fileNumberMap: () => fileNumberMap,
+    fileNumberTotal: () => fileNumberTotal,
+    findRowInStore: () => findRowInStore,
+    flipKey: () => flipKey,
+    fm: () => fmDefault,
+    fnv1a32: () => fnv1a32,
+    fts5Available: () => fts5Available,
+    fts5MatchExpr: () => fts5MatchExpr,
+    hasProblem: () => hasProblem,
+    hayText: () => hayText,
+    importPayroll: () => importPayroll,
+    inScope: () => inScope,
+    inferEntityType: () => inferEntityType,
+    insIn: () => insIn,
+    inventoryS: () => inventoryS,
+    isOwnerDevice: () => isOwnerDevice,
+    isoDay: () => isoDay,
+    isoWeekKey: () => isoWeekKey,
+    itemFromRow: () => itemFromRow,
+    itemMatchConfidence: () => itemMatchConfidence,
+    licenseAlerts: () => licenseAlerts,
+    makeEnvelope: () => makeEnvelope,
+    makeRunReport: () => makeRunReport,
+    mapAction: () => mapAction,
+    maskNid: () => maskNid,
+    maskNidInText: () => maskNidInText,
+    mirrorRowToJson: () => mirrorRowToJson,
+    mny: () => mnyDefault,
+    moveFromRow: () => moveFromRow,
+    nm: () => nm,
+    normalizeMatchName: () => normalizeMatchName,
+    normalizeS: () => normalizeS,
+    normalizeSearchText: () => normalizeSearchText,
+    parseAlertDays: () => parseAlertDays,
+    parseAlertSettings: () => parseAlertSettings,
+    parseFileQuery: () => parseFileQuery,
+    parseManifestRollout: () => parseManifestRollout,
+    parseMatchConf: () => parseMatchConf,
+    parseReportFreq: () => parseReportFreq,
+    parseReviewLog: () => parseReviewLog,
+    parseRolloutPct: () => parseRolloutPct,
+    parseUpdSettings: () => parseUpdSettings,
+    parseUpdatePubkey: () => parseUpdatePubkey,
+    payAlerts: () => payAlerts,
+    readFlip: () => readFlip,
+    reconAll: () => reconAll,
+    reportDue: () => reportDue,
+    requestFromRow: () => requestFromRow,
+    resignEmployee: () => resignEmployee,
+    resolveConflict: () => resolveConflict,
+    restoreRow: () => restoreRow,
+    reviewLogDetail: () => reviewLogDetail,
+    reviewLogToken: () => reviewLogToken,
+    reviewQueueKey: () => reviewQueueKey,
+    roundHalfUp: () => roundHalfUp,
+    rowMatchConfidence: () => rowMatchConfidence,
+    ruleAt: () => ruleAt,
+    ruleFromCfg: () => ruleFromCfg,
+    ruleFromRow: () => ruleFromRow,
+    ruleRowToCalc: () => ruleRowToCalc,
+    runFromRow: () => runFromRow,
+    runUpdateHealthCheck: () => runUpdateHealthCheck,
+    scheduledAlertCount: () => scheduledAlertCount,
+    searchCondition: () => searchCondition,
+    searchTextForCompanyRow: () => searchTextForCompanyRow,
+    searchTextForEmployeeRow: () => searchTextForEmployeeRow,
+    searchTextForRequestRow: () => searchTextForRequestRow,
+    searchTextForTaskRow: () => searchTextForTaskRow,
+    searchTextForVehicleRow: () => searchTextForVehicleRow,
+    searchWords: () => searchWords,
+    setEmployeeWage: () => setEmployeeWage,
+    setFlip: () => setFlip,
+    setRequestStatus: () => setRequestStatus,
+    sha256Sync: () => sha256Sync,
+    sheetLabel: () => sheetLabel,
+    shouldPauseRollout: () => shouldPauseRollout,
+    softDelete: () => softDelete,
+    stateOf: () => stateOf,
+    stats: () => stats,
+    syncDocsEnabled: () => syncDocsEnabled,
+    syncFlipEnabled: () => syncFlipEnabled,
+    syncOutboxEnabled: () => syncOutboxEnabled,
+    syncReviewEnabled: () => syncReviewEnabled,
+    syncV8Enabled: () => syncV8Enabled,
+    taskFromRow: () => taskFromRow,
+    toJSON: () => toJSON,
+    toPiasters: () => toPiasters,
+    toRows: () => toRows,
+    updateCompany: () => updateCompany,
+    updateEligible: () => updateEligible,
+    updateEmployee: () => updateEmployee,
+    updateRules: () => updateRules,
+    updateTask: () => updateTask,
+    updateVehicle: () => updateVehicle,
+    updatesEnabled: () => updatesEnabled,
+    validateDocMeta: () => validateDocMeta,
+    validateRules: () => validateRules,
+    validateWage: () => validateWage,
+    vehicleFromRow: () => vehicleFromRow,
+    verify: () => verify,
+    verifyAuditChain: () => verifyAuditChain,
+    verifyLive: () => verifyLive,
+    verifyManifestSignature: () => verifyManifestSignature,
+    visibleRows: () => visibleRows,
+    wireOp: () => wireOp
+  });
+
+  // aman:aman:migrations
+  var MIGRATIONS = [{ "tag": "0000", "sql": "CREATE TABLE `app_meta` (\n	`key` text PRIMARY KEY NOT NULL,\n	`value` text\n);\n--> statement-breakpoint\nCREATE TABLE `audit_log` (\n	`id` text PRIMARY KEY NOT NULL,\n	`ts` integer NOT NULL,\n	`actor_u` text,\n	`actor_name` text,\n	`actor_role` text,\n	`device` text,\n	`action` text NOT NULL,\n	`entity_type` text,\n	`entity_id` text,\n	`company_id` text,\n	`before` text,\n	`after` text,\n	`meta` text,\n	`result` text,\n	`hash_prev` text NOT NULL,\n	`hash` text NOT NULL,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"audit_log_result_check\" CHECK(result IN ('ok', 'denied'))\n);\n--> statement-breakpoint\nCREATE INDEX `audit_log_ts_idx` ON `audit_log` (`ts`);--> statement-breakpoint\nCREATE INDEX `audit_log_entity_idx` ON `audit_log` (`entity_type`,`entity_id`);--> statement-breakpoint\nCREATE INDEX `audit_log_action_idx` ON `audit_log` (`action`);--> statement-breakpoint\nCREATE TABLE `companies` (\n	`id` text PRIMARY KEY NOT NULL,\n	`name` text NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `companies_name_idx` ON `companies` (`name`);--> statement-breakpoint\nCREATE TABLE `employee_moves` (\n	`id` text PRIMARY KEY NOT NULL,\n	`employee_id` text NOT NULL,\n	`from_company_id` text,\n	`to_company_id` text,\n	`from_name` text,\n	`to_name` text,\n	`move_date` text NOT NULL,\n	`note` text,\n	`by_user` text,\n	`created_at_ms` integer NOT NULL,\n	FOREIGN KEY (`employee_id`) REFERENCES `employees`(`id`) ON UPDATE no action ON DELETE no action,\n	FOREIGN KEY (`from_company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	FOREIGN KEY (`to_company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `employee_moves_employee_idx` ON `employee_moves` (`employee_id`);--> statement-breakpoint\nCREATE TABLE `employees` (\n	`id` text PRIMARY KEY NOT NULL,\n	`code` text,\n	`name` text NOT NULL,\n	`job` text,\n	`company_id` text,\n	`insno` text,\n	`nid` text,\n	`start_date` text,\n	`wage_piasters` integer DEFAULT 0 NOT NULL,\n	`status` text,\n	`end_date` text,\n	`req_in` text,\n	`req_in_date` text,\n	`req_out` text,\n	`req_out_date` text,\n	`rtype` text,\n	`phone` text,\n	`nat` text,\n	`qual` text,\n	`ptype` text,\n	`addr_b` text,\n	`addr_d` text,\n	`addr_g` text,\n	`addr_s` text,\n	`addr_v` text,\n	`sector` text,\n	`subcode` text,\n	`dep` text,\n	`in_st` text,\n	`in_dt` text,\n	`in_note` text,\n	`out_st` text,\n	`out_dt` text,\n	`out_note` text,\n	`notes` text,\n	`nid_exp` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"employees_status_check\" CHECK(status IN ('active', 'resigned'))\n);\n--> statement-breakpoint\nCREATE INDEX `employees_company_id_idx` ON `employees` (`company_id`);--> statement-breakpoint\nCREATE INDEX `employees_nid_idx` ON `employees` (`nid`);--> statement-breakpoint\nCREATE INDEX `employees_code_idx` ON `employees` (`code`);--> statement-breakpoint\nCREATE INDEX `employees_insno_idx` ON `employees` (`insno`);--> statement-breakpoint\nCREATE INDEX `employees_status_idx` ON `employees` (`status`);--> statement-breakpoint\nCREATE INDEX `employees_status_company_idx` ON `employees` (`status`,`company_id`);--> statement-breakpoint\nCREATE INDEX `employees_updated_at_idx` ON `employees` (`updated_at_ms`);--> statement-breakpoint\nCREATE TABLE `entry_requests` (\n	`id` text PRIMARY KEY NOT NULL,\n	`name` text NOT NULL,\n	`code` text,\n	`job` text,\n	`hdate` text,\n	`cname` text,\n	`company_id` text,\n	`status` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"entry_requests_status_check\" CHECK(status IN ('\u0642\u064A\u062F \u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631', '\u0645\u0639\u062A\u0645\u062F', '\u0645\u0631\u0641\u0648\u0636'))\n);\n--> statement-breakpoint\nCREATE INDEX `entry_requests_status_idx` ON `entry_requests` (`status`);--> statement-breakpoint\nCREATE TABLE `insurance_rules` (\n	`id` text PRIMARY KEY NOT NULL,\n	`effective_from` text NOT NULL,\n	`effective_to` text,\n	`min_piasters` integer NOT NULL,\n	`max_piasters` integer NOT NULL,\n	`emp_bp` integer NOT NULL,\n	`er_bp` integer NOT NULL,\n	`note` text,\n	`created_at_ms` integer\n);\n--> statement-breakpoint\nCREATE TABLE `payroll_items` (\n	`id` text PRIMARY KEY NOT NULL,\n	`run_id` text NOT NULL,\n	`nid` text,\n	`code` text,\n	`name` text,\n	`wage_piasters` integer,\n	`ded_piasters` integer NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	FOREIGN KEY (`run_id`) REFERENCES `payroll_runs`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `payroll_items_run_idx` ON `payroll_items` (`run_id`);--> statement-breakpoint\nCREATE INDEX `payroll_items_nid_idx` ON `payroll_items` (`nid`);--> statement-breakpoint\nCREATE INDEX `payroll_items_code_idx` ON `payroll_items` (`code`);--> statement-breakpoint\nCREATE TABLE `payroll_runs` (\n	`id` text PRIMARY KEY NOT NULL,\n	`month` text NOT NULL,\n	`file_name` text,\n	`label` text,\n	`company_id` text,\n	`uploaded_at_ms` integer,\n	`row_count` integer,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `payroll_runs_month_idx` ON `payroll_runs` (`month`);--> statement-breakpoint\nCREATE TABLE `tasks` (\n	`id` text PRIMARY KEY NOT NULL,\n	`title` text NOT NULL,\n	`notes` text,\n	`due_date` text,\n	`time` text,\n	`priority` text,\n	`rem` text,\n	`rep` text,\n	`done` integer DEFAULT false NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `tasks_due_done_idx` ON `tasks` (`due_date`,`done`);--> statement-breakpoint\nCREATE TABLE `users` (\n	`id` text PRIMARY KEY NOT NULL,\n	`username` text NOT NULL,\n	`name` text,\n	`salt` text NOT NULL,\n	`hash` text NOT NULL,\n	`role` text DEFAULT '\u0645\u062F\u064A\u0631' NOT NULL,\n	`status` text DEFAULT 'active' NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	CONSTRAINT \"users_status_check\" CHECK(status IN ('active', 'disabled'))\n);\n--> statement-breakpoint\nCREATE UNIQUE INDEX `users_username_unique` ON `users` (`username`);--> statement-breakpoint\nCREATE TABLE `vehicles` (\n	`id` text PRIMARY KEY NOT NULL,\n	`plate` text NOT NULL,\n	`type` text,\n	`model` text,\n	`color` text,\n	`owner` text,\n	`chassis` text,\n	`lic_no` text,\n	`lic_issue` text,\n	`licence_exp` text,\n	`insurance_exp` text,\n	`inspection_exp` text,\n	`office` text,\n	`notes` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `vehicles_licence_exp_idx` ON `vehicles` (`licence_exp`);" }, { "tag": "0001", "sql": "ALTER TABLE `companies` ADD `no` text;--> statement-breakpoint\nALTER TABLE `companies` ADD `sector` text;--> statement-breakpoint\nALTER TABLE `companies` ADD `addr` text;" }, { "tag": "0002", "sql": "ALTER TABLE `employee_moves` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `employee_moves` ADD `version` integer DEFAULT 1 NOT NULL;--> statement-breakpoint\nALTER TABLE `users` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `users` ADD `version` integer DEFAULT 1 NOT NULL;" }, { "tag": "0003", "sql": "ALTER TABLE `insurance_rules` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `insurance_rules` ADD `version` integer DEFAULT 1 NOT NULL;" }, { "tag": "0004", "sql": "ALTER TABLE `companies` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `employees` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `entry_requests` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `tasks` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `vehicles` ADD `search_text` text;" }, { "tag": "0005", "sql": "-- aman:requires-fts5\n-- \u0627\u0644\u0645\u0648\u062C\u0629 2\u062C: \u062C\u062F\u0627\u0648\u0644 FTS5 (\u0645\u062D\u062A\u0648\u0649 \u062E\u0627\u0631\u062C\u064A + trigram) \u0648\u0645\u062D\u0641\u0632\u0627\u062A \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629.\n-- \u0627\u0646\u062D\u0631\u0627\u0641 \u0645\u0648\u062B\u0642 \u0639\u0646 \u0627\u0644\u0645\u0633\u0648\u062F\u0629 \xA75.2: \u0627\u0644\u0645\u064F\u062C\u0632\u0650\u0651\u0626 trigram \u0644\u0627 unicode61 \u2014\n-- \u0623\u062B\u0628\u062A \u0627\u0644\u0640 Spike (docs/wave-2/sqlite-spike.md) \u0623\u0646 unicode61-prefix\n-- \u0644\u0627 \u064A\u0637\u0627\u0628\u0642 \u0627\u0644\u0633\u0644\u0627\u0633\u0644 \u0627\u0644\u062C\u0632\u0626\u064A\u0629 \u062F\u0627\u062E\u0644 \u0627\u0644\u0643\u0644\u0645\u0629 (\u0645\u062B\u0644 \xAB\u062D\u0645\u062F\xBB \u062F\u0627\u062E\u0644 \xAB\u0645\u062D\u0645\u062F\xBB)\u060C\n-- \u0628\u064A\u0646\u0645\u0627 trigram \u064A\u0637\u0627\u0628\u0642 \u062F\u0644\u0627\u0644\u0627\u062A hay() \u0643\u0633\u0644\u0633\u0644\u0629 \u062C\u0632\u0626\u064A\u0629 \u062A\u0645\u0627\u0645\u064B\u0627 (C4).\n-- \u0627\u0644\u0645\u062D\u0641\u0632\u0627\u062A \u062A\u064F\u0628\u0642\u064A \u0627\u0644\u0641\u0647\u0631\u0633 \u0645\u062A\u0632\u0627\u0645\u0646\u064B\u0627 \u0645\u0639 \u0643\u0644 \u0643\u062A\u0627\u0628\u0629 (\u0628\u0645\u0627 \u0641\u064A\u0647\u0627 upsert\n-- \u0627\u0644\u0645\u0631\u0622\u0629)\u061B \u0648\u0627\u0644\u062A\u0639\u0628\u0626\u0629 \u0627\u0644\u0623\u0648\u0644\u064A\u0629 \u0623\u062F\u0646\u0627\u0647 \u062A\u0641\u0647\u0631\u0633 \u0627\u0644\u0635\u0641\u0648\u0641 \u0627\u0644\u0645\u0648\u062C\u0648\u062F\u0629.\nCREATE VIRTUAL TABLE `employees_fts` USING fts5(`search_text`, content=`employees`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `employees_fts_ai` AFTER INSERT ON `employees` BEGIN\n  INSERT INTO `employees_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `employees_fts_ad` AFTER DELETE ON `employees` BEGIN\n  INSERT INTO `employees_fts`(`employees_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `employees_fts_au` AFTER UPDATE ON `employees` BEGIN\n  INSERT INTO `employees_fts`(`employees_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `employees_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `companies_fts` USING fts5(`search_text`, content=`companies`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `companies_fts_ai` AFTER INSERT ON `companies` BEGIN\n  INSERT INTO `companies_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `companies_fts_ad` AFTER DELETE ON `companies` BEGIN\n  INSERT INTO `companies_fts`(`companies_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `companies_fts_au` AFTER UPDATE ON `companies` BEGIN\n  INSERT INTO `companies_fts`(`companies_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `companies_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `entry_requests_fts` USING fts5(`search_text`, content=`entry_requests`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `entry_requests_fts_ai` AFTER INSERT ON `entry_requests` BEGIN\n  INSERT INTO `entry_requests_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `entry_requests_fts_ad` AFTER DELETE ON `entry_requests` BEGIN\n  INSERT INTO `entry_requests_fts`(`entry_requests_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `entry_requests_fts_au` AFTER UPDATE ON `entry_requests` BEGIN\n  INSERT INTO `entry_requests_fts`(`entry_requests_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `entry_requests_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `vehicles_fts` USING fts5(`search_text`, content=`vehicles`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `vehicles_fts_ai` AFTER INSERT ON `vehicles` BEGIN\n  INSERT INTO `vehicles_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `vehicles_fts_ad` AFTER DELETE ON `vehicles` BEGIN\n  INSERT INTO `vehicles_fts`(`vehicles_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `vehicles_fts_au` AFTER UPDATE ON `vehicles` BEGIN\n  INSERT INTO `vehicles_fts`(`vehicles_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `vehicles_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `tasks_fts` USING fts5(`search_text`, content=`tasks`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `tasks_fts_ai` AFTER INSERT ON `tasks` BEGIN\n  INSERT INTO `tasks_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `tasks_fts_ad` AFTER DELETE ON `tasks` BEGIN\n  INSERT INTO `tasks_fts`(`tasks_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `tasks_fts_au` AFTER UPDATE ON `tasks` BEGIN\n  INSERT INTO `tasks_fts`(`tasks_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `tasks_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nINSERT INTO `employees_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `employees` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `companies_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `companies` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `entry_requests_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `entry_requests` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `vehicles_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `vehicles` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `tasks_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `tasks` WHERE `search_text` IS NOT NULL;\n" }, { "tag": "0006", "sql": "-- aman:handwritten\n-- \u0627\u0644\u0645\u0648\u062C\u0629 4 \u2014 \u0627\u0644\u062E\u0637\u0648\u0629 4-0: \u0637\u0627\u0628\u0648\u0631 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A (Outbox) + \u0633\u062C\u0644 \u0627\u0644\u062A\u0639\u0627\u0631\u0636\u0627\u062A + \u062A\u062A\u0628\u0639 \u0627\u0644\u0645\u0633\u062A\u0646\u062F\u0627\u062A.\n-- \u0645\u0633\u0648\u062F\u0629 \u0627\u0644\u0645\u0648\u062C\u0629 4 \xA74.2/\xA73.2 \u2014 ADR-031/032/033/035.\n-- \u0645\u0644\u0627\u062D\u0638\u0629 \u0639\u0646 \u0627\u0644\u062A\u0648\u0644\u064A\u062F: \u0647\u0630\u0647 \u0627\u0644\u0647\u062C\u0631\u0629 \u0645\u0643\u062A\u0648\u0628\u0629 \u064A\u062F\u0648\u064A\u0627\u064B \u0639\u0644\u0649 \u0646\u0645\u0637 0005 (FTS5) \u0644\u0627\n-- \u0645\u0648\u0644\u064E\u0651\u062F\u0629 \u0645\u0646 drizzle-kit \u2014 \u062C\u062F\u0627\u0648\u0644 \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629 \u0628\u0646\u064A\u0629 \u062A\u062D\u062A\u064A\u0629 \u0645\u062D\u0644\u064A\u0629 \u0644\u0644\u0645\u0631\u0622\u0629\n-- (\u0645\u062B\u0644 \u062C\u062F\u0627\u0648\u0644 FTS5) \u0644\u0627 \u062C\u062F\u0627\u0648\u0644 \u0634\u063A\u0644 \u0641\u064A schema-core.ts\u061B \u0648\u062D\u0632\u0645\u0629 wave2a\n-- \u062A\u0633\u062A\u062B\u0646\u064A \u0627\u0644\u0647\u062C\u0631\u0627\u062A \u0627\u0644\u062D\u0627\u0645\u0644\u0629 \u0644\u0647\u0630\u0647 \u0627\u0644\u0639\u0644\u0627\u0645\u0629 \u0645\u0646 \u0641\u062D\u0635 \xAB\u0627\u0644\u0645\u062E\u0637\u0637 \u0627\u0644\u0645\u0648\u0644\u064E\u0651\u062F =\n-- \u0627\u0644\u0645\u062E\u0637\u0637 \u0627\u0644\u0645\u0624\u0644\u064E\u0651\u0641\xBB (\u0648\u062A\u064F\u062E\u062A\u0628\u064E\u0631 \u0627\u0644\u062C\u062F\u0627\u0648\u0644 \u0647\u0646\u0627 \u0641\u064A \u062D\u0632\u0645\u0629 wave4 W4-0.3).\n-- \u0643\u0644 \u0627\u0644\u062C\u062F\u0627\u0648\u0644 \u0627\u0644\u062B\u0644\u0627\u062B\u0629 \u0628\u0644\u0627 \u0645\u0641\u0627\u062A\u064A\u062D \u062E\u0627\u0631\u062C\u064A\u0629 \u0639\u0645\u062F\u0627\u064B: \u0635\u0641\u0648\u0641 Outbox \u062A\u0634\u064A\u0631 \u0625\u0644\u0649\n-- \u0633\u062C\u0644\u0627\u062A \u0642\u062F \u062A\u064F\u062D\u0630\u0641 \u0646\u0627\u0639\u0645\u0627\u064B \u0623\u0648 \u062A\u064F\u0639\u0627\u062F \u0643\u062A\u0627\u0628\u062A\u0647\u0627\u060C \u0648\u0627\u0644\u0637\u0627\u0628\u0648\u0631 \u064A\u062C\u0628 \u0623\u0646 \u064A\u0628\u0642\u0649\n-- \u0634\u0627\u0647\u062F\u0627\u064B \u0639\u0644\u064A\u0647\u0627 \u0644\u0627 \u0623\u0646 \u064A\u064F\u0633\u0642\u0637\u0647 \u0642\u064A\u062F \u0645\u0631\u062C\u0639\u064A.\nCREATE TABLE `outbox` (\n	`op_id` text PRIMARY KEY NOT NULL,\n	`device_id` text NOT NULL,\n	`op` text NOT NULL,\n	`table_name` text NOT NULL,\n	`row_id` text NOT NULL,\n	`base_version` integer NOT NULL,\n	`new_version` integer NOT NULL,\n	`payload` text NOT NULL,\n	`created_at_ms` integer NOT NULL,\n	`status` text DEFAULT 'pending' NOT NULL,\n	`attempts` integer DEFAULT 0 NOT NULL,\n	`last_error` text,\n	CONSTRAINT `outbox_op_check` CHECK(`op` IN ('insert', 'update', 'delete', 'doc', 'doc-delete')),\n	CONSTRAINT `outbox_status_check` CHECK(`status` IN ('pending', 'sent', 'acked', 'failed'))\n);--> statement-breakpoint\nCREATE INDEX `outbox_pending_idx` ON `outbox` (`status`);--> statement-breakpoint\nCREATE INDEX `outbox_row_idx` ON `outbox` (`table_name`, `row_id`);--> statement-breakpoint\nCREATE TABLE `sync_conflicts` (\n	`id` text PRIMARY KEY NOT NULL,\n	`op_id` text,\n	`table_name` text NOT NULL,\n	`row_id` text NOT NULL,\n	`device_id` text,\n	`base_version` integer NOT NULL,\n	`local_version` integer,\n	`server_version` integer,\n	`local_payload` text,\n	`server_payload` text,\n	`resolution` text,\n	`status` text DEFAULT 'open' NOT NULL,\n	`created_at_ms` integer NOT NULL,\n	`resolved_at_ms` integer,\n	`resolved_by` text,\n	CONSTRAINT `sync_conflicts_status_check` CHECK(`status` IN ('open', 'resolved')),\n	CONSTRAINT `sync_conflicts_resolution_check` CHECK(`resolution` IS NULL OR `resolution` IN ('merged', 'local-wins', 'server-wins', 'review', 'delete-wins', 'delete-conflict'))\n);--> statement-breakpoint\nCREATE INDEX `sync_conflicts_open_idx` ON `sync_conflicts` (`status`);--> statement-breakpoint\nCREATE INDEX `sync_conflicts_row_idx` ON `sync_conflicts` (`table_name`, `row_id`);--> statement-breakpoint\nCREATE TABLE `doc_sync` (\n	`sha256` text PRIMARY KEY NOT NULL,\n	`name` text,\n	`size` integer,\n	`status` text DEFAULT 'pending' NOT NULL,\n	`created_at_ms` integer NOT NULL,\n	`uploaded_at_ms` integer,\n	CONSTRAINT `doc_sync_status_check` CHECK(`status` IN ('pending', 'uploaded', 'downloaded', 'deleted'))\n);--> statement-breakpoint\nCREATE INDEX `doc_sync_status_idx` ON `doc_sync` (`status`);--> statement-breakpoint\n" }, { "tag": "0007", "sql": "-- aman:handwritten\n-- \u0627\u0644\u0645\u0648\u062C\u0629 4 \u2014 \u0627\u0644\u062E\u0637\u0648\u0629 4-1: \u0639\u0645\u0648\u062F base_payload \u0641\u064A Outbox (\u0623\u0633\u0627\u0633 \u062D\u0633\u0645 \u0627\u0644\u062A\u0639\u0627\u0631\u0636).\n-- \u0645\u0633\u0648\u062F\u0629 \u0627\u0644\u0645\u0648\u062C\u0629 4 \xA74.3/\xA74.4 \u2014 ADR-032/035.\n-- \u0645\u0644\u0627\u062D\u0638\u0629 \u0639\u0646 \u0627\u0644\u062A\u0648\u0644\u064A\u062F: \u0647\u062C\u0631\u0629 \u0645\u0643\u062A\u0648\u0628\u0629 \u064A\u062F\u0648\u064A\u0627\u064B \u0639\u0644\u0649 \u0646\u0645\u0637 0005/0006 (\u0644\u0627 \u0645\u0648\u0644\u064E\u0651\u062F\u0629\n-- \u0645\u0646 drizzle-kit) \u2014 \u0628\u0646\u064A\u0629 \u062A\u062D\u062A\u064A\u0629 \u0645\u062D\u0644\u064A\u0629 \u0644\u0644\u0645\u0631\u0622\u0629 \u0644\u0627 \u062C\u062F\u0648\u0644 \u0634\u063A\u0644 \u0641\u064A\n-- schema-core.ts\u061B \u0648\u062D\u0632\u0645\u0629 wave2a \u062A\u0633\u062A\u062B\u0646\u064A \u0627\u0644\u0647\u062C\u0631\u0627\u062A \u0627\u0644\u062D\u0627\u0645\u0644\u0629 \u0644\u0639\u0644\u0627\u0645\u0629\n-- aman:handwritten \u0645\u0646 \u0641\u062D\u0635 \xAB\u0627\u0644\u0645\u062E\u0637\u0637 \u0627\u0644\u0645\u0648\u0644\u064E\u0651\u062F = \u0627\u0644\u0645\u062E\u0637\u0637 \u0627\u0644\u0645\u0624\u0644\u064E\u0651\u0641\xBB\n-- (\u0648\u062A\u064F\u062E\u062A\u0628\u064E\u0631 \u0647\u0646\u0627 \u0641\u064A \u062D\u0632\u0645\u0629 wave4 W4-0.3).\n-- \u0644\u0645\u0627\u0630\u0627 \u0639\u0645\u0648\u062F \u0644\u0627 \u0625\u0639\u0627\u062F\u0629 \u0628\u0646\u0627\u0621\u061F \u0627\u0644\u0635\u0641 \u0627\u0644\u0633\u0627\u0628\u0642 (\u0627\u0644\u0623\u0633\u0627\u0633) \u0636\u0631\u0648\u0631\u064A \u0639\u0644\u0649 \u0627\u0644\u062E\u0627\u062F\u0645\n-- \u0644\u062D\u0633\u0645 \u0627\u0644\u062A\u0639\u0627\u0631\u0636 \u062D\u0642\u0644\u064A\u0627\u064B (\xA74.4 \u0642\u0627\u0639\u062F\u0629 1): \u0628\u0644\u0627 \u0623\u0633\u0627\u0633 \u0644\u0627 \u064A\u0639\u0631\u0641 \u0627\u0644\u062E\u0627\u062F\u0645 \u0623\u064A\n-- \u062D\u0642\u0648\u0644 \u063A\u064A\u0651\u0631\u0647\u0627 \u0627\u0644\u0637\u0631\u0641 \u0627\u0644\u0622\u062E\u0631 \u0645\u0646\u0630 base_version\u060C \u0641\u064A\u062D\u0627\u0644 \u0623\u0648\u0644 \u062A\u0639\u0627\u0631\u0636 \u0639\u0644\u0649\n-- \u0623\u064A \u0635\u0641 \u0642\u062F\u064A\u0645 (\u0642\u0628\u0644 v8) \u0644\u0644\u0645\u0631\u0627\u062C\u0639\u0629 \u0627\u0644\u0628\u0634\u0631\u064A\u0629 \u0628\u062F\u0644 \u0627\u0644\u062F\u0645\u062C \u0627\u0644\u062D\u0642\u0644\u064A. \u0627\u0644\u0639\u0645\u0648\u062F\n-- \u0646\u0635 JSON \u0644\u0644\u0635\u0641 \u0627\u0644\u0633\u0627\u0628\u0642 \u0643\u0627\u0645\u0644\u0627\u064B (\u0628\u0634\u0643\u0644 \u0627\u0644\u0645\u0631\u0622\u0629\u060C \u0628\u0644\u0627 search_text) \u0623\u0648 NULL\n-- \u0644\u0639\u0645\u0644\u064A\u0627\u062A \u0627\u0644\u0625\u062F\u0631\u0627\u062C (\u0628\u0644\u0627 \u0623\u0633\u0627\u0633).\nALTER TABLE `outbox` ADD COLUMN `base_payload` text;--> statement-breakpoint\n" }];
+  var MIGRATIONS_SOURCE_HASH = "d86e6d59c72c082c";
+
+  // src/rules.js
+  var TOL = 1;
+  var CFS = ["\u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0627\u0644\u062A\u0623\u0643\u064A\u062F", "\u062A\u0645 \u0627\u0644\u062A\u0623\u0643\u064A\u062F", "\u0628\u0647\u0627 \u0645\u0634\u0643\u0644\u0629"];
+  var DEFAULT_RULES = { emp: 11, er: 18.75, min: 2700, max: 16700 };
+  var SEED_RULE_ROW = {
+    id: "seed",
+    effective_from: "2000-01-01",
+    effective_to: null,
+    min_piasters: 27e4,
+    max_piasters: 167e4,
+    emp_bp: 1100,
+    er_bp: 1875,
+    note: "\u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0627\u0644\u0628\u0631\u0646\u0627\u0645\u062C \u0627\u0644\u062D\u0627\u0644\u064A\u0629",
+    created_at_ms: null
+  };
+  function calc(e, rules = DEFAULT_RULES) {
+    const w = Math.min(Math.max(+e.wage, rules.min), rules.max);
+    return { w, a: w * rules.emp / 100, b: w * rules.er / 100 };
+  }
+  function stats(emps, cid, rules = DEFAULT_RULES) {
+    const l = emps.filter((e) => !cid || e.cid == cid);
+    const ac = l.filter((e) => e.status == "active");
+    let w = 0, a = 0, b = 0;
+    ac.forEach((e) => {
+      const r = calc(e, rules);
+      w += r.w;
+      a += r.a;
+      b += r.b;
+    });
+    return { n: l.length, act: ac.length, res: l.length - ac.length, w, a, b, t: a + b };
+  }
+  var insIn = (e, mo) => (!e.start || e.start <= mo + "-31") && (e.status == "active" || e.end && e.end >= mo + "-01");
+  var nm = (s) => String(s || "").replace(/[\s\u064B-\u065F]/g, "").replace(/[أإآ]/g, "\u0627").replace(/ى/g, "\u064A").replace(/ة/g, "\u0647");
+  var clampW = (w, rules = DEFAULT_RULES) => Math.min(Math.max(+w || 0, +rules.min || 0), +rules.max || 1e12);
+  function chk(v, act, e, emps = []) {
+    if (e.nid != v.nid && !/^\d{14}$/.test(v.nid)) return "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A \u064A\u062C\u0628 \u0623\u0646 \u064A\u062A\u0643\u0648\u0646 \u0645\u0646 14 \u0631\u0642\u0645\u064B\u0627";
+    if (act) {
+      const d = emps.find(
+        (x) => x.id != e.id && x.status == "active" && (v.nid && x.nid == v.nid || v.insno && x.insno == v.insno)
+      );
+      if (d) return (d.nid == v.nid ? "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A" : "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A") + " \u0645\u0633\u062C\u0644 \u0628\u0627\u0644\u0641\u0639\u0644 \u0644\u0644\u0645\u0648\u0638\u0641 \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647 \xAB" + d.name + "\xBB";
+    }
+  }
+  var cfOf = (e) => {
+    const o = e.status == "resigned" ? "out" : "in";
+    return { k: o, st: e[o + "St"] || "", dt: e[o + "Dt"] || "", note: e[o + "Note"] || "" };
+  };
+  var F = (kind) => kind === "out" ? { num: "reqOut", date: "reqOutDate", st: "outSt", dt: "outDt" } : { num: "reqIn", date: "reqInDate", st: "inSt", dt: "inDt" };
+  var inScope = (e, kind) => kind === "out" ? e.status !== "active" : e.status === "active";
+  function stateOf(e, kind, cfs = CFS) {
+    const f = F(kind);
+    if (e[f.st] === cfs[1]) return "confirmed";
+    return String(e[f.num] || "").trim() ? "submitted" : "draft";
+  }
+  var hasProblem = (e, kind, cfs = CFS) => e[F(kind).st] === cfs[2];
+  var TT = {
+    missing: ["\u0645\u0641\u0642\u0648\u062F \u0645\u0646 \u0627\u0644\u0643\u0634\u0648\u0641", "r"],
+    nod: ["\u0628\u062F\u0648\u0646 \u062E\u0635\u0645 \u062A\u0623\u0645\u064A\u0646\u064A", "r"],
+    dup: ["\u062E\u0635\u0645 \u0645\u0643\u0631\u0631", "r"],
+    diff: ["\u0641\u0631\u0642 \u0641\u064A \u0627\u0644\u062E\u0635\u0645", "w"],
+    extra: ["\u062E\u0635\u0645 \u0639\u0644\u0649 \u063A\u064A\u0631 \u0645\u0624\u0645\u0646", "r"],
+    unk: ["\u063A\u064A\u0631 \u0645\u0633\u062C\u0644 \u0628\u0627\u0644\u0633\u062C\u0644\u0627\u062A", "w"],
+    wage: ["\u0627\u062E\u062A\u0644\u0627\u0641 \u0627\u0644\u0623\u062C\u0631", "i"],
+    ok: ["\u0645\u0637\u0627\u0628\u0642", "a"]
+  };
+  var GOOD = ["ok"];
+  var companyName = (companies, id) => (companies.find((c) => c.id == id) || {}).name || "\u2014";
+  var sheetLabel = (sheet, companies) => sheet.lbl || companyName(companies, sheet.cid);
+  function reconAll(data, mo, rules = DEFAULT_RULES) {
+    const bs = (data.pay || []).filter((b) => b.month == mo), rows = [];
+    bs.forEach((b) => b.rows.forEach((p) => rows.push({ ...p, pc: sheetLabel(b, data.companies || []) })));
+    const bn = {}, bc = {}, bnm = {};
+    rows.forEach((p) => {
+      if (p.nid) (bn[p.nid] = bn[p.nid] || []).push(p);
+      if (p.code) (bc[p.code] = bc[p.code] || []).push(p);
+      if (p.name) (bnm[nm(p.name)] = bnm[nm(p.name)] || []).push(p);
+    });
+    const used = /* @__PURE__ */ new Set(), it = [];
+    let n = 0, ex = 0;
+    (data.emps || []).forEach((e) => {
+      const ps = e.nid && bn[e.nid] || e.code && bc[e.code] || bnm[nm(e.name)] || [];
+      ps.forEach((p) => used.add(p));
+      const ins = insIn(e, mo), exp = ins ? calc(e, rules).a : 0, ded = ps.reduce((a, p) => a + p.ded, 0), pw = ps.reduce((a, p) => Math.max(a, p.wage), 0), pcs = [...new Set(ps.map((p) => p.pc))], add = (t, m) => it.push({ t, e, ps, exp, ded, m, pcs, pw });
+      if (ins) {
+        n++;
+        ex += exp;
+        if (!ps.length) add("missing", "\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647 \u0648\u0644\u0645 \u064A\u0631\u062F \u0627\u0633\u0645\u0647 \u0641\u064A \u0623\u064A \u0643\u0634\u0641 \u0645\u0646 \u0627\u0644\u0643\u0634\u0648\u0641 \u0627\u0644\u0645\u0631\u0641\u0648\u0639\u0629");
+        else if (!(ded > 0)) add("nod", "\u0645\u0648\u062C\u0648\u062F \u0641\u064A \u0627\u0644\u0643\u0634\u0648\u0641 \u0644\u0643\u0646 \u0644\u0645 \u064A\u064F\u062E\u0635\u0645 \u0644\u0647 \u062A\u0623\u0645\u064A\u0646");
+        else if (ps.filter((p) => p.ded > 0).length > 1) add("dup", "\u062E\u0635\u0645 \u062A\u0623\u0645\u064A\u0646\u064A \u0645\u0643\u0631\u0631 \u0641\u064A \u0623\u0643\u062B\u0631 \u0645\u0646 \u0643\u0634\u0641");
+        else if (Math.abs(ded - exp) > TOL) add("diff", ded > exp ? "\u0627\u0644\u062E\u0635\u0645 \u0641\u064A \u0627\u0644\u0643\u0634\u0641 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u0645\u0633\u062A\u062D\u0642" : "\u0627\u0644\u062E\u0635\u0645 \u0641\u064A \u0627\u0644\u0643\u0634\u0641 \u0623\u0642\u0644 \u0645\u0646 \u0627\u0644\u0645\u0633\u062A\u062D\u0642");
+        else if (pw > 0 && Math.abs(pw - e.wage) > TOL) add("wage", "\u0627\u0644\u0623\u062C\u0631 \u0641\u064A \u0627\u0644\u0643\u0634\u0641 \u064A\u062E\u062A\u0644\u0641 \u0639\u0646 \u0627\u0644\u0633\u062C\u0644");
+        else add("ok", "\u0645\u0637\u0627\u0628\u0642");
+      } else if (ded > 0) add("extra", "\u062E\u0635\u0645 \u062A\u0623\u0645\u064A\u0646\u064A \u0639\u0644\u0649 \u0645\u0648\u0638\u0641 \u063A\u064A\u0631 \u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647 \u0641\u064A \u0647\u0630\u0627 \u0627\u0644\u0634\u0647\u0631");
+    });
+    rows.forEach((p) => {
+      if (!used.has(p) && p.ded > 0) it.push({ t: "unk", e: null, ps: [p], exp: 0, ded: p.ded, m: "\u062E\u0635\u0645 \u062A\u0623\u0645\u064A\u0646\u064A \u0639\u0644\u0649 \u0627\u0633\u0645 \u063A\u064A\u0631 \u0645\u0633\u062C\u0644 \u0641\u064A \u0633\u062C\u0644\u0627\u062A \u0627\u0644\u0645\u0648\u0638\u0641\u064A\u0646", pcs: [p.pc], pw: p.wage });
+    });
+    return { it, bs, s: { n, exp: ex, ded: rows.reduce((a, p) => a + p.ded, 0) } };
+  }
+  function roundHalfUp(x) {
+    const cleaned = Math.round(x * 1e9) / 1e9;
+    return Math.floor(cleaned + 0.5);
+  }
+  function toPiasters(amountEGP) {
+    return roundHalfUp((+amountEGP || 0) * 100);
+  }
+  function calcPiasters(e, rule) {
+    const w = Math.min(Math.max(toPiasters(e.wage), rule.min_piasters), rule.max_piasters);
+    const a = roundHalfUp(w * rule.emp_bp / 1e4);
+    const b = roundHalfUp(w * rule.er_bp / 1e4);
+    return { w, a, b };
+  }
+  function ruleAt(rules, date) {
+    const open = (rules || []).filter(
+      (r) => r.effective_from <= date && (r.effective_to === null || r.effective_to === void 0 || r.effective_to === "" || date < r.effective_to)
+    );
+    if (!open.length) return null;
+    open.sort((a, b) => a.effective_from < b.effective_from ? 1 : a.effective_from > b.effective_from ? -1 : 0);
+    return open[0];
+  }
+  function ruleFromCfg(cfg) {
+    return {
+      id: "seed",
+      effective_from: "2000-01-01",
+      effective_to: null,
+      min_piasters: toPiasters(cfg.min),
+      max_piasters: toPiasters(cfg.max),
+      emp_bp: Math.round(cfg.emp * 100),
+      er_bp: Math.round(cfg.er * 100),
+      note: "\u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0627\u0644\u0628\u0631\u0646\u0627\u0645\u062C \u0627\u0644\u062D\u0627\u0644\u064A\u0629",
+      created_at_ms: null
+    };
+  }
+  function ruleRowToCalc(r) {
+    if (!r) return { ...DEFAULT_RULES };
+    return {
+      emp: (r.emp_bp ?? 1100) / 100,
+      er: (r.er_bp ?? 1875) / 100,
+      min: (r.min_piasters ?? 27e4) / 100,
+      max: (r.max_piasters ?? 167e4) / 100
+    };
+  }
+  function validateRules(rules) {
+    const problems = [];
+    const rows = (rules || []).slice().sort((a, b) => a.effective_from < b.effective_from ? -1 : 1);
+    const open = rows.filter((r) => r.effective_to === null || r.effective_to === void 0 || r.effective_to === "");
+    if (open.length === 0) problems.push("\u0644\u0627 \u064A\u0648\u062C\u062F \u0635\u0641 \u0645\u0641\u062A\u0648\u062D (effective_to \u0641\u0627\u0631\u063A)");
+    if (open.length > 1) problems.push(`\u064A\u0648\u062C\u062F ${open.length} \u0635\u0641\u0648\u0641 \u0645\u0641\u062A\u0648\u062D\u0629 \u0628\u062F\u0644 \u0648\u0627\u062D\u062F`);
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (r.effective_to !== null && r.effective_to !== void 0 && r.effective_to !== "" && r.effective_to <= r.effective_from) {
+        problems.push(`\u0635\u0641 ${r.id}: effective_to (${r.effective_to}) \u0644\u064A\u0633 \u0628\u0639\u062F effective_from (${r.effective_from})`);
+      }
+      if (i > 0) {
+        const prev = rows[i - 1];
+        const prevEnd = prev.effective_to === null || prev.effective_to === void 0 || prev.effective_to === "" ? null : prev.effective_to;
+        if (prevEnd !== null && prevEnd > r.effective_from) problems.push(`\u062A\u062F\u0627\u062E\u0644 \u0628\u064A\u0646 ${prev.id} \u0648${r.id}`);
+        if (prevEnd !== null && prevEnd < r.effective_from) problems.push(`\u0641\u062C\u0648\u0629 \u0628\u064A\u0646 ${prev.id} \u0648${r.id}`);
+      }
+    }
+    return problems;
+  }
+
+  // src/audit.js
+  function maskNid(nid) {
+    const s = String(nid ?? "");
+    if (s.length < 7) return s ? "***" : "";
+    return `${s.slice(0, 3)}****${s.slice(-4)}`;
+  }
+  var SHA256_K = [
+    1116352408,
+    1899447441,
+    3049323471,
+    3921009573,
+    961987163,
+    1508970993,
+    2453635748,
+    2870763221,
+    3624381080,
+    310598401,
+    607225278,
+    1426881987,
+    1925078388,
+    2162078206,
+    2614888103,
+    3248222580,
+    3835390401,
+    4022224774,
+    264347078,
+    604807628,
+    770255983,
+    1249150122,
+    1555081692,
+    1996064986,
+    2554220882,
+    2821834349,
+    2952996808,
+    3210313671,
+    3336571891,
+    3584528711,
+    113926993,
+    338241895,
+    666307205,
+    773529912,
+    1294757372,
+    1396182291,
+    1695183700,
+    1986661051,
+    2177026350,
+    2456956037,
+    2730485921,
+    2820302411,
+    3259730800,
+    3345764771,
+    3516065817,
+    3600352804,
+    4094571909,
+    275423344,
+    430227734,
+    506948616,
+    659060556,
+    883997877,
+    958139571,
+    1322822218,
+    1537002063,
+    1747873779,
+    1955562222,
+    2024104815,
+    2227730452,
+    2361852424,
+    2428436474,
+    2756734187,
+    3204031479,
+    3329325298
+  ];
+  var rotr = (x, n) => x >>> n | x << 32 - n;
+  function sha256Sync(input) {
+    const data = new TextEncoder().encode(String(input ?? ""));
+    const bitLen = data.length * 8;
+    const paddedLen = data.length + 9 + 63 >> 6 << 6;
+    const buf = new Uint8Array(paddedLen);
+    buf.set(data);
+    buf[data.length] = 128;
+    const dv = new DataView(buf.buffer);
+    dv.setUint32(paddedLen - 8, Math.floor(bitLen / 4294967296), false);
+    dv.setUint32(paddedLen - 4, bitLen >>> 0, false);
+    let h0 = 1779033703, h1 = 3144134277, h2 = 1013904242, h3 = 2773480762;
+    let h4 = 1359893119, h5 = 2600822924, h6 = 528734635, h7 = 1541459225;
+    const w = new Uint32Array(64);
+    for (let off = 0; off < paddedLen; off += 64) {
+      for (let t = 0; t < 16; t++) w[t] = dv.getUint32(off + t * 4, false);
+      for (let t = 16; t < 64; t++) {
+        const s0 = rotr(w[t - 15], 7) ^ rotr(w[t - 15], 18) ^ w[t - 15] >>> 3;
+        const s1 = rotr(w[t - 2], 17) ^ rotr(w[t - 2], 19) ^ w[t - 2] >>> 10;
+        w[t] = w[t - 16] + s0 + w[t - 7] + s1 | 0;
+      }
+      let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+      for (let t = 0; t < 64; t++) {
+        const s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        const ch = e & f ^ ~e & g;
+        const t1 = h + s1 + ch + SHA256_K[t] + w[t] | 0;
+        const s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        const mj = a & b ^ a & c ^ b & c;
+        const t2 = s0 + mj | 0;
+        h = g;
+        g = f;
+        f = e;
+        e = d + t1 | 0;
+        d = c;
+        c = b;
+        b = a;
+        a = t1 + t2 | 0;
+      }
+      h0 = h0 + a | 0;
+      h1 = h1 + b | 0;
+      h2 = h2 + c | 0;
+      h3 = h3 + d | 0;
+      h4 = h4 + e | 0;
+      h5 = h5 + f | 0;
+      h6 = h6 + g | 0;
+      h7 = h7 + h | 0;
+    }
+    return [h0, h1, h2, h3, h4, h5, h6, h7].map((x) => (x >>> 0).toString(16).padStart(8, "0")).join("");
+  }
+  function canonicalEntry(entry) {
+    const { hash, ...rest } = entry;
+    const sortDeep2 = (v) => {
+      if (Array.isArray(v)) return v.map(sortDeep2);
+      if (v !== null && typeof v === "object") {
+        return Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortDeep2(v[k])]));
+      }
+      return v;
+    };
+    return JSON.stringify(sortDeep2(rest));
+  }
+  function auditHash(hashPrev, entry, hashFn) {
+    return hashFn(`${hashPrev}
+${canonicalEntry(entry)}`);
+  }
+  function appendAudit(entries, entry, hashFn) {
+    const prev = entries.length ? entries[entries.length - 1].hash : "GENESIS";
+    const full = { ...entry, hash_prev: prev };
+    full.hash = auditHash(prev, full, hashFn);
+    return full;
+  }
+  function verifyAuditChain(entries, hashFn) {
+    const problems = [];
+    let prev = "GENESIS";
+    entries.forEach((e, i) => {
+      if (e.hash_prev !== prev) problems.push(`[${i}] hash_prev \u0645\u0643\u0633\u0648\u0631: ${String(e.hash_prev).slice(0, 12)} \u0628\u062F\u0644 ${String(prev).slice(0, 12)}`);
+      const recomputed = auditHash(e.hash_prev, e, hashFn);
+      if (recomputed !== e.hash) problems.push(`[${i}] \u0627\u0644\u062A\u062C\u0632\u0626\u0629 \u0644\u0627 \u062A\u0637\u0627\u0628\u0642 \u0627\u0644\u0645\u062D\u062A\u0648\u0649 (\u0645\u062F\u062E\u0644 \u0645\u0639\u062F\u064E\u0651\u0644\u061F)`);
+      prev = e.hash;
+    });
+    return { ok: problems.length === 0, problems };
+  }
+
+  // src/convert.js
+  var str = (v) => v === null || v === void 0 || v === "" ? null : String(v);
+  var num = (v) => {
+    const n = +v;
+    return Number.isFinite(n) ? n : 0;
+  };
+  var msOrNull = (v) => typeof v === "number" && Number.isFinite(v) ? v : null;
+  var digitsOnly = (v) => String(v ?? "").replace(/\D/g, "");
+  var trim = (v) => String(v ?? "").trim();
+  var verOf = (o) => o && Number.isInteger(o.version) && o.version >= 1 ? o.version : 1;
+  function empToRow(e) {
+    return {
+      id: e.id,
+      code: str(e.code),
+      name: str(e.name) ?? "",
+      job: str(e.job),
+      company_id: str(e.cid),
+      insno: str(e.insno),
+      nid: str(e.nid),
+      start_date: str(e.start),
+      wage_piasters: toPiasters(e.wage),
+      status: str(e.status) ?? "",
+      end_date: str(e.end),
+      req_in: str(e.reqIn),
+      req_in_date: str(e.reqInDate),
+      req_out: str(e.reqOut),
+      req_out_date: str(e.reqOutDate),
+      rtype: str(e.rtype),
+      phone: str(e.phone),
+      nat: str(e.nat),
+      qual: str(e.qual),
+      ptype: str(e.ptype),
+      addr_b: str(e.addr_b),
+      addr_d: str(e.addr_d),
+      addr_g: str(e.addr_g),
+      addr_s: str(e.addr_s),
+      addr_v: str(e.addr_v),
+      sector: str(e.sector),
+      subcode: str(e.subcode),
+      dep: str(e.dep),
+      in_st: str(e.inSt),
+      in_dt: str(e.inDt),
+      in_note: str(e.inNote),
+      out_st: str(e.outSt),
+      out_dt: str(e.outDt),
+      out_note: str(e.outNote),
+      notes: str(e.notes),
+      nid_exp: str(e.nidExp),
+      deleted_at: null,
+      version: verOf(e),
+      created_at_ms: null,
+      updated_at_ms: msOrNull(e._u)
+    };
+  }
+  function empFromRow(r) {
+    const e = {
+      id: r.id,
+      code: r.code ?? "",
+      name: r.name ?? "",
+      job: r.job ?? "",
+      cid: r.company_id ?? "",
+      insno: r.insno ?? "",
+      nid: r.nid ?? "",
+      start: r.start_date ?? "",
+      wage: r.wage_piasters ? r.wage_piasters / 100 : "",
+      status: r.status ?? "",
+      end: r.end_date ?? "",
+      reqIn: r.req_in ?? "",
+      reqInDate: r.req_in_date ?? "",
+      reqOut: r.req_out ?? "",
+      reqOutDate: r.req_out_date ?? "",
+      rtype: r.rtype ?? "",
+      phone: r.phone ?? "",
+      nat: r.nat ?? "",
+      qual: r.qual ?? "",
+      ptype: r.ptype ?? "",
+      addr_b: r.addr_b ?? "",
+      addr_d: r.addr_d ?? "",
+      addr_g: r.addr_g ?? "",
+      addr_s: r.addr_s ?? "",
+      addr_v: r.addr_v ?? "",
+      sector: r.sector ?? "",
+      subcode: r.subcode ?? "",
+      dep: r.dep ?? "",
+      inSt: r.in_st ?? "",
+      inDt: r.in_dt ?? "",
+      inNote: r.in_note ?? "",
+      outSt: r.out_st ?? "",
+      outDt: r.out_dt ?? "",
+      outNote: r.out_note ?? "",
+      notes: r.notes ?? "",
+      nidExp: r.nid_exp ?? ""
+    };
+    if (r.updated_at_ms !== null && r.updated_at_ms !== void 0) e._u = r.updated_at_ms;
+    return e;
+  }
+  function companyFromRow(c) {
+    const out = { id: c.id, name: c.name ?? "", no: c.no ?? "", sector: c.sector ?? "", addr: c.addr ?? "" };
+    if (c.updated_at_ms !== null && c.updated_at_ms !== void 0) out._u = c.updated_at_ms;
+    return out;
+  }
+  function requestFromRow(q) {
+    const out = {
+      id: q.id,
+      name: q.name ?? "",
+      code: q.code ?? "",
+      job: q.job ?? "",
+      hdate: q.hdate ?? "",
+      cname: q.cname ?? "",
+      cid: q.company_id ?? "",
+      status: q.status ?? ""
+    };
+    if (q.updated_at_ms !== null && q.updated_at_ms !== void 0) out._u = q.updated_at_ms;
+    return out;
+  }
+  function itemFromRow(p) {
+    return {
+      nid: p.nid ?? "",
+      code: p.code ?? "",
+      name: p.name ?? "",
+      wage: p.wage_piasters === null || p.wage_piasters === void 0 ? "" : p.wage_piasters / 100,
+      ded: (p.ded_piasters ?? 0) / 100
+    };
+  }
+  function runFromRow(b, items) {
+    return {
+      id: b.id,
+      month: b.month ?? "",
+      file: b.file_name ?? "",
+      lbl: b.label ?? "",
+      cid: b.company_id ?? "",
+      rows: (items || []).map(itemFromRow)
+    };
+  }
+  function vehicleFromRow(c) {
+    const out = {
+      id: c.id,
+      plate: c.plate ?? "",
+      type: c.type ?? "",
+      model: c.model ?? "",
+      color: c.color ?? "",
+      owner: c.owner ?? "",
+      chassis: c.chassis ?? "",
+      licNo: c.lic_no ?? "",
+      licIssue: c.lic_issue ?? "",
+      licExp: c.licence_exp ?? "",
+      insExp: c.insurance_exp ?? "",
+      inspExp: c.inspection_exp ?? "",
+      office: c.office ?? "",
+      notes: c.notes ?? ""
+    };
+    if (c.updated_at_ms !== null && c.updated_at_ms !== void 0) out._u = c.updated_at_ms;
+    return out;
+  }
+  function taskFromRow(x) {
+    const out = {
+      id: x.id,
+      title: x.title ?? "",
+      notes: x.notes ?? "",
+      due: x.due_date ?? "",
+      time: x.time ?? "",
+      pri: x.priority ?? "",
+      rem: x.rem ?? "",
+      rep: x.rep ?? "",
+      done: !!x.done
+    };
+    if (x.updated_at_ms !== null && x.updated_at_ms !== void 0) out._u = x.updated_at_ms;
+    return out;
+  }
+  function ruleFromRow(r) {
+    return {
+      id: r.id,
+      effective_from: r.effective_from ?? "",
+      effective_to: r.effective_to ?? null,
+      min_piasters: r.min_piasters ?? 0,
+      max_piasters: r.max_piasters ?? 0,
+      emp_bp: r.emp_bp ?? 0,
+      er_bp: r.er_bp ?? 0,
+      note: r.note ?? "",
+      created_at_ms: r.created_at_ms ?? null
+    };
+  }
+  function moveFromRow(mv) {
+    return {
+      id: mv.id,
+      t: mv.created_at_ms,
+      date: mv.move_date ?? "",
+      from: mv.from_company_id ?? "",
+      to: mv.to_company_id ?? "",
+      fromName: mv.from_name ?? "",
+      toName: mv.to_name ?? "",
+      note: mv.note ?? "",
+      u: mv.by_user ?? ""
+    };
+  }
+  function mirrorRowToJson(table, row) {
+    if (!row || typeof row !== "object") throw new Error("sync: \u0635\u0641 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D \u0644\u0644\u062A\u062D\u0648\u064A\u0644");
+    const withVersion = (out) => {
+      if (Number.isInteger(row.version) && row.version >= 1) out.version = row.version;
+      return out;
+    };
+    switch (table) {
+      case "companies":
+        return withVersion(companyFromRow(row));
+      case "employees":
+        return withVersion(empFromRow(row));
+      case "employee_moves":
+        return withVersion({ ...moveFromRow(row), employee_id: row.employee_id ?? "" });
+      case "entry_requests":
+        return withVersion(requestFromRow(row));
+      case "payroll_runs": {
+        const out = runFromRow(row, []);
+        delete out.rows;
+        return withVersion(out);
+      }
+      case "payroll_items":
+        return withVersion({ ...itemFromRow(row), run_id: row.run_id ?? "" });
+      case "tasks":
+        return withVersion(taskFromRow(row));
+      case "vehicles":
+        return withVersion(vehicleFromRow(row));
+      case "users":
+        throw new Error("sync: \u0627\u0644\u062C\u062F\u0648\u0644 users \u0644\u0627 \u064A\u064F\u0632\u0627\u0645\u064E\u0646 (\u0628\u064A\u0627\u0646\u0627\u062A \u062F\u062E\u0648\u0644 \u0645\u062D\u0644\u064A\u0629)");
+      default:
+        throw new Error(`sync: \u062C\u062F\u0648\u0644 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641 \u0644\u0644\u062A\u062D\u0648\u064A\u0644 (${table})`);
+    }
+  }
+  function auditFromRow(a) {
+    let meta = a.meta;
+    if (typeof meta === "string" && meta) {
+      try {
+        meta = JSON.parse(meta);
+      } catch {
+        meta = null;
+      }
+    }
+    return {
+      t: a.ts ?? 0,
+      a: a.action ?? "",
+      d: (meta && typeof meta === "object" ? meta.d : "") ?? "",
+      eid: a.entity_id ?? null,
+      u: a.actor_name ?? ""
+    };
+  }
+  function toRows(S, extra = {}) {
+    const companies = (S.companies || []).map((c) => ({
+      id: c.id,
+      name: str(c.name) ?? "",
+      // الموجة 2ب (هجرة 0001): حقول الشركة الإضافية — موجودة في البيانات
+      // الحية كلها (قراءة aman-read 2026-11-30).
+      no: str(c.no),
+      sector: str(c.sector),
+      addr: str(c.addr),
+      deleted_at: null,
+      version: verOf(c),
+      created_at_ms: null,
+      updated_at_ms: msOrNull(c._u)
+    }));
+    const employees = [];
+    const employee_moves = [];
+    (S.emps || []).forEach((e) => {
+      employees.push(empToRow(e));
+      (e.moves || []).forEach((mv, i) => {
+        employee_moves.push({
+          id: mv.id ?? `${e.id}:m${i}`,
+          employee_id: e.id,
+          from_company_id: str(mv.from),
+          to_company_id: str(mv.to),
+          from_name: str(mv.fromName),
+          to_name: str(mv.toName),
+          move_date: str(mv.date) ?? "",
+          note: str(mv.note),
+          by_user: str(mv.u),
+          created_at_ms: msOrNull(mv.t)
+        });
+      });
+    });
+    const entry_requests = (S.reqs || []).map((q) => ({
+      id: q.id,
+      name: str(q.name) ?? "",
+      code: str(q.code),
+      job: str(q.job),
+      hdate: str(q.hdate),
+      cname: str(q.cname),
+      company_id: str(q.cid),
+      status: str(q.status) ?? "",
+      deleted_at: null,
+      version: verOf(q),
+      created_at_ms: null,
+      updated_at_ms: null
+    }));
+    const payroll_runs = [];
+    const payroll_items = [];
+    (S.pay || []).forEach((b) => {
+      const kept = (b.rows || []).filter((p) => trim(p.nid) || trim(p.code) || trim(p.name));
+      payroll_runs.push({
+        id: b.id,
+        month: str(b.month) ?? "",
+        file_name: str(b.file),
+        label: str(b.lbl),
+        company_id: str(b.cid),
+        uploaded_at_ms: null,
+        row_count: kept.length,
+        deleted_at: null,
+        version: verOf(b)
+      });
+      kept.forEach((p, i) => {
+        payroll_items.push({
+          id: `${b.id}:r${i}`,
+          run_id: b.id,
+          nid: digitsOnly(p.nid) || null,
+          code: trim(p.code) || null,
+          name: trim(p.name) || null,
+          wage_piasters: p.wage === null || p.wage === void 0 || p.wage === "" ? null : toPiasters(p.wage),
+          ded_piasters: toPiasters(p.ded),
+          deleted_at: null,
+          version: verOf(p)
+        });
+      });
+    });
+    const tasks = (S.tasks || []).map((x) => ({
+      id: x.id,
+      title: str(x.title) ?? "",
+      notes: str(x.notes),
+      due_date: str(x.due),
+      time: str(x.time),
+      priority: str(x.pri),
+      rem: str(x.rem),
+      rep: str(x.rep),
+      done: x.done ? 1 : 0,
+      deleted_at: null,
+      version: verOf(x),
+      created_at_ms: null,
+      updated_at_ms: null
+    }));
+    const vehicles = (S.cars || []).map((c) => ({
+      id: c.id,
+      plate: str(c.plate) ?? "",
+      type: str(c.type),
+      model: str(c.model),
+      color: str(c.color),
+      owner: str(c.owner),
+      chassis: str(c.chassis),
+      lic_no: str(c.licNo),
+      lic_issue: str(c.licIssue),
+      licence_exp: str(c.licExp),
+      insurance_exp: str(c.insExp),
+      inspection_exp: str(c.inspExp),
+      office: str(c.office),
+      notes: str(c.notes),
+      deleted_at: null,
+      version: verOf(c),
+      created_at_ms: null,
+      updated_at_ms: null
+    }));
+    const insurance_rules = [ruleFromCfg(S.cfg || {})];
+    const users = (extra.users || []).map((u) => ({
+      id: u.u,
+      username: u.u,
+      name: str(u.name),
+      salt: str(u.salt) ?? "",
+      hash: str(u.hash) ?? "",
+      role: str(u.role) ?? "\u0645\u062F\u064A\u0631",
+      status: "active",
+      created_at_ms: msOrNull(u.at),
+      updated_at_ms: msOrNull(u.at)
+    }));
+    return { companies, employees, employee_moves, entry_requests, payroll_runs, payroll_items, tasks, vehicles, insurance_rules, users };
+  }
+  function softDelete(rows, table, id, ts) {
+    const list = rows[table] || [];
+    const row = list.find((r) => r.id === id);
+    if (!row) return false;
+    row.deleted_at = typeof ts === "number" ? ts : Date.now();
+    return true;
+  }
+  function restoreRow(rows, table, id) {
+    const list = rows[table] || [];
+    const row = list.find((r) => r.id === id);
+    if (!row) return false;
+    row.deleted_at = null;
+    return true;
+  }
+  function visibleRows(rows, table) {
+    return (rows[table] || []).filter((r) => r.deleted_at === null || r.deleted_at === void 0);
+  }
+  function toJSON(rows) {
+    const live = (list) => (list || []).filter((r) => r.deleted_at === null || r.deleted_at === void 0);
+    const deletedEmps = new Set((rows.employees || []).filter((r) => r.deleted_at !== null && r.deleted_at !== void 0).map((r) => r.id));
+    const deletedRuns = new Set((rows.payroll_runs || []).filter((r) => r.deleted_at !== null && r.deleted_at !== void 0).map((r) => r.id));
+    const byRun = /* @__PURE__ */ new Map();
+    for (const it of live(rows.payroll_items || [])) {
+      if (deletedRuns.has(it.run_id)) continue;
+      if (!byRun.has(it.run_id)) byRun.set(it.run_id, []);
+      byRun.get(it.run_id).push(it);
+    }
+    const movesByEmp = /* @__PURE__ */ new Map();
+    for (const mv of live(rows.employee_moves || [])) {
+      if (deletedEmps.has(mv.employee_id)) continue;
+      if (!movesByEmp.has(mv.employee_id)) movesByEmp.set(mv.employee_id, []);
+      movesByEmp.get(mv.employee_id).push(mv);
+    }
+    const emps = live(rows.employees || []).map((r) => {
+      const e = empFromRow(r);
+      const mvs = movesByEmp.get(r.id) || [];
+      if (mvs.length) {
+        e.moves = mvs.map(moveFromRow);
+      }
+      return e;
+    });
+    const open = (rows.insurance_rules || []).find((r) => r.effective_to === null || r.effective_to === void 0 || r.effective_to === "");
+    const cfg = open ? { emp: open.emp_bp / 100, er: open.er_bp / 100, min: open.min_piasters / 100, max: open.max_piasters / 100 } : { emp: 11, er: 18.75, min: 2700, max: 16700 };
+    return {
+      cfg,
+      companies: live(rows.companies || []).map(companyFromRow),
+      emps,
+      reqs: live(rows.entry_requests || []).map(requestFromRow),
+      pay: live(rows.payroll_runs || []).map((b) => runFromRow(b, byRun.get(b.id) || [])),
+      tasks: live(rows.tasks || []).map(taskFromRow),
+      cars: live(rows.vehicles || []).map(vehicleFromRow),
+      log: []
+    };
+  }
+  function normalizeS(S, extra = {}) {
+    const out = JSON.parse(JSON.stringify(S));
+    delete out.app;
+    delete out.fm;
+    out.companies = (out.companies || []).map((c) => ({ id: c.id, name: c.name ?? "", no: c.no ?? "", sector: c.sector ?? "", addr: c.addr ?? "" }));
+    out.emps = (out.emps || []).map((e) => {
+      const n = { id: e.id };
+      for (const k of EMP_STR) n[k] = e[k] === null || e[k] === void 0 ? "" : String(e[k]);
+      n.wage = num(e.wage);
+      if (e._u !== void 0 && e._u !== null) n._u = e._u;
+      if (Array.isArray(e.moves) && e.moves.length) {
+        n.moves = e.moves.map((mv) => ({
+          id: mv.id ?? "",
+          t: mv.t ?? null,
+          date: mv.date ?? "",
+          from: mv.from ?? "",
+          to: mv.to ?? "",
+          fromName: mv.fromName ?? "",
+          toName: mv.toName ?? "",
+          note: mv.note ?? "",
+          u: mv.u ?? ""
+        }));
+      }
+      return n;
+    });
+    out.reqs = (out.reqs || []).map((q) => ({
+      id: q.id,
+      name: q.name ?? "",
+      code: q.code ?? "",
+      job: q.job ?? "",
+      hdate: q.hdate ?? "",
+      cname: q.cname ?? "",
+      cid: q.cid ?? "",
+      status: q.status ?? ""
+    }));
+    out.pay = (out.pay || []).map((b) => ({
+      id: b.id,
+      month: b.month ?? "",
+      file: b.file ?? "",
+      lbl: b.lbl ?? "",
+      cid: b.cid ?? "",
+      rows: (b.rows || []).filter((p) => trim(p.nid) || trim(p.code) || trim(p.name)).map((p) => ({
+        nid: digitsOnly(p.nid) || "",
+        code: trim(p.code) || "",
+        name: trim(p.name) || "",
+        wage: p.wage === null || p.wage === void 0 || p.wage === "" ? "" : num(p.wage),
+        ded: num(p.ded)
+      }))
+    }));
+    out.tasks = (out.tasks || []).map((x) => ({
+      id: x.id,
+      title: x.title ?? "",
+      notes: x.notes ?? "",
+      due: x.due ?? "",
+      time: x.time ?? "",
+      pri: x.pri ?? "",
+      rem: x.rem ?? "",
+      rep: x.rep ?? "",
+      done: !!x.done
+    }));
+    out.cars = (out.cars || []).map((c) => ({
+      id: c.id,
+      plate: c.plate ?? "",
+      type: c.type ?? "",
+      model: c.model ?? "",
+      color: c.color ?? "",
+      owner: c.owner ?? "",
+      chassis: c.chassis ?? "",
+      licNo: c.licNo ?? "",
+      licIssue: c.licIssue ?? "",
+      licExp: c.licExp ?? "",
+      insExp: c.insExp ?? "",
+      inspExp: c.inspExp ?? "",
+      office: c.office ?? "",
+      notes: c.notes ?? ""
+    }));
+    out.cfg = { emp: num(out.cfg?.emp), er: num(out.cfg?.er), min: num(out.cfg?.min), max: num(out.cfg?.max) };
+    delete out.log;
+    return out;
+  }
+  var MONEY_KEYS = /* @__PURE__ */ new Set(["wage", "ded"]);
+  var EMP_STR = [
+    "code",
+    "name",
+    "job",
+    "cid",
+    "insno",
+    "nid",
+    "start",
+    "status",
+    "end",
+    "reqIn",
+    "reqInDate",
+    "reqOut",
+    "reqOutDate",
+    "rtype",
+    "phone",
+    "nat",
+    "qual",
+    "ptype",
+    "addr_b",
+    "addr_d",
+    "addr_g",
+    "addr_s",
+    "addr_v",
+    "sector",
+    "subcode",
+    "dep",
+    "inSt",
+    "inDt",
+    "inNote",
+    "outSt",
+    "outDt",
+    "outNote",
+    "notes",
+    "nidExp"
+  ];
+  function deepEq(a, b, path, problems) {
+    if (typeof a === "number" && typeof b === "number") {
+      const key = path.split(".").pop();
+      const tol = MONEY_KEYS.has(key) ? 0.01 : 0;
+      if (Math.abs(a - b) > tol) problems.push(`${path}: ${a} \u0628\u062F\u0644 ${b}`);
+      return;
+    }
+    if (Array.isArray(a) || Array.isArray(b)) {
+      if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+        problems.push(`${path}: \u0627\u0644\u0637\u0648\u0644 ${Array.isArray(a) ? a.length : typeof a} \u0628\u062F\u0644 ${Array.isArray(b) ? b.length : typeof b}`);
+        return;
+      }
+      a.forEach((v, i) => deepEq(v, b[i], `${path}[${i}]`, problems));
+      return;
+    }
+    if (a !== null && typeof a === "object" && b !== null && typeof b === "object") {
+      const keys = /* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)]);
+      for (const k of keys) deepEq(a[k], b[k], path ? `${path}.${k}` : k, problems);
+      return;
+    }
+    if (a !== b) problems.push(`${path}: ${JSON.stringify(a)} \u0628\u062F\u0644 ${JSON.stringify(b)}`);
+  }
+  function verify(S, rows, extra = {}) {
+    const problems = [];
+    const counts = {
+      companies: [(S.companies || []).length, (rows.companies || []).length],
+      emps: [(S.emps || []).length, (rows.employees || []).length],
+      moves: [(S.emps || []).reduce((n, e) => n + (e.moves || []).length, 0), (rows.employee_moves || []).length],
+      reqs: [(S.reqs || []).length, (rows.entry_requests || []).length],
+      pay: [(S.pay || []).length, (rows.payroll_runs || []).length],
+      items: [
+        (S.pay || []).reduce((n, b) => n + (b.rows || []).filter((p) => trim(p.nid) || trim(p.code) || trim(p.name)).length, 0),
+        (rows.payroll_items || []).length
+      ],
+      tasks: [(S.tasks || []).length, (rows.tasks || []).length],
+      cars: [(S.cars || []).length, (rows.vehicles || []).length]
+    };
+    for (const [k, [a, b]] of Object.entries(counts)) {
+      if (a !== b) problems.push(`\u0639\u062F\u062F ${k}: ${a} \u0628\u062F\u0644 ${b}`);
+    }
+    const rebuilt = toJSON(rows);
+    const normOrig = normalizeS(S, extra);
+    const normRebuilt = normalizeS(rebuilt, extra);
+    deepEq(normRebuilt, normOrig, "", problems);
+    return { ok: problems.length === 0, counts, problems: problems.slice(0, 20) };
+  }
+  var LIVE_TABLES = [
+    ["employees", "emps"],
+    ["companies", "companies"],
+    ["entry_requests", "reqs"],
+    ["payroll_runs", "pay"],
+    ["tasks", "tasks"],
+    ["vehicles", "cars"]
+  ];
+  function verifyLive(S, rows, extra = {}) {
+    const problems = [];
+    const visible = {};
+    for (const [k, v] of Object.entries(rows || {})) {
+      visible[k] = (v || []).filter((r) => r.deleted_at === null || r.deleted_at === void 0);
+    }
+    const base = verify(S, visible, extra);
+    problems.push(...base.problems);
+    for (const [table, sKey] of LIVE_TABLES) {
+      const liveIds = new Set((S[sKey] || []).map((x) => x.id));
+      for (const r of rows[table] || []) {
+        if (r.deleted_at !== null && r.deleted_at !== void 0 && liveIds.has(r.id)) {
+          problems.push(`${table} ${r.id}: \u0645\u062D\u0630\u0648\u0641 \u0646\u0627\u0639\u0645\u064B\u0627 \u0641\u064A \u0627\u0644\u0645\u0631\u0622\u0629 \u0644\u0643\u0646\u0647 \u062D\u0627\u0636\u0631 \u0641\u064A S \u0627\u0644\u062D\u064A`);
+        }
+      }
+    }
+    for (const [table, list] of Object.entries(rows || {})) {
+      for (const r of list || []) {
+        if (r.version !== void 0 && (!Number.isInteger(r.version) || r.version < 1)) {
+          problems.push(`${table} ${r.id}: version \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (${r.version})`);
+        }
+      }
+    }
+    return { ok: problems.length === 0, counts: base.counts, problems: problems.slice(0, 20) };
+  }
+  var ACTION_MAP = {
+    "\u0625\u0636\u0627\u0641\u0629 \u0645\u0633\u062A\u062E\u062F\u0645": "users.create",
+    "\u0625\u0639\u0627\u062F\u0629 \u062A\u0639\u064A\u064A\u0646": "auth.pin_reset",
+    "\u0627\u0633\u062A\u064A\u0631\u0627\u062F \u0637\u0644\u0628\u0627\u062A \u062F\u062E\u0648\u0644 \u0645\u0646 Excel": "requests.import",
+    "\u0627\u0633\u062A\u064A\u0631\u0627\u062F \u0645\u0648\u0638\u0641\u064A\u0646 \u0645\u0646 Excel": "employees.import",
+    "\u0627\u0646\u062A\u0647\u0627\u0621 \u0627\u0644\u062C\u0644\u0633\u0629": "auth.session_expired",
+    "\u0645\u0647\u0645\u0629 \u062C\u062F\u064A\u062F\u0629": "tasks.create",
+    "\u0645\u0647\u0645\u0629 \u0645\u0642\u062A\u0631\u062D\u0629": "tasks.create",
+    "\u0639\u0631\u0636 \u062A\u0642\u0631\u064A\u0631 \u0641\u064A \u0646\u0627\u0641\u0630\u0629": "report.view",
+    "\u0637\u0628\u0627\u0639\u0629 \u062A\u0642\u0631\u064A\u0631": "report.print",
+    "\u0635\u0648\u0631\u0629 \u0633\u064A\u0627\u0631\u0629": "vehicles.photo",
+    "\u0631\u0641\u0639 \u0645\u0633\u062A\u0646\u062F\u0627\u062A": "employees.docs_upload",
+    "\u0631\u0641\u0639 \u0645\u0633\u062A\u0646\u062F \u0633\u064A\u0627\u0631\u0629": "vehicles.docs_upload",
+    "\u0631\u0641\u0639 \u0643\u0634\u0641 \u0645\u0631\u062A\u0628\u0627\u062A": "payroll.import",
+    // الموجة 4، الخطوة 4-3: قرارات طابور مراجعة المطابقة (lg في index.html).
+    "\u0645\u0631\u0627\u062C\u0639\u0629 \u0645\u0637\u0627\u0628\u0642\u0629": "payroll.review",
+    "\u0631\u0641\u0636 \u062A\u0633\u062C\u064A\u0644 \u0645\u0633\u062A\u062E\u062F\u0645 \u062C\u062F\u064A\u062F": "auth.register_rejected",
+    "\u062D\u0641\u0638 \u062A\u0642\u0631\u064A\u0631 HTML": "report.save",
+    "\u062D\u0630\u0641 \u0645\u0648\u0638\u0641": "employee.delete",
+    "\u062D\u0630\u0641 \u0645\u0633\u062A\u062E\u062F\u0645": "users.delete",
+    "\u062D\u0630\u0641 \u0643\u0644 \u0627\u0644\u0645\u0648\u0638\u0641\u064A\u0646": "employees.delete_all",
+    "\u062D\u0630\u0641 \u0634\u0631\u0643\u0629": "company.delete",
+    "\u062A\u063A\u064A\u064A\u0631 \u062D\u0627\u0644\u0629 \u0637\u0644\u0628 \u062F\u062E\u0648\u0644": "requests.set_status",
+    "\u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0633\u0631\u064A": "auth.password_change",
+    "\u062A\u0639\u064A\u064A\u0646 \u062D\u0627\u0644\u0629 \u0627\u0644\u062A\u0623\u0643\u064A\u062F \u062C\u0645\u0627\u0639\u064A\u064B\u0627": "employees.confirm_bulk",
+    "\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A": "rules.update",
+    "\u062A\u0635\u062F\u064A\u0631 Excel": "export.xlsx",
+    "\u062A\u0633\u062C\u064A\u0644 \u0645\u0648\u0638\u0641 \u0645\u0646 \u0637\u0644\u0628 \u062F\u062E\u0648\u0644": "employees.create_from_request",
+    "\u062A\u0633\u062C\u064A\u0644 \u0645\u0648\u0638\u0641 \u0645\u0646 \u0627\u0633\u062A\u0645\u0627\u0631\u0629 \u062F\u062E\u0648\u0644": "employees.create",
+    "\u062A\u0633\u062C\u064A\u0644 \u0645\u0633\u062A\u062E\u062F\u0645 \u062C\u062F\u064A\u062F": "users.create",
+    "\u062A\u0633\u062C\u064A\u0644 \u062F\u062E\u0648\u0644": "auth.login",
+    "\u062A\u0633\u062C\u064A\u0644 \u062E\u0631\u0648\u062C \u0645\u0646 \u0627\u0633\u062A\u0645\u0627\u0631\u0629 \u0627\u0646\u062A\u0647\u0627\u0621 \u0627\u0634\u062A\u0631\u0627\u0643": "employees.resign",
+    "\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062E\u0631\u0648\u062C": "auth.logout",
+    "\u062A\u0631\u0642\u064A\u0629 \u062A\u062C\u0632\u0626\u0629 \u0643\u0644\u0645\u0629 \u0627\u0644\u0633\u0631": "auth.hash_upgrade",
+    "\u062A\u062D\u062F\u064A\u062B \u062D\u0627\u0644\u0629 \u0631\u0633\u0627\u0644\u0629 \u0627\u0644\u062A\u0623\u0643\u064A\u062F": "employees.confirm_update",
+    "\u062A\u062B\u0628\u064A\u062A \u0623\u0631\u0642\u0627\u0645 \u0627\u0644\u0645\u0644\u0641\u0627\u062A": "settings.pin_files",
+    "\u0625\u0644\u063A\u0627\u0621 \u062A\u062B\u0628\u064A\u062A \u0623\u0631\u0642\u0627\u0645 \u0627\u0644\u0645\u0644\u0641\u0627\u062A": "settings.unpin_files",
+    "\u0642\u0641\u0644 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062F\u062E\u0648\u0644": "auth.login_lockout",
+    "\u0641\u0634\u0644 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062F\u062E\u0648\u0644": "auth.login_failed",
+    "\u0637\u0628\u0627\u0639\u0629 \u0648\u0631\u0642\u0629 \u0627\u062E\u062A\u0628\u0627\u0631": "forms.print_test",
+    "\u0637\u0628\u0627\u0639\u0629 \u0627\u0633\u062A\u0645\u0627\u0631\u0629": "forms.print",
+    "\u0625\u0636\u0627\u0641\u0629 \u0633\u064A\u0627\u0631\u0629": "vehicles.create",
+    "\u062A\u0639\u062F\u064A\u0644 \u0633\u064A\u0627\u0631\u0629": "vehicles.update",
+    "\u0625\u0636\u0627\u0641\u0629 \u0634\u0631\u0643\u0629": "companies.create",
+    "\u062A\u0639\u062F\u064A\u0644 \u0634\u0631\u0643\u0629": "companies.update",
+    "\u0637\u0644\u0628 \u062F\u062E\u0648\u0644 \u062C\u062F\u064A\u062F": "requests.create",
+    "\u062A\u0639\u062F\u064A\u0644 \u0637\u0644\u0628 \u062F\u062E\u0648\u0644": "requests.update",
+    "\u062A\u0639\u062F\u064A\u0644 \u0645\u0647\u0645\u0629": "tasks.update",
+    "\u062A\u0639\u062F\u064A\u0644 \u0645\u0648\u0638\u0641": "employee.update",
+    "\u0625\u0636\u0627\u0641\u0629 \u0645\u0648\u0638\u0641": "employees.create",
+    // الموجة 2ب: إجراءات جديدة من طبقة الكتابة نفسها (لا وجود لها في lg القديم).
+    "\u0627\u0646\u062D\u0631\u0627\u0641 \u0627\u0644\u0645\u0631\u0622\u0629": "mirror.drift"
+  };
+  var ACTION_PREFIXES = [
+    ["\u062A\u062C\u062F\u064A\u062F ", "vehicles.renew"],
+    ["\u062A\u062D\u062F\u064A\u062B ", "requests.bulk_update"],
+    ["\u062A\u0633\u062C\u064A\u0644 ", "employees.resign"]
+  ];
+  function mapAction(a) {
+    const s = String(a ?? "");
+    if (ACTION_MAP[s]) return ACTION_MAP[s];
+    for (const [prefix, action] of ACTION_PREFIXES) {
+      if (s.startsWith(prefix)) return action;
+    }
+    return `legacy.${s}`;
+  }
+  var DENIED_ACTIONS = /* @__PURE__ */ new Set(["auth.register_rejected", "auth.login_lockout", "auth.login_failed"]);
+  function inferEntityType(action) {
+    if (action.startsWith("employee.")) return "employee";
+    if (action.startsWith("employees.")) return "employee";
+    if (action.startsWith("company.") || action.startsWith("companies.")) return "company";
+    if (action.startsWith("requests.")) return "entry_request";
+    if (action.startsWith("payroll.")) return "payroll_run";
+    if (action.startsWith("tasks.")) return "task";
+    if (action.startsWith("vehicles.")) return "vehicle";
+    if (action.startsWith("users.")) return "user";
+    if (action.startsWith("auth.")) return "user";
+    if (action.startsWith("rules.")) return "insurance_rule";
+    return null;
+  }
+  function maskNidInText(d) {
+    return String(d ?? "").replace(/\d{14}/g, (m) => maskNid(m));
+  }
+  function buildAuditEntry(action, detail, eid, actor = {}, opts = {}) {
+    const mapped = mapAction(action);
+    return {
+      id: typeof opts.idFn === "function" ? opts.idFn() : `audit-${Date.now()}-${Math.floor(Math.random() * 1e9)}`,
+      ts: typeof opts.ts === "number" ? opts.ts : Date.now(),
+      actor_u: actor.u ?? "",
+      actor_name: actor.name ?? "",
+      actor_role: actor.role ?? "\u0645\u062F\u064A\u0631",
+      device: opts.device || "",
+      action: mapped,
+      entity_type: inferEntityType(mapped),
+      entity_id: eid ?? null,
+      company_id: opts.companyId ?? null,
+      before: opts.before ?? null,
+      after: opts.after ?? null,
+      meta: { d: maskNidInText(detail ?? "") },
+      result: DENIED_ACTIONS.has(mapped) ? "denied" : "ok"
+    };
+  }
+  function convertLog(logEntries, opts = {}) {
+    const hashFn = opts.hashFn;
+    if (typeof hashFn !== "function") throw new Error("convertLog: \u064A\u0644\u0632\u0645 hashFn (sha256Sync \u0641\u064A \u0627\u0644\u0645\u062A\u0635\u0641\u062D\u060C node:crypto \u0641\u064A \u0627\u0644\u0627\u062E\u062A\u0628\u0627\u0631)");
+    let n = 0;
+    const idFn = opts.idFn || (() => `log-${++n}`);
+    const device = opts.device || "";
+    const ordered = [...logEntries || []].reverse();
+    const rows = [];
+    for (const e of ordered) {
+      const entry = buildAuditEntry(e.a, e.d, e.eid, { u: "", name: e.u ?? "", role: "\u0645\u062F\u064A\u0631" }, {
+        idFn,
+        device,
+        ts: typeof e.t === "number" ? e.t : 0
+      });
+      rows.push(appendAudit(rows, entry, hashFn));
+    }
+    return {
+      rows,
+      genesis: {
+        migrated: rows.length,
+        truncated_before: rows.length ? rows[0].ts : null
+      }
+    };
+  }
+  var EXCLUDED_FROM_VERIFY = {
+    top: ["app", "fm"],
+    "tasks[]": ["nf", "sn", "doneAt"],
+    "emps[]": ["docs"]
+  };
+  function inventoryS(S) {
+    const topKeys = Object.keys(S || {});
+    const fields = {};
+    for (const [k, v] of Object.entries(S || {})) {
+      if (Array.isArray(v)) {
+        const set = /* @__PURE__ */ new Set();
+        v.forEach((it) => {
+          if (it && typeof it === "object") Object.keys(it).forEach((f) => set.add(f));
+        });
+        fields[k] = [...set].sort();
+      } else if (v && typeof v === "object") {
+        fields[k] = Object.keys(v).sort();
+      } else {
+        fields[k] = ["<scalar>"];
+      }
+    }
+    const logActions = [...new Set((S.log || []).map((e) => e.a))].sort();
+    return { topKeys, fields, logActions };
+  }
+
+  // src/normalize.js
+  var normalizeSearchText = (s) => String(s ?? "").replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632).replace(/[أإآ]/g, "\u0627").replace(/ى/g, "\u064A").replace(/ة/g, "\u0647").toLowerCase().replace(/\s+/g, " ").trim();
+  var dmy = (s) => {
+    const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || "");
+    return m ? m[3] + "/" + m[2] + "/" + m[1] : "";
+  };
+  var SEARCH_SKIP_KEYS = ["id", "docs", "_u", "photo", "hist", "nf", "rows", "sn"];
+  function hayText(o, companyName2) {
+    const p = [];
+    for (const k in o) {
+      const v = o[k];
+      if (SEARCH_SKIP_KEYS.includes(k) || v === "" || v == null || typeof v === "object") continue;
+      p.push(/^\d{4}-\d\d-\d\d$/.test(v) ? v + " " + dmy(v) : v);
+    }
+    if (o.cid) p.push(companyName2 || "");
+    if (o.status == "active") p.push("\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647");
+    else if (o.status == "resigned") p.push("\u0645\u0633\u062A\u0642\u064A\u0644");
+    return normalizeSearchText(p.join(" "));
+  }
+  function searchTextForEmployeeRow(row, empFromRow2, companyNameById) {
+    const e = empFromRow2(row);
+    return hayText(e, companyNameById ? companyNameById(e.cid) : "");
+  }
+  function searchTextForCompanyRow(row, companyFromRow2) {
+    return hayText(companyFromRow2(row));
+  }
+  function searchTextForRequestRow(row, requestFromRow2, companyNameById) {
+    const q = requestFromRow2(row);
+    return hayText(q, companyNameById ? companyNameById(q.cid) : "");
+  }
+  function searchTextForVehicleRow(row, vehicleFromRow2) {
+    return hayText(vehicleFromRow2(row));
+  }
+  function searchTextForTaskRow(row, taskFromRow2) {
+    return hayText(taskFromRow2(row));
+  }
+  var SEARCHABLE_TABLES = ["employees", "companies", "entry_requests", "vehicles", "tasks"];
+  function searchWords(q) {
+    return normalizeSearchText(q).split(" ").filter(Boolean);
+  }
+  function fts5MatchExpr(q) {
+    const words = searchWords(q);
+    if (!words.length) return null;
+    if (words.some((w) => w.length < 3)) return null;
+    return words.map((w) => '"' + w.replace(/"/g, '""') + '"').join(" AND ");
+  }
+
+  // src/sync.js
+  var SYNC_OPS = ["insert", "update", "delete", "doc", "doc-delete"];
+  var SYNC_TABLES = ["companies", "emps", "reqs", "pay", "tasks", "cars"];
+  var SYNC_FLIP_KEYS = {
+    outbox: "ins_sync_outbox",
+    // L2: إيقاف تسجيل عمليات جديدة (المزامنة تعود v7 خالصاً)
+    v8: "ins_sync_v8",
+    // بروتوكول v8 (4-1) — '0'/غائب = v7 كما اليوم
+    docs: "ins_sync_docs",
+    // المستندات (4-2)
+    review: "ins_sync_review",
+    // طابور مراجعة المطابقة (4-3)
+    alerts: "ins_sync_alerts",
+    // التنبيهات والتقارير الدورية (4-4)
+    upd: "ins_sync_upd"
+    // تدرج التحديثات (4-5)
+  };
+  var SYNC_RETENTION_MS = 7 * 24 * 3600 * 1e3;
+  var SYNC_BATCH_SIZE = 50;
+  var SYNC_LOG_CAP = 400;
+  var SYNC_APPLIED_CAP = 500;
+  var SYNC_SERVER_LOG_CAP = 100;
+  var SYNC_REMOTE_CAP = 100;
+  var DOC_MAX_BYTES = 8e6;
+  var DOC_OWNER_TABLES = { employees: "emps", vehicles: "cars" };
+  var DOC_OWNER_LISTS = ["employees", "vehicles"];
+  var SHA256_RE = /^[0-9a-f]{64}$/;
+  function validateDocMeta(doc) {
+    if (!doc || typeof doc !== "object") throw new Error("sync: \u0628\u064A\u0627\u0646\u0627\u062A \u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629");
+    if (typeof doc.id !== "string" || !doc.id) throw new Error("sync: \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u0628\u0644\u0627 \u0645\u0639\u0631\u0651\u0641 (id)");
+    if (typeof doc.name !== "string" || !doc.name) throw new Error("sync: \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u0628\u0644\u0627 \u0627\u0633\u0645");
+    if (typeof doc.sha256 !== "string" || !SHA256_RE.test(doc.sha256)) throw new Error("sync: \u0628\u0635\u0645\u0629 SHA-256 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629 \u0644\u0644\u0645\u0633\u062A\u0646\u062F");
+    const size = Number(doc.size);
+    if (!Number.isInteger(size) || size < 0 || size > DOC_MAX_BYTES) throw new Error(`sync: \u062D\u062C\u0645 \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (0\u2013${DOC_MAX_BYTES})`);
+    if (doc.kind !== void 0 && typeof doc.kind !== "string") throw new Error("sync: \u0646\u0648\u0639 \u0627\u0644\u0645\u0633\u062A\u0646\u062F (kind) \u063A\u064A\u0631 \u0635\u0627\u0644\u062D");
+    if (doc.type !== void 0 && typeof doc.type !== "string") throw new Error("sync: \u0646\u0648\u0639 \u0627\u0644\u0645\u0644\u0641 (type) \u063A\u064A\u0631 \u0635\u0627\u0644\u062D");
+    return { id: doc.id, name: doc.name, kind: doc.kind || "", type: doc.type || "", size, sha256: doc.sha256 };
+  }
+  var SYNC_DATA_KEYS = {
+    companies: { key: "companies", kind: "array" },
+    employees: { key: "emps", kind: "array" },
+    employee_moves: { key: "emps", kind: "moves" },
+    entry_requests: { key: "reqs", kind: "array" },
+    payroll_runs: { key: "pay", kind: "array" },
+    payroll_items: { key: "pay", kind: "payitems" },
+    tasks: { key: "tasks", kind: "array" },
+    vehicles: { key: "cars", kind: "array" }
+  };
+  var META_KEYS = ["version", "updated_at_ms", "created_at_ms", "search_text", "_u"];
+  function syncFlipEnabled(storage, key) {
+    try {
+      if (!storage || typeof storage.getItem !== "function") return false;
+      return storage.getItem(key) === "1";
+    } catch {
+      return false;
+    }
+  }
+  function syncOutboxEnabled(storage) {
+    return syncFlipEnabled(storage, SYNC_FLIP_KEYS.outbox);
+  }
+  function syncV8Enabled(storage) {
+    return syncFlipEnabled(storage, SYNC_FLIP_KEYS.v8);
+  }
+  function syncDocsEnabled(storage) {
+    return syncFlipEnabled(storage, SYNC_FLIP_KEYS.docs);
+  }
+  function syncReviewEnabled(storage) {
+    return syncFlipEnabled(storage, SYNC_FLIP_KEYS.review);
+  }
+  function makeEnvelope(o = {}) {
+    if (!SYNC_OPS.includes(o.op)) throw new Error(`sync: \u0639\u0645\u0644\u064A\u0629 \u063A\u064A\u0631 \u0642\u0627\u0646\u0648\u0646\u064A\u0629 (${o.op})`);
+    if (!o.table_name || !o.row_id) throw new Error("sync: \u064A\u0644\u0632\u0645 table_name \u0648row_id");
+    if (!o.op_id) throw new Error("sync: \u064A\u0644\u0632\u0645 op_id (\u0623\u0633\u0627\u0633 \u0639\u062F\u0645 \u0627\u0644\u062A\u0643\u0631\u0627\u0631)");
+    if (!o.device_id) throw new Error("sync: \u064A\u0644\u0632\u0645 device_id");
+    const baseVersion = Number(o.base_version) || 0;
+    const newVersion = Number(o.new_version) || baseVersion + 1;
+    if (newVersion <= baseVersion) throw new Error(`sync: new_version (${newVersion}) \u064A\u062C\u0628 \u0623\u0646 \u064A\u0641\u0648\u0642 base_version (${baseVersion})`);
+    return {
+      op_id: String(o.op_id),
+      device_id: String(o.device_id),
+      op: o.op,
+      table_name: String(o.table_name),
+      row_id: String(o.row_id),
+      base_version: baseVersion,
+      new_version: newVersion,
+      payload: typeof o.payload === "string" ? o.payload : JSON.stringify(o.payload || {}),
+      // الصف السابق كاملاً (أساس حسم التعارض — هجرة 0007)؛ وnull
+      // لعمليات الإدراج (بلا أساس). يُخزَّن نص JSON كالحمولة.
+      base_payload: o.base_payload == null ? null : typeof o.base_payload === "string" ? o.base_payload : JSON.stringify(o.base_payload),
+      created_at_ms: Number(o.created_at_ms) || 0,
+      status: "pending",
+      attempts: 0,
+      last_error: null
+    };
+  }
+  function qAll(db, sql, params = []) {
+    const stmt = db.prepare(sql);
+    try {
+      stmt.bind(params);
+      const out = [];
+      while (stmt.step()) out.push(stmt.getAsObject());
+      return out;
+    } finally {
+      stmt.free();
+    }
+  }
+  function qOne(db, sql, params = []) {
+    const rows = qAll(db, sql, params);
+    return rows.length ? rows[0] : null;
+  }
+  function parseOp(row) {
+    if (!row) return null;
+    let payload = row.payload;
+    if (typeof payload === "string" && payload) {
+      try {
+        payload = JSON.parse(payload);
+      } catch {
+      }
+    }
+    let basePayload = row.base_payload ?? null;
+    if (typeof basePayload === "string" && basePayload) {
+      try {
+        basePayload = JSON.parse(basePayload);
+      } catch {
+        basePayload = null;
+      }
+    }
+    return { ...row, payload, base_payload: basePayload };
+  }
+  function parseConflict(row) {
+    if (!row) return null;
+    const out = { ...row };
+    for (const k of ["local_payload", "server_payload"]) {
+      if (typeof out[k] === "string" && out[k]) {
+        try {
+          out[k] = JSON.parse(out[k]);
+        } catch {
+        }
+      }
+    }
+    return out;
+  }
+  function createOutbox(db, opts = {}) {
+    if (!db) throw new Error("createOutbox: \u064A\u0644\u0632\u0645 \u0642\u0627\u0639\u062F\u0629 sql.js");
+    const now = typeof opts.now === "function" ? opts.now : () => Date.now();
+    const deviceId = opts.deviceId || "";
+    let seq = 0;
+    const idFn = typeof opts.idFn === "function" ? opts.idFn : () => `op-${deviceId || "dev"}-${now()}-${++seq}`;
+    const emit = typeof opts.onEvent === "function" ? opts.onEvent : () => {
+    };
+    function enqueue(env) {
+      const e = makeEnvelope({ ...env, op_id: env.op_id || idFn() });
+      db.run(
+        "INSERT INTO outbox (op_id, device_id, op, table_name, row_id, base_version, new_version, payload, base_payload, created_at_ms, status, attempts, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [e.op_id, e.device_id, e.op, e.table_name, e.row_id, e.base_version, e.new_version, e.payload, e.base_payload, e.created_at_ms, e.status, e.attempts, e.last_error]
+      );
+      return e;
+    }
+    function listPending(limit = SYNC_BATCH_SIZE) {
+      return qAll(db, "SELECT * FROM outbox WHERE status = ? ORDER BY rowid ASC LIMIT ?", ["pending", limit]).map(parseOp);
+    }
+    function countPending() {
+      const r = qOne(db, "SELECT COUNT(*) AS n FROM outbox WHERE status = 'pending'");
+      return r ? r.n : 0;
+    }
+    function countByStatus() {
+      const out = { pending: 0, sent: 0, acked: 0, failed: 0 };
+      for (const r of qAll(db, "SELECT status, COUNT(*) AS n FROM outbox GROUP BY status")) out[r.status] = r.n;
+      return out;
+    }
+    function markSent(opIds) {
+      if (!opIds.length) return;
+      db.run(`UPDATE outbox SET status = 'sent' WHERE op_id IN (${opIds.map(() => "?").join(", ")})`, opIds);
+    }
+    function markAcked(opIds) {
+      if (!opIds.length) return;
+      db.run(`UPDATE outbox SET status = 'acked' WHERE op_id IN (${opIds.map(() => "?").join(", ")})`, opIds);
+    }
+    function markFailed(opId, error) {
+      db.run("UPDATE outbox SET status = ?, attempts = attempts + 1, last_error = ? WHERE op_id = ?", ["failed", String(error || ""), opId]);
+    }
+    function markPending(opIds, error) {
+      if (!opIds.length) return;
+      db.run(`UPDATE outbox SET status = 'pending', attempts = attempts + 1, last_error = ? WHERE op_id IN (${opIds.map(() => "?").join(", ")})`, [String(error || ""), ...opIds]);
+    }
+    function pruneAcked(cutoffMs) {
+      db.run("DELETE FROM outbox WHERE status = ? AND created_at_ms < ?", ["acked", cutoffMs]);
+      const r = qOne(db, "SELECT changes() AS n");
+      return r ? r.n : 0;
+    }
+    function enqueueDoc(d = {}) {
+      if (!DOC_OWNER_LISTS.includes(d.ownerTable)) throw new Error(`sync: \u062C\u062F\u0648\u0644 \u0645\u0627\u0644\u0643 \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (${d.ownerTable})`);
+      if (!d.ownerId) throw new Error("sync: \u064A\u0644\u0632\u0645 \u0645\u0639\u0631\u0651\u0641 \u0627\u0644\u0645\u0627\u0644\u0643 \u0644\u0644\u0645\u0633\u062A\u0646\u062F");
+      const meta = validateDocMeta(d.doc);
+      const e = makeEnvelope({
+        op: "doc",
+        table_name: d.ownerTable,
+        row_id: String(d.ownerId),
+        base_version: 0,
+        new_version: 1,
+        payload: meta,
+        device_id: deviceId,
+        created_at_ms: Number(d.created_at_ms) || now(),
+        op_id: d.op_id || idFn()
+      });
+      db.run(
+        "INSERT INTO outbox (op_id, device_id, op, table_name, row_id, base_version, new_version, payload, base_payload, created_at_ms, status, attempts, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [e.op_id, e.device_id, e.op, e.table_name, e.row_id, e.base_version, e.new_version, e.payload, null, e.created_at_ms, e.status, e.attempts, e.last_error]
+      );
+      db.run(
+        "INSERT OR IGNORE INTO doc_sync (sha256, name, size, status, created_at_ms) VALUES (?, ?, ?, 'pending', ?)",
+        [meta.sha256, meta.name, meta.size, e.created_at_ms]
+      );
+      db.run("UPDATE doc_sync SET status = 'pending' WHERE sha256 = ? AND status = 'deleted'", [meta.sha256]);
+      return e;
+    }
+    function enqueueDocDelete(d = {}) {
+      if (!DOC_OWNER_LISTS.includes(d.ownerTable)) throw new Error(`sync: \u062C\u062F\u0648\u0644 \u0645\u0627\u0644\u0643 \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (${d.ownerTable})`);
+      if (!d.ownerId || !d.docId) throw new Error("sync: \u064A\u0644\u0632\u0645 \u0645\u0639\u0631\u0651\u0641 \u0627\u0644\u0645\u0627\u0644\u0643 \u0648\u0645\u0639\u0631\u0651\u0641 \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u0644\u062D\u0630\u0641 \u0645\u0633\u062A\u0646\u062F");
+      const payload = { doc_id: String(d.docId), sha256: d.sha256 || null };
+      const e = makeEnvelope({
+        op: "doc-delete",
+        table_name: d.ownerTable,
+        row_id: String(d.ownerId),
+        base_version: 0,
+        new_version: 1,
+        payload,
+        device_id: deviceId,
+        created_at_ms: Number(d.created_at_ms) || now(),
+        op_id: d.op_id || idFn()
+      });
+      db.run(
+        "INSERT INTO outbox (op_id, device_id, op, table_name, row_id, base_version, new_version, payload, base_payload, created_at_ms, status, attempts, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [e.op_id, e.device_id, e.op, e.table_name, e.row_id, e.base_version, e.new_version, e.payload, null, e.created_at_ms, e.status, e.attempts, e.last_error]
+      );
+      return e;
+    }
+    function docGet(sha256) {
+      return qOne(db, "SELECT * FROM doc_sync WHERE sha256 = ?", [String(sha256 || "")]);
+    }
+    function docListByStatus(status) {
+      return qAll(db, "SELECT * FROM doc_sync WHERE status = ? ORDER BY created_at_ms ASC, rowid ASC", [status]);
+    }
+    function docListPending() {
+      return docListByStatus("pending");
+    }
+    function docCountPending() {
+      const r = qOne(db, "SELECT COUNT(*) AS n FROM doc_sync WHERE status = 'pending'");
+      return r ? r.n : 0;
+    }
+    function docMarkUploaded(sha256, atMs) {
+      db.run("UPDATE doc_sync SET status = ?, uploaded_at_ms = ? WHERE sha256 = ?", ["uploaded", Number(atMs) || now(), String(sha256 || "")]);
+    }
+    function docMarkDownloaded(sha256) {
+      db.run("INSERT OR IGNORE INTO doc_sync (sha256, name, size, status, created_at_ms) VALUES (?, '', 0, 'downloaded', ?)", [String(sha256 || ""), now()]);
+      db.run("UPDATE doc_sync SET status = 'downloaded' WHERE sha256 = ? AND status = 'uploaded'", [String(sha256 || "")]);
+    }
+    function docMarkDeleted(sha256) {
+      db.run("UPDATE doc_sync SET status = 'deleted' WHERE sha256 = ?", [String(sha256 || "")]);
+    }
+    function listOps(filter = {}) {
+      const conds = [];
+      const params = [];
+      if (filter.op) {
+        conds.push("op = ?");
+        params.push(filter.op);
+      }
+      if (filter.status) {
+        conds.push("status = ?");
+        params.push(filter.status);
+      }
+      const where = conds.length ? `WHERE ${conds.join(" AND ")}` : "";
+      return qAll(db, `SELECT * FROM outbox ${where} ORDER BY rowid ASC`, params).map(parseOp);
+    }
+    function recordConflict(c = {}) {
+      if (!c.table_name || !c.row_id) throw new Error("sync: \u064A\u0644\u0632\u0645 table_name \u0648row_id \u0644\u0644\u062A\u0639\u0627\u0631\u0636");
+      const row = {
+        id: c.id || idFn(),
+        op_id: c.op_id || null,
+        table_name: String(c.table_name),
+        row_id: String(c.row_id),
+        device_id: c.device_id || deviceId || null,
+        base_version: Number(c.base_version) || 0,
+        local_version: c.local_version == null ? null : Number(c.local_version),
+        server_version: c.server_version == null ? null : Number(c.server_version),
+        local_payload: typeof c.local_payload === "string" ? c.local_payload : JSON.stringify(c.local_payload ?? null),
+        server_payload: typeof c.server_payload === "string" ? c.server_payload : JSON.stringify(c.server_payload ?? null),
+        // نتيجة الخادم التلقائية (merged/local-wins/...) تُحفظ في
+        // resolution مع بقاء status=open: أي أن «الخادم طبّق كذا» معلومة
+        // لا حسم بشري — والحسم البشري (resolveConflict) يكتب فوقها
+        // مع resolved_by/resolved_at_ms. مفرداتها هي نفس مفردات قيد
+        // CHECK في الهجرة 0006، فلا يلزم عمود جديد.
+        resolution: c.resolution || c.outcome || null,
+        status: c.status || "open",
+        created_at_ms: Number(c.created_at_ms) || now(),
+        resolved_at_ms: c.resolved_at_ms == null ? null : Number(c.resolved_at_ms),
+        resolved_by: c.resolved_by || null
+      };
+      db.exec("BEGIN");
+      try {
+        db.run(
+          "INSERT INTO sync_conflicts (id, op_id, table_name, row_id, device_id, base_version, local_version, server_version, local_payload, server_payload, resolution, status, created_at_ms, resolved_at_ms, resolved_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          [row.id, row.op_id, row.table_name, row.row_id, row.device_id, row.base_version, row.local_version, row.server_version, row.local_payload, row.server_payload, row.resolution, row.status, row.created_at_ms, row.resolved_at_ms, row.resolved_by]
+        );
+        db.exec("COMMIT");
+      } catch (e) {
+        try {
+          db.exec("ROLLBACK");
+        } catch {
+        }
+        throw e;
+      }
+      emit({ type: "sync-conflict", table: row.table_name, row: row.row_id, id: row.id });
+      return parseConflict(row);
+    }
+    function listConflicts(status = "open") {
+      const rows = status ? qAll(db, "SELECT * FROM sync_conflicts WHERE status = ? ORDER BY created_at_ms ASC, rowid ASC", [status]) : qAll(db, "SELECT * FROM sync_conflicts ORDER BY created_at_ms ASC, rowid ASC");
+      return rows.map(parseConflict);
+    }
+    function countOpenConflicts() {
+      const r = qOne(db, "SELECT COUNT(*) AS n FROM sync_conflicts WHERE status = 'open'");
+      return r ? r.n : 0;
+    }
+    function resolveConflict2(id, resolution, by) {
+      db.run("UPDATE sync_conflicts SET status = ?, resolution = ?, resolved_at_ms = ?, resolved_by = ? WHERE id = ?", ["resolved", resolution, now(), by || null, id]);
+    }
+    return {
+      enqueue,
+      listPending,
+      countPending,
+      countByStatus,
+      markSent,
+      markAcked,
+      markFailed,
+      markPending,
+      pruneAcked,
+      enqueueDoc,
+      enqueueDocDelete,
+      docGet,
+      docListByStatus,
+      docListPending,
+      docCountPending,
+      docMarkUploaded,
+      docMarkDownloaded,
+      docMarkDeleted,
+      listOps,
+      recordConflict,
+      listConflicts,
+      countOpenConflicts,
+      resolveConflict: resolveConflict2,
+      get deviceId() {
+        return deviceId;
+      }
+    };
+  }
+  function changedFields(base, row) {
+    const out = [];
+    if (!row) return out;
+    const keys = /* @__PURE__ */ new Set([...Object.keys(base || {}), ...Object.keys(row)]);
+    for (const k of keys) {
+      if (META_KEYS.includes(k) || k === "deleted_at") continue;
+      if (JSON.stringify((base || {})[k]) !== JSON.stringify(row[k])) out.push(k);
+    }
+    return out.sort();
+  }
+  var isDeleted = (r) => !!r && r.deleted_at !== null && r.deleted_at !== void 0;
+  function resolveConflict(base, local, server) {
+    const localDeleted = isDeleted(local);
+    const serverDeleted = isDeleted(server);
+    if (localDeleted || serverDeleted) {
+      const lv2 = local ? local.version || 0 : 0;
+      const sv2 = server ? server.version || 0 : 0;
+      if (localDeleted && serverDeleted) {
+        const row = lv2 >= sv2 ? local : server;
+        return { outcome: "merged", row, loser: null, changedLocal: [], changedServer: [] };
+      }
+      if (localDeleted && lv2 > sv2) return { outcome: "delete-wins", row: local, loser: server, changedLocal: ["deleted_at"], changedServer: changedFields(base, server) };
+      if (serverDeleted && sv2 > lv2) return { outcome: "delete-wins", row: server, loser: local, changedLocal: changedFields(base, local), changedServer: ["deleted_at"] };
+      return { outcome: "delete-conflict", row: null, loser: localDeleted ? local : server, changedLocal: changedFields(base, local), changedServer: changedFields(base, server) };
+    }
+    const cl = changedFields(base, local);
+    const cs = changedFields(base, server);
+    const overlap = cl.filter((k) => cs.includes(k) && JSON.stringify(local[k]) !== JSON.stringify(server[k]));
+    if (!overlap.length) {
+      const merged = { ...server || {}, ...local || {} };
+      for (const k of cs) merged[k] = (server || {})[k];
+      for (const k of cl) merged[k] = (local || {})[k];
+      delete merged.search_text;
+      merged.version = Math.max(local ? local.version || 0 : 0, server ? server.version || 0 : 0) + 1;
+      if ("_u" in (local || {}) || "_u" in (server || {})) {
+        merged._u = Math.max(local ? local._u || 0 : 0, server ? server._u || 0 : 0);
+      } else {
+        merged.updated_at_ms = Math.max(local ? local.updated_at_ms || 0 : 0, server ? server.updated_at_ms || 0 : 0);
+      }
+      return { outcome: "merged", row: merged, loser: null, changedLocal: cl, changedServer: cs };
+    }
+    const lv = local ? local.version || 0 : 0;
+    const sv = server ? server.version || 0 : 0;
+    if (lv > sv) return { outcome: "local-wins", row: local, loser: server, changedLocal: cl, changedServer: cs };
+    if (sv > lv) return { outcome: "server-wins", row: server, loser: local, changedLocal: cl, changedServer: cs };
+    return { outcome: "review", row: null, loser: local, changedLocal: cl, changedServer: cs };
+  }
+  function wireOp(op) {
+    if (!op || !op.op_id) throw new Error("sync: \u0639\u0645\u0644\u064A\u0629 \u0628\u0644\u0627 op_id");
+    if (op.op === "doc" || op.op === "doc-delete") {
+      if (!DOC_OWNER_LISTS.includes(op.table_name)) throw new Error(`sync: \u062C\u062F\u0648\u0644 \u0645\u0627\u0644\u0643 \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (${op.table_name})`);
+      const payload2 = op.op === "doc" ? validateDocMeta(op.payload || {}) : { doc_id: String((op.payload || {}).doc_id || ""), sha256: (op.payload || {}).sha256 || null };
+      if (op.op === "doc-delete" && !payload2.doc_id) throw new Error("sync: \u062D\u0630\u0641 \u0645\u0633\u062A\u0646\u062F \u0628\u0644\u0627 doc_id");
+      return {
+        op_id: op.op_id,
+        device_id: op.device_id,
+        op: op.op,
+        table_name: op.table_name,
+        row_id: op.row_id,
+        base_version: 0,
+        new_version: 1,
+        payload: payload2,
+        base: null,
+        created_at_ms: op.created_at_ms || 0
+      };
+    }
+    if (!SYNC_DATA_KEYS[op.table_name]) throw new Error(`sync: \u0627\u0644\u062C\u062F\u0648\u0644 ${op.table_name} \u0644\u0627 \u064A\u064F\u0632\u0627\u0645\u064E\u0646 \u0639\u0628\u0631 aman-sync`);
+    const payload = mirrorRowToJson(op.table_name, op.payload || {});
+    payload.version = op.new_version;
+    if (op.op === "delete") {
+      const d = op.payload && op.payload.deleted_at;
+      if (d !== null && d !== void 0) payload.deleted_at = d;
+    }
+    let base = null;
+    if (op.base_payload) base = mirrorRowToJson(op.table_name, op.base_payload);
+    return {
+      op_id: op.op_id,
+      device_id: op.device_id,
+      op: op.op,
+      table_name: op.table_name,
+      row_id: op.row_id,
+      base_version: op.base_version,
+      new_version: op.new_version,
+      payload,
+      base,
+      created_at_ms: op.created_at_ms || 0
+    };
+  }
+  function parsePositionalId(rowId, marker) {
+    const s = String(rowId ?? "");
+    const i = s.lastIndexOf(marker);
+    if (i < 0) return null;
+    const n = Number(s.slice(i + marker.length));
+    if (!Number.isInteger(n) || n < 0) return null;
+    return { parent: s.slice(0, i), index: n };
+  }
+  function unionLog(serverLog, clientLog) {
+    const z = /* @__PURE__ */ new Map();
+    for (const x of [...serverLog || [], ...clientLog || []]) {
+      if (!x || typeof x !== "object") continue;
+      z.set(`${x.t}|${x.a}|${x.d}`, x);
+    }
+    return [...z.values()].sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, SYNC_LOG_CAP);
+  }
+  var ROW_IGNORED = /* @__PURE__ */ new Set([...META_KEYS, "deleted_at", "moves", "rows", "docs"]);
+  function rowsEqualContent(a, b) {
+    if (!a || !b) return false;
+    const keys = /* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)]);
+    for (const k of keys) {
+      if (ROW_IGNORED.has(k)) continue;
+      if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) return false;
+    }
+    return true;
+  }
+  function locateForWrite(data, table, rowId, payload) {
+    const m = SYNC_DATA_KEYS[table];
+    if (!m) return { ok: false, error: `\u062C\u062F\u0648\u0644 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641 (${table})` };
+    if (m.kind === "array") {
+      const list = Array.isArray(data[m.key]) ? data[m.key] : data[m.key] = [];
+      const index2 = list.findIndex((r) => r && r.id === rowId);
+      return { ok: true, list, index: index2, row: index2 >= 0 ? list[index2] : null, table, rowId };
+    }
+    if (m.kind === "moves") {
+      const pos2 = parsePositionalId(rowId, ":m");
+      const empId = payload && payload.employee_id || (pos2 ? pos2.parent : null);
+      const emp = (data.emps || []).find((e) => e && e.id === empId);
+      if (!emp) return { ok: false, error: "\u0627\u0644\u0645\u0648\u0638\u0641 \u0627\u0644\u0623\u0628 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F \u0639\u0644\u0649 \u0627\u0644\u062E\u0627\u062F\u0645" };
+      if (!Array.isArray(emp.moves)) emp.moves = [];
+      let index2 = emp.moves.findIndex((x) => x && x.id === rowId);
+      if (index2 < 0 && pos2 && pos2.index < emp.moves.length) index2 = pos2.index;
+      return { ok: true, list: emp.moves, index: index2, row: index2 >= 0 ? emp.moves[index2] : null, table, rowId, parent: emp };
+    }
+    const pos = parsePositionalId(rowId, ":r");
+    const runId = payload && payload.run_id || (pos ? pos.parent : null);
+    const run = (data.pay || []).find((b) => b && b.id === runId);
+    if (!run) return { ok: false, error: "\u0627\u0644\u0643\u0634\u0641 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F \u0639\u0644\u0649 \u0627\u0644\u062E\u0627\u062F\u0645" };
+    if (!Array.isArray(run.rows)) run.rows = [];
+    const index = pos && pos.index < run.rows.length ? pos.index : -1;
+    return { ok: true, list: run.rows, index, row: index >= 0 ? run.rows[index] : null, table, rowId, parent: run };
+  }
+  function storeNested(row) {
+    const out = { ...row };
+    delete out.run_id;
+    delete out.employee_id;
+    return out;
+  }
+  function serverVersionOf(data, loc) {
+    if (loc.row) {
+      const v = loc.row.version;
+      return Number.isInteger(v) && v >= 1 ? v : 1;
+    }
+    const tv = data._sync.versions[`${loc.table}:${loc.rowId}`];
+    return Number.isInteger(tv) && tv >= 1 ? tv : 0;
+  }
+  function applySyncBatch(dataIn, req, opts = {}) {
+    const data = JSON.parse(JSON.stringify(dataIn || {}));
+    const deviceId = req.device_id || "";
+    const lastSeq = Number(req.last_seq) || 0;
+    const sync = data._sync && typeof data._sync === "object" ? data._sync : {};
+    sync.seq = Number.isInteger(sync.seq) ? sync.seq : 0;
+    sync.applied = Array.isArray(sync.applied) ? sync.applied : [];
+    sync.log = Array.isArray(sync.log) ? sync.log : [];
+    sync.versions = sync.versions && typeof sync.versions === "object" ? sync.versions : {};
+    data._sync = sync;
+    const appliedSet = new Set(sync.applied);
+    const acked = [];
+    const conflicts = [];
+    const rejected = [];
+    let mutated = false;
+    const noteApplied = (op) => {
+      if (!appliedSet.has(op.op_id)) {
+        appliedSet.add(op.op_id);
+        sync.applied.push(op.op_id);
+      }
+      if (sync.applied.length > SYNC_APPLIED_CAP) sync.applied.splice(0, sync.applied.length - SYNC_APPLIED_CAP);
+    };
+    const noteLog = (op, row) => {
+      sync.log.push({
+        op_id: op.op_id,
+        device_id: op.device_id,
+        op: op.op,
+        table_name: op.table_name,
+        row_id: op.row_id,
+        base_version: op.base_version,
+        new_version: row ? row.version || op.new_version : op.new_version,
+        payload: row ? JSON.parse(JSON.stringify(row)) : null,
+        seq: sync.seq + 1
+      });
+      if (sync.log.length > SYNC_SERVER_LOG_CAP) sync.log.splice(0, sync.log.length - SYNC_SERVER_LOG_CAP);
+    };
+    const conflictRec = (op, serverVersion, serverPayload, outcome, applied) => ({
+      op_id: op.op_id,
+      table_name: op.table_name,
+      row_id: op.row_id,
+      base_version: op.base_version,
+      local_version: op.new_version,
+      server_version: serverVersion,
+      local_payload: op.payload,
+      server_payload: serverPayload,
+      outcome,
+      applied
+    });
+    const mergedLog = unionLog(data.log, req.log);
+    if (JSON.stringify(mergedLog) !== JSON.stringify(data.log || [])) {
+      data.log = mergedLog;
+      mutated = true;
+    }
+    const ops = Array.isArray(req.ops) ? req.ops : [];
+    for (const op of ops) {
+      if (!op || typeof op !== "object" || !op.op_id || !op.table_name || !op.row_id || !SYNC_DATA_KEYS[op.table_name]) {
+        rejected.push({ op_id: op && op.op_id ? String(op.op_id) : "", error: "\u0639\u0645\u0644\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629 (\u062C\u062F\u0648\u0644/\u0645\u0639\u0631\u0651\u0641)" });
+        continue;
+      }
+      if (op.op === "doc" || op.op === "doc-delete") {
+        if (appliedSet.has(op.op_id)) {
+          acked.push(op.op_id);
+          continue;
+        }
+        if (!DOC_OWNER_LISTS.includes(op.table_name)) {
+          rejected.push({ op_id: op.op_id, error: `\u062C\u062F\u0648\u0644 \u0645\u0627\u0644\u0643 \u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (${op.table_name})` });
+          continue;
+        }
+        const ownerKey = DOC_OWNER_TABLES[op.table_name];
+        const ownerList = Array.isArray(data[ownerKey]) ? data[ownerKey] : [];
+        const owner = ownerList.find((r2) => r2 && r2.id === op.row_id) || null;
+        if (op.op === "doc") {
+          let meta;
+          try {
+            meta = validateDocMeta(op.payload || {});
+          } catch (e) {
+            rejected.push({ op_id: op.op_id, error: String(e && e.message || e) });
+            continue;
+          }
+          if (!owner) {
+            conflicts.push(conflictRec(op, 0, null, "review", false));
+            continue;
+          }
+          if (!Array.isArray(owner.docs)) owner.docs = [];
+          const ix = owner.docs.findIndex((d) => d && d.id === meta.id);
+          if (ix >= 0 && owner.docs[ix].sha256 === meta.sha256) {
+            noteApplied(op);
+            acked.push(op.op_id);
+            continue;
+          }
+          if (ix >= 0) owner.docs[ix] = { ...meta };
+          else owner.docs.push({ ...meta });
+          noteApplied(op);
+          noteLog(op, { ...meta });
+          acked.push(op.op_id);
+          mutated = true;
+          continue;
+        }
+        const docId = op.payload && op.payload.doc_id ? String(op.payload.doc_id) : "";
+        if (!docId) {
+          rejected.push({ op_id: op.op_id, error: "\u062D\u0630\u0641 \u0645\u0633\u062A\u0646\u062F \u0628\u0644\u0627 doc_id" });
+          continue;
+        }
+        if (!owner || !Array.isArray(owner.docs) || !owner.docs.some((d) => d && d.id === docId)) {
+          noteApplied(op);
+          acked.push(op.op_id);
+          continue;
+        }
+        owner.docs = owner.docs.filter((d) => d && d.id !== docId);
+        noteApplied(op);
+        noteLog(op, { doc_id: docId, sha256: op.payload && op.payload.sha256 || null });
+        acked.push(op.op_id);
+        mutated = true;
+        continue;
+      }
+      if (!["insert", "update", "delete"].includes(op.op)) {
+        rejected.push({ op_id: op.op_id, error: `\u0639\u0645\u0644\u064A\u0629 ${op.op} \u063A\u064A\u0631 \u0645\u062F\u0639\u0648\u0645\u0629` });
+        continue;
+      }
+      const key = `${op.table_name}:${op.row_id}`;
+      const loc = locateForWrite(data, op.table_name, op.row_id, op.payload);
+      if (!loc.ok) {
+        rejected.push({ op_id: op.op_id, error: loc.error });
+        continue;
+      }
+      if (appliedSet.has(op.op_id)) {
+        acked.push(op.op_id);
+        continue;
+      }
+      const serverRow = loc.row;
+      const serverVersion = serverVersionOf(data, loc);
+      if (serverRow && serverVersion === op.new_version && rowsEqualContent(serverRow, op.payload)) {
+        noteApplied(op);
+        acked.push(op.op_id);
+        continue;
+      }
+      if (!serverRow && op.op === "delete" && serverVersion === op.new_version) {
+        const last = [...sync.log].reverse().find((e) => e.table_name === op.table_name && e.row_id === op.row_id && e.payload);
+        if (last && rowsEqualContent(last.payload, op.payload || {})) {
+          noteApplied(op);
+          acked.push(op.op_id);
+          continue;
+        }
+      }
+      const base = op.base || null;
+      const local = op.payload || {};
+      const storeRow = (row) => {
+        const stored = SYNC_DATA_KEYS[op.table_name].kind === "array" ? { ...row } : storeNested(row);
+        if (loc.index >= 0) loc.list[loc.index] = stored;
+        else loc.list.push(stored);
+        delete sync.versions[key];
+      };
+      const removeRow = () => {
+        if (loc.index >= 0) loc.list.splice(loc.index, 1);
+        sync.versions[key] = op.new_version;
+      };
+      if (serverVersion === op.base_version) {
+        if (op.op === "delete") {
+          if (!serverRow) {
+            noteApplied(op);
+            acked.push(op.op_id);
+            continue;
+          }
+          removeRow();
+          noteApplied(op);
+          noteLog(op, { ...local, version: op.new_version });
+          acked.push(op.op_id);
+          mutated = true;
+          continue;
+        }
+        if (op.op === "insert" && serverRow) {
+        } else {
+          const next = serverRow ? { ...serverRow, ...local, version: op.new_version } : { ...local, version: op.new_version };
+          delete next.deleted_at;
+          storeRow(next);
+          noteApplied(op);
+          noteLog(op, next);
+          acked.push(op.op_id);
+          mutated = true;
+          continue;
+        }
+      }
+      let serverForConflict = serverRow;
+      if (!serverRow && Number.isInteger(sync.versions[key])) {
+        const last = [...sync.log].reverse().find((e) => e.table_name === op.table_name && e.row_id === op.row_id && e.payload);
+        serverForConflict = last ? last.payload : null;
+        if (!serverForConflict) {
+          conflicts.push(conflictRec(op, serverVersion, null, "review", false));
+          continue;
+        }
+      }
+      if (!serverRow && !Number.isInteger(sync.versions[key])) {
+        if (op.op === "update") {
+          conflicts.push(conflictRec(op, 0, null, "review", false));
+          continue;
+        }
+      }
+      const r = resolveConflict(base, local, serverForConflict);
+      if (r.outcome === "merged" || r.outcome === "local-wins") {
+        if (r.row && r.row.deleted_at !== null && r.row.deleted_at !== void 0) {
+          removeRow();
+          sync.versions[key] = r.row.version || op.new_version;
+          noteApplied(op);
+          noteLog(op, r.row);
+          acked.push(op.op_id);
+          conflicts.push(conflictRec(op, serverVersion, serverForConflict, r.outcome, true));
+          mutated = true;
+        } else {
+          const next = { ...r.row, version: r.row.version };
+          delete next.deleted_at;
+          storeRow(next);
+          noteApplied(op);
+          noteLog(op, next);
+          acked.push(op.op_id);
+          conflicts.push(conflictRec(op, serverVersion, serverForConflict, r.outcome, true));
+          mutated = true;
+        }
+      } else if (r.outcome === "delete-wins") {
+        removeRow();
+        sync.versions[key] = r.row.version || op.new_version;
+        noteApplied(op);
+        noteLog(op, r.row);
+        acked.push(op.op_id);
+        conflicts.push(conflictRec(op, serverVersion, serverForConflict, r.outcome, true));
+        mutated = true;
+      } else if (r.outcome === "server-wins") {
+        noteApplied(op);
+        acked.push(op.op_id);
+        conflicts.push(conflictRec(op, serverVersion, serverForConflict, r.outcome, true));
+      } else {
+        conflicts.push(conflictRec(op, serverVersion, serverForConflict, r.outcome, false));
+      }
+    }
+    if (mutated) sync.seq += 1;
+    const remoteOps = sync.log.filter((e) => e.seq > lastSeq && e.device_id !== deviceId).slice(-SYNC_REMOTE_CAP);
+    const publicData = JSON.parse(JSON.stringify(data));
+    delete publicData._sync;
+    return { data, publicData, acked, conflicts, rejected, remote_ops: remoteOps, seq: sync.seq };
+  }
+  function buildResolution(conflict, choice) {
+    const local = conflict.local_payload || {};
+    const server = conflict.server_payload || {};
+    if (choice.mode === "local") return JSON.parse(JSON.stringify(local));
+    if (choice.mode === "server") return JSON.parse(JSON.stringify(server));
+    if (choice.mode === "fields") {
+      const out = JSON.parse(JSON.stringify(server));
+      for (const [f, side] of Object.entries(choice.fields || {})) {
+        if (side === "local") out[f] = local[f];
+        else if (side === "server") out[f] = server[f];
+      }
+      return out;
+    }
+    throw new Error("sync: \u0627\u062E\u062A\u064A\u0627\u0631 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641 \u0644\u062D\u0633\u0645 \u0627\u0644\u062A\u0639\u0627\u0631\u0636");
+  }
+  function findRowInStore(S, table, rowId, hint) {
+    const m = SYNC_DATA_KEYS[table];
+    if (!m || !S) return { list: null, index: -1, row: null };
+    if (m.kind === "array") {
+      const list2 = S[m.key] || [];
+      const index2 = list2.findIndex((r) => r && r.id === rowId);
+      return { list: list2, index: index2, row: index2 >= 0 ? list2[index2] : null };
+    }
+    if (m.kind === "moves") {
+      const pos2 = parsePositionalId(rowId, ":m");
+      const empId = hint && hint.employee_id || (pos2 ? pos2.parent : null);
+      const emps = S.emps || [];
+      const emp = emps.find((e) => e && e.id === empId) || emps.find((e) => (e.moves || []).some((x) => x && x.id === rowId));
+      if (!emp) return { list: null, index: -1, row: null };
+      const list2 = emp.moves || [];
+      let index2 = list2.findIndex((x) => x && x.id === rowId);
+      if (index2 < 0 && pos2 && pos2.index < list2.length) index2 = pos2.index;
+      return { list: list2, index: index2, row: index2 >= 0 ? list2[index2] : null, parent: emp };
+    }
+    const pos = parsePositionalId(rowId, ":r");
+    const runId = hint && hint.run_id || (pos ? pos.parent : null);
+    const run = (S.pay || []).find((b) => b && b.id === runId);
+    if (!run) return { list: null, index: -1, row: null };
+    const list = run.rows || [];
+    const index = pos && pos.index < list.length ? pos.index : -1;
+    return { list, index, row: index >= 0 ? list[index] : null, parent: run };
+  }
+  function applyResolvedRow(S, table, rowId, row) {
+    if (!S || !row || typeof row !== "object") return false;
+    const stored = { ...row };
+    delete stored.run_id;
+    delete stored.employee_id;
+    if (stored.deleted_at !== null && stored.deleted_at !== void 0) {
+      const found2 = findRowInStore(S, table, rowId, row);
+      if (!found2 || !found2.list || found2.index < 0) return false;
+      found2.list.splice(found2.index, 1);
+      return true;
+    }
+    const found = findRowInStore(S, table, rowId, row);
+    if (!found || !found.list) return false;
+    if (found.row) {
+      if (!("moves" in stored) && Array.isArray(found.row.moves)) stored.moves = found.row.moves;
+      if (!("rows" in stored) && Array.isArray(found.row.rows)) stored.rows = found.row.rows;
+    }
+    if (found.index >= 0) found.list[found.index] = JSON.parse(JSON.stringify(stored));
+    else found.list.push(JSON.parse(JSON.stringify(stored)));
+    return true;
+  }
+  function conflictCurrentSide(conflict, currentRow) {
+    const local = conflict.local_payload || {};
+    const server = conflict.server_payload || {};
+    const isDel = (p) => !!p && p.deleted_at !== null && p.deleted_at !== void 0;
+    const fieldsMatch = (payload) => {
+      if (!currentRow) return isDel(payload);
+      if (isDel(payload)) return false;
+      const keys = Object.keys(payload).filter((k) => !META_KEYS.includes(k) && k !== "deleted_at" && k !== "moves" && k !== "rows" && k !== "docs");
+      return keys.every((k) => JSON.stringify(currentRow[k]) === JSON.stringify(payload[k]));
+    };
+    if (fieldsMatch(local)) return "local";
+    if (fieldsMatch(server)) return "server";
+    return null;
+  }
+  function createReplay(opts = {}) {
+    const { outbox, send } = opts;
+    if (!outbox) throw new Error("createReplay: \u064A\u0644\u0632\u0645 outbox (createOutbox)");
+    const batchSize = opts.batchSize || SYNC_BATCH_SIZE;
+    const pullWhenEmpty = !!opts.pullWhenEmpty;
+    const now = typeof opts.now === "function" ? opts.now : () => Date.now();
+    const onEvent = typeof opts.onEvent === "function" ? opts.onEvent : () => {
+    };
+    const onConflict = typeof opts.onConflict === "function" ? opts.onConflict : null;
+    const onResponse = typeof opts.onResponse === "function" ? opts.onResponse : null;
+    const requestMeta = () => {
+      const m = typeof opts.requestMeta === "function" ? opts.requestMeta() : opts.requestMeta || {};
+      return { log: Array.isArray(m.log) ? m.log : [], lastSeq: Number(m.lastSeq) || 0 };
+    };
+    async function replayOnce() {
+      const pending = outbox.listPending(batchSize);
+      if (!pending.length && !pullWhenEmpty) return { ok: true, sent: 0, acked: 0, conflicts: 0 };
+      if (typeof send !== "function") return { ok: false, reason: "no-sender", pending: pending.length };
+      const ids = pending.map((o) => o.op_id);
+      const wireOps = [];
+      const rejectedLocal = [];
+      for (const op of pending) {
+        try {
+          wireOps.push(wireOp(op));
+        } catch (e) {
+          rejectedLocal.push({ op_id: op.op_id, error: String(e && e.message || e) });
+        }
+      }
+      for (const r of rejectedLocal) outbox.markFailed(r.op_id, r.error);
+      const sendIds = ids.filter((id) => !rejectedLocal.some((r) => r.op_id === id));
+      if (sendIds.length) outbox.markSent(sendIds);
+      const meta = requestMeta();
+      const request = { device_id: outbox.deviceId, ops: wireOps, log: meta.log, last_seq: meta.lastSeq };
+      let res;
+      try {
+        res = await send(request);
+      } catch (e) {
+        const msg = String(e && e.message || e);
+        if (sendIds.length) outbox.markPending(sendIds, msg);
+        return { ok: false, error: msg, failed: sendIds.length, pending: pending.length };
+      }
+      const acked = res && res.acked || [];
+      if (acked.length) outbox.markAcked(acked);
+      const rejected = res && res.rejected || [];
+      for (const r of rejected) outbox.markFailed(r.op_id, r.error || "\u0645\u0631\u0641\u0648\u0636\u0629 \u0645\u0646 \u0627\u0644\u062E\u0627\u062F\u0645");
+      let pulled = 0;
+      if (onResponse) {
+        try {
+          await onResponse(res || {});
+        } catch (e) {
+          onEvent({ type: "sync-pull-failed", error: String(e && e.message || e) });
+        }
+      }
+      if (res && Array.isArray(res.remote_ops)) pulled = res.remote_ops.length;
+      const conflicts = res && res.conflicts || [];
+      for (const c of conflicts) {
+        const rec = outbox.recordConflict({ ...c, created_at_ms: c.created_at_ms || now() });
+        if (onConflict) onConflict(rec, c);
+        onEvent({ type: "sync-conflict", table: rec.table_name, row: rec.row_id, id: rec.id });
+      }
+      return { ok: true, sent: pending.length, acked: acked.length, conflicts: conflicts.length, rejected: rejected.length + rejectedLocal.length, pulled, serverSeq: res && res.seq || null };
+    }
+    function prune() {
+      return outbox.pruneAcked(now() - SYNC_RETENTION_MS);
+    }
+    return { replayOnce, prune };
+  }
+
+  // src/mirror.js
+  var MIRROR_GROUPS = [
+    "companies",
+    "employees",
+    "employee_moves",
+    "entry_requests",
+    "payroll_runs",
+    "payroll_items",
+    "tasks",
+    "vehicles",
+    "insurance_rules",
+    "users"
+  ];
+  var INSERT_ORDER = [
+    "companies",
+    "employees",
+    "employee_moves",
+    "entry_requests",
+    "payroll_runs",
+    "payroll_items",
+    "tasks",
+    "vehicles",
+    "insurance_rules",
+    "users"
+  ];
+  var LATEST_MIGRATION_TAG = "0007";
+  var DRIFT_LIMIT = 3;
+  var SEARCH_TEXT_FLAG = "search_text_v1";
+  function enrichSearchText(rows) {
+    const companyById = new Map((rows.companies || []).map((c) => [c.id, companyFromRow(c).name]));
+    const nameOf = (cid) => companyById.get(cid) || "";
+    for (const r of rows.employees || []) r.search_text = hayText(empFromRow(r), nameOf(r.company_id));
+    for (const r of rows.companies || []) r.search_text = hayText(companyFromRow(r));
+    for (const r of rows.entry_requests || []) r.search_text = hayText(requestFromRow(r), nameOf(r.company_id));
+    for (const r of rows.vehicles || []) r.search_text = hayText(vehicleFromRow(r));
+    for (const r of rows.tasks || []) r.search_text = hayText(taskFromRow(r));
+    return rows;
+  }
+  var sortDeep = (v) => {
+    if (Array.isArray(v)) return v.map(sortDeep);
+    if (v !== null && typeof v === "object") {
+      return Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortDeep(v[k])]));
+    }
+    return v;
+  };
+  function canonicalRowsHash(rows, hashFn) {
+    const sorted = [...rows || []].sort((a, b) => String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0);
+    return hashFn(JSON.stringify(sortDeep(sorted)));
+  }
+  function splitStatements(sqlText) {
+    return String(sqlText || "").split("--> statement-breakpoint").map((s) => s.trim()).filter(Boolean);
+  }
+  function createMirror(opts = {}) {
+    const { SQL, migrations = [], hashFn, now, onEvent } = opts;
+    if (!SQL) throw new Error("createMirror: \u064A\u0644\u0632\u0645 \u0643\u0627\u0626\u0646 sql.js (SQL)");
+    if (typeof hashFn !== "function") throw new Error("createMirror: \u064A\u0644\u0632\u0645 hashFn (sha256Sync \u0641\u064A \u0627\u0644\u0645\u062A\u0635\u0641\u062D\u060C node:crypto \u0641\u064A \u0627\u0644\u0627\u062E\u062A\u0628\u0627\u0631)");
+    const stamp = typeof now === "function" ? now : () => Date.now();
+    const emit = typeof onEvent === "function" ? onEvent : () => {
+    };
+    const device = opts.device || "";
+    const syncCfg = opts.sync || {};
+    const syncEnabled = typeof syncCfg.enabled === "function" ? syncCfg.enabled : () => false;
+    const syncDeviceIdOpt = syncCfg.deviceId || "";
+    const syncOpIdFn = typeof syncCfg.opIdFn === "function" ? syncCfg.opIdFn : null;
+    let outbox = null;
+    function ensureOutbox() {
+      if (!db) return null;
+      if (!outbox) {
+        let deviceId = getMeta("sync_device_id");
+        if (!deviceId) {
+          deviceId = syncDeviceIdOpt || `sync-${stamp().toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`;
+          try {
+            setMeta("sync_device_id", deviceId);
+          } catch {
+          }
+        }
+        outbox = createOutbox(db, {
+          deviceId,
+          now: stamp,
+          idFn: syncOpIdFn,
+          onEvent: (ev) => emit(ev)
+        });
+      }
+      return outbox;
+    }
+    let db = null;
+    let meta = /* @__PURE__ */ new Map();
+    let enabled = true;
+    let opened = false;
+    let lastAuditHash = "GENESIS";
+    let staged = [];
+    let stagedDocOps = [];
+    let drift = { count: 0, lastAt: null, lastReason: "", lastGroup: "", consecutive: {} };
+    function execStatements(sqlText) {
+      for (const st of splitStatements(sqlText)) db.exec(st);
+    }
+    function readMeta() {
+      meta = /* @__PURE__ */ new Map();
+      try {
+        const res = db.exec("SELECT key, value FROM app_meta");
+        if (res.length) {
+          for (const [k, v] of res[0].values) meta.set(k, v);
+        }
+      } catch {
+      }
+      return meta;
+    }
+    function setMeta(k, v) {
+      db.run("INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [k, String(v)]);
+      meta.set(k, String(v));
+    }
+    function getMeta(k) {
+      return meta.has(k) ? meta.get(k) : null;
+    }
+    function insertRows(table, rows) {
+      if (!rows.length) return;
+      const cols = Object.keys(rows[0]);
+      const stmt = db.prepare(`INSERT INTO "${table}" (${cols.map((c) => `"${c}"`).join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`);
+      try {
+        for (const row of rows) {
+          stmt.bind(cols.map((c) => {
+            const v = row[c];
+            if (v === null || v === void 0) return null;
+            if (typeof v === "object") return JSON.stringify(v);
+            return v;
+          }));
+          stmt.step();
+          stmt.reset();
+        }
+      } finally {
+        stmt.free();
+      }
+    }
+    function readRows(table) {
+      const res = db.exec(`SELECT * FROM "${table}"`);
+      if (!res.length) return [];
+      const { columns, values } = res[0];
+      return values.map((vals) => {
+        const row = {};
+        columns.forEach((c, i) => {
+          row[c] = vals[i];
+        });
+        if (table === "audit_log") {
+          for (const k of ["before", "after", "meta"]) {
+            if (typeof row[k] === "string" && row[k]) {
+              try {
+                row[k] = JSON.parse(row[k]);
+              } catch {
+              }
+            }
+          }
+        }
+        return row;
+      });
+    }
+    function readAllRows() {
+      const out = {};
+      for (const g of MIRROR_GROUPS) out[g] = readRows(g);
+      return out;
+    }
+    function fkViolations() {
+      try {
+        const res = db.exec("PRAGMA foreign_key_check");
+        if (!res.length) return [];
+        return res[0].values.map((v) => `${v[0]}.${v[2] ?? ""} \u2190 \u0635\u0641 \u0645\u0641\u0642\u0648\u062F \u0641\u064A ${v[3] ?? ""}`);
+      } catch {
+        return [];
+      }
+    }
+    function tx(fn) {
+      db.exec("BEGIN");
+      try {
+        const r = fn();
+        db.exec("COMMIT");
+        return r;
+      } catch (e) {
+        try {
+          db.exec("ROLLBACK");
+        } catch {
+        }
+        throw e;
+      }
+    }
+    function applyMigrations(fromIdx) {
+      let lastApplied = fromIdx - 1;
+      tx(() => {
+        db.exec("PRAGMA foreign_keys = OFF");
+        try {
+          for (let i = fromIdx; i < migrations.length; i++) {
+            const m = migrations[i];
+            if (String(m.sql || "").includes("aman:requires-fts5")) {
+              let hasFts5 = false;
+              try {
+                const r = db.exec("SELECT sqlite_compileoption_used('ENABLE_FTS5') AS v");
+                hasFts5 = !!(r.length && r[0].values[0] && r[0].values[0][0] === 1);
+              } catch {
+                hasFts5 = false;
+              }
+              if (!hasFts5) {
+                setMeta("fts5", "unavailable");
+                emit({ type: "fts5-unavailable", tag: m.tag });
+                continue;
+              }
+              setMeta("fts5", "available");
+            }
+            execStatements(m.sql);
+            lastApplied = i;
+          }
+        } finally {
+          db.exec("PRAGMA foreign_keys = ON");
+        }
+      });
+      if (lastApplied >= 0) setMeta("schema_version", migrations[lastApplied].tag);
+    }
+    function open(bytes) {
+      db = bytes && bytes.length ? new SQL.Database(new Uint8Array(bytes)) : new SQL.Database();
+      outbox = null;
+      db.exec("PRAGMA foreign_keys = ON");
+      readMeta();
+      const current = getMeta("schema_version");
+      if (current === null) {
+        applyMigrations(0);
+      } else {
+        const idx = migrations.findIndex((m) => m.tag === current);
+        if (idx === -1) {
+          enabled = false;
+          emit({ type: "schema_newer", version: current });
+        } else if (idx < migrations.length - 1) {
+          applyMigrations(idx + 1);
+        }
+      }
+      readMeta();
+      try {
+        const rows = readRows("audit_log");
+        if (rows.length) lastAuditHash = rows[rows.length - 1].hash;
+      } catch {
+      }
+      opened = true;
+      return { ok: true, schemaVersion: getMeta("schema_version"), enabled };
+    }
+    function applyRulesGroup(seedRow, today) {
+      const openRows = readRows("insurance_rules").filter((r) => r.effective_to === null || r.effective_to === void 0 || r.effective_to === "");
+      if (!openRows.length) {
+        insertRows("insurance_rules", [seedRow]);
+        return "inserted";
+      }
+      const open2 = openRows[0];
+      const same = open2.min_piasters === seedRow.min_piasters && open2.max_piasters === seedRow.max_piasters && open2.emp_bp === seedRow.emp_bp && open2.er_bp === seedRow.er_bp;
+      if (same) return "unchanged";
+      db.run("UPDATE insurance_rules SET effective_to = ?, version = version + 1 WHERE id = ?", [today, open2.id]);
+      const next = { ...seedRow, id: `seed-${stamp()}`, effective_from: today, created_at_ms: stamp() };
+      insertRows("insurance_rules", [next]);
+      return "rotated";
+    }
+    function rowContentKey(row) {
+      const { id, version, deleted_at, created_at_ms, ...rest } = row;
+      return JSON.stringify(sortDeep(rest));
+    }
+    function upsertRow(table, row, exactVersion = false) {
+      const cols = Object.keys(row);
+      const sets = cols.filter((c) => c !== "id" && c !== "version" && c !== "deleted_at").map((c) => `"${c}"=excluded."${c}"`).join(", ");
+      const versionExpr = exactVersion ? "version=MAX(COALESCE(excluded.version, version+1), version)" : "version=MAX(version+1, COALESCE(excluded.version, 0))";
+      const sql = `INSERT INTO "${table}" (${cols.map((c) => `"${c}"`).join(", ")}) VALUES (${cols.map(() => "?").join(", ")}) ON CONFLICT(id) DO UPDATE SET ${sets}, deleted_at=NULL, ${versionExpr}`;
+      db.run(sql, cols.map((c) => {
+        const v = row[c];
+        if (v === null || v === void 0) return null;
+        if (typeof v === "object") return JSON.stringify(v);
+        return v;
+      }));
+    }
+    function mergeGroup(table, newRows, nowMs, recordOps = true, opts2 = {}) {
+      const existing = readRows(table);
+      const live = existing.filter((r) => r.deleted_at === null || r.deleted_at === void 0);
+      const newById = new Map(newRows.map((r) => [r.id, r]));
+      const liveById = new Map(live.map((r) => [r.id, r]));
+      const existingById = new Map(existing.map((r) => [r.id, r]));
+      const record = recordOps && syncEnabled() && table !== "users";
+      const ob = record ? ensureOutbox() : null;
+      const cleanPayload = (r) => {
+        const p = { ...r };
+        delete p.search_text;
+        return p;
+      };
+      let upserted = 0;
+      let softDeleted = 0;
+      for (const row of newRows) {
+        const old = liveById.get(row.id);
+        const contentChanged = !old || rowContentKey(old) !== rowContentKey(row);
+        const versionAhead = !!old && (row.version || 0) > (old.version || 0);
+        if (contentChanged || versionAhead) {
+          upsertRow(table, row, !!opts2.exactVersion);
+          upserted += 1;
+          if (ob && contentChanged) {
+            const prior = existingById.get(row.id);
+            const newVersion = Math.max((prior ? prior.version || 0 : 0) + 1, row.version || 0);
+            ob.enqueue({
+              op: old || prior ? "update" : "insert",
+              table_name: table,
+              row_id: row.id,
+              base_version: prior ? prior.version || 0 : 0,
+              new_version: newVersion,
+              // الحمولة هي الصف المخزَّن نفسه: updated_at_ms فيها إن كان
+              // للجدول هذا العمود (من toRows) — ولا يُختلق لجدول بلا عمود.
+              payload: { ...cleanPayload(row), version: newVersion },
+              base_payload: old || prior ? cleanPayload(old || prior) : null,
+              device_id: ob.deviceId,
+              created_at_ms: nowMs
+            });
+          }
+        }
+      }
+      for (const row of live) {
+        if (!newById.has(row.id)) {
+          const hasUpdated = Object.prototype.hasOwnProperty.call(row, "updated_at_ms");
+          if (hasUpdated) {
+            db.run(`UPDATE "${table}" SET deleted_at = ?, updated_at_ms = ?, version = version + 1 WHERE id = ?`, [nowMs, nowMs, row.id]);
+          } else {
+            db.run(`UPDATE "${table}" SET deleted_at = ?, version = version + 1 WHERE id = ?`, [nowMs, row.id]);
+          }
+          softDeleted += 1;
+          if (ob) {
+            const payload = { ...cleanPayload(row), deleted_at: nowMs, version: (row.version || 0) + 1 };
+            if (hasUpdated) payload.updated_at_ms = nowMs;
+            ob.enqueue({
+              op: "delete",
+              table_name: table,
+              row_id: row.id,
+              base_version: row.version || 0,
+              new_version: (row.version || 0) + 1,
+              payload,
+              base_payload: cleanPayload(row),
+              device_id: ob.deviceId,
+              created_at_ms: nowMs
+            });
+          }
+        }
+      }
+      return { upserted, softDeleted };
+    }
+    function recordDrift(group, reason) {
+      drift.count += 1;
+      drift.lastAt = stamp();
+      drift.lastReason = String(reason || "");
+      drift.lastGroup = group;
+      drift.consecutive[group] = (drift.consecutive[group] || 0) + 1;
+      setMeta("drift", "1");
+      setMeta("drift_last_at", String(drift.lastAt));
+      setMeta("drift_last_reason", drift.lastReason);
+      setMeta("drift_count", String(drift.count));
+      emit({ type: "drift", group, reason: drift.lastReason, count: drift.count });
+      if (drift.consecutive[group] >= DRIFT_LIMIT) {
+        enabled = false;
+        emit({ type: "auto-disabled", group, reason: drift.lastReason });
+      }
+    }
+    function clearDrift() {
+      drift = { count: 0, lastAt: null, lastReason: "", lastGroup: "", consecutive: {} };
+      setMeta("drift", "0");
+    }
+    function stageAudit(entry) {
+      const full = { ...entry };
+      staged.push(full);
+      return full;
+    }
+    function stageDocOp(op) {
+      if (!op || typeof op !== "object") throw new Error("stageDocOp: \u0639\u0645\u0644\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629");
+      if (op.kind !== "add" && op.kind !== "delete") throw new Error(`stageDocOp: \u0646\u0648\u0639 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641 (${op.kind})`);
+      if (op.ownerTable !== "employees" && op.ownerTable !== "vehicles") throw new Error(`stageDocOp: \u062C\u062F\u0648\u0644 \u0645\u0627\u0644\u0643 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (${op.ownerTable})`);
+      if (!op.ownerId) throw new Error("stageDocOp: \u064A\u0644\u0632\u0645 \u0645\u0639\u0631\u0651\u0641 \u0627\u0644\u0645\u0627\u0644\u0643");
+      if (op.kind === "add") {
+        if (!op.doc || typeof op.doc !== "object") throw new Error("stageDocOp: \u064A\u0644\u0632\u0645 doc \u0644\u0644\u0625\u0636\u0627\u0641\u0629");
+        validateDocMeta(op.doc);
+      } else if (!op.docId) throw new Error("stageDocOp: \u064A\u0644\u0632\u0645 docId \u0644\u0644\u062D\u0630\u0641");
+      stagedDocOps.push({ ...op });
+      return stagedDocOps.length;
+    }
+    function mirrorSave(getStore, getUsers, opts2 = {}) {
+      if (!enabled) return { ok: false, skipped: "disabled" };
+      if (!opened || !db) return { ok: false, skipped: "not-open" };
+      const S = typeof getStore === "function" ? getStore() : getStore;
+      const t0 = stamp();
+      let rows;
+      try {
+        rows = toRows(S, { users: typeof getUsers === "function" ? getUsers() : [] });
+        enrichSearchText(rows);
+      } catch (e) {
+        recordDrift("convert", `\u0641\u0634\u0644 \u0627\u0644\u062A\u062D\u0648\u064A\u0644: ${e.message || e}`);
+        return { ok: false, error: String(e.message || e) };
+      }
+      const auditToWrite = [];
+      try {
+        let prev = lastAuditHash;
+        for (const e of staged) {
+          const full = { ...e, hash_prev: prev };
+          const { hash, ...rest } = full;
+          void hash;
+          full.hash = hashFn(`${prev}
+${JSON.stringify(sortDeep(rest))}`);
+          prev = full.hash;
+          auditToWrite.push(full);
+        }
+      } catch (e) {
+        recordDrift("audit", `\u0641\u0634\u0644 \u062A\u062C\u0632\u0626\u0629 \u0627\u0644\u062A\u062F\u0642\u064A\u0642: ${e.message || e}`);
+        return { ok: false, error: String(e.message || e) };
+      }
+      const changed = [];
+      const newHashes = {};
+      for (const g of MIRROR_GROUPS) {
+        if (g === "insurance_rules") continue;
+        const h = canonicalRowsHash(rows[g], hashFn);
+        newHashes[g] = h;
+        if (getMeta(`hash:${g}`) !== h) changed.push(g);
+      }
+      const ruleSeed = rows.insurance_rules && rows.insurance_rules[0];
+      if (ruleSeed) {
+        const openRows = readRows("insurance_rules").filter((r) => r.effective_to === null || r.effective_to === void 0 || r.effective_to === "");
+        const open2 = openRows[0];
+        const same = open2 && open2.min_piasters === ruleSeed.min_piasters && open2.max_piasters === ruleSeed.max_piasters && open2.emp_bp === ruleSeed.emp_bp && open2.er_bp === ruleSeed.er_bp;
+        if (!same) changed.push("insurance_rules");
+      }
+      const docOps = [...stagedDocOps, ...opts2 && opts2.docOps || []];
+      if (!changed.length && !auditToWrite.length && !docOps.length) {
+        return { ok: true, changed: [], ms: stamp() - t0 };
+      }
+      const today = new Date(stamp()).toISOString().slice(0, 10);
+      const nowMs = stamp();
+      const flushDocs = docOps.length > 0 && opts2.recordOps !== false;
+      try {
+        tx(() => {
+          for (const g of changed) {
+            if (g === "insurance_rules") continue;
+            mergeGroup(g, rows[g], nowMs, opts2.recordOps !== false, { exactVersion: !!opts2.exactVersion });
+            setMeta(`hash:${g}`, newHashes[g]);
+          }
+          const seedRow = rows.insurance_rules[0];
+          if (seedRow) {
+            const before = readRows("insurance_rules");
+            const res = applyRulesGroup(seedRow, today);
+            if (res !== "unchanged") {
+              const after = readRows("insurance_rules");
+              setMeta("hash:insurance_rules", canonicalRowsHash(after, hashFn));
+              if (!changed.includes("insurance_rules")) changed.push("insurance_rules");
+            } else {
+              setMeta("hash:insurance_rules", canonicalRowsHash(before, hashFn));
+            }
+          }
+          if (auditToWrite.length) {
+            insertRows("audit_log", auditToWrite);
+            lastAuditHash = auditToWrite[auditToWrite.length - 1].hash;
+          }
+          if (flushDocs && syncEnabled()) {
+            const ob = ensureOutbox();
+            if (ob) {
+              for (const d of docOps) {
+                if (d.kind === "add") ob.enqueueDoc({ ownerTable: d.ownerTable, ownerId: d.ownerId, doc: d.doc, created_at_ms: nowMs });
+                else ob.enqueueDocDelete({ ownerTable: d.ownerTable, ownerId: d.ownerId, docId: d.docId, sha256: d.sha256 || null, created_at_ms: nowMs });
+              }
+            }
+          }
+          setMeta("last_mirror_at", String(stamp()));
+        });
+      } catch (e) {
+        recordDrift(changed[0] || "mirror", `\u0641\u0634\u0644 \u0627\u0644\u0645\u0631\u0622\u0629: ${e.message || e}`);
+        return { ok: false, error: String(e.message || e), changed };
+      }
+      staged = [];
+      if (flushDocs) stagedDocOps = [];
+      const fks = fkViolations();
+      if (fks.length) emit({ type: "fk", violations: fks });
+      return { ok: true, changed, ms: stamp() - t0, fkViolations: fks };
+    }
+    function backfill(getStore, getUsers) {
+      if (!opened || !db) return { ok: false, error: "\u0627\u0644\u0645\u0631\u0622\u0629 \u063A\u064A\u0631 \u0645\u0641\u062A\u0648\u062D\u0629" };
+      const t0 = stamp();
+      const S = typeof getStore === "function" ? getStore() : getStore;
+      let rows;
+      try {
+        rows = toRows(S, { users: typeof getUsers === "function" ? getUsers() : [] });
+        enrichSearchText(rows);
+      } catch (e) {
+        return { ok: false, error: `\u0641\u0634\u0644 \u0627\u0644\u062A\u062D\u0648\u064A\u0644: ${e.message || e}` };
+      }
+      const logConv = convertLog(S.log || [], {
+        hashFn,
+        device,
+        idFn: /* @__PURE__ */ (() => {
+          let n = 0;
+          return () => `backfill-${++n}`;
+        })()
+      });
+      const counts = {};
+      for (const [k, v] of Object.entries(rows)) counts[k] = v.length;
+      counts.audit_log = logConv.rows.length;
+      let verifyReport;
+      let fkProblems = [];
+      try {
+        tx(() => {
+          db.exec("DELETE FROM audit_log");
+          for (const g of [...INSERT_ORDER].reverse()) db.exec(`DELETE FROM "${g}"`);
+          for (const g of INSERT_ORDER) insertRows(g, rows[g]);
+          insertRows("audit_log", logConv.rows);
+          verifyReport = verify(S, rows);
+          if (!verifyReport.ok) throw new Error(`\u0641\u0634\u0644 \u0627\u0644\u062A\u062D\u0642\u0642: ${verifyReport.problems.slice(0, 5).join("\u061B ")}`);
+          const chain = verifyAuditChain(logConv.rows, hashFn);
+          if (!chain.ok) throw new Error(`\u0641\u0634\u0644 \u0633\u0644\u0633\u0644\u0629 \u0627\u0644\u062A\u062F\u0642\u064A\u0642: ${chain.problems.slice(0, 3).join("\u061B ")}`);
+          for (const g of MIRROR_GROUPS) setMeta(`hash:${g}`, canonicalRowsHash(rows[g], hashFn));
+          setMeta("migrated_at", String(stamp()));
+          setMeta("last_mirror_at", String(stamp()));
+          setMeta("backfill_report", JSON.stringify({ counts, ms: stamp() - t0, problems: [] }));
+          setMeta("audit_genesis", JSON.stringify(logConv.genesis));
+          if (logConv.rows.length) lastAuditHash = logConv.rows[logConv.rows.length - 1].hash;
+        });
+      } catch (e) {
+        recordDrift("backfill", String(e.message || e));
+        return { ok: false, error: String(e.message || e), counts, problems: verifyReport ? verifyReport.problems : [] };
+      }
+      staged = [];
+      fkProblems = fkViolations();
+      const report = { counts, ms: stamp() - t0, problems: fkProblems, auditGenesis: logConv.genesis };
+      setMeta("backfill_report", JSON.stringify(report));
+      return { ok: true, ...report, verify: verifyReport };
+    }
+    function rebuildSearchText(getStore, getUsers) {
+      if (!opened || !db) return { ok: false, error: "\u0627\u0644\u0645\u0631\u0622\u0629 \u063A\u064A\u0631 \u0645\u0641\u062A\u0648\u062D\u0629" };
+      const S = typeof getStore === "function" ? getStore() : getStore;
+      let rows;
+      try {
+        rows = toRows(S, { users: typeof getUsers === "function" ? getUsers() : [] });
+        enrichSearchText(rows);
+      } catch (e) {
+        return { ok: false, error: `\u0641\u0634\u0644 \u0627\u0644\u062A\u062D\u0648\u064A\u0644: ${e.message || e}` };
+      }
+      const t0 = stamp();
+      const counts = {};
+      try {
+        tx(() => {
+          for (const g of SEARCHABLE_TABLES) {
+            const r = mergeGroup(g, rows[g], stamp(), false);
+            counts[g] = { upserted: r.upserted, softDeleted: r.softDeleted };
+            setMeta(`hash:${g}`, canonicalRowsHash(rows[g], hashFn));
+          }
+          setMeta(SEARCH_TEXT_FLAG, "1");
+          setMeta("search_text_rebuilt_at", String(stamp()));
+        });
+      } catch (e) {
+        recordDrift("search_text", `\u0641\u0634\u0644 \u0625\u0639\u0627\u062F\u0629 \u0628\u0646\u0627\u0621 search_text: ${e.message || e}`);
+        return { ok: false, error: String(e.message || e) };
+      }
+      return { ok: true, ms: stamp() - t0, counts };
+    }
+    function verifyLive2(getStore, getUsers) {
+      if (!opened || !db) return { ok: false, error: "\u0627\u0644\u0645\u0631\u0622\u0629 \u063A\u064A\u0631 \u0645\u0641\u062A\u0648\u062D\u0629" };
+      const S = typeof getStore === "function" ? getStore() : getStore;
+      const rows = readAllRows();
+      const rep = verifyLive(S, rows);
+      const problems = [...rep.problems];
+      const auditRows = readRows("audit_log");
+      const chain = verifyAuditChain(auditRows, hashFn);
+      if (!chain.ok) problems.push(...chain.problems.slice(0, 5));
+      let integrity = "ok";
+      try {
+        const res = db.exec("PRAGMA integrity_check");
+        integrity = res.length ? res[0].values[0][0] : "ok";
+        if (integrity !== "ok") problems.push(`\u0641\u062D\u0635 \u0633\u0644\u0627\u0645\u0629 \u0627\u0644\u0642\u0627\u0639\u062F\u0629: ${integrity}`);
+      } catch (e) {
+        problems.push(`\u062A\u0639\u0630\u0631 \u0641\u062D\u0635 \u0627\u0644\u0633\u0644\u0627\u0645\u0629: ${e.message || e}`);
+      }
+      const fks = fkViolations();
+      if (fks.length) problems.push(...fks.slice(0, 5).map((v) => `\u0645\u0631\u062C\u0639 \u0645\u0639\u0644\u0642: ${v}`));
+      const ok = problems.length === 0;
+      if (ok) clearDrift();
+      return { ok, counts: rep.counts, problems: problems.slice(0, 20), integrity };
+    }
+    function exportBytes() {
+      if (!db) return null;
+      return db.export();
+    }
+    function importBytes(bytes) {
+      if (!bytes || !bytes.length) return { ok: false, error: "\u0628\u0627\u064A\u062A\u0627\u062A \u0641\u0627\u0631\u063A\u0629" };
+      try {
+        db.close();
+      } catch {
+      }
+      db = new SQL.Database(new Uint8Array(bytes));
+      outbox = null;
+      db.exec("PRAGMA foreign_keys = ON");
+      readMeta();
+      try {
+        const rows = readRows("audit_log");
+        if (rows.length) lastAuditHash = rows[rows.length - 1].hash;
+      } catch {
+      }
+      return { ok: true, schemaVersion: getMeta("schema_version") };
+    }
+    function needsRemirror(S) {
+      const last = +(getMeta("last_mirror_at") || 0);
+      if (!last) return true;
+      let maxU = 0;
+      const scan = (list) => {
+        for (const x of list || []) {
+          if (typeof x._u === "number" && x._u > maxU) maxU = x._u;
+        }
+      };
+      scan(S.emps);
+      scan(S.companies);
+      return maxU > last;
+    }
+    function status() {
+      const counts = {};
+      if (db) {
+        for (const g of MIRROR_GROUPS) {
+          try {
+            const res = db.exec(`SELECT COUNT(*) FROM "${g}"`);
+            counts[g] = res.length ? res[0].values[0][0] : 0;
+          } catch {
+            counts[g] = -1;
+          }
+        }
+      }
+      let sync = { enabled: false, deviceId: null, pending: 0, openConflicts: 0 };
+      if (db) {
+        try {
+          sync = {
+            enabled: syncEnabled(),
+            deviceId: getMeta("sync_device_id"),
+            pending: (() => {
+              try {
+                const r = db.exec("SELECT COUNT(*) FROM outbox WHERE status = 'pending'");
+                return r.length ? r[0].values[0][0] : 0;
+              } catch {
+                return 0;
+              }
+            })(),
+            openConflicts: (() => {
+              try {
+                const r = db.exec("SELECT COUNT(*) FROM sync_conflicts WHERE status = 'open'");
+                return r.length ? r[0].values[0][0] : 0;
+              } catch {
+                return 0;
+              }
+            })()
+          };
+        } catch {
+        }
+      }
+      return {
+        enabled,
+        opened,
+        schemaVersion: getMeta("schema_version"),
+        migratedAt: +(getMeta("migrated_at") || 0),
+        lastMirrorAt: +(getMeta("last_mirror_at") || 0),
+        drift: { ...drift, consecutive: { ...drift.consecutive } },
+        stagedAudit: staged.length,
+        counts,
+        sync
+      };
+    }
+    function disable(reason) {
+      enabled = false;
+      emit({ type: "disabled", reason: reason || "" });
+      return { ok: true, enabled: false };
+    }
+    function enable() {
+      enabled = true;
+      emit({ type: "enabled" });
+      return { ok: true, enabled: true };
+    }
+    function close() {
+      try {
+        if (db) db.close();
+      } catch {
+      }
+      db = null;
+      opened = false;
+    }
+    return {
+      open,
+      mirrorSave,
+      backfill,
+      rebuildSearchText,
+      verifyLive: verifyLive2,
+      exportBytes,
+      importBytes,
+      needsRemirror,
+      status,
+      disable,
+      enable,
+      close,
+      stageAudit,
+      stageDocOp,
+      getMeta,
+      readRows,
+      readAllRows,
+      // الموجة 4 — الخطوة 4-0: الطابور وحالة القلب.
+      getOutbox: () => ensureOutbox(),
+      syncEnabled: () => syncEnabled(),
+      get syncDeviceId() {
+        return getMeta("sync_device_id");
+      },
+      // القاعدة الخام للقارئ SQL (read-sql.js) — تُحلّ عند كل استدعاء
+      // عبر getDb في DataService فلا تتيتم بعد importBytes.
+      getDb: () => db,
+      get enabled() {
+        return enabled;
+      },
+      get drift() {
+        return { ...drift, consecutive: { ...drift.consecutive } };
+      },
+      get stagedCount() {
+        return staged.length;
+      }
+    };
+  }
+
+  // src/repositories.js
+  var repositories_exports = {};
+  __export(repositories_exports, {
+    addCompany: () => addCompany,
+    addEmployee: () => addEmployee,
+    addRequest: () => addRequest,
+    addTask: () => addTask,
+    addVehicle: () => addVehicle,
+    clearPayrollMonth: () => clearPayrollMonth,
+    createUser: () => createUser,
+    deleteCompany: () => deleteCompany,
+    deleteEmployee: () => deleteEmployee,
+    deletePayroll: () => deletePayroll,
+    deleteTask: () => deleteTask,
+    deleteUser: () => deleteUser,
+    deleteVehicle: () => deleteVehicle,
+    importPayroll: () => importPayroll,
+    resignEmployee: () => resignEmployee,
+    setEmployeeWage: () => setEmployeeWage,
+    setRequestStatus: () => setRequestStatus,
+    updateCompany: () => updateCompany,
+    updateEmployee: () => updateEmployee,
+    updateRules: () => updateRules,
+    updateTask: () => updateTask,
+    updateVehicle: () => updateVehicle,
+    validateWage: () => validateWage
+  });
+  var isNum = (v) => typeof v === "number" && Number.isFinite(v);
+  var hasAtMostTwoDecimals = (v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-9;
+  function validateWage(wage) {
+    if (!isNum(wage) || wage < 0) return { ok: false, error: "\u0627\u0644\u0623\u062C\u0631 \u064A\u062C\u0628 \u0623\u0646 \u064A\u0643\u0648\u0646 \u0639\u062F\u062F\u064B\u0627 \u063A\u064A\u0631 \u0633\u0627\u0644\u0628" };
+    if (!hasAtMostTwoDecimals(wage)) return { ok: false, error: "\u0627\u0644\u0623\u062C\u0631 \u064A\u062D\u0648\u064A \u0623\u0643\u062B\u0631 \u0645\u0646 \u0631\u0642\u0645\u064A\u0646 \u0639\u0634\u0631\u064A\u064A\u0646 \u2014 \u0627\u0644\u0642\u0631\u0648\u0634 \u0648\u062D\u062F\u0629 \u0627\u0644\u062D\u0633\u0627\u0628" };
+    return { ok: true, piasters: toPiasters(wage) };
+  }
+  var findEmp = (S, id) => (S.emps || []).find((e) => e.id === id);
+  var findCompany = (S, id) => (S.companies || []).find((c) => c.id === id);
+  function addEmployee(S, emp, opts = {}) {
+    if (!emp || !String(emp.name || "").trim()) return { ok: false, error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0648\u0638\u0641 \u0645\u0637\u0644\u0648\u0628" };
+    const w = validateWage(emp.wage ?? 0);
+    if (!w.ok) return w;
+    if (emp.cid && !findCompany(S, emp.cid)) return { ok: false, error: `\u0644\u0627 \u062A\u0648\u062C\u062F \u0634\u0631\u0643\u0629 \u0628\u0627\u0644\u0645\u0639\u0631\u0641 ${emp.cid}` };
+    const id = emp.id || (typeof opts.uidFn === "function" ? opts.uidFn() : `emp-${Date.now()}`);
+    if (findEmp(S, id)) return { ok: false, error: `\u0645\u0648\u0638\u0641 \u0628\u0627\u0644\u0645\u0639\u0631\u0641 ${id} \u0645\u0648\u062C\u0648\u062F \u0628\u0627\u0644\u0641\u0639\u0644` };
+    const row = { ...emp, id, wage: emp.wage ?? 0, status: emp.status || "active" };
+    (S.emps || (S.emps = [])).push(row);
+    return { ok: true, id, employee: row };
+  }
+  function setEmployeeWage(S, id, newWage) {
+    const e = findEmp(S, id);
+    if (!e) return { ok: false, error: `\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0648\u0638\u0641 \u0628\u0627\u0644\u0645\u0639\u0631\u0641 ${id}` };
+    const w = validateWage(newWage);
+    if (!w.ok) return w;
+    const before = { wage: e.wage };
+    e.wage = newWage;
+    return { ok: true, before, after: { wage: newWage } };
+  }
+  function updateEmployee(S, id, patch) {
+    const e = findEmp(S, id);
+    if (!e) return { ok: false, error: `\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0648\u0638\u0641 \u0628\u0627\u0644\u0645\u0639\u0631\u0641 ${id}` };
+    if (patch.wage !== void 0) {
+      const w = validateWage(patch.wage);
+      if (!w.ok) return w;
+    }
+    if (patch.cid !== void 0 && patch.cid && !findCompany(S, patch.cid)) {
+      return { ok: false, error: `\u0644\u0627 \u062A\u0648\u062C\u062F \u0634\u0631\u0643\u0629 \u0628\u0627\u0644\u0645\u0639\u0631\u0641 ${patch.cid}` };
+    }
+    const before = { wage: e.wage, cid: e.cid, status: e.status };
+    Object.assign(e, patch);
+    return { ok: true, before, after: { wage: e.wage, cid: e.cid, status: e.status } };
+  }
+  function resignEmployee(S, id, opts = {}) {
+    const e = findEmp(S, id);
+    if (!e) return { ok: false, error: `\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0648\u0638\u0641 \u0628\u0627\u0644\u0645\u0639\u0631\u0641 ${id}` };
+    if (e.status === "resigned") return { ok: false, error: "\u0627\u0644\u0645\u0648\u0638\u0641 \u0645\u0633\u062A\u0642\u064A\u0644 \u0628\u0627\u0644\u0641\u0639\u0644" };
+    const before = { status: e.status, end: e.end, rtype: e.rtype };
+    e.status = "resigned";
+    e.end = opts.date || "";
+    e.rtype = opts.rtype || "";
+    return { ok: true, before, after: { status: "resigned", end: e.end, rtype: e.rtype } };
+  }
+  function deleteEmployee(S, id) {
+    const i = (S.emps || []).findIndex((e) => e.id === id);
+    if (i < 0) return { ok: false, error: `\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0648\u0638\u0641 \u0628\u0627\u0644\u0645\u0639\u0631\u0641 ${id}` };
+    const [removed] = S.emps.splice(i, 1);
+    return { ok: true, before: { name: removed.name, wage: removed.wage, cid: removed.cid } };
+  }
+  function addCompany(S, company, opts = {}) {
+    if (!company || !String(company.name || "").trim()) return { ok: false, error: "\u0627\u0633\u0645 \u0627\u0644\u0634\u0631\u0643\u0629 \u0645\u0637\u0644\u0648\u0628" };
+    const id = company.id || (typeof opts.uidFn === "function" ? opts.uidFn() : `com-${Date.now()}`);
+    if (findCompany(S, id)) return { ok: false, error: `\u0634\u0631\u0643\u0629 \u0628\u0627\u0644\u0645\u0639\u0631\u0641 ${id} \u0645\u0648\u062C\u0648\u062F\u0629 \u0628\u0627\u0644\u0641\u0639\u0644` };
+    const row = { ...company, id };
+    (S.companies || (S.companies = [])).push(row);
+    return { ok: true, id, company: row };
+  }
+  function updateCompany(S, id, patch) {
+    const c = findCompany(S, id);
+    if (!c) return { ok: false, error: `\u0644\u0627 \u062A\u0648\u062C\u062F \u0634\u0631\u0643\u0629 \u0628\u0627\u0644\u0645\u0639\u0631\u0641 ${id}` };
+    const before = { name: c.name, no: c.no, sector: c.sector, addr: c.addr };
+    Object.assign(c, patch);
+    return { ok: true, before, after: { name: c.name, no: c.no, sector: c.sector, addr: c.addr } };
+  }
+  function deleteCompany(S, id) {
+    const i = (S.companies || []).findIndex((c) => c.id === id);
+    if (i < 0) return { ok: false, error: `\u0644\u0627 \u062A\u0648\u062C\u062F \u0634\u0631\u0643\u0629 \u0628\u0627\u0644\u0645\u0639\u0631\u0641 ${id}` };
+    if ((S.emps || []).some((e) => e.cid === id)) {
+      return { ok: false, error: "\u0627\u0644\u0634\u0631\u0643\u0629 \u0628\u0647\u0627 \u0645\u0648\u0638\u0641\u0648\u0646 \u2014 \u0627\u0646\u0642\u0644\u0647\u0645 \u0623\u0648 \u0627\u062D\u0630\u0641\u0647\u0645 \u0623\u0648\u0644\u0627\u064B" };
+    }
+    const [removed] = S.companies.splice(i, 1);
+    return { ok: true, before: { name: removed.name } };
+  }
+  function addRequest(S, req, opts = {}) {
+    if (!req || !String(req.name || "").trim()) return { ok: false, error: "\u0627\u0633\u0645 \u0627\u0644\u0637\u0644\u0628 \u0645\u0637\u0644\u0648\u0628" };
+    const id = req.id || (typeof opts.uidFn === "function" ? opts.uidFn() : `req-${Date.now()}`);
+    const row = { ...req, id, status: req.status || "" };
+    (S.reqs || (S.reqs = [])).push(row);
+    return { ok: true, id, request: row };
+  }
+  function setRequestStatus(S, id, status) {
+    const q = (S.reqs || []).find((x) => x.id === id);
+    if (!q) return { ok: false, error: `\u0644\u0627 \u064A\u0648\u062C\u062F \u0637\u0644\u0628 \u0628\u0627\u0644\u0645\u0639\u0631\u0641 ${id}` };
+    if (!String(status || "").trim()) return { ok: false, error: "\u0627\u0644\u062D\u0627\u0644\u0629 \u0645\u0637\u0644\u0648\u0628\u0629" };
+    const before = { status: q.status };
+    q.status = status;
+    return { ok: true, before, after: { status } };
+  }
+  function importPayroll(S, sheet, opts = {}) {
+    if (!sheet || !sheet.month || !Array.isArray(sheet.rows) || !sheet.rows.length) {
+      return { ok: false, error: "\u0627\u0644\u0643\u0634\u0641 \u064A\u062D\u062A\u0627\u062C \u0634\u0647\u0631\u064B\u0627 \u0648\u0635\u0641\u0648\u0641\u064B\u0627" };
+    }
+    const uidFn = typeof opts.uidFn === "function" ? opts.uidFn : () => `pay-${Date.now()}`;
+    const list = S.pay || (S.pay = []);
+    const replaced = list.filter((b) => b.file === sheet.file && b.month === sheet.month).map((b) => b.id);
+    S.pay = list.filter((b) => !(b.file === sheet.file && b.month === sheet.month));
+    const row = { id: uidFn(), cid: sheet.cid || "", lbl: sheet.lbl || "", month: sheet.month, file: sheet.file || "", rows: sheet.rows, at: sheet.at || "" };
+    S.pay.push(row);
+    return { ok: true, id: row.id, replaced };
+  }
+  function deletePayroll(S, id) {
+    const i = (S.pay || []).findIndex((b) => b.id === id);
+    if (i < 0) return { ok: false, error: `\u0644\u0627 \u064A\u0648\u062C\u062F \u0643\u0634\u0641 \u0628\u0627\u0644\u0645\u0639\u0631\u0641 ${id}` };
+    const [removed] = S.pay.splice(i, 1);
+    return { ok: true, before: { month: removed.month, file: removed.file, rows: (removed.rows || []).length } };
+  }
+  function clearPayrollMonth(S, month) {
+    const before = (S.pay || []).filter((b) => b.month === month).length;
+    S.pay = (S.pay || []).filter((b) => b.month !== month);
+    return { ok: true, before: { month, sheets: before } };
+  }
+  function addTask(S, task, opts = {}) {
+    if (!task || !String(task.title || "").trim()) return { ok: false, error: "\u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0645\u0647\u0645\u0629 \u0645\u0637\u0644\u0648\u0628" };
+    const id = task.id || (typeof opts.uidFn === "function" ? opts.uidFn() : `tsk-${Date.now()}`);
+    const row = { ...task, id, done: !!task.done };
+    (S.tasks || (S.tasks = [])).push(row);
+    return { ok: true, id, task: row };
+  }
+  function updateTask(S, id, patch) {
+    const x = (S.tasks || []).find((t) => t.id === id);
+    if (!x) return { ok: false, error: `\u0644\u0627 \u062A\u0648\u062C\u062F \u0645\u0647\u0645\u0629 \u0628\u0627\u0644\u0645\u0639\u0631\u0641 ${id}` };
+    Object.assign(x, patch);
+    return { ok: true };
+  }
+  function deleteTask(S, id) {
+    const i = (S.tasks || []).findIndex((t) => t.id === id);
+    if (i < 0) return { ok: false, error: `\u0644\u0627 \u062A\u0648\u062C\u062F \u0645\u0647\u0645\u0629 \u0628\u0627\u0644\u0645\u0639\u0631\u0641 ${id}` };
+    S.tasks.splice(i, 1);
+    return { ok: true };
+  }
+  function addVehicle(S, car, opts = {}) {
+    if (!car || !String(car.plate || "").trim()) return { ok: false, error: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0633\u064A\u0627\u0631\u0629 \u0645\u0637\u0644\u0648\u0628\u0629" };
+    const id = car.id || (typeof opts.uidFn === "function" ? opts.uidFn() : `car-${Date.now()}`);
+    const row = { ...car, id };
+    (S.cars || (S.cars = [])).push(row);
+    return { ok: true, id, vehicle: row };
+  }
+  function updateVehicle(S, id, patch) {
+    const c = (S.cars || []).find((x) => x.id === id);
+    if (!c) return { ok: false, error: `\u0644\u0627 \u062A\u0648\u062C\u062F \u0633\u064A\u0627\u0631\u0629 \u0628\u0627\u0644\u0645\u0639\u0631\u0641 ${id}` };
+    Object.assign(c, patch);
+    return { ok: true };
+  }
+  function deleteVehicle(S, id) {
+    const i = (S.cars || []).findIndex((x) => x.id === id);
+    if (i < 0) return { ok: false, error: `\u0644\u0627 \u062A\u0648\u062C\u062F \u0633\u064A\u0627\u0631\u0629 \u0628\u0627\u0644\u0645\u0639\u0631\u0641 ${id}` };
+    S.cars.splice(i, 1);
+    return { ok: true };
+  }
+  function updateRules(S, patch) {
+    const cfg = S.cfg || (S.cfg = {});
+    const before = { min: cfg.min, max: cfg.max, emp: cfg.emp, er: cfg.er };
+    const next = { ...before, ...patch };
+    if (next.min !== void 0 && next.max !== void 0 && +next.min > +next.max) {
+      return { ok: false, error: "\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u0623\u062C\u0631 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u0642\u0635\u0649" };
+    }
+    for (const k of ["emp", "er"]) {
+      if (next[k] !== void 0 && (+next[k] < 0 || +next[k] > 100)) {
+        return { ok: false, error: `\u0646\u0633\u0628\u0629 ${k} \u064A\u062C\u0628 \u0623\u0646 \u062A\u0643\u0648\u0646 \u0628\u064A\u0646 0 \u0648100` };
+      }
+    }
+    Object.assign(cfg, patch);
+    return { ok: true, before, after: { min: cfg.min, max: cfg.max, emp: cfg.emp, er: cfg.er } };
+  }
+  function createUser(users, u) {
+    if (!u || !String(u.u || "").trim()) return { ok: false, error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0645\u0637\u0644\u0648\u0628" };
+    if ((users || []).some((x) => x.u === u.u)) return { ok: false, error: `\u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 ${u.u} \u0645\u0648\u062C\u0648\u062F \u0628\u0627\u0644\u0641\u0639\u0644` };
+    const row = { ...u };
+    users.push(row);
+    return { ok: true, user: row };
+  }
+  function deleteUser(users, username) {
+    const i = (users || []).findIndex((x) => x.u === username);
+    if (i < 0) return { ok: false, error: `\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0633\u062A\u062E\u062F\u0645 ${username}` };
+    const [removed] = users.splice(i, 1);
+    return { ok: true, before: { name: removed.name, role: removed.role } };
+  }
+
+  // src/fileno.js
+  function fileNumberMap(S) {
+    const m = /* @__PURE__ */ new Map(), by = {}, fz = S.cfg && S.cfg.fz;
+    S.emps.forEach((e, i) => {
+      (by[e.cid] = by[e.cid] || []).push([e, i]);
+    });
+    for (const c in by) {
+      const l = by[c].sort((p, q) => String(p[0].start || "9999").localeCompare(String(q[0].start || "9999")) || p[1] - q[1]);
+      if (!fz) l.forEach((x, i) => m.set(x[0].id, i + 1));
+      else {
+        let mx = 0;
+        l.forEach((x) => {
+          if (+x[0].fno > mx) mx = +x[0].fno;
+        });
+        l.forEach((x) => m.set(x[0].id, +x[0].fno > 0 ? +x[0].fno : ++mx));
+      }
+    }
+    return m;
+  }
+  var fileNumberTotal = (S, e) => S.emps.filter((x) => x.cid == e.cid).length;
+  var cfRank = (e) => ({ [CFS[2]]: 0, [CFS[0]]: 1, [CFS[1]]: 2 })[cfOf(e).st] ?? 3;
+  function parseFileQuery(q) {
+    const m = /^(?:ملف|رقم الملف|file|#)\s*(\d+)$/i.exec(normalizeSearchText(q || ""));
+    return m ? +m[1] : 0;
+  }
+
+  // src/shadow.js
+  var SHADOW_SCREENS = ["dash", "comp", "emp", "req", "rec", "fin", "cars", "tasks", "log"];
+  var flipKey = (screen) => `ins_read_${screen}`;
+  function readFlip(storage, screen) {
+    try {
+      const v = storage.getItem(flipKey(screen));
+      return v === "sql" ? "sql" : "json";
+    } catch {
+      return "json";
+    }
+  }
+  function setFlip(storage, screen, value) {
+    const v = value === "sql" ? "sql" : "json";
+    try {
+      storage.setItem(flipKey(screen), v);
+    } catch {
+    }
+    return v;
+  }
+  var MONEY_TOL = 0.01;
+  var MAX_DIFFS = 20;
+  function isMoneyKey(path) {
+    return /(^|\.)(w|a|b|t|wage|ded|tot|exp|act)(\[\d+\])?$/.test(path) || /\.rows\[\d+\]\.(wage|ded)$/.test(path);
+  }
+  function numEq(a, b, path) {
+    if (typeof a !== "number" || typeof b !== "number") return a === b;
+    if (isMoneyKey(path)) return Math.abs(a - b) <= MONEY_TOL + 1e-9;
+    return a === b;
+  }
+  function compareOutputs(oldOut, newOut, label) {
+    const diffs = [];
+    const push = (path, oldV, newV, kind) => {
+      if (diffs.length < MAX_DIFFS) diffs.push({ path, old: oldV, new: newV, kind });
+    };
+    const walk = (o, n, path) => {
+      if (diffs.length >= MAX_DIFFS) return;
+      if (typeof o === "number" && typeof n === "number") {
+        if (!numEq(o, n, path)) push(path, o, n, "value");
+        return;
+      }
+      if (o === n) return;
+      if (o === null || n === null || typeof o !== typeof n) {
+        if (o === "" && n === 0 || o === 0 && n === "") return;
+        if ((o === void 0 || o === null) && (n === "" || n === null)) return;
+        if ((n === void 0 || n === null) && (o === "" || o === null)) return;
+        push(path, o, n, typeof o !== typeof n ? "type" : "value");
+        return;
+      }
+      if (Array.isArray(o) && Array.isArray(n)) {
+        if (o.length !== n.length) push(path + ".length", o.length, n.length, "value");
+        const len = Math.min(o.length, n.length);
+        for (let i = 0; i < len; i++) walk(o[i], n[i], `${path}[${i}]`);
+        return;
+      }
+      if (typeof o === "object") {
+        const keys = /* @__PURE__ */ new Set([...Object.keys(o), ...Object.keys(n)]);
+        for (const k of keys) {
+          if (!(k in o) && (n[k] === "" || n[k] === null || n[k] === void 0)) continue;
+          if (!(k in n) && (o[k] === "" || o[k] === null || o[k] === void 0)) continue;
+          if (!(k in o)) push(path ? `${path}.${k}` : k, void 0, n[k], "extra");
+          else if (!(k in n)) push(path ? `${path}.${k}` : k, o[k], void 0, "missing");
+          else walk(o[k], n[k], path ? `${path}.${k}` : k);
+        }
+        return;
+      }
+      push(path, o, n, "value");
+    };
+    walk(oldOut, newOut, label || "");
+    return { ok: diffs.length === 0, diffs };
+  }
+  function createShadowReport() {
+    const entries = [];
+    return {
+      record(screen, query2, result) {
+        entries.push({ screen, query: query2, ok: result.ok, diffs: result.diffs, at: Date.now() });
+        return result;
+      },
+      entries() {
+        return entries.slice();
+      },
+      summary() {
+        const byScreen = {};
+        for (const e of entries) {
+          const s = byScreen[e.screen] = byScreen[e.screen] || { total: 0, ok: 0, diffs: 0 };
+          s.total += 1;
+          if (e.ok) s.ok += 1;
+          s.diffs += e.diffs.length;
+        }
+        return {
+          total: entries.length,
+          ok: entries.filter((e) => e.ok).length,
+          screens: byScreen,
+          allOk: entries.length > 0 && entries.every((e) => e.ok)
+        };
+      },
+      screenOk(screen) {
+        const es = entries.filter((e) => e.screen === screen);
+        return es.length > 0 && es.every((e) => e.ok);
+      }
+    };
+  }
+  function compatSnapshot(S, rows, hashFn) {
+    const rep = verify(S, rows);
+    const groupHashes = {};
+    for (const [k, v] of Object.entries(rows || {})) {
+      if (Array.isArray(v)) groupHashes[k] = canonicalRowsHash(v, hashFn);
+    }
+    const rebuilt = toJSON(rows);
+    return {
+      ok: rep.ok,
+      problems: rep.problems,
+      counts: rep.counts,
+      groupHashes,
+      rebuiltCounts: {
+        companies: (rebuilt.companies || []).length,
+        emps: (rebuilt.emps || []).length,
+        reqs: (rebuilt.reqs || []).length,
+        pay: (rebuilt.pay || []).length,
+        tasks: (rebuilt.tasks || []).length,
+        cars: (rebuilt.cars || []).length
+      }
+    };
+  }
+
+  // src/dx.js
+  var fmDefault = (n) => Number(n || 0).toLocaleString("ar-EG", { maximumFractionDigits: 0 });
+  var mnyDefault = (n) => fmDefault(n) + " \u062C.\u0645";
+  var DX_EXPORTED = ["monN", "moData", "CHM", "compact", "niceStep", "delta", "mlabC", "mlabL", "series", "dtxt", "greet"];
+  var DX_FUNCTIONS = ["N", "pad", "isoD", "mon6", "mlab", "series", "monN", "mlabY", "mlabL", "monthKey", "payMo", "compact", "niceStep", "CHM", "activeIn", "moData", "delta", "mlabC", "dFmt", "dtxt", "greet"];
+  function createDx(deps) {
+    const S = deps.S;
+    const calc2 = deps.calc;
+    const insIn2 = deps.insIn;
+    const PY = deps.PY || (() => S.pay || []);
+    const fm = deps.fm || fmDefault;
+    const mny = deps.mny || mnyDefault;
+    const N = (s) => String(s == null ? "" : s).replace(/[٠-٩]/g, (d) => "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669".indexOf(d)).replace(/[۰-۹]/g, (d) => "\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9".indexOf(d));
+    const pad = (n) => String(n).padStart(2, "0");
+    const isoD = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+    const mon6 = () => {
+      const o = [], n = /* @__PURE__ */ new Date();
+      for (let i = 5; i >= 0; i--) {
+        const x = new Date(n.getFullYear(), n.getMonth() - i, 1);
+        o.push(x.getFullYear() + "-" + pad(x.getMonth() + 1));
+      }
+      return o;
+    };
+    const mlab = (mo) => (/* @__PURE__ */ new Date(mo + "-01T00:00:00")).toLocaleDateString("ar-EG", { month: "short" });
+    const series = () => {
+      const ms = mon6();
+      return { ms, cnt: ms.map((mo) => S.emps.filter((e) => insIn2(e, mo)).length), wage: ms.map((mo) => S.emps.filter((e) => insIn2(e, mo)).reduce((a, e) => a + calc2(e).w, 0)) };
+    };
+    const monN = (n) => {
+      const o = [], d = /* @__PURE__ */ new Date();
+      for (let i = n - 1; i >= 0; i--) {
+        const x = new Date(d.getFullYear(), d.getMonth() - i, 1);
+        o.push(x.getFullYear() + "-" + pad(x.getMonth() + 1));
+      }
+      return o;
+    };
+    const mlabY = (mo) => (/* @__PURE__ */ new Date(mo + "-01T00:00:00")).toLocaleDateString("ar-EG", { month: "short", year: "2-digit" });
+    const mlabL = (mo) => (/* @__PURE__ */ new Date(mo + "-01T00:00:00")).toLocaleDateString("ar-EG", { month: "long", year: "numeric" });
+    const monthKey = (s) => String(s || "").slice(0, 7);
+    const payMo = (m) => {
+      m = N(m).trim();
+      let x = m.match(/^(\d{4})[-\/](\d{1,2})$/);
+      if (x) return x[1] + "-" + pad(+x[2]);
+      x = m.match(/^(\d{1,2})[-\/](\d{4})$/);
+      return x ? x[2] + "-" + pad(+x[1]) : m;
+    };
+    const compact = (v, money) => {
+      const a = Math.abs(v), u = money ? "" : "";
+      if (a >= 1e6) return (v / 1e6).toFixed(a >= 1e7 ? 0 : 1).replace(/\.0$/, "") + " \u0645\u0644\u064A\u0648\u0646";
+      if (a >= 1e4) return (v / 1e3).toFixed(0) + " \u0623\u0644\u0641";
+      if (a >= 1e3) return (v / 1e3).toFixed(1).replace(/\.0$/, "") + " \u0623\u0644\u0641";
+      return fm(v);
+    };
+    const niceStep = (m) => {
+      if (m <= 0) return 1;
+      const r = m / 4, p = Math.pow(10, Math.floor(Math.log10(r))), f = r / p;
+      return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+    };
+    const CHM = { cnt: { l: "\u0639\u062F\u062F \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645", col: "#0d9488", money: 0 }, wage: { l: "\u0627\u0644\u0623\u062C\u0648\u0631 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A\u0629", col: "#8b5cf6", money: 1 }, tot: { l: "\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u0627\u062A \u0627\u0644\u0634\u0647\u0631\u064A\u0629", col: "#6366f1", money: 1 }, pay: { l: "\u0627\u0644\u062E\u0635\u0648\u0645\u0627\u062A \u0627\u0644\u0641\u0639\u0644\u064A\u0629 (\u0643\u0634\u0648\u0641 \u0627\u0644\u0645\u0631\u062A\u0628\u0627\u062A) \u0645\u0642\u0627\u0628\u0644 \u0627\u0644\u0645\u062A\u0648\u0642\u0639", col: "#f59e0b", money: 1 } };
+    const activeIn = (mo) => S.emps.filter((e) => insIn2(e, mo));
+    const moData = (ms) => {
+      const cp = (+S.cfg.emp || 0) + (+S.cfg.er || 0);
+      return ms.map((mo) => {
+        const l = activeIn(mo), w = l.reduce((s, e) => s + calc2(e).w, 0);
+        const pd0 = /* @__PURE__ */ new Date(mo + "-01T00:00:00"), pm = new Date(pd0.getFullYear(), pd0.getMonth() - 1, 1), pmo = pm.getFullYear() + "-" + pad(pm.getMonth() + 1);
+        const hires = S.emps.filter((e) => monthKey(e.start) === mo), leaves = S.emps.filter((e) => e.status != "active" && monthKey(e.end) === pmo);
+        const pb = PY().filter((b) => payMo(b.month) === mo);
+        return { mo, cnt: l.length, wage: w, tot: w * cp / 100, hires, leaves, exp: l.reduce((s, e) => s + calc2(e).a, 0), act: pb.length ? pb.reduce((s, b) => s + b.rows.reduce((x, r) => x + (+r.ded || 0), 0), 0) : null, hasPay: pb.length > 0 };
+      });
+    };
+    const delta = (c, p, money) => {
+      if (p == null) return { t: "\u2014", c: "mut" };
+      const d = c - p;
+      if (!d) return { t: "\u0628\u062F\u0648\u0646 \u062A\u063A\u064A\u064A\u0631", c: "mut" };
+      const pc = p ? Math.round(d / p * 100) : null;
+      return { t: (d > 0 ? "\u25B2 +" : "\u25BC \u2212") + (money ? compact(Math.abs(d), 1) : fm(Math.abs(d))) + (pc != null ? " (" + fm(Math.abs(pc)) + "\u066A)" : ""), c: d > 0 ? "up" : "dn" };
+    };
+    const mlabC = (mo, i, n) => {
+      const d = /* @__PURE__ */ new Date(mo + "-01T00:00:00"), m = d.toLocaleDateString("ar-EG", { month: "short" });
+      return n > 6 ? i === 0 || d.getMonth() === 0 ? m + " " + d.toLocaleDateString("ar-EG", { year: "2-digit" }) : m : mlabY(mo);
+    };
+    const dFmt = (v, money) => v == null ? "\u2014" : money ? mny(v) : fm(v);
+    const dtxt = (v, lbl) => {
+      if (v.length < 2) return "";
+      const d = v[v.length - 1] - v[v.length - 2];
+      return d ? (d > 0 ? "\u25B2 +" : "\u25BC \u2212") + fm(Math.abs(d)) + " " + lbl : "\u0628\u062F\u0648\u0646 \u062A\u063A\u064A\u064A\u0631 " + lbl;
+    };
+    const greet = () => {
+      const h = (/* @__PURE__ */ new Date()).getHours();
+      return h < 12 ? "\u0635\u0628\u0627\u062D \u0627\u0644\u062E\u064A\u0631" : "\u0645\u0633\u0627\u0621 \u0627\u0644\u062E\u064A\u0631";
+    };
+    return { N, pad, isoD, mon6, mlab, series, monN, mlabY, mlabL, monthKey, payMo, compact, niceStep, CHM, activeIn, moData, delta, mlabC, dFmt, dtxt, greet };
+  }
+
+  // src/read-sql.js
+  var daysBetween = (from, to) => Math.ceil((/* @__PURE__ */ new Date(to + "T00:00:00") - /* @__PURE__ */ new Date(from + "T00:00:00")) / 864e5);
+  var BY_RECENT_ORDER = "COALESCE(updated_at_ms, 0) DESC, rowid DESC";
+  var S_ORDER = "rowid ASC";
+  var byRecentOrder = (alias) => `COALESCE(${alias}.updated_at_ms, 0) DESC, ${alias}.rowid DESC`;
+  var sOrder = (alias) => `${alias}.rowid ASC`;
+  function query(db, sql, params = []) {
+    const stmt = db.prepare(sql);
+    try {
+      stmt.bind(params);
+      const rows = [];
+      while (stmt.step()) rows.push(stmt.getAsObject());
+      return rows;
+    } finally {
+      stmt.free();
+    }
+  }
+  function queryOne(db, sql, params = []) {
+    const rows = query(db, sql, params);
+    return rows.length ? rows[0] : null;
+  }
+  var EMP_COLS = [
+    "id",
+    "code",
+    "name",
+    "job",
+    "company_id",
+    "insno",
+    "nid",
+    "start_date",
+    "wage_piasters",
+    "status",
+    "end_date",
+    "req_in",
+    "req_in_date",
+    "req_out",
+    "req_out_date",
+    "rtype",
+    "phone",
+    "nat",
+    "qual",
+    "ptype",
+    "addr_b",
+    "addr_d",
+    "addr_g",
+    "addr_s",
+    "addr_v",
+    "sector",
+    "subcode",
+    "dep",
+    "in_st",
+    "in_dt",
+    "in_note",
+    "out_st",
+    "out_dt",
+    "out_note",
+    "notes",
+    "nid_exp",
+    "updated_at_ms"
+  ].join(", ");
+  var REQ_COLS = "id, name, code, job, hdate, cname, company_id, status, updated_at_ms";
+  var RUN_COLS = "id, month, file_name, label, company_id, uploaded_at_ms, row_count";
+  var ITEM_COLS = "id, run_id, nid, code, name, wage_piasters, ded_piasters";
+  var CAR_COLS = "id, plate, type, model, color, owner, chassis, lic_no, lic_issue, licence_exp, insurance_exp, inspection_exp, office, notes, updated_at_ms";
+  var TASK_COLS = "id, title, notes, due_date, time, priority, rem, rep, done, updated_at_ms";
+  var RULE_COLS = "id, effective_from, effective_to, min_piasters, max_piasters, emp_bp, er_bp, note, created_at_ms";
+  var AUDIT_COLS = "id, ts, actor_u, actor_name, actor_role, device, action, entity_type, entity_id, company_id, before, after, meta, result";
+  var FTS_TABLES = ["employees", "companies", "entry_requests", "vehicles", "tasks"];
+  function fts5Available(db) {
+    if (!db) return false;
+    try {
+      const r = queryOne(db, "SELECT sqlite_compileoption_used('ENABLE_FTS5') AS v");
+      if (!r || !r.v) return false;
+      const t = queryOne(
+        db,
+        "SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('employees_fts','companies_fts','entry_requests_fts','vehicles_fts','tasks_fts')"
+      );
+      return (t?.n || 0) === FTS_TABLES.length;
+    } catch {
+      return false;
+    }
+  }
+  function searchCondition(table, alias, q, useFts) {
+    if (!q) return { join: "", where: "", params: [] };
+    const words = searchWords(q);
+    if (!words.length) return { join: "", where: "", params: [] };
+    if (useFts) {
+      const expr = fts5MatchExpr(q);
+      if (expr) {
+        return {
+          join: `JOIN ${table}_fts f ON f.rowid = ${alias}.rowid`,
+          where: "f.search_text MATCH ?",
+          params: [expr]
+        };
+      }
+    }
+    const esc = (w) => w.replace(/[\\%_]/g, (c) => "\\" + c);
+    return {
+      join: "",
+      where: words.map(() => `COALESCE(${alias}.search_text, '') LIKE ? ESCAPE '\\'`).join(" AND "),
+      params: words.map((w) => `%${esc(w)}%`)
+    };
+  }
+  var tsort = (a, b) => ((a.due || "9") + (a.time || "")).localeCompare((b.due || "9") + (b.time || ""));
+  function createSqlReader(getDb, opts = {}) {
+    const db = () => {
+      const d = typeof getDb === "function" ? getDb() : getDb;
+      if (!d) throw new Error("createSqlReader: \u0627\u0644\u0642\u0627\u0639\u062F\u0629 \u063A\u064A\u0631 \u0645\u0641\u062A\u0648\u062D\u0629 \u0628\u0639\u062F (\u0627\u0644\u0645\u0631\u0622\u0629 \u0644\u0645 \u062A\u064F\u0641\u062A\u062D)");
+      return d;
+    };
+    const today = typeof opts.today === "function" ? opts.today : () => (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    function fileMap() {
+      const rows = query(db(), "SELECT id, company_id, start_date FROM employees WHERE deleted_at IS NULL");
+      const emps = rows.map((r) => ({ id: r.id, cid: r.company_id ?? "", start: r.start_date ?? "" }));
+      return fileNumberMap({ emps, cfg: {} });
+    }
+    function attachMoves(list) {
+      if (!list.length) return list;
+      const ids = list.map((e) => e.id);
+      const placeholders = ids.map(() => "?").join(",");
+      const rows = query(
+        db(),
+        `SELECT id, employee_id, from_company_id, to_company_id, from_name, to_name, move_date, note, by_user, created_at_ms FROM employee_moves WHERE employee_id IN (${placeholders}) AND deleted_at IS NULL ORDER BY rowid ASC`,
+        ids
+      );
+      const byEmp = /* @__PURE__ */ new Map();
+      for (const r of rows) {
+        const arr = byEmp.get(r.employee_id) || [];
+        arr.push(moveFromRow(r));
+        byEmp.set(r.employee_id, arr);
+      }
+      for (const e of list) {
+        const m = byEmp.get(e.id);
+        if (m) e.moves = m;
+      }
+      return list;
+    }
+    function ruleRowAt(date) {
+      const rows = query(db(), `SELECT ${RULE_COLS} FROM insurance_rules ORDER BY effective_from`);
+      return ruleAt(rows.map(ruleFromRow), date);
+    }
+    function calcRulesAt(date) {
+      return ruleRowToCalc(ruleRowAt(date));
+    }
+    function sortEmployees(list, sort, dir) {
+      const d = dir === 0 ? 0 : dir || -1;
+      if (sort === "_u" || !sort) {
+        const withIdx = list.map((e, i) => [e, i]);
+        withIdx.sort((p, q) => (q[0]._u || 0) - (p[0]._u || 0) || q[1] - p[1]);
+        const r = withIdx.map((x) => x[0]);
+        return d < 0 ? r : r.reverse();
+      }
+      if (sort === "fno") {
+        const m = fileMap();
+        const names = new Map(query(db(), "SELECT id, name FROM companies").map((c) => [c.id, c.name ?? ""]));
+        const cn = (id) => names.get(id) || "\u2014";
+        list.sort((a, b) => cn(a.cid).localeCompare(cn(b.cid), "ar") || (m.get(a.id) || 0) - (m.get(b.id) || 0));
+        return d < 0 ? list.reverse() : list;
+      }
+      if (sort === "cf") {
+        list.sort((a, b) => cfRank(a) - cfRank(b));
+        return d < 0 ? list.reverse() : list;
+      }
+      list.sort((a, b) => String(a[sort] ?? "").localeCompare(String(b[sort] ?? ""), "ar", { numeric: true }) * d);
+      return list;
+    }
+    const employees = {
+      list(eopts = {}) {
+        const d = db();
+        const useFts = fts5Available(d);
+        const fq = eopts.q ? parseFileQuery(eopts.q) : 0;
+        const sc = !fq && eopts.q ? searchCondition("employees", "e", eopts.q, useFts) : { join: "", where: "", params: [] };
+        const where = ["e.deleted_at IS NULL"];
+        const params = [];
+        if (eopts.companyId) {
+          where.push("e.company_id = ?");
+          params.push(eopts.companyId);
+        }
+        if (eopts.status) {
+          where.push("e.status = ?");
+          params.push(eopts.status);
+        }
+        if (sc.where) {
+          where.push(sc.where);
+          params.push(...sc.params);
+        }
+        const needsJsSort = eopts.sort && eopts.sort !== "_u";
+        const order = sc.join ? needsJsSort ? sOrder("e") : byRecentOrder("e") : needsJsSort ? S_ORDER : BY_RECENT_ORDER;
+        let sql = `SELECT e.${EMP_COLS} FROM employees e ${sc.join} WHERE ${where.join(" AND ")} ORDER BY ${order}`;
+        const page = Math.max(0, eopts.page || 0);
+        const pageSize = eopts.pageSize || 0;
+        if (!needsJsSort && pageSize > 0) {
+          sql += " LIMIT ? OFFSET ?";
+          params.push(pageSize, page * pageSize);
+        }
+        let list = query(d, sql, params).map(empFromRow);
+        if (eopts.xf === "noins") list = list.filter((e) => e.status === "active" && !e.insno);
+        if (eopts.xf === "low") {
+          const min = calcRulesAt(today()).min;
+          list = list.filter((e) => e.status === "active" && (+e.wage || 0) < min);
+        }
+        if (eopts.xf === "noout") list = list.filter((e) => e.status === "resigned" && !e.reqOut);
+        if (eopts.cfs) list = list.filter((e) => cfOf(e).st === eopts.cfs);
+        if (fq) {
+          const m = fileMap();
+          list = list.filter((e) => m.get(e.id) === fq);
+        }
+        if (eopts.fileNo) {
+          const m = fileMap();
+          list = list.filter((e) => m.get(e.id) === +eopts.fileNo);
+        }
+        if (needsJsSort) {
+          list = sortEmployees(list, eopts.sort, eopts.dir);
+          if (pageSize > 0) list = list.slice(page * pageSize, page * pageSize + pageSize);
+        } else if (eopts.sort) {
+          if ((eopts.dir || -1) > 0) list = list.reverse();
+        }
+        return attachMoves(list);
+      },
+      get(id) {
+        const d = db();
+        const row = queryOne(d, `SELECT ${EMP_COLS} FROM employees WHERE id = ? AND deleted_at IS NULL`, [id]);
+        if (!row) return null;
+        const e = empFromRow(row);
+        const mvs = query(d, "SELECT id, employee_id, from_company_id, to_company_id, from_name, to_name, move_date, note, by_user, created_at_ms FROM employee_moves WHERE employee_id = ? AND deleted_at IS NULL ORDER BY rowid ASC", [id]);
+        if (mvs.length) e.moves = mvs.map(moveFromRow);
+        return e;
+      },
+      count(eopts = {}) {
+        const d = db();
+        const where = ["deleted_at IS NULL"];
+        const params = [];
+        if (eopts.companyId) {
+          where.push("company_id = ?");
+          params.push(eopts.companyId);
+        }
+        if (eopts.status) {
+          where.push("status = ?");
+          params.push(eopts.status);
+        }
+        const r = queryOne(d, `SELECT COUNT(*) AS n FROM employees WHERE ${where.join(" AND ")}`, params);
+        return r ? r.n : 0;
+      },
+      // إحصاءات SQL المجمعة (§3.2) — ضمن معيار القرش الواحد (C-2).
+      stats(companyId) {
+        const d = db();
+        const rule = calcRulesAt(today());
+        const minP = Math.round(rule.min * 100);
+        const maxP = Math.round(rule.max * 100);
+        const r = queryOne(
+          d,
+          `SELECT COUNT(*) AS n,
+          SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS act,
+          SUM(CASE WHEN status = 'active' THEN MIN(MAX(COALESCE(wage_piasters, 0), ?), ?) ELSE 0 END) AS wP
+         FROM employees WHERE deleted_at IS NULL AND (? IS NULL OR company_id = ?)`,
+          [minP, maxP, companyId || null, companyId || null]
+        );
+        const n = r?.n || 0;
+        const act = r?.act || 0;
+        const wP = r?.wP || 0;
+        const w = wP / 100;
+        const a = wP * rule.emp / 1e4;
+        const b = wP * rule.er / 1e4;
+        return { n, act, res: n - act, w, a, b, t: a + b };
+      },
+      // stats() النواة فوق صفوف SQL (مرجع المقارنة في C-2).
+      statsViaRows(companyId) {
+        const rows = query(db(), `SELECT ${EMP_COLS} FROM employees WHERE deleted_at IS NULL ${companyId ? "AND company_id = ?" : ""}`, companyId ? [companyId] : []);
+        return stats(rows.map(empFromRow), companyId || void 0, calcRulesAt(today()));
+      },
+      calc(e) {
+        return calc(e, calcRulesAt(today()));
+      },
+      confirm(e) {
+        return cfOf(e);
+      },
+      stateOf(e, kind) {
+        return stateOf(e, kind, CFS);
+      },
+      hasProblem(e, kind) {
+        return hasProblem(e, kind, CFS);
+      },
+      inScope(e, kind) {
+        return inScope(e, kind);
+      },
+      fileNo(id) {
+        return fileMap().get(id) ?? null;
+      }
+    };
+    const companies = {
+      list() {
+        const rows = query(db(), `SELECT id, name, no, sector, addr, updated_at_ms FROM companies WHERE deleted_at IS NULL ORDER BY ${BY_RECENT_ORDER}`);
+        return rows.map(companyFromRow);
+      },
+      get(id) {
+        const row = queryOne(db(), "SELECT id, name, no, sector, addr, updated_at_ms FROM companies WHERE id = ? AND deleted_at IS NULL", [id]);
+        return row ? companyFromRow(row) : null;
+      },
+      stats(cid) {
+        return employees.stats(cid);
+      }
+    };
+    const requests = {
+      list(sopts = {}) {
+        const d = db();
+        const useFts = fts5Available(d);
+        const sc = sopts.q ? searchCondition("entry_requests", "q", sopts.q, useFts) : { join: "", where: "", params: [] };
+        const where = ["q.deleted_at IS NULL"];
+        const params = [];
+        if (sopts.status) {
+          where.push("q.status = ?");
+          params.push(sopts.status);
+        }
+        if (sopts.companyId) {
+          where.push("q.company_id = ?");
+          params.push(sopts.companyId);
+        }
+        if (sc.where) {
+          where.push(sc.where);
+          params.push(...sc.params);
+        }
+        const order = sc.join ? byRecentOrder("q") : BY_RECENT_ORDER;
+        const sql = `SELECT q.${REQ_COLS} FROM entry_requests q ${sc.join} WHERE ${where.join(" AND ")} ORDER BY ${order}`;
+        let list = query(d, sql, params).map(requestFromRow);
+        if (sopts.company) {
+          const comps = query(d, "SELECT id, name FROM companies WHERE deleted_at IS NULL").map(companyFromRow);
+          const qc = (q) => q.cname || companyName(comps, q.cid);
+          list = list.filter((q) => qc(q) === sopts.company);
+        }
+        return list;
+      },
+      get(id) {
+        const row = queryOne(db(), `SELECT ${REQ_COLS} FROM entry_requests WHERE id = ? AND deleted_at IS NULL`, [id]);
+        return row ? requestFromRow(row) : null;
+      }
+    };
+    const payroll = {
+      months() {
+        const rows = query(db(), "SELECT DISTINCT month FROM payroll_runs WHERE deleted_at IS NULL ORDER BY month DESC");
+        return rows.map((r) => r.month);
+      },
+      runs(month) {
+        const where = ["deleted_at IS NULL"];
+        const params = [];
+        if (month) {
+          where.push("month = ?");
+          params.push(month);
+        }
+        const rows = query(db(), `SELECT ${RUN_COLS} FROM payroll_runs WHERE ${where.join(" AND ")} ORDER BY ${S_ORDER}`, params);
+        return rows.map((b) => runFromRow(b, query(db(), `SELECT ${ITEM_COLS} FROM payroll_items WHERE run_id = ? AND deleted_at IS NULL ORDER BY ${S_ORDER}`, [b.id])));
+      },
+      items(runId, iopts = {}) {
+        const page = Math.max(0, iopts.page || 0);
+        const pageSize = iopts.pageSize || 0;
+        let sql = `SELECT ${ITEM_COLS} FROM payroll_items WHERE run_id = ? AND deleted_at IS NULL ORDER BY ${S_ORDER}`;
+        const params = [runId];
+        if (pageSize > 0) {
+          sql += " LIMIT ? OFFSET ?";
+          params.push(pageSize, page * pageSize);
+        }
+        return query(db(), sql, params).map(itemFromRow);
+      },
+      match(month, companyId) {
+        const d = db();
+        const rule = calcRulesAt(today());
+        const emps = employees.list({ companyId, pageSize: 0 });
+        let pay = this.runs(month);
+        if (companyId) {
+          const nids = new Set(emps.map((e) => String(e.nid || "")).filter(Boolean));
+          const codes = new Set(emps.map((e) => String(e.code || "")).filter(Boolean));
+          pay = pay.map((b) => ({
+            ...b,
+            rows: (b.rows || []).filter((r) => r.nid && nids.has(String(r.nid)) || r.code && codes.has(String(r.code)))
+          }));
+        }
+        const companiesList = companies.list();
+        return reconAll({ emps, pay, companies: companiesList }, month, rule);
+      },
+      entitled(e, mo) {
+        return insIn(e, mo);
+      }
+    };
+    const dstState = (dt, todayStr) => {
+      if (!dt) return "";
+      const n = Math.ceil((/* @__PURE__ */ new Date(dt + "T00:00:00") - /* @__PURE__ */ new Date(todayStr + "T00:00:00")) / 864e5);
+      return n < 0 ? "r" : n <= 30 ? "w" : "a";
+    };
+    const cworst = (c, todayStr) => {
+      const a = [c.licExp, c.insExp, c.inspExp].map((dt) => dstState(dt, todayStr));
+      return a.includes("r") ? "r" : a.includes("w") ? "w" : "a";
+    };
+    const vehicles = {
+      list(vopts = {}) {
+        let l = query(db(), `SELECT ${CAR_COLS} FROM vehicles WHERE deleted_at IS NULL ORDER BY ${BY_RECENT_ORDER}`).map(vehicleFromRow);
+        if (vopts.worst) {
+          const t = vopts.today || today();
+          l = l.filter((c) => cworst(c, t) === vopts.worst);
+        }
+        return l;
+      },
+      expiring(days, todayArg) {
+        const nowDate = todayArg || today();
+        return this.list().filter(
+          (c) => [c.licExp, c.insExp, c.inspExp].some((dt) => dt && daysBetween(nowDate, dt) >= 0 && daysBetween(nowDate, dt) <= days)
+        );
+      }
+    };
+    const tasks = {
+      list(topts = {}) {
+        let l = query(db(), `SELECT ${TASK_COLS} FROM tasks WHERE deleted_at IS NULL ORDER BY ${S_ORDER}`).map(taskFromRow);
+        if (topts.done !== void 0) l = l.filter((x) => x.done === !!topts.done);
+        if (topts.due) l = l.filter((x) => x.due === topts.due);
+        return l.slice().sort(tsort);
+      },
+      today(todayArg) {
+        const nowDate = todayArg || today();
+        return this.list().filter((x) => !x.done && x.due === nowDate);
+      }
+    };
+    const rules = {
+      at(date) {
+        return ruleRowAt(date || today());
+      },
+      current() {
+        return ruleRowAt(today());
+      },
+      calc(date) {
+        return calcRulesAt(date || today());
+      },
+      all() {
+        const rows = query(db(), `SELECT ${RULE_COLS} FROM insurance_rules ORDER BY effective_from`);
+        return rows.map(ruleFromRow);
+      }
+    };
+    const audit = {
+      list(aopts = {}) {
+        const where = [];
+        const params = [];
+        if (aopts.action) {
+          where.push("action = ?");
+          params.push(aopts.action);
+        }
+        if (aopts.entityId) {
+          where.push("entity_id = ?");
+          params.push(aopts.entityId);
+        }
+        const page = Math.max(0, aopts.page || 0);
+        const pageSize = aopts.pageSize || 0;
+        let sql = `SELECT ${AUDIT_COLS} FROM audit_log ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY ts DESC, rowid DESC`;
+        if (pageSize > 0) {
+          sql += " LIMIT ? OFFSET ?";
+          params.push(pageSize, page * pageSize);
+        }
+        return query(db(), sql, params).map(auditFromRow);
+      },
+      count(aopts = {}) {
+        const where = [];
+        const params = [];
+        if (aopts.action) {
+          where.push("action = ?");
+          params.push(aopts.action);
+        }
+        if (aopts.entityId) {
+          where.push("entity_id = ?");
+          params.push(aopts.entityId);
+        }
+        const r = queryOne(db(), `SELECT COUNT(*) AS n FROM audit_log ${where.length ? "WHERE " + where.join(" AND ") : ""}`, params);
+        return r ? r.n : 0;
+      }
+    };
+    const search = {
+      global(q, limit) {
+        const d = db();
+        const useFts = fts5Available(d);
+        const lim = limit || {};
+        const nEmp = lim.employees === void 0 ? 8 : lim.employees;
+        const nCom = lim.companies === void 0 ? Infinity : lim.companies;
+        const nReq = lim.requests === void 0 ? 5 : lim.requests;
+        const nVeh = lim.vehicles === void 0 ? 5 : lim.vehicles;
+        const nTsk = lim.tasks === void 0 ? 5 : lim.tasks;
+        const normQ = normalizeSearchText(q || "");
+        if (!normQ) return { employees: [], companies: [], requests: [], vehicles: [], tasks: [] };
+        const fq = parseFileQuery(q);
+        let emps = [];
+        if (fq) {
+          const m = fileMap();
+          const all = query(d, `SELECT ${EMP_COLS} FROM employees WHERE deleted_at IS NULL ORDER BY ${BY_RECENT_ORDER}`).map(empFromRow);
+          emps = attachMoves(all.filter((e) => m.get(e.id) === fq).slice(0, nEmp));
+        } else {
+          const sc = searchCondition("employees", "e", q, useFts);
+          const order = sc.join ? byRecentOrder("e") : BY_RECENT_ORDER;
+          const sql = `SELECT e.${EMP_COLS} FROM employees e ${sc.join} WHERE e.deleted_at IS NULL ${sc.where ? "AND " + sc.where : ""} ORDER BY ${order}`;
+          emps = attachMoves(query(d, sql, sc.params).map(empFromRow).slice(0, nEmp));
+        }
+        const scR = searchCondition("entry_requests", "q", q, useFts);
+        const reqs = query(
+          d,
+          `SELECT q.${REQ_COLS} FROM entry_requests q ${scR.join} WHERE q.deleted_at IS NULL ${scR.where ? "AND " + scR.where : ""} ORDER BY ${scR.join ? byRecentOrder("q") : BY_RECENT_ORDER}`,
+          scR.params
+        ).map(requestFromRow).slice(0, nReq);
+        const scC = searchCondition("companies", "c", q, useFts);
+        const comps = query(
+          d,
+          `SELECT c.id, c.name, c.no, c.sector, c.addr, c.updated_at_ms FROM companies c ${scC.join} WHERE c.deleted_at IS NULL ${scC.where ? "AND " + scC.where : ""} ORDER BY ${scC.join ? sOrder("c") : S_ORDER}`,
+          scC.params
+        ).map(companyFromRow).slice(0, nCom);
+        const scV = searchCondition("vehicles", "v", q, useFts);
+        const cars = query(
+          d,
+          `SELECT v.${CAR_COLS} FROM vehicles v ${scV.join} WHERE v.deleted_at IS NULL ${scV.where ? "AND " + scV.where : ""} ORDER BY ${scV.join ? sOrder("v") : S_ORDER}`,
+          scV.params
+        ).map(vehicleFromRow).slice(0, nVeh);
+        const scT = searchCondition("tasks", "t", q, useFts);
+        const tsks = query(
+          d,
+          `SELECT t.${TASK_COLS} FROM tasks t ${scT.join} WHERE t.deleted_at IS NULL ${scT.where ? "AND " + scT.where : ""} ORDER BY ${scT.join ? sOrder("t") : S_ORDER}`,
+          scT.params
+        ).map(taskFromRow).slice(0, nTsk);
+        return { employees: emps, companies: comps, requests: reqs, vehicles: cars, tasks: tsks };
+      }
+    };
+    const dashboard = {
+      // محوِّل رقيق S للوحة (scoped() حرفياً — dash.js:18):
+      // الموظفون بالشركة، وكشوفها بصفوف موظفيها فقط (nid/code).
+      adapter(companyId) {
+        const d = db();
+        const rule = calcRulesAt(today());
+        const emps = employees.list({ companyId, pageSize: 0 });
+        let pay = payroll.runs();
+        if (companyId) {
+          const nids = new Set(emps.map((e) => String(e.nid || "")).filter(Boolean));
+          const codes = new Set(emps.map((e) => String(e.code || "")).filter(Boolean));
+          pay = pay.map((b) => ({
+            ...b,
+            rows: (b.rows || []).filter((r) => r.nid && nids.has(String(r.nid)) || r.code && codes.has(String(r.code)))
+          }));
+        }
+        return {
+          S: { emps, pay, cfg: { emp: rule.emp, er: rule.er, min: rule.min, max: rule.max } },
+          calc: (e) => calc(e, rule),
+          insIn,
+          PY: () => pay
+        };
+      },
+      // moData/series عبر dx المستخرج — نفس دوال اللوحة حرفياً.
+      monthData(months, companyId) {
+        const a = this.adapter(companyId);
+        const dx = createDx(a);
+        return dx.moData(months);
+      },
+      series(companyId) {
+        const a = this.adapter(companyId);
+        const dx = createDx(a);
+        return dx.series();
+      },
+      dx(companyId) {
+        const a = this.adapter(companyId);
+        return createDx(a);
+      }
+    };
+    return {
+      engine() {
+        const d = db();
+        let sqliteVersion = "";
+        try {
+          const r = queryOne(d, "SELECT sqlite_version() AS v");
+          sqliteVersion = r?.v || "";
+        } catch {
+        }
+        const useFts = fts5Available(d);
+        let schemaVersion = "";
+        try {
+          const r = queryOne(d, "SELECT value FROM app_meta WHERE key = 'schema_version'");
+          schemaVersion = r?.value || "";
+        } catch {
+        }
+        return { fts5: useFts, searchEngine: useFts ? "fts5" : "like", sqliteVersion, schemaVersion };
+      },
+      employees,
+      companies,
+      requests,
+      payroll,
+      vehicles,
+      tasks,
+      rules,
+      audit,
+      search,
+      dashboard
+    };
+  }
+
+  // src/data-service.js
+  var daysBetween2 = (from, to) => Math.ceil((/* @__PURE__ */ new Date(to + "T00:00:00") - /* @__PURE__ */ new Date(from + "T00:00:00")) / 864e5);
+  function createDataService(storeOrOpts, hooksArg = {}) {
+    let getStore;
+    let getUsers = () => [];
+    let hooks = hooksArg;
+    let SQL = null;
+    let migrations = [];
+    let hashFn = null;
+    let now = () => Date.now();
+    let device = "";
+    let getActor = () => ({ u: "", name: "", role: "\u0645\u062F\u064A\u0631" });
+    let emit = () => {
+    };
+    let n = 0;
+    let idFn = null;
+    let legacyForm = false;
+    let storage = null;
+    let syncDeviceId = "";
+    let syncOpIdFn = null;
+    if (storeOrOpts && typeof storeOrOpts === "object" && typeof storeOrOpts.getStore === "function") {
+      const o = storeOrOpts;
+      getStore = o.getStore;
+      if (typeof o.getUsers === "function") getUsers = o.getUsers;
+      hooks = o.hooks || {};
+      SQL = o.SQL || null;
+      migrations = o.migrations || [];
+      hashFn = o.hashFn || null;
+      if (typeof o.now === "function") now = o.now;
+      device = o.device || "";
+      if (typeof o.getActor === "function") getActor = o.getActor;
+      if (typeof o.onEvent === "function") emit = o.onEvent;
+      if (typeof o.idFn === "function") idFn = o.idFn;
+      if (o.storage && typeof o.storage.getItem === "function") storage = o.storage;
+      if (typeof o.syncDeviceId === "string") syncDeviceId = o.syncDeviceId;
+      if (typeof o.syncOpIdFn === "function") syncOpIdFn = o.syncOpIdFn;
+    } else if (storeOrOpts && typeof storeOrOpts === "object") {
+      if ("getStore" in storeOrOpts) {
+        throw new Error("createDataService: getStore \u064A\u062C\u0628 \u0623\u0646 \u062A\u0643\u0648\u0646 \u062F\u0627\u0644\u0629 () => S \u2014 \u0645\u0631\u0651\u0631\u062A \u0642\u064A\u0645\u0629 \u0644\u064A\u0633\u062A \u062F\u0627\u0644\u0629 (\u0641\u062E \u0627\u0644\u0645\u0631\u062C\u0639\u064A\u0629 \xA72.5)");
+      }
+      legacyForm = true;
+      const S0 = storeOrOpts;
+      getStore = () => S0;
+    } else {
+      throw new Error("createDataService: \u064A\u0644\u0632\u0645 getStore: () => S \u0623\u0648 \u0643\u0627\u0626\u0646 S \u2014 \u0644\u0627 \u062A\u0645\u0631\u0651\u0631 \u0634\u064A\u0626\u064B\u0627 \u0622\u062E\u0631 (\u0641\u062E \u0627\u0644\u0645\u0631\u062C\u0639\u064A\u0629 \xA72.5)");
+    }
+    if (!idFn) idFn = () => `audit-${now()}-${++n}`;
+    if (!storage) {
+      const mem = /* @__PURE__ */ new Map();
+      storage = {
+        getItem: (k) => mem.has(k) ? mem.get(k) : null,
+        setItem: (k, v) => {
+          mem.set(k, String(v));
+        }
+      };
+    }
+    let mirror = null;
+    if (SQL && typeof hashFn === "function") {
+      mirror = createMirror({
+        SQL,
+        migrations,
+        hashFn,
+        now,
+        device,
+        // الموجة 4 — الخطوة 4-0: تسجيل Outbox خلف ins_sync_outbox
+        // (افتراضياً مغلق — لا عمليات إطلاقاً). deviceId ثابت لكل جهاز
+        // ويُحفظ في app_meta عند أول فتح إن لم يُمرَّر صراحةً.
+        // الخطوة 4-2: مفتاح المستندات ins_sync_docs (افتراضياً مغلق)
+        // يُقرأ حياً عند كل ترحيل عملية مستند.
+        sync: {
+          enabled: () => {
+            try {
+              return syncOutboxEnabled(storage);
+            } catch {
+              return false;
+            }
+          },
+          docsEnabled: () => {
+            try {
+              return syncDocsEnabled(storage);
+            } catch {
+              return false;
+            }
+          },
+          deviceId: syncDeviceId,
+          opIdFn: syncOpIdFn
+        },
+        onEvent: (ev) => {
+          if (ev.type === "drift" || ev.type === "auto-disabled") {
+            try {
+              const S2 = getStore();
+              (S2.log || (S2.log = [])).unshift({ t: now(), a: "\u0627\u0646\u062D\u0631\u0627\u0641 \u0627\u0644\u0645\u0631\u0622\u0629", d: `${ev.group || ""}: ${ev.reason || ""}`.trim(), u: getActor().name || "" });
+              if (S2.log.length > 400) S2.log.length = 400;
+            } catch {
+            }
+          }
+          emit(ev);
+        }
+      });
+    }
+    const needMirror = () => {
+      if (!mirror) throw new Error("DataService: \u0627\u0644\u0645\u0631\u0622\u0629 \u063A\u064A\u0631 \u0645\u0647\u064A\u0623\u0629 (\u0635\u064A\u063A\u0629 2\u0623 \u0644\u0644\u0642\u0631\u0627\u0621\u0629 \u0641\u0642\u0637 \u2014 \u0645\u0631\u0651\u0631 SQL + hashFn + migrations \u0644\u0635\u064A\u063A\u0629 2\u0628)");
+      return mirror;
+    };
+    const sqlReader = mirror ? createSqlReader(() => mirror.getDb()) : null;
+    const shadowReport = createShadowReport();
+    function shadowCompare(screen, queryLabel, oldOut, newOut) {
+      const r = compareOutputs(oldOut, newOut, screen);
+      shadowReport.record(screen, queryLabel, r);
+      return r;
+    }
+    function compatSnap() {
+      return compatSnapshot(getStore(), needMirror().readAllRows(), hashFn);
+    }
+    function emitSaved() {
+      try {
+        emit({ type: "saved", at: now() });
+      } catch (e) {
+      }
+    }
+    function save(opts) {
+      if (typeof hooks.save === "function") hooks.save();
+      if (!mirror) {
+        if (legacyForm) {
+          emitSaved();
+          return { json: true, mirror: { ok: false, skipped: "no-mirror" } };
+        }
+        throw new Error("DataService.save: \u0627\u0644\u0645\u0631\u0622\u0629 \u063A\u064A\u0631 \u0645\u0647\u064A\u0623\u0629");
+      }
+      const m = mirror.mirrorSave(getStore, getUsers, opts);
+      emitSaved();
+      return { json: true, mirror: m };
+    }
+    function log(action, detail, eid, extra = {}) {
+      const S2 = getStore();
+      (S2.log || (S2.log = [])).unshift({ t: now(), a: action, d: detail ?? "", eid, u: getActor().name || "" });
+      if (S2.log.length > 400) S2.log.length = 400;
+      const entry = buildAuditEntry(action, detail, eid, getActor(), {
+        device,
+        idFn,
+        ts: now(),
+        before: extra.before ?? null,
+        after: extra.after ?? null,
+        companyId: extra.companyId ?? null
+      });
+      if (mirror) mirror.stageAudit(entry);
+      return entry;
+    }
+    function saveUsers(users) {
+      if (typeof hooks.saveUsers === "function") hooks.saveUsers(users);
+      if (!mirror) {
+        emitSaved();
+        return { users: true, mirror: { ok: false, skipped: "no-mirror" } };
+      }
+      const m = mirror.mirrorSave(getStore, getUsers);
+      emitSaved();
+      return { users: true, mirror: m };
+    }
+    function flushAudit() {
+      const r = needMirror().mirrorSave(getStore, getUsers);
+      emitSaved();
+      return r;
+    }
+    function mirrorSaveOnly(opts) {
+      if (!mirror) {
+        emitSaved();
+        return { ok: false, skipped: "no-mirror" };
+      }
+      const r = mirror.mirrorSave(getStore, getUsers, opts);
+      emitSaved();
+      return r;
+    }
+    function stageLog(action, detail, eid, extra = {}) {
+      const entry = buildAuditEntry(action, detail, eid, getActor(), {
+        device,
+        idFn,
+        ts: now(),
+        before: extra.before ?? null,
+        after: extra.after ?? null,
+        companyId: extra.companyId ?? null
+      });
+      if (mirror) mirror.stageAudit(entry);
+      return entry;
+    }
+    function backfill() {
+      return needMirror().backfill(getStore, getUsers);
+    }
+    function verifyLive2() {
+      return needMirror().verifyLive(getStore, getUsers);
+    }
+    function inventory() {
+      return inventoryS(getStore());
+    }
+    function rollback(level) {
+      if (level === 1) {
+        needMirror().disable("rollback L1");
+        if (typeof hooks.setDualWrite === "function") hooks.setDualWrite(false);
+        return { ok: true, level: 1, note: "\u0627\u0644\u0645\u0631\u0622\u0629 \u0645\u062A\u0648\u0642\u0641\u0629\u061B JSON \u0648\u062D\u062F\u0647 \u0645\u0635\u062F\u0631 \u0627\u0644\u062D\u0642\u064A\u0642\u0629. \u0644\u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u062A\u0641\u0639\u064A\u0644: \u0627\u062D\u0630\u0641 \u0627\u0644\u0645\u0644\u0641 \u0648\u0623\u0639\u062F \u0627\u0644\u062A\u0631\u062D\u064A\u0644 (L2)." };
+      }
+      if (level === 2) {
+        if (typeof hooks.deleteFile === "function") hooks.deleteFile();
+        needMirror().enable();
+        return { ok: true, level: 2, ...needMirror().backfill(getStore, getUsers) };
+      }
+      return { ok: false, level, manual: level === 3 ? "\u0627\u0633\u062A\u0639\u062F \u0646\u0633\u062E\u0629 JSON \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629 (\u0627\u0644\u0645\u0633\u0627\u0631 \u0627\u0644\u062D\u0627\u0644\u064A \u0641\u064A \u0643\u062A\u064A\u0628 \u0627\u0644\u062A\u0634\u063A\u064A\u0644) \u062B\u0645 \u0623\u0639\u062F \u0627\u0644\u062A\u0631\u062D\u064A\u0644." : "\u0627\u0631\u062C\u0639 \u0639\u0646 PR \u0627\u0644\u0645\u0648\u062C\u0629 2\u0628 (git revert) \u062B\u0645 \u0623\u0639\u062F \u0628\u0646\u0627\u0621 \u0627\u0644\u062A\u0637\u0628\u064A\u0642." };
+    }
+    const S = () => getStore();
+    const boundRepos = {
+      employees: {
+        add: (emp, o) => addEmployee(S(), emp, o),
+        setWage: (id, w) => setEmployeeWage(S(), id, w),
+        update: (id, p) => updateEmployee(S(), id, p),
+        resign: (id, o) => resignEmployee(S(), id, o),
+        delete: (id) => deleteEmployee(S(), id)
+      },
+      companies: {
+        add: (c, o) => addCompany(S(), c, o),
+        update: (id, p) => updateCompany(S(), id, p),
+        delete: (id) => deleteCompany(S(), id)
+      },
+      requests: {
+        add: (q, o) => addRequest(S(), q, o),
+        setStatus: (id, st) => setRequestStatus(S(), id, st)
+      },
+      payroll: {
+        import: (sheet, o) => importPayroll(S(), sheet, o),
+        delete: (id) => deletePayroll(S(), id),
+        clearMonth: (m) => clearPayrollMonth(S(), m)
+      },
+      tasks: {
+        add: (t, o) => addTask(S(), t, o),
+        update: (id, p) => updateTask(S(), id, p),
+        delete: (id) => deleteTask(S(), id)
+      },
+      vehicles: {
+        add: (c, o) => addVehicle(S(), c, o),
+        update: (id, p) => updateVehicle(S(), id, p),
+        delete: (id) => deleteVehicle(S(), id)
+      },
+      rules: {
+        update: (p) => updateRules(S(), p)
+      },
+      users: {
+        // تعيد المصفوفة الجديدة مع النتيجة — التطبيق يمرّرها إلى sU()
+        // بنفسه (نمط sU(US().filter(...)))، لا تحفظ تلقائيًا.
+        create: (u) => {
+          const list = getUsers();
+          const r = createUser(list, u);
+          return r.ok ? { ...r, users: list } : r;
+        },
+        delete: (name) => {
+          const list = getUsers();
+          const r = deleteUser(list, name);
+          return r.ok ? { ...r, users: list } : r;
+        }
+      }
+    };
+    const rules = () => S().cfg || DEFAULT_RULES;
+    return {
+      employees: {
+        list: (opts = {}) => {
+          let l = (S().emps || []).slice();
+          if (opts.companyId) l = l.filter((e) => e.cid === opts.companyId);
+          if (opts.activeOnly) l = l.filter((e) => e.status === "active");
+          if (opts.deleted === false) l = l.filter((e) => !e.deleted_at);
+          return l;
+        },
+        get: (id) => (S().emps || []).find((e) => e.id === id) || null,
+        byCompany: (cid) => (S().emps || []).filter((e) => e.cid === cid),
+        active: () => (S().emps || []).filter((e) => e.status === "active"),
+        stats: (cid) => stats(S().emps || [], cid, rules()),
+        calc: (e) => calc(e, rules()),
+        confirm: (e) => cfOf(e),
+        stateOf: (e, kind) => stateOf(e, kind, CFS),
+        hasProblem: (e, kind) => hasProblem(e, kind, CFS),
+        inScope: (e, kind) => inScope(e, kind)
+      },
+      companies: {
+        list: () => (S().companies || []).slice(),
+        get: (id) => (S().companies || []).find((c) => c.id === id) || null,
+        stats: (cid) => stats(S().emps || [], cid, rules())
+      },
+      requests: {
+        list: (status) => {
+          const l = (S().reqs || []).slice();
+          return status ? l.filter((q) => q.status === status) : l;
+        },
+        get: (id) => (S().reqs || []).find((q) => q.id === id) || null
+      },
+      payroll: {
+        runs: (month) => {
+          const l = (S().pay || []).slice();
+          return month ? l.filter((b) => b.month === month) : l;
+        },
+        items: (runId) => {
+          const run = (S().pay || []).find((b) => b.id === runId);
+          return run ? (run.rows || []).slice() : [];
+        },
+        match: (month) => reconAll({ emps: S().emps || [], pay: S().pay || [], companies: S().companies || [] }, month, rules()),
+        entitled: (e, mo) => insIn(e, mo)
+      },
+      vehicles: {
+        list: () => (S().cars || []).slice(),
+        expiring: (days, today) => {
+          const nowDate = today || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+          return (S().cars || []).filter(
+            (c) => [c.licExp, c.insExp, c.inspExp].some((d) => d && daysBetween2(nowDate, d) >= 0 && daysBetween2(nowDate, d) <= days)
+          );
+        }
+      },
+      tasks: {
+        list: () => (S().tasks || []).slice(),
+        today: (today) => {
+          const nowDate = today || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+          return (S().tasks || []).filter((x) => !x.done && x.due === nowDate);
+        }
+      },
+      rules: {
+        at: (date) => ruleAt([ruleFromCfg(rules())], date),
+        current: () => ruleFromCfg(rules())
+      },
+      audit: {
+        list: (opts = {}) => {
+          const l = (S().log || []).slice();
+          return opts.action ? l.filter((x) => x.a === opts.action) : l;
+        },
+        verifyChain: (entries, hashFnArg) => verifyAuditChain(entries, hashFnArg)
+      },
+      // الكتابة (2ب) — نقاط الخنق الثلاث + المستودعات.
+      save,
+      log,
+      saveUsers,
+      flushAudit,
+      mirrorSaveOnly,
+      stageLog,
+      backfill,
+      verifyLive: verifyLive2,
+      inventory,
+      rollback,
+      // القراءة من الجديد + وضع الظل (2ج).
+      sql: sqlReader,
+      // الوصول المباشر للقاعدة — للتشخيص والاختبارات الذهبية فقط
+      // (معلومات المحرك، فحص search_text، فساد مصطنع)؛ التطبيق
+      // نفسه لا يستخدمه — القراءة تمر بالقارئ دائماً.
+      getDb: () => mirror ? mirror.getDb() : null,
+      sqlEngine: () => sqlReader ? sqlReader.engine() : { fts5: false, searchEngine: "none", sqliteVersion: "", schemaVersion: "" },
+      rebuildSearchText: () => needMirror().rebuildSearchText(getStore, getUsers),
+      compatSnapshot: compatSnap,
+      shadow: {
+        screens: SHADOW_SCREENS,
+        compare: shadowCompare,
+        report: shadowReport,
+        readFlip: (screen) => readFlip(storage, screen),
+        setFlip: (screen, value) => setFlip(storage, screen, value)
+      },
+      status: () => needMirror().status(),
+      // المزامنة (الموجة 4 — الخطوة 4-0): الطابور والتعارضات وإعادة التشغيل.
+      // replay(send, opts): بلا مرسِل يعيد {reason:'no-sender'} بلا لمس
+      // الطابور؛ والمرسِل في 4-1 هو aman-sync (يمرّره الغراء).
+      // opts: {requestMeta:{log,lastSeq}, onResponse(res), pullWhenEmpty}.
+      // التعارض يُسجَّل في sync_conflicts ويظهر في S.log كحدث
+      // «تعارض مزامنة» (لا فقد صامت).
+      sync: {
+        enabled: () => {
+          try {
+            return syncOutboxEnabled(storage);
+          } catch {
+            return false;
+          }
+        },
+        v8Enabled: () => {
+          try {
+            return syncV8Enabled(storage);
+          } catch {
+            return false;
+          }
+        },
+        deviceId: () => mirror ? mirror.syncDeviceId : null,
+        pendingCount: () => {
+          try {
+            return mirror ? mirror.status().sync.pending : 0;
+          } catch {
+            return 0;
+          }
+        },
+        openConflicts: () => {
+          try {
+            return mirror ? mirror.status().sync.openConflicts : 0;
+          } catch {
+            return 0;
+          }
+        },
+        listPending: (limit) => needMirror().getOutbox().listPending(limit),
+        listConflicts: (status) => needMirror().getOutbox().listConflicts(status),
+        recordConflict: (c) => {
+          const rec = needMirror().getOutbox().recordConflict(c);
+          log("\u062A\u0639\u0627\u0631\u0636 \u0645\u0632\u0627\u0645\u0646\u0629", `${rec.table_name} ${rec.row_id} \u2014 \u064A\u062D\u062A\u0627\u062C \u0645\u0631\u0627\u062C\u0639\u062A\u0643`, rec.row_id);
+          return rec;
+        },
+        replay: (send, opts) => createReplay({
+          outbox: needMirror().getOutbox(),
+          send,
+          now,
+          onEvent: emit,
+          onConflict: (rec) => {
+            log("\u062A\u0639\u0627\u0631\u0636 \u0645\u0632\u0627\u0645\u0646\u0629", `${rec.table_name} ${rec.row_id} \u2014 \u064A\u062D\u062A\u0627\u062C \u0645\u0631\u0627\u062C\u0639\u062A\u0643`, rec.row_id);
+          },
+          requestMeta: opts && opts.requestMeta,
+          onResponse: opts && opts.onResponse,
+          pullWhenEmpty: !!(opts && opts.pullWhenEmpty)
+        }).replayOnce(),
+        // حسم تعارض من الواجهة (§4.4 قاعدة 2): الاختيار نفسه عملية
+        // Outbox جديدة — يُطبَّق الصف المختار على S هنا، ويستدعي
+        // المتصل save() بعده فيسجّل mergeGroup العملية تلقائياً
+        // (قابلة للتراجع: الخاسرة محفوظة في سجل التعارضات).
+        // يُرفض الحسم إن تغيّر السجل بعد التعارض (زامِن أولاً).
+        resolveConflictChoice: (id, choice) => {
+          const outbox = needMirror().getOutbox();
+          const rec = outbox.listConflicts(null).find((c) => c.id === id);
+          if (!rec) return { ok: false, error: "\u062A\u0639\u0627\u0631\u0636 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" };
+          if (rec.status !== "open") return { ok: false, error: "\u0627\u0644\u062A\u0639\u0627\u0631\u0636 \u0645\u062D\u0633\u0648\u0645 \u0628\u0627\u0644\u0641\u0639\u0644" };
+          if (!choice || !["local", "server", "fields"].includes(choice.mode)) return { ok: false, error: "\u0627\u062E\u062A\u064A\u0627\u0631 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641" };
+          const S2 = getStore();
+          const found = findRowInStore(S2, rec.table_name, rec.row_id, rec.local_payload || rec.server_payload);
+          const currentRow = found && found.row ? found.row : null;
+          if (!conflictCurrentSide(rec, currentRow)) {
+            return { ok: false, error: "\u0627\u0644\u0633\u062C\u0644 \u062A\u063A\u064A\u0651\u0631 \u0628\u0639\u062F \u0627\u0644\u062A\u0639\u0627\u0631\u0636 \u2014 \u0632\u0627\u0645\u0650\u0646 \u0623\u0648\u0644\u0627\u064B \u062B\u0645 \u0623\u0639\u062F \u0627\u0644\u062D\u0633\u0645" };
+          }
+          const row = buildResolution(rec, choice);
+          applyResolvedRow(S2, rec.table_name, rec.row_id, row);
+          const resolution = choice.mode === "fields" ? "merged" : choice.mode === "local" ? "local-wins" : "server-wins";
+          outbox.resolveConflict(id, resolution, getActor().name || "");
+          log("\u062D\u0633\u0645 \u062A\u0639\u0627\u0631\u0636", `${rec.table_name} ${rec.row_id} \u2014 ${resolution === "merged" ? "\u062F\u0645\u062C \u064A\u062F\u0648\u064A" : resolution === "local-wins" ? "\u0646\u0633\u062E\u062A\u064A" : "\u0646\u0633\u062E\u0629 \u0627\u0644\u062C\u0647\u0627\u0632 \u0627\u0644\u0622\u062E\u0631"}`, rec.row_id);
+          return { ok: true, table: rec.table_name, row_id: rec.row_id, row };
+        },
+        pruneAcked: () => needMirror().getOutbox().pruneAcked(now() - SYNC_RETENTION_MS),
+        // ---- المستندات (§4.5 — الخطوة 4-2) ----
+        // stageDocOp: ترحيل عملية مستند (من addDocs/dd) لتُفرَّغ داخل
+        // معاملة mirrorSave التالية (البيانات + العملية معاً أو لا شيء).
+        // البوابة هنا: ins_sync_docs مغلق → {skipped:'docs-off'} بلا
+        // تسجيل وبلا رمي (سلوك v7: المستندات محلية فقط)؛ والمفتاح
+        // ins_sync_outbox مغلق يسقطها أيضاً عند التفريغ (تستعيدها
+        // المصالحة عند التفعيل).
+        docsEnabled: () => {
+          try {
+            return syncDocsEnabled(storage);
+          } catch {
+            return false;
+          }
+        },
+        stageDocOp: (op) => {
+          if (!syncDocsEnabled(storage)) return { ok: false, skipped: "docs-off" };
+          if (!op || typeof op !== "object") return { ok: false, error: "\u0639\u0645\u0644\u064A\u0629 \u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629" };
+          try {
+            if (op.kind === "add") validateDocMeta(op.doc);
+            else if (op.kind !== "delete" || !op.docId) return { ok: false, error: "\u0639\u0645\u0644\u064A\u0629 \u062D\u0630\u0641 \u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629" };
+          } catch (e) {
+            return { ok: false, error: String(e && e.message || e) };
+          }
+          try {
+            needMirror().stageDocOp(op);
+          } catch (e) {
+            return { ok: false, error: String(e && e.message || e) };
+          }
+          return { ok: true };
+        },
+        // reconcileDocs: مصالحة عند البدء — أي مستند في S ببصمة صالحة
+        // بلا صف doc_sync وبلا عملية doc مسجلة (فُقد ترحيلها لأن المرآة
+        // كانت خاملة أو المفتاح مغلقاً) يُرحَّل من جديد. لا تلمس
+        // المستندات بلا بصمة (قديمة/محلية فقط).
+        reconcileDocs: (docs) => {
+          if (!syncDocsEnabled(storage)) return { ok: false, skipped: "docs-off", staged: 0 };
+          try {
+            const outbox = needMirror().getOutbox();
+            const known = new Set(outbox.listOps({ op: "doc" }).map((o) => o.payload && o.payload.id || ""));
+            let staged = 0;
+            let skipped = 0;
+            for (const d of Array.isArray(docs) ? docs : []) {
+              try {
+                if (!d || !d.doc) {
+                  skipped++;
+                  continue;
+                }
+                const meta = validateDocMeta(d.doc);
+                if (known.has(meta.id) || outbox.docGet(meta.sha256)) {
+                  skipped++;
+                  continue;
+                }
+                needMirror().stageDocOp({ kind: "add", ownerTable: d.ownerTable, ownerId: d.ownerId, doc: meta });
+                known.add(meta.id);
+                staged++;
+              } catch {
+                skipped++;
+              }
+            }
+            return { ok: true, staged, skipped };
+          } catch (e) {
+            return { ok: false, error: String(e && e.message || e), staged: 0 };
+          }
+        },
+        // تتبع الرفع/التنزيل (doc_sync) — للغراء (aman-v19-sync.js).
+        docGet: (sha256) => {
+          try {
+            return needMirror().getOutbox().docGet(sha256);
+          } catch {
+            return null;
+          }
+        },
+        docPendingCount: () => {
+          try {
+            return needMirror().getOutbox().docCountPending();
+          } catch {
+            return 0;
+          }
+        },
+        docListPending: () => {
+          try {
+            return needMirror().getOutbox().docListPending();
+          } catch {
+            return [];
+          }
+        },
+        docMarkUploaded: (sha256) => {
+          try {
+            needMirror().getOutbox().docMarkUploaded(sha256, now());
+          } catch {
+          }
+        },
+        docMarkDownloaded: (sha256) => {
+          try {
+            needMirror().getOutbox().docMarkDownloaded(sha256);
+          } catch {
+          }
+        },
+        docMarkDeleted: (sha256) => {
+          try {
+            needMirror().getOutbox().docMarkDeleted(sha256);
+          } catch {
+          }
+        },
+        // عمليات الطابور بمرشح {op, status} — للتنظيف بعد التأكيد
+        // (حذف الثنائية من المخزن) ولاستثناء المحذوف معلقاً من دمج
+        // البيانات الوصفية عند السحب.
+        listDocOps: (filter) => {
+          try {
+            return needMirror().getOutbox().listOps(filter || {});
+          } catch {
+            return [];
+          }
+        },
+        pendingDocDeleteIds: () => {
+          try {
+            return needMirror().getOutbox().listOps({ op: "doc-delete" }).filter((o) => o.status === "pending" || o.status === "sent").map((o) => ({ docId: o.payload && o.payload.doc_id || "", sha256: o.payload && o.payload.sha256 || null, ownerId: o.row_id }));
+          } catch {
+            return [];
+          }
+        }
+      },
+      needsRemirror: () => needMirror().needsRemirror(getStore()),
+      exportBytes: () => needMirror().exportBytes(),
+      importBytes: (bytes) => needMirror().importBytes(bytes),
+      open: (bytes) => needMirror().open(bytes),
+      close: () => {
+        if (mirror) mirror.close();
+      },
+      disable: (reason) => needMirror().disable(reason),
+      enable: () => needMirror().enable(),
+      get enabled() {
+        return mirror ? mirror.enabled : false;
+      },
+      get drift() {
+        return mirror ? mirror.drift : { count: 0, lastAt: null, lastReason: "", lastGroup: "", consecutive: {} };
+      },
+      get stagedAuditCount() {
+        return mirror ? mirror.stagedCount : 0;
+      },
+      repos: boundRepos,
+      rawRepos: repositories_exports,
+      mirror,
+      // التحويل التجريبي (§6) — أداة تحقق، لا ترحيل.
+      convert: {
+        toRows: (extra) => toRows(S(), extra),
+        toJSON: (rows) => toJSON(rows),
+        verify: (rows, extra) => verify(S(), rows, extra)
+      }
+    };
+  }
+
+  // src/matching.js
+  var MATCH_CONFIDENCE = {
+    NID: 1,
+    CODE: 0.95,
+    NAME_COMPANY: 0.7,
+    NAME_ONLY: 0.6
+  };
+  var MATCH_AUTO_DEFAULT = 0.95;
+  var MATCH_REVIEW_LOG_ACTION = "\u0645\u0631\u0627\u062C\u0639\u0629 \u0645\u0637\u0627\u0628\u0642\u0629";
+  var MATCH_REVIEW_DECISIONS = ["confirm", "reject", "reassign"];
+  var MATCH_DECISION_LABELS = {
+    confirm: "\u062A\u0623\u0643\u064A\u062F",
+    reject: "\u0631\u0641\u0636",
+    reassign: "\u0627\u062E\u062A\u064A\u0627\u0631 \u0645\u0648\u0638\u0641 \u0622\u062E\u0631"
+  };
+  function normalizeMatchName(s) {
+    return String(s || "").replace(/[\s\u064B-\u065F]/g, "").replace(/[أإآ]/g, "\u0627").replace(/ى/g, "\u064A").replace(/ة/g, "\u0647");
+  }
+  function parseMatchConf(raw, fallback = MATCH_AUTO_DEFAULT) {
+    const v = typeof raw === "string" ? Number(raw.trim()) : Number(raw);
+    if (!Number.isFinite(v) || v <= 0 || v > 1) return fallback;
+    return v;
+  }
+  function companyNameFor(companies, cid) {
+    if (!companies || !cid) return "";
+    if (typeof companies === "function") {
+      try {
+        return String(companies(cid) || "");
+      } catch {
+        return "";
+      }
+    }
+    if (typeof companies.get === "function") {
+      const c2 = companies.get(cid);
+      return c2 ? String(c2 && c2.name || c2 || "") : "";
+    }
+    if (Array.isArray(companies)) {
+      const c2 = companies.find((x) => x && x.id === cid);
+      return c2 ? String(c2.name || "") : "";
+    }
+    const c = companies[cid];
+    return c ? String(c && c.name || c || "") : "";
+  }
+  function rowMatchConfidence(row, emp, companyName2) {
+    const p = row || {};
+    const e = emp || {};
+    const nid = String(p.nid || "");
+    const code = String(p.code || "").trim();
+    if (e.nid && nid && nid === String(e.nid)) {
+      return { conf: MATCH_CONFIDENCE.NID, key: "nid", reason: "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A \u0645\u0637\u0627\u0628\u0642 \u062A\u0645\u0627\u0645\u0627\u064B" };
+    }
+    if (e.code && code && code === String(e.code).trim()) {
+      return { conf: MATCH_CONFIDENCE.CODE, key: "code", reason: "\u0627\u0644\u0643\u0648\u062F \u0645\u0637\u0627\u0628\u0642 \u062A\u0645\u0627\u0645\u0627\u064B" };
+    }
+    const nmRow = normalizeMatchName(p.name);
+    if (nmRow && nmRow === normalizeMatchName(e.name)) {
+      if (companyName2 && p.pc && String(p.pc) === String(companyName2)) {
+        return { conf: MATCH_CONFIDENCE.NAME_COMPANY, key: "name-company", reason: "\u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u0645\u0637\u0628\u064E\u0651\u0639 + \u0627\u0644\u0634\u0631\u0643\u0629 \u0645\u0637\u0627\u0628\u0642\u0627\u0646" };
+      }
+      return { conf: MATCH_CONFIDENCE.NAME_ONLY, key: "name-only", reason: "\u0627\u0644\u0627\u0633\u0645 \u0645\u0637\u0627\u0628\u0642 \u0628\u0644\u0627 \u0634\u0631\u0643\u0629 \u0645\u0637\u0627\u0628\u0642\u0629" };
+    }
+    return { conf: 0, key: "none", reason: "\u0644\u0627 \u064A\u0637\u0627\u0628\u0642 \u0627\u0644\u0645\u0648\u0638\u0641 \u0628\u0623\u064A \u0645\u0641\u062A\u0627\u062D" };
+  }
+  function itemMatchConfidence(item, companies) {
+    if (!item || !item.e || !Array.isArray(item.ps) || !item.ps.length) return null;
+    const companyName2 = companyNameFor(companies, item.e.cid);
+    const rows = item.ps.map((p) => rowMatchConfidence(p, item.e, companyName2));
+    let worst = rows[0];
+    for (const r of rows) if (r.conf < worst.conf) worst = r;
+    return { conf: worst.conf, key: worst.key, reason: worst.reason, rows };
+  }
+  function classifyConfidence(conf, autoThreshold) {
+    if (conf === null || conf === void 0) return "unscored";
+    return conf >= autoThreshold ? "auto" : "review";
+  }
+  function defaultAccept(conf) {
+    return conf !== null && conf !== void 0 && conf >= MATCH_CONFIDENCE.NAME_COMPANY;
+  }
+  function reviewQueueKey(month, item) {
+    const rows = (item.ps || []).map((p) => `${String(p.nid || "")}:${String(p.code || "").trim()}:${normalizeMatchName(p.name)}`).join("+");
+    return `${String(month)}#${item.e.id}#${rows}`;
+  }
+  function buildReviewQueue(recon, ctx = {}) {
+    const companies = ctx.companies;
+    const autoThreshold = parseMatchConf(ctx.autoThreshold);
+    const decisions = ctx.decisions || {};
+    const month = ctx.month || "";
+    const out = [];
+    for (const item of recon && recon.it || []) {
+      const scored = itemMatchConfidence(item, companies);
+      if (!scored) continue;
+      if (classifyConfidence(scored.conf, autoThreshold) !== "review") continue;
+      const key = reviewQueueKey(month, item);
+      out.push({
+        key,
+        month,
+        conf: scored.conf,
+        reason: scored.reason,
+        matchKey: scored.key,
+        defaultAccept: defaultAccept(scored.conf),
+        emp: {
+          id: item.e.id,
+          code: item.e.code || "",
+          name: item.e.name || "",
+          cid: item.e.cid || "",
+          company: companyNameFor(companies, item.e.cid)
+        },
+        rows: (item.ps || []).map((p, i) => ({
+          nid: String(p.nid || ""),
+          code: String(p.code || "").trim(),
+          name: String(p.name || ""),
+          wage: Number(p.wage) || 0,
+          ded: Number(p.ded) || 0,
+          pc: String(p.pc || ""),
+          conf: scored.rows[i] ? scored.rows[i].conf : scored.conf
+        })),
+        itemType: item.t || "",
+        decision: decisions[key] || null
+      });
+    }
+    out.sort((a, b) => a.conf - b.conf || String(a.emp.name).localeCompare(String(b.emp.name), "ar"));
+    return out;
+  }
+  function annotateRecon(recon, ctx = {}) {
+    const companies = ctx.companies;
+    const autoThreshold = parseMatchConf(ctx.autoThreshold);
+    const decisions = ctx.decisions || {};
+    const month = ctx.month || "";
+    const items = [];
+    let auto = 0;
+    let unk = 0;
+    for (const item of recon && recon.it || []) {
+      if (!item.e) {
+        unk++;
+        items.push({ t: item.t, code: "", name: item.ps && item.ps[0] && item.ps[0].name || "", conf: null, reason: "", status: "unk" });
+        continue;
+      }
+      const scored = itemMatchConfidence(item, companies);
+      if (!scored) {
+        items.push({ t: item.t, code: item.e.code || "", name: item.e.name || "", conf: null, reason: "", status: "unscored" });
+        continue;
+      }
+      const status = classifyConfidence(scored.conf, autoThreshold);
+      if (status === "auto") auto++;
+      items.push({
+        t: item.t,
+        code: item.e.code || "",
+        name: item.e.name || "",
+        conf: scored.conf,
+        reason: scored.reason,
+        status
+      });
+    }
+    const queue = buildReviewQueue(recon, { companies, autoThreshold, decisions, month });
+    let confirmed = 0;
+    let rejected = 0;
+    let reassigned = 0;
+    for (const q of queue) {
+      if (!q.decision) continue;
+      if (q.decision.decision === "confirm") confirmed++;
+      else if (q.decision.decision === "reject") rejected++;
+      else if (q.decision.decision === "reassign") reassigned++;
+    }
+    const report = {
+      month,
+      autoThreshold,
+      total: items.length,
+      auto,
+      review: queue.length,
+      pending: queue.length - confirmed - rejected - reassigned,
+      decided: confirmed + rejected + reassigned,
+      confirmed,
+      rejected,
+      reassigned,
+      unk
+    };
+    return { items, queue, report };
+  }
+  function reviewLogToken(key, decision, newEmpId) {
+    return `[rev|${key}|${decision}|${newEmpId || ""}]`;
+  }
+  function reviewLogDetail(entry, decision, newEmp) {
+    const label = MATCH_DECISION_LABELS[decision] || decision;
+    const reassign = newEmp ? ` \u2190 ${newEmp.name || ""} (${newEmp.code || ""})` : "";
+    const detail = `${label} \u0645\u0637\u0627\u0628\u0642\u0629 \xAB${entry.emp.name}\xBB (${entry.emp.code || ""}) \u2014 \u062B\u0642\u0629 ${entry.conf} \u2014 ${entry.reason}${reassign} ${reviewLogToken(entry.key, decision, newEmp ? newEmp.id : "")}`;
+    return { action: MATCH_REVIEW_LOG_ACTION, detail, eid: entry.emp.id };
+  }
+  var REV_TOKEN_RE = /\[rev\|([^\]|]+)\|(confirm|reject|reassign)\|([^\]]*)\]/;
+  function parseReviewLog(logEntries) {
+    const out = {};
+    for (const e of logEntries || []) {
+      if (!e || e.a !== MATCH_REVIEW_LOG_ACTION || typeof e.d !== "string") continue;
+      const m = REV_TOKEN_RE.exec(e.d);
+      if (!m) continue;
+      out[m[1]] = {
+        decision: m[2],
+        by: e.u || "",
+        at: typeof e.t === "number" ? e.t : 0,
+        newEmpId: m[3] || ""
+      };
+    }
+    return out;
+  }
+  function createReviewStore(opts = {}) {
+    const logFn = typeof opts.logFn === "function" ? opts.logFn : () => {
+    };
+    const now = typeof opts.now === "function" ? opts.now : () => Date.now();
+    const actor = opts.actor || "";
+    const decisions = {};
+    function decide(entry, decision, newEmp) {
+      if (!entry || typeof entry.key !== "string" || !entry.key) return { ok: false, error: "\u0628\u0646\u062F \u0645\u0631\u0627\u062C\u0639\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" };
+      if (!MATCH_REVIEW_DECISIONS.includes(decision)) return { ok: false, error: "\u0642\u0631\u0627\u0631 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641" };
+      if (decision === "reassign" && (!newEmp || !newEmp.id)) return { ok: false, error: "\u0627\u062E\u062A\u064A\u0627\u0631 \u0645\u0648\u0638\u0641 \u0622\u062E\u0631 \u064A\u062A\u0637\u0644\u0628 \u0645\u0648\u0638\u0641\u0627\u064B" };
+      const rec = { decision, by: actor, at: now(), newEmpId: newEmp ? newEmp.id : "" };
+      decisions[entry.key] = rec;
+      const built = reviewLogDetail(entry, decision, newEmp || null);
+      logFn({ t: rec.at, a: built.action, d: built.detail, eid: built.eid, u: actor });
+      return { ok: true, record: rec };
+    }
+    function mergeDecisions(map) {
+      for (const [k, v] of Object.entries(map || {})) if (!decisions[k]) decisions[k] = v;
+      return decisions;
+    }
+    return { decisions, decide, mergeDecisions };
+  }
+
+  // src/alerts.js
+  var ALERT_CONFIRM_PENDING = "\u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0627\u0644\u062A\u0623\u0643\u064A\u062F";
+  var ALERT_LICENSE_DAYS_DEFAULT = 30;
+  var ALERT_CONFIRM_DAYS_DEFAULT = 7;
+  var ALERT_PAY_DAYS_DEFAULT = 7;
+  var ALERT_REPORT_FREQ_DEFAULT = "monthly";
+  var ALERT_CHECK_MS = 15 * 60 * 1e3;
+  var ALERT_KEYS = {
+    alerts: "ins_sync_alerts",
+    // مفتاح القلب (4-4) — افتراضياً مغلق
+    confirmDays: "ins_alert_confirm_days",
+    // N — افتراضي 7
+    payDays: "ins_alert_pay_days",
+    // M — افتراضي 7
+    licenseDays: "ins_alert_license_days",
+    // نافذة الرخصة — افتراضي 30
+    reportFreq: "ins_report_freq",
+    // off | weekly | monthly — افتراضي monthly
+    reportLastWeekly: "ins_report_last_weekly",
+    // ميلي ثانية — آخر توليد أسبوعي
+    reportLastMonthly: "ins_report_last_monthly",
+    // ميلي ثانية — آخر توليد شهري
+    lastCheck: "ins_alerts_last_check"
+    // ميلي ثانية — آخر فحص مجدول
+  };
+  var ALERT_REPORT_FREQS = ["off", "weekly", "monthly"];
+  function parseAlertDays(raw, fallback) {
+    const v = typeof raw === "string" ? Number(raw.trim()) : Number(raw);
+    if (!Number.isFinite(v)) return fallback;
+    const n = Math.floor(v);
+    if (n < 0 || n > 3650) return fallback;
+    return n;
+  }
+  function parseReportFreq(raw, fallback = ALERT_REPORT_FREQ_DEFAULT) {
+    const v = typeof raw === "string" ? raw.trim().toLowerCase() : raw;
+    if (ALERT_REPORT_FREQS.includes(v)) return v;
+    return fallback;
+  }
+  function alertsEnabled(raw) {
+    return raw === "1" || raw === 1 || raw === true;
+  }
+  function parseAlertSettings(raw) {
+    const r = raw && typeof raw === "object" ? raw : {};
+    return {
+      enabled: alertsEnabled(r[ALERT_KEYS.alerts]),
+      confirmDays: parseAlertDays(r[ALERT_KEYS.confirmDays], ALERT_CONFIRM_DAYS_DEFAULT),
+      payDays: parseAlertDays(r[ALERT_KEYS.payDays], ALERT_PAY_DAYS_DEFAULT),
+      licenseDays: parseAlertDays(r[ALERT_KEYS.licenseDays], ALERT_LICENSE_DAYS_DEFAULT),
+      reportFreq: parseReportFreq(r[ALERT_KEYS.reportFreq]),
+      reportLastWeekly: Number(r[ALERT_KEYS.reportLastWeekly]) || 0,
+      reportLastMonthly: Number(r[ALERT_KEYS.reportLastMonthly]) || 0
+    };
+  }
+  function daysBetween3(aISO, bISO) {
+    const a = Date.parse(String(aISO || "") + "T00:00:00Z");
+    const b = Date.parse(String(bISO || "") + "T00:00:00Z");
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return NaN;
+    return Math.round((b - a) / 864e5);
+  }
+  function isoDay(ms) {
+    const d = new Date(ms);
+    return d.toISOString().slice(0, 10);
+  }
+  function licenseAlerts(cars, licenseDays, todayISO) {
+    const out = [];
+    for (const c of cars || []) {
+      if (!c || !c.licExp) continue;
+      const daysLeft = daysBetween3(todayISO, c.licExp);
+      if (!Number.isFinite(daysLeft)) continue;
+      if (daysLeft > licenseDays) continue;
+      out.push({
+        carId: c.id || "",
+        plate: c.plate || "",
+        licExp: c.licExp,
+        daysLeft,
+        severity: daysLeft < 0 ? "r" : "w"
+      });
+    }
+    out.sort((a, b) => a.daysLeft - b.daysLeft);
+    return out;
+  }
+  function confirmState(e) {
+    const out = e.status === "resigned";
+    return {
+      kind: out ? "out" : "in",
+      st: out ? e.outSt || "" : e.inSt || "",
+      reqDate: out ? e.reqOutDate || "" : e.reqInDate || "",
+      fallDate: out ? e.end || "" : e.start || ""
+    };
+  }
+  function confirmAlerts(emps, confirmDays, todayISO) {
+    const out = [];
+    for (const e of emps || []) {
+      if (!e) continue;
+      const s = confirmState(e);
+      if (s.st !== ALERT_CONFIRM_PENDING) continue;
+      const base = s.reqDate || s.fallDate;
+      if (!base) continue;
+      const waited = daysBetween3(base, todayISO);
+      if (!Number.isFinite(waited)) continue;
+      if (waited <= confirmDays) continue;
+      out.push({
+        empId: e.id || "",
+        name: e.name || "",
+        kind: s.kind,
+        waitedDays: waited,
+        baseDate: base
+      });
+    }
+    out.sort((a, b) => b.waitedDays - a.waitedDays);
+    return out;
+  }
+  function payAlerts(batches, unmatchedByMonth, payDays, todayISO) {
+    const byMonth = {};
+    for (const b of batches || []) {
+      if (!b || !b.month || !b.at) continue;
+      const cur = byMonth[b.month];
+      if (!cur || String(b.at) < String(cur)) byMonth[b.month] = String(b.at);
+    }
+    const out = [];
+    for (const month of Object.keys(byMonth).sort()) {
+      const unmatched = Number((unmatchedByMonth || {})[month]) || 0;
+      if (unmatched <= 0) continue;
+      const waited = daysBetween3(byMonth[month], todayISO);
+      if (!Number.isFinite(waited)) continue;
+      if (waited <= payDays) continue;
+      out.push({ month, unmatched, waitedDays: waited, oldestAt: byMonth[month] });
+    }
+    return out;
+  }
+  function reportDue(kind, lastRunMs, nowMs) {
+    const now = new Date(nowMs);
+    if (kind === "weekly") {
+      const periodKey2 = isoWeekKey(now);
+      if (!lastRunMs) return { due: true, periodKey: periodKey2 };
+      const due = nowMs - lastRunMs >= 7 * 864e5;
+      return { due, periodKey: periodKey2 };
+    }
+    const periodKey = now.toISOString().slice(0, 7);
+    if (!lastRunMs) return { due: true, periodKey };
+    const last = new Date(lastRunMs).toISOString().slice(0, 7);
+    return { due: last !== periodKey, periodKey };
+  }
+  function isoWeekKey(d) {
+    const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+    const day = t.getUTCDay() || 7;
+    t.setUTCDate(t.getUTCDate() + 4 - day);
+    const yearStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+    const week = Math.ceil(((t - yearStart) / 864e5 + 1) / 7);
+    return t.getUTCFullYear() + "-W" + String(week).padStart(2, "0");
+  }
+  function computeScheduledAlerts(input, settings, nowMs) {
+    const empty = { license: [], confirm: [], pay: [], reports: [] };
+    if (!settings || !settings.enabled) return empty;
+    const now = Number(nowMs) || Date.now();
+    const today = isoDay(now);
+    const inp = input || {};
+    const license = licenseAlerts(inp.cars, settings.licenseDays, today);
+    const confirm = confirmAlerts(inp.emps, settings.confirmDays, today);
+    const pay = payAlerts(inp.pay, inp.unmatchedByMonth, settings.payDays, today);
+    const reports = [];
+    if (settings.reportFreq === "weekly") {
+      const r = reportDue("weekly", settings.reportLastWeekly, now);
+      if (r.due) reports.push({ kind: "weekly", periodKey: r.periodKey });
+    } else if (settings.reportFreq === "monthly") {
+      const r = reportDue("monthly", settings.reportLastMonthly, now);
+      if (r.due) reports.push({ kind: "monthly", periodKey: r.periodKey });
+    }
+    return { license, confirm, pay, reports };
+  }
+  function scheduledAlertCount(computed) {
+    if (!computed) return 0;
+    return (computed.license || []).length + (computed.confirm || []).length + (computed.pay || []).length + (computed.reports || []).length;
+  }
+
+  // src/updates.js
+  var UPD_KEYS = {
+    upd: "ins_sync_upd",
+    // مفتاح القلب (4-5أ) — افتراضياً مغلق
+    deviceId: "ins_upd_device_id",
+    // معرّف ثابت لكل جهاز (يُولَّد مرة واحدة)
+    ownerDevice: "ins_upd_owner_device"
+    // = معرّف الجهاز إن كان «جهازي الرئيسي»
+  };
+  var UPD_ROLLOUT_STAGES = [10, 50, 100];
+  var UPD_FAIL_MIN_REPORTS = 4;
+  var UPD_FAIL_MAX_RATE = 0.25;
+  var UPD_REPORT_CAP = 20;
+  var UPD_HEALTH_REASONS = ["ui-errors", "ui-missing", "mirror-drift", "verify-live", "boot-timeout"];
+  var UPD_ELIGIBILITY_REASONS = ["ok", "paused", "not-in-channel", "owner-last", "no-device-id"];
+  function fnv1a32(str2) {
+    let h = 2166136261;
+    const s = String(str2 == null ? "" : str2);
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+  function deviceBucket(deviceId) {
+    if (deviceId == null) return null;
+    const id = String(deviceId).trim();
+    if (!id) return null;
+    return fnv1a32(id) % 100;
+  }
+  function parseRolloutPct(raw, fallback = 100) {
+    if (raw == null) return fallback;
+    if (typeof raw === "string" && raw.trim() === "") return fallback;
+    const v = typeof raw === "string" ? Number(raw.trim()) : Number(raw);
+    if (!Number.isFinite(v)) return fallback;
+    const n = Math.floor(v);
+    if (n < 0) return 0;
+    if (n > 100) return 100;
+    return n;
+  }
+  function parseManifestRollout(manifest) {
+    const m = manifest && typeof manifest === "object" ? manifest : {};
+    return {
+      rolloutPct: parseRolloutPct(m.rollout, 100),
+      rolloutPaused: m.rolloutPaused === true
+    };
+  }
+  function updatesEnabled(raw) {
+    return raw === "1" || raw === 1 || raw === true;
+  }
+  function parseUpdSettings(raw) {
+    const r = raw && typeof raw === "object" ? raw : {};
+    const deviceId = typeof r[UPD_KEYS.deviceId] === "string" ? r[UPD_KEYS.deviceId].trim() : "";
+    const ownerDeviceId = typeof r[UPD_KEYS.ownerDevice] === "string" ? r[UPD_KEYS.ownerDevice].trim() : "";
+    return {
+      enabled: updatesEnabled(r[UPD_KEYS.upd]),
+      deviceId,
+      ownerDeviceId,
+      bucket: deviceBucket(deviceId),
+      isOwner: deviceId !== "" && ownerDeviceId !== "" && deviceId === ownerDeviceId
+    };
+  }
+  function isOwnerDevice(deviceId, ownerDeviceId) {
+    const d = String(deviceId == null ? "" : deviceId).trim();
+    const o = String(ownerDeviceId == null ? "" : ownerDeviceId).trim();
+    return d !== "" && o !== "" && d === o;
+  }
+  function updateEligible({ deviceId, ownerDeviceId, rolloutPct, rolloutPaused }) {
+    const pct = parseRolloutPct(rolloutPct, 100);
+    const bucket = deviceBucket(deviceId);
+    if (rolloutPaused === true) return { eligible: false, reason: "paused", bucket };
+    if (isOwnerDevice(deviceId, ownerDeviceId) && pct < 100) {
+      return { eligible: false, reason: "owner-last", bucket };
+    }
+    if (bucket === null) {
+      return pct >= 100 ? { eligible: true, reason: "ok", bucket } : { eligible: false, reason: "no-device-id", bucket };
+    }
+    return bucket < pct ? { eligible: true, reason: "ok", bucket } : { eligible: false, reason: "not-in-channel", bucket };
+  }
+  function makeRunReport({ version, ok, reason, at }) {
+    const v = String(version == null ? "" : version).slice(0, 64);
+    const code = UPD_HEALTH_REASONS.includes(reason) ? reason : ok ? "ok" : "unknown";
+    const ts = Number.isFinite(Number(at)) ? Math.floor(Number(at)) : 0;
+    return { v, ok: ok === true, reason: code, at: ts };
+  }
+  function aggregateReports(reports) {
+    const list = Array.isArray(reports) ? reports : [];
+    const total = list.length;
+    const failed = list.filter((r) => r && r.ok === false).length;
+    const ok = total - failed;
+    return { total, ok, failed, failRate: total > 0 ? failed / total : 0 };
+  }
+  function shouldPauseRollout(reports, opts = {}) {
+    const min = Number.isFinite(opts.minReports) ? Math.floor(opts.minReports) : UPD_FAIL_MIN_REPORTS;
+    const maxRate = Number.isFinite(opts.maxFailRate) ? opts.maxFailRate : UPD_FAIL_MAX_RATE;
+    const agg = aggregateReports(reports);
+    return agg.total >= min && agg.failRate > maxRate;
+  }
+  function runUpdateHealthCheck(env) {
+    const e = env && typeof env === "object" ? env : {};
+    const failures = [];
+    if (Number(e.errors || 0) > 0) failures.push("ui-errors");
+    if (e.uiOk === false) failures.push("ui-missing");
+    const m = e.mirror;
+    if (m !== null && m !== void 0) {
+      if (m.ok === false) {
+        const probs = Array.isArray(m.problems) ? m.problems : [];
+        const drift = probs.some((p) => String(p).includes("\u0627\u0646\u062D\u0631\u0627\u0641"));
+        failures.push(drift ? "mirror-drift" : "verify-live");
+      }
+    }
+    return { ok: failures.length === 0, failures };
+  }
+  var UPD_SIG_ALG = "ed25519";
+  var UPD_SIG_FIELDS = ["version", "shellApi", "date", "asset", "sha256", "size", "files", "rollout", "rolloutPaused", "notes"];
+  var UPD_SIG_REASONS = ["ok", "no-pubkey", "no-signature", "bad-signature", "bad-alg", "mismatch-key", "invalid", "no-verifier", "verify-error", "invalid-signature"];
+  var hexBytes = (hex) => {
+    if (typeof hex !== "string") return null;
+    const s = hex.trim().toLowerCase();
+    if (!/^[0-9a-f]+$/.test(s) || s.length % 2 !== 0) return null;
+    const out = new Uint8Array(s.length / 2);
+    for (let i = 0; i < out.length; i++) out[i] = parseInt(s.slice(i * 2, i * 2 + 2), 16);
+    return out;
+  };
+  function canonicalManifestString(manifest) {
+    const m = manifest && typeof manifest === "object" ? manifest : null;
+    if (!m || typeof m.version !== "string" || m.version === "") return null;
+    const o = {};
+    for (const f of UPD_SIG_FIELDS) {
+      const v = m[f];
+      if (v !== void 0 && v !== null) o[f] = v;
+    }
+    try {
+      return JSON.stringify(o);
+    } catch (e) {
+      return null;
+    }
+  }
+  function parseUpdatePubkey(raw) {
+    if (raw == null) return { ok: false, reason: "no-pubkey" };
+    let o = raw;
+    if (typeof raw === "string") {
+      try {
+        o = JSON.parse(raw);
+      } catch (e) {
+        return { ok: false, reason: "bad-pubkey" };
+      }
+    }
+    if (!o || typeof o !== "object") return { ok: false, reason: "bad-pubkey" };
+    if (o.alg !== void 0 && o.alg !== UPD_SIG_ALG) return { ok: false, reason: "bad-pubkey" };
+    const pk = hexBytes(o.publicKey);
+    if (!pk || pk.length !== 32) return { ok: false, reason: "bad-pubkey" };
+    const keyId = typeof o.keyId === "string" && /^[0-9a-f]{8}$/i.test(o.keyId.trim()) ? o.keyId.trim().toLowerCase() : null;
+    return { ok: true, alg: UPD_SIG_ALG, keyId, publicKey: pk, required: o.required === true };
+  }
+  function verifyManifestSignature(manifest, pubkey, signature, verifyFn) {
+    if (!pubkey || pubkey.ok !== true) return { ok: false, reason: "no-pubkey" };
+    const m = manifest && typeof manifest === "object" ? manifest : null;
+    if (!m) return { ok: false, reason: "invalid" };
+    if (typeof signature !== "string" || signature.trim() === "") return { ok: false, reason: "no-signature" };
+    if (m.sigAlg !== void 0 && m.sigAlg !== UPD_SIG_ALG) return { ok: false, reason: "bad-alg" };
+    if (typeof m.sigKeyId === "string" && m.sigKeyId !== "" && pubkey.keyId && m.sigKeyId.trim().toLowerCase() !== pubkey.keyId) return { ok: false, reason: "mismatch-key" };
+    const sig = hexBytes(signature);
+    if (!sig || sig.length !== 64) return { ok: false, reason: "bad-signature" };
+    const canonical = canonicalManifestString(m);
+    if (canonical === null) return { ok: false, reason: "invalid" };
+    if (typeof verifyFn !== "function") return { ok: false, reason: "no-verifier" };
+    let v = false;
+    try {
+      v = verifyFn({ message: new TextEncoder().encode(canonical), signature: sig, publicKey: pubkey.publicKey }) === true;
+    } catch (e) {
+      return { ok: false, reason: "verify-error" };
+    }
+    return v ? { ok: true, reason: "ok" } : { ok: false, reason: "invalid-signature" };
+  }
+  return __toCommonJS(bundle_entry_exports);
+})();

@@ -1,0 +1,16 @@
+// نقطة دخول حزمة aman-core — الموجة 2أ + 2ب + 2ج.
+export * from './rules.js';
+export * from './convert.js';
+export * from './audit.js';
+export * from './mirror.js';
+export * from './repositories.js';
+export * from './normalize.js';
+export * from './fileno.js';
+export * from './shadow.js';
+export { createDx, fm, mny, DX_EXPORTED, DX_FUNCTIONS } from './dx.js';
+export { createSqlReader, fts5Available, searchCondition, FTS_TABLES, BY_RECENT_ORDER, S_ORDER } from './read-sql.js';
+export { createDataService } from './data-service.js';
+export { normalizeMatchName, parseMatchConf, companyNameFor, rowMatchConfidence, itemMatchConfidence, classifyConfidence, defaultAccept, reviewQueueKey, buildReviewQueue, annotateRecon, reviewLogToken, reviewLogDetail, parseReviewLog, createReviewStore, MATCH_CONFIDENCE, MATCH_AUTO_DEFAULT, MATCH_REVIEW_LOG_ACTION, MATCH_REVIEW_DECISIONS, MATCH_DECISION_LABELS } from './matching.js';
+export { createOutbox, createReplay, makeEnvelope, resolveConflict, changedFields, conflictCurrentSide, syncFlipEnabled, syncOutboxEnabled, syncV8Enabled, syncDocsEnabled, syncReviewEnabled, wireOp, applySyncBatch, buildResolution, findRowInStore, applyResolvedRow, validateDocMeta, SYNC_OPS, SYNC_TABLES, SYNC_FLIP_KEYS, SYNC_DATA_KEYS, SYNC_BATCH_SIZE, SYNC_RETENTION_MS, SYNC_LOG_CAP, SYNC_APPLIED_CAP, SYNC_SERVER_LOG_CAP, SYNC_REMOTE_CAP, DOC_MAX_BYTES, DOC_OWNER_TABLES, DOC_OWNER_LISTS } from './sync.js';
+export { ALERT_CONFIRM_PENDING, ALERT_LICENSE_DAYS_DEFAULT, ALERT_CONFIRM_DAYS_DEFAULT, ALERT_PAY_DAYS_DEFAULT, ALERT_REPORT_FREQ_DEFAULT, ALERT_CHECK_MS, ALERT_KEYS, ALERT_REPORT_FREQS, parseAlertDays, parseReportFreq, alertsEnabled, parseAlertSettings, daysBetween, isoDay, licenseAlerts, confirmAlerts, payAlerts, reportDue, isoWeekKey, computeScheduledAlerts, scheduledAlertCount } from './alerts.js';
+export { UPD_KEYS, UPD_ROLLOUT_STAGES, UPD_FAIL_MIN_REPORTS, UPD_FAIL_MAX_RATE, UPD_REPORT_CAP, UPD_HEALTH_REASONS, UPD_ELIGIBILITY_REASONS, UPD_SIG_ALG, UPD_SIG_FIELDS, UPD_SIG_REASONS, fnv1a32, deviceBucket, parseRolloutPct, parseManifestRollout, updatesEnabled, parseUpdSettings, isOwnerDevice, updateEligible, makeRunReport, aggregateReports, shouldPauseRollout, runUpdateHealthCheck, canonicalManifestString, parseUpdatePubkey, verifyManifestSignature } from './updates.js';
