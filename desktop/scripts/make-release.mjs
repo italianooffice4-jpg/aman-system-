@@ -1,14 +1,41 @@
 // يبني ملفات الإصدار: aman-web-<version>.tar.gz (index.html + src/** + version.json) و update.json
 // الاستخدام: node scripts/make-release.mjs --version 15.3.0 [--notes ملف.md] [--out مجلد] [--app .]
+//   [--rollout 10|50|100] [--rollout-paused] [--reports تقارير.json] [--force-rollout]
+//   [--sign ملف-المفتاح-الخاص]
 // بلا أي مكتبات خارجية (tar يُكتب يدويًا) — يعمل على Windows وLinux وفي GitHub Actions.
+// الموجة 4 — الخطوة 4-5ب (ADR-042): --sign يوقّع السلسلة القانونية للبيان بمفتاح
+// Ed25519 خاص (ملف JWK JSON أو بذرة سداسية 64 حرفاً — يبقى عند الناشر وحده،
+// أبداً في الريبو) فيضيف signature + sigAlg + sigKeyId إلى update.json؛ وبدونه
+// لا حقول توقيع — السلوك الحالي كما هو.
+// الموجة 4 — الخطوة 4-5أ: update.json يحمل حقول التدرج (rollout + rolloutPaused)؛ و--reports
+// يقرأ تقارير تشغيل مجمَّعة (JSON: [{v, ok, reason, at}] بلا بيانات شخصية) فيرفض رفع
+// التدرج تلقائياً عند تجاوز عتبة الفشل (≥4 تقارير ونسبة فشل > 25% — انظر ADR-039)؛
+// والنشر حينها لا يتم إلا بـ --rollout-paused (إصدار موقوف) أو --force-rollout (تجاوز
+// صريح بعد مراجعة التقارير — يُسجَّل في ملاحظات الإصدار).
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
+import { shouldPauseRollout, parseRolloutPct, canonicalManifestString, UPD_FAIL_MIN_REPORTS, UPD_FAIL_MAX_RATE } from '../../packages/aman-core/src/updates.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const version = String(arg('version', '')).replace(/^v/i, '');
 if (!/^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/.test(version)) { console.error('استخدم: --version 15.3.0'); process.exit(1); }
+const rollout = parseRolloutPct(arg('rollout', '100'), 100);
+const rolloutPaused = process.argv.includes('--rollout-paused');
+const forceRollout = process.argv.includes('--force-rollout');
+const reportsFile = arg('reports', '');
+if (reportsFile) {
+  let reports = null;
+  try { reports = JSON.parse(fs.readFileSync(reportsFile, 'utf8')); } catch (e) { console.error('تعذر قراءة تقارير التشغيل: ' + reportsFile + ' (' + e.message + ')'); process.exit(1); }
+  if (shouldPauseRollout(reports)) {
+    if (!rolloutPaused && !forceRollout) {
+      console.error(`توقف تلقائي للتدرج: تقارير التشغيل تتجاوز عتبة الفشل (≥ ${UPD_FAIL_MIN_REPORTS} تقارير ونسبة فشل > ${Math.round(UPD_FAIL_MAX_RATE * 100)}%) — لن يُنشَر التدرج. انشر بـ --rollout-paused (إصدار موقوف) أو راجع التقارير ثم انشر بـ --force-rollout.`);
+      process.exit(1);
+    }
+    if (forceRollout) console.error('تحذير: --force-rollout يتجاوز إيقاف التدرج التلقائي رغم تقارير الفشل — راجع التقارير قبل النشر.');
+  }
+}
 const app = path.resolve(arg('app', '.'));
 const out = path.resolve(arg('out', 'release-out'));
 const notesFile = arg('notes', '');
@@ -55,6 +82,34 @@ const gz = zlib.gzipSync(Buffer.concat(parts), { level: 9 });
 fs.mkdirSync(out, { recursive: true });
 const asset = `aman-web-${version}.tar.gz`;
 fs.writeFileSync(path.join(out, asset), gz);
-const manifest = { version, shellApi, date: new Date().toISOString(), notes, asset, sha256: crypto.createHash('sha256').update(gz).digest('hex'), size: gz.length, files: files.length + 1 };
+const manifest = { version, shellApi, date: new Date().toISOString(), notes, asset, sha256: crypto.createHash('sha256').update(gz).digest('hex'), size: gz.length, files: files.length + 1, rollout, rolloutPaused };
+// التوقيع (4-5ب — ADR-042): --sign <ملف-المفتاح-الخاص> يوقّع السلسلة
+// القانونية للبيان (canonicalManifestString من النواة — نفس السلسلة
+// التي يتحقق منها البرنامج) بمفتاح Ed25519. الملف إما JWK JSON
+// ({kty:'OKP', crv:'Ed25519', x, d}) أو بذرة سداسية (64 حرفاً).
+// المفتاح الخاص يبقى عند الناشر وحده — لا يُقرأ من الريبو ولا يُكتب
+// فيه إطلاقاً. وبدون --sign لا حقول توقيع (السلوك الحالي كما هو).
+const signFile = arg('sign', '');
+let signedKeyId = '';
+if (signFile) {
+  let priv = null;
+  try {
+    const raw = fs.readFileSync(signFile, 'utf8').trim();
+    if (raw.startsWith('{')) {
+      priv = crypto.createPrivateKey({ key: JSON.parse(raw), format: 'jwk' });
+    } else {
+      if (!/^[0-9a-fA-F]{64}$/.test(raw)) throw new Error('توقعت JWK JSON أو بذرة سداسية (64 حرفاً)');
+      priv = crypto.createPrivateKey({ key: Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), Buffer.from(raw, 'hex')]), format: 'der', type: 'pkcs8' });
+    }
+  } catch (e) { console.error('تعذر قراءة مفتاح التوقيع: ' + signFile + ' (' + e.message + ')'); process.exit(1); }
+  const pubDer = crypto.createPublicKey(priv).export({ format: 'der', type: 'spki' });
+  const pubRaw = pubDer.subarray(-32);
+  signedKeyId = crypto.createHash('sha256').update(pubRaw).digest('hex').slice(0, 8);
+  const canonical = canonicalManifestString(manifest);
+  if (canonical === null) { console.error('تعذر بناء السلسلة القانونية للبيان — تحقق من version'); process.exit(1); }
+  manifest.signature = crypto.sign(null, Buffer.from(canonical, 'utf8'), priv).toString('hex');
+  manifest.sigAlg = 'ed25519';
+  manifest.sigKeyId = signedKeyId;
+}
 fs.writeFileSync(path.join(out, 'update.json'), JSON.stringify(manifest, null, 2));
-console.log(`✔ ${asset} (${(gz.length / 1048576).toFixed(2)} MB, ${manifest.files} ملف) + update.json — الإصدار ${version}, shellApi ${shellApi}`);
+console.log(`✔ ${asset} (${(gz.length / 1048576).toFixed(2)} MB, ${manifest.files} ملف) + update.json — الإصدار ${version}, shellApi ${shellApi}, التدرج ${rollout}%${rolloutPaused ? ' (موقوف)' : ''}${signedKeyId ? `, موقَّع (keyId ${signedKeyId})` : ', بلا توقيع'}`);

@@ -2,6 +2,8 @@
    2) شريط الإجراءات السريعة (Navbar) أعلى الشاشة — مطوي ويتوسع بالماوس
    =================================================================== */
 .dv-quick, .hq, .dq-grid { display: none !important; }
+/* الشريط مركّب ⇒ أخفِ الـ dock السفلي (يعود لو أوقف المستخدم الشريط ins_nav=0) */
+body.fxn-on .fxdock-wrap, body.fxn-on .fxd-hint { display: none !important; }
 .gsb.fxn-hide { display: none !important; }
 .fxnav-slot { position: relative; flex: 1; min-width: 0; height: 44px; margin-inline: auto 6px; z-index: 30; }
 .fxnav {
@@ -64,12 +66,20 @@
 .fxn-in::placeholder { color: #8b93a7; font-weight: 500; }
 .fxn-in:focus { border-color: var(--acc); box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 45%, transparent); }
 
-@media (max-width: 700px) {   /* الشاشات الضيقة: صف كامل العرض وظاهر دائماً */
-  .fxnav-slot { flex: 1 1 100%; order: 9; height: auto; margin: 0; }
+@media (max-width: 700px) {   /* الشاشات الضيقة: صف كامل العرض في أعلى الهيدر دائماً */
+  .fxnav-slot { flex: 1 1 100%; order: -1; height: auto; margin: 0; }
   .fxnav { position: static; transform: none; display: flex; width: 100%; justify-content: space-around; padding: 6px 4px; }
   .fxn-it { padding: 0 2px; gap: 4px; flex: 1 1 0; min-width: 0; }
   .fxn-lb { max-width: 100%; max-height: 32px; opacity: 1; font-size: 10.5px; white-space: normal; text-align: center; line-height: 1.25; }
   .fxn-sw { flex: 1; } .fxn-in { width: 100%; min-width: 60px; }
 }
+
+/* عند تفعيل الشريط (تضيف aman-navbar.js الصنف fxn-dups على #act): أزرار #act
+   المكررة لفعلٍ في الشريط تُخفى، ويبقى غير المكرر (استيراد Excel، طباعة/تصدير،
+   شركة/مهمة/سيارة جديدة) — فلا يظهر صف أزرار مكرر بجانب الشريط ولا يُفقد أي فعل.
+   إن كان الشريط موقوفاً (ins_nav=0) لا يُضاف الصنف فتبقى كل أزرار #act. */
+#act.fxn-dups .btn[onclick*="editE()"],
+#act.fxn-dups .btn[onclick*="editQ()"],
+#act.fxn-dups .btn[onclick*="impP()"] { display: none !important; }
 
 @media print { .fxnav-slot { display: none !important; } }

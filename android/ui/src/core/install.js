@@ -5,12 +5,16 @@ import { applyPrefs, resolveStart, rememberPage, getViewMode, setViewMode } from
 import { notify, classify } from './notify.js';
 import { advCount, advPredicate } from './search.js';
 import { installShortcuts } from './shortcuts.js';
+import { installGridNav } from './gridnav.js';
+import { installFormNav } from './formnav.js';
+import { installCustomShortcuts } from './custom-shortcuts.js';
 import { navItems, curPage } from './legacy.js';
 import { host } from './host.js';
 import { debounce } from './util.js';
 import { install as installAlerts } from './alerts.js';
 import { install as installAssist } from './assist.js';
 import { install as installIncoming } from './incoming.js';
+import { useUiStore } from './stores.js';
 
 const safe = (name, fn) => { try { fn(); } catch (e) { console.error('[AmanUI] install:' + name, e); } };
 
@@ -51,6 +55,9 @@ export function installAll() {
   safe('store', installStore);
   safe('prefs', applyPrefs);
   safe('shortcuts', installShortcuts);
+  safe('gridnav', installGridNav);                 // التنقل بالأسهم في الجداول (data-gridnav)
+  safe('formnav', installFormNav);                 // التنقل بالأسهم وEnter بين حقول النماذج (data-formnav)
+  safe('custom-shortcuts', installCustomShortcuts); // ربطات المستخدم من ins_shortcuts
 
   /* (51) Toast */
   safe('toast', () => {
@@ -117,6 +124,7 @@ export function installAll() {
       const r = _go.apply(this, arguments);
       safe('go-post', () => {
         rememberPage(v);
+        try { useUiStore().setPage(v); } catch (e) { /* بلا Pinia نشطة (حزمة اختبار) يتحول إلى لا-عمل */ }
         if (v === 'req' && typeof qm !== 'undefined') setViewMode('req', qm);
         if (v === 'cars' && typeof cm !== 'undefined') setViewMode('cars', cm);
         tidyNav(); restoreFocus(f);
@@ -127,6 +135,7 @@ export function installAll() {
 
   /* (14/15/16/17/21) بطاقات الإعدادات الجديدة تُركَّب داخل صفحة الإعدادات القديمة */
   safe('settings', () => {
+    if (R.set.__amanSettingsWrapped) return;   // installAll يُستدعى مرتين (حزمة الاختبار + الإنتاجية): تغليف واحد يكفي وإلا رُكّبت vue-set مرتين
     const _set = R.set;
     R.set = function () {
       const h = _set.apply(this, arguments);
@@ -135,6 +144,7 @@ export function installAll() {
       const i = h.lastIndexOf('</div>');
       return i < 0 ? h : h.slice(0, i) + '<div id="vue-set" style="grid-column:1/-1"></div>' + h.slice(i);
     };
+    R.set.__amanSettingsWrapped = true;
   });
 
   /* (46) بحث فوري في الصفحات التي كانت تنتظر Enter/الخروج من الحقل (طلبات الدخول، المهام) */

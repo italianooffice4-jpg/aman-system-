@@ -7,3 +7,5 @@ www/
 signing*.properties
 *.pfx
 *.p12
+# سجلات آخر تشغيل للاختبارات (يكتبها tests/run-all.sh محليًا فقط)
+tests/.last-logs/

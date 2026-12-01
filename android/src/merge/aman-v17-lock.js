@@ -13,6 +13,7 @@
   const cfg = () => { const c = rd(LS, {}); return { ...DEF, ...c, kiosk: { ...DEF.kiosk, ...(c.kiosk || {}) } }; };
   const saveCfg = (c) => wr(LS, c);
   const hex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const auLog = (a, d) => { try { if (typeof lg === 'function') lg(a, d); if (typeof save === 'function') save(); } catch (e) { } }; /* الموجة 1: تسجيل أحداث القفل في سجل العمليات */
   const subtle = () => (window.crypto && crypto.subtle) || null;
 
   async function derive(pin, salt, iters) {
@@ -38,7 +39,7 @@
     let us = []; try { us = US(); } catch (e) { us = []; }
     let cands = []; try { if (typeof CU !== 'undefined' && CU) cands = us.filter((u) => u.u === CU.u); } catch (e) { /* لا شيء */ }
     if (!cands.length) cands = us.filter((u) => u.role === 'مدير');
-    for (const u of cands) { try { if (await hp(pw, u.salt) === u.hash) return true; } catch (e) { /* لا شيء */ } }
+    for (const u of cands) { try { if (typeof hpVerify === 'function') { const v = await hpVerify(pw, u); if (v.ok) return true; } else if (await hp(pw, u.salt) === u.hash) return true; } catch (e) { /* لا شيء */ } }
     return false;
   };
   const logoHtml = () => { try { return typeof logo === 'function' ? logo(72) : ''; } catch (e) { return ''; } };
@@ -70,11 +71,11 @@
           if (mode === 'pin') {
             const p = digits(pin.value); if (!p) return;
             if (await checkPin(p)) { okTry(); return done({ ok: true }); }
-            fail(); pin.value = ''; paintDots(); msg.textContent = 'PIN غير صحيح'; countdown();
+            fail(); auLog('فشل PIN', 'محاولة ' + tries().n); pin.value = ''; paintDots(); msg.textContent = 'PIN غير صحيح'; countdown();
           } else {
             const pw = q('al-pw').value; if (!pw) return;
             if (await accountOk(pw)) { okTry(); return done({ ok: true, forgot: true }); }
-            fail(); q('al-pw').value = ''; msg.textContent = 'كلمة السر غير صحيحة'; countdown();
+            fail(); auLog('فشل فتح القفل بكلمة السر', 'محاولة ' + tries().n); q('al-pw').value = ''; msg.textContent = 'كلمة السر غير صحيحة'; countdown();
           }
         } catch (e) { msg.textContent = 'تعذر التحقق: ' + (e.message || e); }
       }
@@ -131,12 +132,12 @@
       try {
         if (!subtle()) return E('هذا المتصفح لا يدعم التشفير اللازم للـ PIN');
         const n1 = digits(document.getElementById('lk_new').value), n2 = digits(document.getElementById('lk_new2').value);
-        if (has) { if (wait()) return E('محاولات كثيرة — انتظر ' + wait() + ' ثانية'); if (!(await checkPin(digits(document.getElementById('lk_old').value)))) { fail(); return E('الـ PIN الحالي غير صحيح'); } okTry(); }
+        if (has) { if (wait()) return E('محاولات كثيرة — انتظر ' + wait() + ' ثانية'); if (!(await checkPin(digits(document.getElementById('lk_old').value)))) { fail(); auLog('فشل PIN', 'تغيير PIN — الحالي غير صحيح'); return E('الـ PIN الحالي غير صحيح'); } okTry(); }
         if (n1.length < 4 || n1.length > 8) return E('الـ PIN من 4 إلى 8 أرقام');
         if (n1 !== n2) return E('تأكيد الـ PIN غير مطابق');
         if (/^(\d)\1+$/.test(n1) || '0123456789'.includes(n1) || '9876543210'.includes(n1)) return E('اختر PIN أقوى (ليس أرقامًا متكررة أو متسلسلة)');
         const salt = rndSalt(), hash = await derive(n1, salt, c.iters || DEF.iters);
-        saveCfg({ ...cfg(), on: true, salt, hash, len: n1.length, iters: c.iters || DEF.iters });
+        saveCfg({ ...cfg(), on: true, salt, hash, len: n1.length, iters: c.iters || DEF.iters }); paintChips();
         closeM(); T('تم حفظ الـ PIN وتفعيل القفل', 1); go('set');
       } catch (e) { E('تعذر الحفظ: ' + (e.message || e)); }
     };
@@ -144,7 +145,7 @@
   async function disablePin() {
     const r = await prompt({ title: 'إيقاف القفل', sub: 'أدخل الـ PIN للتأكيد', cancelable: true });
     if (!r.ok) return;
-    const c = cfg(); saveCfg({ ...c, on: false, salt: '', hash: '', len: 0 }); T('تم إيقاف القفل', 1); go('set');
+    const c = cfg(); saveCfg({ ...c, on: false, salt: '', hash: '', len: 0 }); paintChips(); T('تم إيقاف القفل', 1); go('set');
   }
   function patch(p) { saveCfg({ ...cfg(), ...p }); try { paintChips(); } catch (e) { /* قبل إنشاء الأزرار */ } }   // يُحدَّث زر القفل فور التفعيل لا بعد 3 ثوانٍ
   function patchK(p) { const c = cfg(); saveCfg({ ...c, kiosk: { ...c.kiosk, ...p } }); }
@@ -285,5 +286,6 @@
   }
   if (document.body) boot(); else document.addEventListener('DOMContentLoaded', boot);
 
+  window.amanPbkdf2 = derive; /* الموجة 1: إعادة استخدام تجزئة PBKDF2 لكلمات السر (نفس المعاملات) */
   window.amanLock = { lock, setupPin, disablePin, patch, patchK, kPage, startKiosk, exitKiosk, cfg, checkPin, isLocked: () => locked, isKiosk: () => kioskFlag, diagnose, _wait: wait };
 })();
