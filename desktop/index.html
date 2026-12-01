@@ -341,7 +341,7 @@ const clrx=()=>{flt.x='';go('emp')},setqm=m=>{qm=m;go('req')};
 let SC=[],scBusy=0;
 function scl(){const d=$('scl');if(d)d.innerHTML=SC.map((f,i)=>`<span class='tag i' style='margin:2px'>${esc(f.name)} <a style='cursor:pointer' onclick=rmSc(${i})>✕</a></span>`).join('')}
 function rmSc(i){SC.splice(i,1);scl()}
-async function scanDoc(){if(!window.desk)return toast('المسح الضوئي متاح في نسخة البرنامج على سطح المكتب (exe) فقط. هنا اختر الملف من جهازك.');if(scBusy)return;scBusy=1;toast('جارٍ فتح الماسح الضوئي… اتبع النافذة التي ستظهر',1);
+async function scanDoc(){if(!(window.desk&&desk.scan))return toast('المسح الضوئي متاح في نسخة البرنامج على سطح المكتب (exe) فقط. هنا اختر الملف من جهازك.');if(scBusy)return;scBusy=1;toast('جارٍ فتح الماسح الضوئي… اتبع النافذة التي ستظهر',1);
 try{const r=await desk.scan();if(r.cancel)toast('تم إلغاء المسح');else if(r.err)toast('لم يتم المسح: '+r.err);else{const bin=atob(r.data.split(',')[1]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const d=new Date(),p=n=>String(n).padStart(2,'0');SC.push(new File([u],`scan-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.jpg`,{type:'image/jpeg'}));scl();toast('تم المسح ('+SC.length+' مستند). اضغط «مسح ضوئي» مرة أخرى لإضافة صفحة أخرى ثم «حفظ».',1)}}catch(e){toast('تعذر تشغيل المسح الضوئي')}scBusy=0}
 const getDL=async()=>{let c=null;try{c=window.claude?await claude.use('downloads'):null}catch(x){}return c||{save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;document.body.appendChild(a);a.click();a.remove()}}};
 const dt=v=>v instanceof Date?v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0'):String(v??'').trim();
@@ -621,7 +621,7 @@ const c='q '+W+' 0 0 '+H+' 0 0 cm /Im0 Do Q';ob(p+1,()=>s('<< /Length '+c.length
 ob(p+2,()=>{s('<< /Type /XObject /Subtype /Image /Width '+d[0]+' /Height '+d[1]+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+u.length+' >>\nstream\n');push(u);s('\nendstream\n')})});
 const total=3+n*3,xo=off;s('xref\n0 '+total+'\n0000000000 65535 f \n');for(let i=1;i<total;i++)s(String(xr[i]).padStart(10,'0')+' 00000 n \n');s('trailer\n<< /Size '+total+' /Root 1 0 R >>\nstartxref\n'+xo+'\n%%EOF');
 return new File(parts,name,{type:'application/pdf'})}
-async function scanDoc(){if(!window.desk)return toast('المسح الضوئي متاح في نسخة البرنامج على سطح المكتب (exe) فقط. هنا اختر الملف من جهازك.');if(scBusy)return;scBusy=1;const pages=[];
+async function scanDoc(){if(!(window.desk&&desk.scan))return toast('المسح الضوئي متاح في نسخة البرنامج على سطح المكتب (exe) فقط. هنا اختر الملف من جهازك.');if(scBusy)return;scBusy=1;const pages=[];
 try{for(;;){toast('جارٍ فتح الماسح الضوئي… اتبع النافذة التي ستظهر',1);const r=await desk.scan();if(r.cancel)break;if(r.err){toast('لم يتم المسح: '+r.err);break}
 const bin=atob(r.data.split(',')[1]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);pages.push(u);if(!cfm('تم مسح صفحة '+pages.length+'.\nهل تريد مسح صفحة أخرى وإضافتها لنفس الملف (PDF)؟'))break}}catch(e){toast('تعذر تشغيل المسح الضوئي')}
 if(pages.length){const d=new Date(),p=n=>String(n).padStart(2,'0');SC.push(pdfFromJpegs(pages,`scan-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.pdf`));scl();toast('تم تجميع '+pages.length+' صفحة في ملف PDF واحد. اضغط «حفظ» لإضافته.',1)}
@@ -666,7 +666,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>.cc2{overflow:hidden;paddin
 const u8=d=>{const b=atob(d.split(',')[1]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 /* ---------- المسح الضوئي ---------- */
-async function scanDoc(mode){if(!window.desk)return toast('المسح الضوئي متاح في نسخة البرنامج على سطح المكتب (exe) فقط. هنا اختر الملف من جهازك.');
+async function scanDoc(mode){if(!(window.desk&&desk.scan))return toast('المسح الضوئي متاح في نسخة البرنامج على سطح المكتب (exe) فقط. هنا اختر الملف من جهازك.');
 if(scBusy&&Date.now()-scBusy<150000)return toast('المسح قيد التنفيذ، انتظر النتيجة (حتى دقيقتين) ثم حاول مرة أخرى');scBusy=Date.now();const adf=mode=='adf',pages=[];
 try{for(;;){toast('جارٍ المسح الضوئي… لا تغلق النافذة (قد يستغرق حتى دقيقة)',1);const r=await desk.scan({adf});if(r.cancel)break;
 if(r.err){toast('لم يتم المسح: '+r.err);scBusy=0;if(!pages.length&&cfm(r.err+'\n\nهل تريد جلب آخر ملف ممسوح بتطبيق HP Scan من مجلد المسح بدلًا من ذلك؟'))scanLatest();break}
@@ -939,7 +939,7 @@ const _s5=R.set;R.set=()=>{const h=_s5(),i=h.lastIndexOf('</div>'),fz=S.cfg&&S.c
 
 /* ===== v12: حوار داخلي بدل confirm الأصلي (يمنع تجمّد الإدخال) + شبكة أمان للتركيز ===== */
 function askYN(msg,yes,no){return new Promise(res=>{const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;background:rgba(15,12,25,.6);z-index:90;display:grid;place-items:center;padding:16px';o.innerHTML=`<div class=mb style='width:min(420px,100%)'><h3>${ic('scan',20)} المسح الضوئي</h3><p style='white-space:pre-line'>${esc(msg)}</p><div class=row><button class=btn id=ay>${esc(yes||'نعم')}</button><button class='btn s' id=an>${esc(no||'لا')}</button></div></div>`;document.body.appendChild(o);const done=v=>{o.remove();try{if(window.desk&&desk.refocus)desk.refocus()}catch(e){}res(v)};o.querySelector('#ay').onclick=()=>done(true);o.querySelector('#an').onclick=()=>done(false)})}
-async function scanDoc(mode){if(!window.desk)return toast('المسح الضوئي متاح في نسخة البرنامج على سطح المكتب (exe) فقط. هنا اختر الملف من جهازك.');
+async function scanDoc(mode){if(!(window.desk&&desk.scan))return toast('المسح الضوئي متاح في نسخة البرنامج على سطح المكتب (exe) فقط. هنا اختر الملف من جهازك.');
 if(scBusy&&Date.now()-scBusy<150000)return toast('المسح قيد التنفيذ، انتظر النتيجة (حتى دقيقتين) ثم حاول مرة أخرى');scBusy=Date.now();const adf=mode=='adf',pages=[];
 try{for(;;){toast('جارٍ المسح الضوئي… لا تغلق النافذة (قد يستغرق حتى دقيقة)',1);const r=await desk.scan({adf});if(r.cancel)break;
 if(r.err){toast('لم يتم المسح: '+r.err);scBusy=0;if(!pages.length&&await askYN(r.err+'\n\nهل تريد جلب آخر ملف ممسوح بتطبيق HP Scan من مجلد المسح بدلًا من ذلك؟','جلب آخر ملف','لا'))scanLatest();break}

@@ -231,7 +231,7 @@ A.ocrReadPages=async function(pages,say){
    3) المسح الضوئي (نفس سلوك النسخة السابقة) + OCR
    ====================================================================== */
 async function scanPages(mode){
-  if(!window.desk){toast('المسح الضوئي متاح في نسخة البرنامج على سطح المكتب (exe) فقط. هنا اختر الملف من جهازك.');return[]}
+  if(!(window.desk&&desk.scan)){toast('المسح الضوئي متاح في نسخة البرنامج على سطح المكتب (exe) فقط. هنا اختر الملف من جهازك.');return[]}
   /* قفل المسح: يتحرر دائمًا في finally؛ وإن بقي قفل قديم نعرض خيار إلغائه بدل رسالة «انتظر» الدائمة */
   if(scBusy&&Date.now()-scBusy<150000){
     if(await askYN('يوجد مسح سابق لم ينتهِ بعد.\nهل تريد إلغاءه والبدء من جديد؟','إلغاء السابق والمسح من جديد','انتظار')){try{if(desk.scanCancel)await desk.scanCancel()}catch(e){}scBusy=0;await new Promise(r=>setTimeout(r,400))}
