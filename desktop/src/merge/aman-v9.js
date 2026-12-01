@@ -40,8 +40,8 @@ const nidLine=r=>r.valid?`✔ ${r.gender} · مواليد ${dmy(r.birth)} (${r.a
 
 /* معاينة الرقم القومي أثناء إضافة/تعديل موظف */
 const _form=form;
-form=function(t,f,ok,w){
-  _form(t,f,ok,w);
+form=function(t,f,ok,w,nav){
+  _form(t,f,ok,w,nav);
   try{
     const n=$('f_nid');if(!n||!f.some(x=>x.k==='nid'))return;
     const p=document.createElement('div');p.className='a9-np';n.parentNode.appendChild(p);
