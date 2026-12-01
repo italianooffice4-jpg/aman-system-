@@ -11,6 +11,7 @@ import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
+import vm from 'node:vm';
 import * as core from '../../../packages/aman-core/src/index.js';
 import { parseTokens, generateTheme } from '../../../packages/aman-ui/scripts/gen-theme.mjs';
 import { dataVersion, notifySave } from '../../ui/src/core/store.js';
@@ -370,7 +371,7 @@ console.log('\n— W3-6: شاشة السيارات —');
   // W3-6.4: main.js يصدّر mountCars (المنصتان).
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-6.4: main.js (${plat}) يستورد CarsPage ويصدّر mountCars`, main.includes("import CarsPage from './CarsPage.vue';") && main.includes("const mountCars = (el) => mount(CarsPage, el, 'amanCarsFail');") && main.includes('mountCars, mountAsst, mountSet, mountGlobal'));
+    check(`W3-6.4: main.js (${plat}) يستورد CarsPage ويصدّر mountCars`, main.includes("import CarsPage from './CarsPage.vue';") && main.includes("const mountCars = (el) => mount(CarsPage, el, 'amanCarsFail');") && main.includes('mountCars, mountAsst, mountSet, mountFrm, mountGlobal'));
   }
 
   // W3-6.5: CarsPage.vue — الوجود والتطابق والمحتوى.
@@ -465,7 +466,7 @@ console.log('\n— W3-7: شاشة المساعد الشخصي —');
   // W3-7.4: main.js يصدّر mountAsst (المنصتان).
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-7.4: main.js (${plat}) يستورد AsstPage ويصدّر mountAsst`, main.includes("import AsstPage from './AsstPage.vue';") && main.includes("const mountAsst = (el) => mount(AsstPage, el, 'amanAsstFail');") && main.includes('mountAsst, mountSet, mountGlobal'));
+    check(`W3-7.4: main.js (${plat}) يستورد AsstPage ويصدّر mountAsst`, main.includes("import AsstPage from './AsstPage.vue';") && main.includes("const mountAsst = (el) => mount(AsstPage, el, 'amanAsstFail');") && main.includes('mountAsst, mountSet, mountFrm, mountGlobal'));
   }
 
   // W3-7.5: AsstPage.vue — الوجود والتطابق والمحتوى.
@@ -676,7 +677,7 @@ console.log('\n— W3-8: شاشة الإعدادات —');
   // W3-8.3: main.js يصدّر mountSet (المنصتان).
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-8.3a: main.js (${plat}) يستورد SetPage ويصدّر mountSet`, main.includes("import SetPage from './SetPage.vue';") && main.includes("const mountSet = (el) => mount(SetPage, el, 'amanSetFail');") && main.includes('mountAsst, mountSet, mountGlobal'));
+    check(`W3-8.3a: main.js (${plat}) يستورد SetPage ويصدّر mountSet`, main.includes("import SetPage from './SetPage.vue';") && main.includes("const mountSet = (el) => mount(SetPage, el, 'amanSetFail');") && main.includes('mountAsst, mountSet, mountFrm, mountGlobal'));
     check(`W3-8.3b: main.js (${plat}) يفصل معالج بطاقات القديم (amanSetCardsFail) عن معالج الصفحة`, main.includes("const mountSettings = (el) => mount(SettingsExtra, el, 'amanSetCardsFail');") && main.includes('window.amanSetCardsFail = () =>'));
   }
 
@@ -820,6 +821,403 @@ console.log('\n— W3-8: شاشة الإعدادات —');
     pin.wr('ins_lock', { v: 1, on: false, idle: 5, atStart: false, len: 0, salt: '', hash: '', iters: 150000, kiosk: { page: 'dash', pages: ['dash'], rotate: 0, auto: false } });
     check('W3-8.6m: القفل متوقف ← checkPin يرفض أي PIN', (await pin.checkPin(setCases.pin.pin)) === false);
   }
+}
+
+// ================= W3-9: شاشة استمارات التأمينات (PR 3-4) =================
+console.log('\n— W3-9: شاشة استمارات التأمينات —');
+{
+  // W3-9.1: استخراج منطق الاستمارات حرفياً من index.html المنصتين (على
+  // نمط حزمة المطابقة — الدوال نفسها التي تعرضها الشاشة القديمة).
+  // ملاحظة: frmPrint وsaveNewEmp لهما تعريفان في index.html (الأول ميت
+  // يُكتب فوقه بالثاني) — الفعّال هو الأخير (lastIndexOf)؛ والاختبار
+  // يثبت ذلك صراحةً (W3-9.1c).
+  const frmCases = cases.frm;
+  const mustFindFrm = (src, re, what) => {
+    const m = src.match(re);
+    if (!m) throw new Error(`تعذّر استخراج ${what} من index.html — تغيّر شكل الكود؟`);
+    return m[0];
+  };
+  const sliceFrm = (src, from, to, what) => {
+    const a = src.indexOf(from);
+    if (a < 0) throw new Error(`تعذّر استخراج ${what} — غابت بدايته`);
+    const b = to ? src.indexOf(to, a) : src.length;
+    if (b < 0) throw new Error(`تعذّر استخراج ${what} — غابت نهايته`);
+    return src.slice(a, b);
+  };
+  const lastSliceFrm = (src, from, to, what) => {
+    const a = src.lastIndexOf(from);
+    if (a < 0) throw new Error(`تعذّر استخراج ${what} — غابت بدايته`);
+    const b = to ? src.indexOf(to, a) : src.length;
+    if (b < 0) throw new Error(`تعذّر استخراج ${what} — غابت نهايته`);
+    return src.slice(a, b);
+  };
+  const deskHtml9 = readFileSync(path.join(ROOT, 'desktop', 'index.html'), 'utf8');
+  const andrHtml9 = readFileSync(path.join(ROOT, 'android', 'index.html'), 'utf8');
+  const extractFrm = (html) => ({
+    adg: mustFindFrm(html, /const ADG='[^']*',ard=s=>[^;]+,MM=[^;]+;/, 'ADG/ard/MM'),
+    setmap: mustFindFrm(html, /const SETMAP=\{[^}]+\};/, 'SETMAP'),
+    fcss: mustFindFrm(html, /const FCSS=`[^`]*`;/, 'FCSS'),
+    dmy: mustFindFrm(html, /const dmy=s=>\{[^\n]*\n/, 'dmy'),
+    pd: mustFindFrm(html, /const pd=s=>\{[^\n]*\n/, 'pd'),
+    dg2: mustFindFrm(html, /const dg2=s=>[^;]+;/, 'dg2'),
+    esc: mustFindFrm(html, /const esc=s=>[^\n]*\n/, 'esc'),
+    fval: mustFindFrm(html, /function fval\(f,ctx\)\{[^\n]*\n/, 'fval'),
+    isAuto: mustFindFrm(html, /const isAuto=\(fk,f\)=>\{[^\n]*\n/, 'isAuto'),
+    fctx: mustFindFrm(html, /const fctx=\(\)=>\{[^\n]*\n/, 'fctx'),
+    warns: mustFindFrm(html, /function warns\(fk,ctx\)\{[^\n]*\n/, 'warns'),
+    fbox: mustFindFrm(html, /function fbox\(f\)\{[^\n]*\n/, 'fbox'),
+    fmPage: sliceFrm(html, 'function fmPage(fk,pi,ctx,o){', '\nfunction fmDoc(fk,ctx,pages,o){', 'fmPage'),
+    fmDoc: mustFindFrm(html, /function fmDoc\(fk,ctx,pages,o\)\{[^\n]*\n/, 'fmDoc'),
+    cvv: mustFindFrm(html, /function cvv\(f,ctx,auto\)\{[^\n]*\n/, 'cvv'),
+    cvInput: sliceFrm(html, 'function cvInput(f,ctx){', '\nfunction fcv(id,val,t){', 'cvInput'),
+    newPanel: sliceFrm(html, 'function newPanel(){', '\nconst fcmp=v=>', 'newPanel'),
+    sample: sliceFrm(html, 'const SAMPLE={', '\nlet FS=', 'SAMPLE'),
+    rfrm: sliceFrm(html, 'R.frm=()=>{', '\nfunction cvv(f,ctx,auto){', 'R.frm'),
+    fcalc: sliceFrm(html, 'function fcalc(){', '\nfunction fcopyCal()', 'fcalc'),
+    fcv: mustFindFrm(html, /function fcv\(id,val,t\)\{[^\n]*\n/, 'fcv'),
+    newEmpPrep: sliceFrm(html, 'function newEmpPrep(){', '\nfunction resignPrep(){', 'newEmpPrep'),
+    resignPrep: mustFindFrm(html, /function resignPrep\(\)\{[^\n]*\n/, 'resignPrep'),
+    saveNewEmp: lastSliceFrm(html, 'function saveNewEmp(pr){', '\nfunction resignPrep(){', 'saveNewEmp (الفعّال)'),
+    saveNewEmp1: sliceFrm(html, 'function saveNewEmp(pr){', '\nconst fsel2=p=>', 'saveNewEmp (الأول)'),
+    frmPrint: lastSliceFrm(html, 'function frmPrint(w){', '\n/* ---------- إعداد الذكاء الاصطناعي ---------- */', 'frmPrint (الفعّال)'),
+    frmPrint1: sliceFrm(html, 'function frmPrint(w){', '\n/* ---------- بيانات مقدم الطلب في الإعدادات ---------- */', 'frmPrint (الأول)'),
+  });
+  const dFrm = extractFrm(deskHtml9);
+  const aFrm = extractFrm(andrHtml9);
+  const diffFrm = Object.keys(dFrm).filter((k) => dFrm[k] !== aFrm[k]);
+  check('W3-9.1a: منطق الاستمارات المستخرج متطابق بين المنصتين (fval/fctx/warns/fbox/fmPage/fmDoc/cvv/cvInput/R.frm/fcalc/fcv/newEmpPrep/resignPrep/frmPrint)', diffFrm.length === 0, diffFrm.join(', '));
+  check('W3-9.1b: ملف بيانات الاستمارات src/forms/forms-data.js متطابق بين المنصتين', readFileSync(path.join(ROOT, 'desktop', 'src', 'forms', 'forms-data.js'), 'utf8') === readFileSync(path.join(ROOT, 'android', 'src', 'forms', 'forms-data.js'), 'utf8'));
+  check('W3-9.1c: frmPrint وsaveNewEmp مكرران — الأول بلا autoreg/newEmpPrep والثاني الفعّال بهما', (deskHtml9.match(/function frmPrint\(w\)\{/g) || []).length === 2 && (deskHtml9.match(/function saveNewEmp\(pr\)\{/g) || []).length === 2 && !dFrm.frmPrint1.includes('autoreg') && !dFrm.frmPrint1.includes('newEmpPrep') && dFrm.frmPrint.includes('FM().autoreg') && dFrm.frmPrint.includes('newEmpPrep()') && dFrm.saveNewEmp1.includes('اكتب أولًا') && dFrm.saveNewEmp.includes('newEmpPrep()'));
+
+  // بيانات الاستمارات الحقيقية (FSPEC/FIMG) من ملفها الكسول — في node عبر vm.
+  const formsCtx = {};
+  vm.createContext(formsCtx);
+  vm.runInContext(readFileSync(path.join(ROOT, 'desktop', 'src', 'forms', 'forms-data.js'), 'utf8'), formsCtx);
+  const FSPEC = formsCtx.FSPEC;
+  const FIMG = formsCtx.FIMG;
+  check('W3-9.1d: FSPEC استمارتان (1 دخول بـ 37+4 خانات، 6 خروج بـ 13+5) وFIMG 4 صور خلفية', Object.keys(FSPEC).sort().join(',') === 'entry,exit' && FSPEC.entry.pages[0].f.length === 37 && FSPEC.entry.pages[1].f.length === 4 && FSPEC.exit.pages[0].f.length === 13 && FSPEC.exit.pages[1].f.length === 5 && Object.keys(FIMG).sort().join(',') === 'entry1,entry2,exit1,exit2', `entry ${FSPEC.entry.pages.map((p) => p.f.length).join('+')} exit ${FSPEC.exit.pages.map((p) => p.f.length).join('+')}`);
+
+  // سياق تشغيل مشترك: الدوال المستخرجة داخل with(ctx) على نمط W3-8؛
+  // today مثبّت على تاريخ الحالات، وchk مزيف بلا خطأ، وuid ثابت.
+  const frmPieces = [dFrm.adg, dFrm.setmap, dFrm.fcss, dFrm.dmy, dFrm.pd, dFrm.dg2, dFrm.esc, dFrm.fval, dFrm.isAuto, dFrm.fctx, dFrm.warns, dFrm.fbox, dFrm.fmPage, dFrm.fmDoc, dFrm.cvv, dFrm.cvInput, dFrm.newPanel, dFrm.sample, dFrm.rfrm, dFrm.fcalc, dFrm.fcv, dFrm.newEmpPrep, dFrm.resignPrep, dFrm.saveNewEmp, dFrm.frmPrint].join('\n');
+  const runFrm = (ret) => new Function('ctx', 'with(ctx){\n' + frmPieces + '\nreturn (' + ret + ');\n}');
+  const frmRet = '{ fval, isAuto, fctx, warns, fmPage, fmDoc, cvv, fcv, fcalc, newEmpPrep, resignPrep, saveNewEmp, frmPrint, R, dmy, pd, SAMPLE }';
+  const mkFrmCtx = (over = {}) => {
+    const calls = [];
+    const S = { emps: clone(frmCases.emps), companies: clone(frmCases.companies), app: clone(over.app === 'appLong' ? frmCases.appLong : frmCases.app), fm: clone(frmCases.fm), reqs: [] };
+    const FS = { form: 'entry', emp: 'e1', pg: 0, sel: '', cid: 'c1' };
+    const ctx = {
+      S, FS, FSPEC, FIMG, R: {}, _r: null,
+      FM: () => S.fm,
+      AP: () => S.app,
+      ic: () => '',
+      cn: (id) => (S.companies.find((c) => c.id === id) || {}).name || '',
+      today: () => frmCases.today,
+      toast: (m) => calls.push(['toast', String(m)]),
+      save: () => calls.push(['save']),
+      go: (v) => calls.push(['go', v]),
+      lg: (a, b, c) => calls.push(['lg', a, b, c]),
+      uid: () => 'u-test-1',
+      chk: () => '',
+      Q: () => [],
+      $: (id) => ({ value: '' }),
+      rdirect: () => calls.push(['rdirect']),
+      window: {},
+      desk: undefined,
+      calls,
+    };
+    return ctx;
+  };
+  const renderFrm = (over = {}) => {
+    const ctx = mkFrmCtx(over);
+    if (over.form) ctx.FS.form = over.form;
+    if (over.emp !== undefined) ctx.FS.emp = over.emp;
+    if (over.pg !== undefined) ctx.FS.pg = over.pg;
+    if (over.newVals) ctx.S.fm.vals['new|entry'] = clone(over.newVals);
+    const F = runFrm(frmRet)(ctx);
+    return { ctx, F, html: F.R.frm() };
+  };
+
+  // W3-9.2: القيم المحسوبة تطابق المتوقع على بيانات اصطناعية.
+  const ctxA = mkFrmCtx();
+  const FA = runFrm(frmRet)(ctxA);
+  const cA = FA.fctx();
+  const fvalActual = {
+    eName: FA.fval({ src: 'e.name' }, cA),
+    cName: FA.fval({ src: 'c.name' }, cA),
+    setOffice: FA.fval({ src: 'set.office' }, cA),
+    setInsno: FA.fval({ src: 'set.insno' }, cA),
+    one: FA.fval({ src: '1' }, cA),
+    today: FA.fval({ src: 'today' }, cA),
+    empty: FA.fval({ src: '' }, cA),
+    wage: FA.fval({ src: 'e.wage' }, cA),
+  };
+  freshExpected.frm = freshExpected.frm || {};
+  freshExpected.frm.fval = fvalActual;
+  const dFval = [];
+  diffs(fvalActual, expected.frm && expected.frm.fval, 'frm.fval', dFval);
+  check('W3-9.2a: fval يقرأ e./c./set./1/today كما قبل', dFval.length === 0, dFval.join(' | '));
+  // سلوك القديم: حقل موظف غير موجود يعيد undefined لا '' (ctx.e[p] بلا
+  // قيمة افتراضية) — موثّق هنا صراحةً لأنه يُسقَط من JSON عند التوليد.
+  check('W3-9.2a2: fval لحقل موظف غير موجود يعيد undefined (سلوك القديم)', FA.fval({ src: 'e.nope' }, cA) === undefined);
+  ctxA.FS.form = 'exit';
+  ctxA.FS.emp = 'e2';
+  const cX = FA.fctx();
+  ctxA.FS.form = 'entry';
+  ctxA.FS.emp = 'new';
+  ctxA.S.fm.vals['new|entry'] = clone(frmCases.newVals);
+  const cN = FA.fctx();
+  ctxA.FS.emp = '';
+  const cE = FA.fctx();
+  const fctxActual = {
+    entry: { eId: cA.e.id, cId: cA.c.id, vals: cA.vals },
+    exit: { eId: cX.e.id, cId: cX.c.id, vals: cX.vals },
+    newEmp: { eId: cN.e.id, name: cN.e.name, nid: cN.e.nid, start: cN.e.start, wage: cN.e.wage, cid: cN.e.cid },
+    emptyEmp: { eId: cE.e.id },
+  };
+  freshExpected.frm.fctx = fctxActual;
+  const dFctx = [];
+  diffs(fctxActual, expected.frm && expected.frm.fctx, 'frm.fctx', dFctx);
+  check('W3-9.2b: fctx — دخول موظف فعلي/خروج مستقيل/موظف جديد من القيم/فارغ يعود للأول', dFctx.length === 0, dFctx.join(' | '));
+  const ctxB = mkFrmCtx({ app: 'appLong' });
+  const FB = runFrm(frmRet)(ctxB);
+  const warnsActual = {
+    entryOk: FA.warns('entry', cA),
+    entryLongApp: FB.warns('entry', FB.fctx()),
+    exitLong: FA.warns('exit', cX),
+  };
+  freshExpected.frm.warns = warnsActual;
+  const dWarns = [];
+  diffs(warnsActual, expected.frm && expected.frm.warns, 'frm.warns', dWarns);
+  check('W3-9.2c: warns — طبيعي بلا تحذير، ورقم مقدم طلب 10 أرقام، ورقم مؤمن عليه 9 أرقام في 8 مربعات', dWarns.length === 0, dWarns.join(' | '));
+  const autoActual = {
+    wageSubOverridden: FA.isAuto('entry', { id: 'wage_sub', auto: true }),
+    wageAllDefault: FA.isAuto('entry', { id: 'wage_all', auto: true }),
+    insNoDefault: FA.isAuto('entry', { id: 'ins_no', auto: false }),
+  };
+  freshExpected.frm.auto = autoActual;
+  const dAuto = [];
+  diffs(autoActual, expected.frm && expected.frm.auto, 'frm.auto', dAuto);
+  check('W3-9.2d: isAuto — وضع modes يغلب الافتراضي، وغيره يبقى على f.auto', dAuto.length === 0, dAuto.join(' | '));
+  const cvvActual = {
+    manualWins: FA.cvv({ id: 'phone2', t: 'line', src: 'e.phone' }, cA, false),
+    autoValue: FA.cvv({ id: 'wage_all', t: 'boxes', src: 'e.wage' }, cA, true),
+    manualEmpty: FA.cvv({ id: 'wage_sub', t: 'boxes', src: 'e.wage' }, cA, false),
+    chkVal: FA.cvv({ id: 'med_yes', t: 'chk', src: null }, { vals: { med_yes: '1' } }, false),
+    chkEmpty: FA.cvv({ id: 'med_yes', t: 'chk', src: null }, { vals: {} }, false),
+  };
+  freshExpected.frm.cvv = cvvActual;
+  const dCvv = [];
+  diffs(cvvActual, expected.frm && expected.frm.cvv, 'frm.cvv', dCvv);
+  check('W3-9.2e: cvv — القيمة المكتوبة تغلب الآلي، والآلي يقرأ fval، واليدوي الفارغ فارغ، وchk تصير true', dCvv.length === 0, dCvv.join(' | '));
+  const ctxC = mkFrmCtx();
+  const FC = runFrm(frmRet)(ctxC);
+  ctxC.$ = (id) => ({ value: String({ mc_l: frmCases.fcalcIn.L, mc_t: frmCases.fcalcIn.T, mc_w: frmCases.fcalcIn.W, mc_h: frmCases.fcalcIn.H }[id] ?? '') });
+  ctxC.S.fm.cal = { entry1: { ...frmCases.fcalcCal0 } };
+  FC.fcalc();
+  const fcalcActual = { ...ctxC.S.fm.cal.entry1, calls: ctxC.calls.map((c) => c[0]) };
+  freshExpected.frm.fcalc = fcalcActual;
+  const dFcalc = [];
+  diffs(fcalcActual, expected.frm && expected.frm.fcalc, 'frm.fcalc', dFcalc);
+  check('W3-9.2f: fcalc — معايرة بالقياس (190/189 و277/276 وإزاحتان) + حفظ وإعادة فتح ورسالة', dFcalc.length === 0, dFcalc.join(' | '));
+  const ctxD = mkFrmCtx();
+  const FD = runFrm(frmRet)(ctxD);
+  FD.fcv('start', '24/10/2026', 'dbox');
+  const afterValid = (ctxD.S.fm.vals['e1|entry'] || {}).start;
+  FD.fcv('start', '32/13/2026', 'dbox');
+  const afterInvalid = (ctxD.S.fm.vals['e1|entry'] || {}).start;
+  FD.fcv('phone2', '', 'line');
+  const fcvActual = { afterValid, afterInvalid, phone2Deleted: !('phone2' in (ctxD.S.fm.vals['e1|entry'] || {})), toasts: ctxD.calls.filter((c) => c[0] === 'toast').map((c) => c[1]) };
+  freshExpected.frm.fcv = fcvActual;
+  const dFcv = [];
+  diffs(fcvActual, expected.frm && expected.frm.fcv, 'frm.fcv', dFcv);
+  check('W3-9.2g: fcv — تاريخ صحيح يُحفظ ISO، وتاريخ خاطئ يرفض برسالة ولا يغيّر، وقيمة فارغة تحذف', dFcv.length === 0, dFcv.join(' | '));
+
+  // W3-9.3: تطابق العرض — المعاينة (fmPage) ووثيقة الطباعة (fmDoc) والشاشة الكاملة (R.frm).
+  const pvEntry = FA.fmPage('entry', 0, cA, { preview: true });
+  const pvEntryActual = {
+    hasPgw: pvEntry.includes("class='pgw'"),
+    hasBg: pvEntry.includes('data:image/jpeg;base64'),
+    pvbCount: (pvEntry.match(/class='fx pvb/g) || []).length,
+    dgCount: (pvEntry.match(/class='fx dg'/g) || []).length,
+    lnCount: (pvEntry.match(/class='fx ln'/g) || []).length,
+    hasEstName: pvEntry.includes('شركة النيل للمقاولات'),
+    hasAppName: pvEntry.includes('اسم مقدم الطلب'),
+    hasPhone2Manual: pvEntry.includes('٠١٠٠٠٠٠٠٠٠٠'),
+    hasAppPhone: pvEntry.includes('٠١٠٠٠٠٠٠٠١'),
+    hasTransform: pvEntry.includes('translate(1.5mm,-0.5mm) scale(1.01,0.99)'),
+    hasSelBox: pvEntry.includes("data-id='ins_no'"),
+    noPageBreak: !pvEntry.includes('page-break-after'),
+  };
+  freshExpected.frm.fmPageEntry = pvEntryActual;
+  const dPvE = [];
+  diffs(pvEntryActual, expected.frm && expected.frm.fmPageEntry, 'frm.fmPageEntry', dPvE);
+  check('W3-9.3a: معاينة وجه الدخول — خلفية وصندوق معاينة لكل خانة (37) ومربعات الأرقام (36) وسطور (10) وقيم آلية بأرقام عربية ومعايرة مطبقة', dPvE.length === 0, dPvE.join(' | '));
+  const pvExit = FA.fmPage('exit', 0, cX, { preview: true });
+  const pvExitActual = {
+    dgCount: (pvExit.match(/class='fx dg'/g) || []).length,
+    lnCount: (pvExit.match(/class='fx ln'/g) || []).length,
+    hasName: pvExit.includes('سارة محمود إبراهيم'),
+    hasReason: pvExit.includes('استقالة'),
+    hasEstName: pvExit.includes('شركة النيل للمقاولات'),
+  };
+  freshExpected.frm.fmPageExit = pvExitActual;
+  const dPvX = [];
+  diffs(pvExitActual, expected.frm && expected.frm.fmPageExit, 'frm.fmPageExit', dPvX);
+  check('W3-9.3b: معاينة وجه الخروج — اسم المستقيل وسبب الخروج ومربعات الأرقام (54) وسطور (6)', dPvX.length === 0, dPvX.join(' | '));
+  const doc2 = FA.fmDoc('entry', cA, [0, 1], {});
+  const docFront = FA.fmDoc('entry', cA, [0], {});
+  const docTest = FA.fmDoc('entry', FA.SAMPLE, [0, 1], { force: true });
+  const fmDocActual = {
+    hasA4: doc2.includes('@page{size:A4;margin:0}'),
+    hasPgwCss: doc2.includes('.pgw{width:210mm;height:297mm'),
+    pgw2: (doc2.match(/class='pgw'/g) || []).length,
+    pgw1: (docFront.match(/class='pgw'/g) || []).length,
+    marksTest: (docTest.match(/class='fx mk'/g) || []).length,
+    marksNormal: (doc2.match(/class='fx mk'/g) || []).length,
+    hasRtl: doc2.includes('<html lang=ar dir=rtl>'),
+  };
+  freshExpected.frm.fmDoc = fmDocActual;
+  const dDoc = [];
+  diffs(fmDocActual, expected.frm && expected.frm.fmDoc, 'frm.fmDoc', dDoc);
+  check('W3-9.3c: وثيقة الطباعة fmDoc — A4 بهامش صفر و210×297مم وصفحتان للوجهين وواحدة للوجه وعلامات المعايرة 16 في الاختبار (8 لكل صفحة) و0 في العادي', dDoc.length === 0, dDoc.join(' | '));
+  const rEntry = renderFrm({});
+  const needEntry = ['طلب اشتراك مؤمن عليه (نموذج 1)', 'إخطار بانتهاء اشتراك مؤمن عليه (نموذج 6)', 'محمد أحمد علي حسن — شركة النيل للمقاولات', 'موظف جديد (غير مسجل بعد)', 'طباعة (وجه وظهر)', 'الوجه فقط', 'الظهر فقط', 'ورقة اختبار', 'عند الطباعة: تسجيل الموظف الجديد مؤمنًا عليه تلقائيًا', 'ضع الاستمارة الأصلية في الطابعة ثم اطبع', 'معايرة الوجه', 'إزاحة أفقية (مم)', 'إزاحة رأسية (مم)', 'تكبير أفقي %', 'تكبير رأسي %', "value='1.5'", "value='101'", 'تحريك الصفحة كلها', 'معايرة بالقياس (أدق من التجريب بالعين)', 'احسب وطبّق', 'نسخ لباقي الصفحات المماثلة', 'الأرقام المطبوعة', 'عربية (٠١٢)', 'إنجليزية (012)', 'ملء المربعات', 'من اليسار لليمين', 'من اليمين لليسار', 'الخانات (آلي / يدوي)', 'مسح القيم المكتوبة لهذا الموظف', 'بيانات المؤمن عليه', 'الرقم التأميني للمؤمن عليه', 'تاريخ بدء الاشتراك', 'اضغط على أي خانة في المعاينة لتحريكها', "class='pgw'", 'الوجه', 'الظهر'];
+  const missingEntry = needEntry.filter((t) => !rEntry.html.includes(t));
+  check('W3-9.3d: الشاشة الكاملة R.frm (دخول/وجه) تحمل نصوص القديم نفسها (مبدّل/موظف/طباعة/معايرة/خانات/معاينة)', missingEntry.length === 0, missingEntry.join('، '));
+  check('W3-9.3e: الشاشة الكاملة R.frm (دخول/وجه) بلا «قلب الظهر» وبلا تحذير أطوال', !rEntry.html.includes('قلب الظهر 180°') && !rEntry.html.includes('الرقم أطول من المربعات'));
+  const rExit = renderFrm({ form: 'exit', emp: 'e2' });
+  const needExit = ['إخطار بانتهاء اشتراك مؤمن عليه (نموذج 6)', 'سارة محمود إبراهيم', 'عند الطباعة: تسجيل خروج الموظف تلقائيًا', 'الرقم أطول من المربعات', 'الرقم التأميني للمؤمن عليه (9 أرقام والمربعات 8)'];
+  const missingExit = needExit.filter((t) => !rExit.html.includes(t));
+  check('W3-9.3f: الشاشة الكاملة R.frm (خروج/مستقيل) — العنوان والموظف والتسجيل التلقائي وتحذير الأطوال', missingExit.length === 0, missingExit.join('، '));
+  const rNew = renderFrm({ emp: 'new', newVals: frmCases.newVals });
+  const needNew = ['موظف جديد غير مسجل', 'الشركة التي سيُسجَّل عليها', 'حفظ الموظف في السجلات', 'حفظ وطباعة'];
+  const missingNew = needNew.filter((t) => !rNew.html.includes(t));
+  check('W3-9.3g: الشاشة الكاملة R.frm (موظف جديد) — لوحة الموظف الجديد وحفظه', missingNew.length === 0, missingNew.join('، '));
+  const rBack = renderFrm({ pg: 1 });
+  check('W3-9.3h: الشاشة الكاملة R.frm (ظهر) — «معايرة الظهر» + «قلب الظهر 180°»', rBack.html.includes('معايرة الظهر') && rBack.html.includes('قلب الظهر 180°'));
+  const rLong = renderFrm({ app: 'appLong' });
+  check('W3-9.3i: الشاشة الكاملة R.frm (رقم مقدم طلب طويل) — تحذير «الرقم التأميني لمقدم الطلب (10 أرقام والمربعات 9)»', rLong.html.includes('الرقم أطول من المربعات') && rLong.html.includes('الرقم التأميني لمقدم الطلب (10 أرقام والمربعات 9)'));
+
+  // W3-9.4: إرسال الطباعة (frmPrint الفعّال) — desk.printHtml والرجوع والتلقائي.
+  {
+    const mkDeskCtx = () => {
+      const ctx = mkFrmCtx();
+      let captured = null;
+      const desk = { printHtml: async (doc, opts) => { captured = { doc, opts }; return { ok: true }; } };
+      ctx.window = { desk };
+      ctx.desk = desk;
+      return { ctx, getCaptured: () => captured };
+    };
+    const d1 = mkDeskCtx();
+    const F1 = runFrm(frmRet)(d1.ctx);
+    await F1.frmPrint('both');
+    await sleep(10);
+    check('W3-9.4a: طباعة وجه وظهر عبر desk.printHtml بوثيقة A4 ودوبلكس true وسجل «طباعة استمارة»', d1.getCaptured() !== null && d1.getCaptured().opts.duplex === true && d1.getCaptured().doc.includes('@page{size:A4;margin:0}') && d1.ctx.calls.some((c) => c[0] === 'lg' && c[1] === 'طباعة استمارة'), JSON.stringify(d1.ctx.calls));
+    await F1.frmPrint('front');
+    await sleep(10);
+    check('W3-9.4b: طباعة الوجه فقط بدوبلكس false وصفحة واحدة', d1.getCaptured() !== null && d1.getCaptured().opts.duplex === false && (d1.getCaptured().doc.match(/class='pgw'/g) || []).length === 1);
+    await F1.frmPrint('test');
+    await sleep(10);
+    check('W3-9.4c: ورقة الاختبار بعلامات معايرة وسجل «طباعة ورقة اختبار» وبيانات العينة', d1.getCaptured() !== null && (d1.getCaptured().doc.match(/class='fx mk'/g) || []).length === 16 && d1.ctx.calls.some((c) => c[0] === 'lg' && c[1] === 'طباعة ورقة اختبار') && d1.getCaptured().doc.includes('شركة النيل للمقاولات'));
+    const d2 = mkDeskCtx();
+    d2.ctx.FS.form = 'exit';
+    d2.ctx.FS.emp = 'e1';
+    const F2 = runFrm(frmRet)(d2.ctx);
+    await F2.frmPrint('both');
+    await sleep(10);
+    const e1x = d2.ctx.S.emps.find((e) => e.id === 'e1');
+    check('W3-9.4d: طباعة خروج بتسجيل تلقائي — الموظف يصير مستقيلاً بتاريخ اليوم وسبب «استقالة» ورسالة تأكيد', e1x.status === 'resigned' && e1x.end === frmCases.today && e1x.rtype === 'استقالة' && d2.ctx.calls.some((c) => c[0] === 'toast' && c[1].includes('تم تسجيل خروج «محمد أحمد علي حسن» بتاريخ 30/11/2026')) && d2.ctx.calls.some((c) => c[0] === 'lg' && c[1] === 'تسجيل خروج من استمارة انتهاء اشتراك'), `${e1x.status}/${e1x.end}/${e1x.rtype}`);
+    const d3 = mkFrmCtx();
+    const F3 = runFrm(frmRet)(d3);
+    await F3.frmPrint('front');
+    await sleep(10);
+    check('W3-9.4e: بلا desk — الوثيقة تذهب إلى _r مع العنوان ويُستدعى rdirect', d3._r !== null && d3._r.t === 'طلب اشتراك مؤمن عليه (نموذج 1)' && d3._r.h.includes('@page{size:A4;margin:0}') && d3.calls.some((c) => c[0] === 'rdirect'));
+    const d4 = mkFrmCtx();
+    d4.S.emps = [];
+    d4.FS.emp = '';
+    const F4 = runFrm(frmRet)(d4);
+    let printed4 = false;
+    d4.window = { desk: { printHtml: async () => { printed4 = true; return { ok: true }; } } };
+    d4.desk = d4.window.desk;
+    await F4.frmPrint('both');
+    await sleep(10);
+    check('W3-9.4f: بلا موظف — رسالة «اختر موظفًا أولًا» ولا طباعة', !printed4 && d4.calls.some((c) => c[0] === 'toast' && c[1] === 'اختر موظفًا أولًا'));
+    const d5 = mkDeskCtx();
+    d5.ctx.FS.emp = 'new';
+    d5.ctx.S.fm.vals['new|entry'] = clone(frmCases.newVals);
+    const F5 = runFrm(frmRet)(d5.ctx);
+    await F5.frmPrint('both');
+    await sleep(10);
+    const newEmp = d5.ctx.S.emps.find((e) => e.id === 'u-test-1');
+    check('W3-9.4g: طباعة دخول موظف جديد بتسجيل تلقائي — يُضاف للسجلات بالاسم والرقم القومي والأجر', d5.ctx.S.emps.length === 3 && !!newEmp && newEmp.name === 'أحمد محمد السيد' && newEmp.nid === '29503011234567' && newEmp.wage === 4200 && d5.ctx.FS.emp === 'u-test-1' && d5.ctx.calls.some((c) => c[0] === 'toast' && c[1].includes('تم تسجيل «أحمد محمد السيد» مؤمنًا عليه')), `emps=${d5.ctx.S.emps.length} FS.emp=${d5.ctx.FS.emp}`);
+  }
+
+  // W3-9.5: عقد الخنق في aman-v13-ui.js (المنصتان).
+  for (const plat of ['desktop', 'android']) {
+    const v13 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
+    check(`W3-9.5a: التغليف (${plat}) يضم frm في amanVuePages`, /amanVuePages = \[[^\]]*'frm'[^\]]*\]/.test(v13));
+    check(`W3-9.5b: التغليف (${plat}) يعرّف frm بمفتاح افتراضي مغلق (false) وحارس FSPEC`, /frm: \['Frm', 'mountFrm', 'استمارات التأمينات', false, \(\) => typeof FSPEC !== 'undefined' && !!FSPEC\]/.test(v13));
+    check(`W3-9.5c: التغليف (${plat}) يعرّف معالج الفشل وزر التبديل لكل صفحة`, /window\['aman' \+ N \+ 'Fail'\]/.test(v13) && /window\['amanSwitch' \+ N\]/.test(v13));
+    check(`W3-9.5d: التغليف (${plat}) يفحص الحارس قبل التركيب (FSPEC غير محمّلة ← الشكل القديم)`, /if \(guard && !guard\(\)\) return legacy\.apply\(this, arguments\);/.test(v13));
+    const guardSrc = /frm: \['Frm', 'mountFrm', 'استمارات التأمينات', false, (\(\) => typeof FSPEC !== 'undefined' && !!FSPEC)\]/.exec(v13);
+    check(`W3-9.5e: الحارس (${plat}) يُقيَّم: false بلا FSPEC وtrue معها`, !!guardSrc && new Function('FSPEC', 'return (' + guardSrc[1] + ')();')(undefined) === false && new Function('FSPEC', 'return (' + guardSrc[1] + ')();')({}) === true);
+  }
+
+  // W3-9.6: main.js يصدّر mountFrm (المنصتان).
+  for (const plat of ['desktop', 'android']) {
+    const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
+    check(`W3-9.6: main.js (${plat}) يستورد FrmPage ويصدّر mountFrm`, main.includes("import FrmPage from './FrmPage.vue';") && main.includes("const mountFrm = (el) => mount(FrmPage, el, 'amanFrmFail');") && main.includes('mountSet, mountFrm, mountGlobal'));
+  }
+
+  // W3-9.7: FrmPage.vue — الوجود والتطابق والمحتوى.
+  const sfcD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'FrmPage.vue'), 'utf8');
+  const sfcA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'FrmPage.vue'), 'utf8');
+  check('W3-9.7a: FrmPage.vue متطابق بايتاً بين المنصتين', sfcD === sfcA);
+  check('W3-9.7b: السكربت <script setup lang="ts">', /<script setup lang="ts">/.test(sfcD));
+  const needFrm = ['طباعة الاستمارات على الورق المطبوع', 'موظف جديد (غير مسجل بعد)', 'موظف جديد غير مسجل', 'الشركة التي سيُسجَّل عليها', 'حفظ الموظف في السجلات', 'حفظ وطباعة', 'الرقم أطول من المربعات', 'طباعة (وجه وظهر)', 'الوجه فقط', 'الظهر فقط', 'ورقة اختبار', 'عند الطباعة: تسجيل الموظف الجديد مؤمنًا عليه تلقائيًا', 'عند الطباعة: تسجيل خروج الموظف تلقائيًا', 'ضع الاستمارة الأصلية في الطابعة ثم اطبع', 'معايرة', 'إزاحة أفقية (مم)', 'إزاحة رأسية (مم)', 'تكبير أفقي %', 'تكبير رأسي %', 'قلب الظهر 180°', 'تحريك الصفحة كلها', 'معايرة بالقياس (أدق من التجريب بالعين)', 'احسب وطبّق', 'نسخ لباقي الصفحات المماثلة', 'الأرقام المطبوعة', 'عربية (٠١٢)', 'إنجليزية (012)', 'ملء المربعات', 'من اليسار لليمين', 'من اليمين لليسار', 'الخانات (آلي / يدوي)', 'مسح القيم المكتوبة لهذا الموظف', 'اضغط على أي خانة في المعاينة لتحريكها', 'تحريك الخانة المحددة:', 'تصفير', 'تحديد ✔ لهذه الاستمارة', 'الشكل القديم', 'جارٍ تحميل الاستمارات…', 'لا يوجد موظفون'];
+  const missingFrm = needFrm.filter((t) => !sfcD.includes(t));
+  check('W3-9.7c: الصفحة تحمل نصوص القديم نفسها (مبدّل/موظف/جديد/طباعة/معايرة/خانات/معاينة/تبديل/فراغ/تحميل)', missingFrm.length === 0, missingFrm.join('، '));
+  const needActionsFrm = ['fsel(k, v)', 'selF(id)', 'fmode(id, v)', 'fcal(k, v)', 'fopt(k, v)', 'nudge(a, b)', 'nudge0()', 'fshift(a, b)', 'fcalc()', 'fcopyCal()', 'fcv(id, val, t)', 'clrVals()', 'fcmp(v)', 'saveNewEmp(pr)', 'fsel2(p)', 'frmPrint(w)', 'amanSwitchFrm(false)'];
+  const missingActFrm = needActionsFrm.filter((t) => !sfcD.includes(t));
+  check('W3-9.7d: الصفحة تستدعي إجراءات القديم نفسها (تبديل/خانات/معايرة/تحريك/طباعة/حفظ)', missingActFrm.length === 0, missingActFrm.join('، '));
+  check('W3-9.7e: الصفحة تعرّف refresh للواجهة', sfcD.includes('defineExpose({ refresh })'));
+  check('W3-9.7f: لا لون حرفي سداسي في FrmPage.vue إطلاقاً', !/#[0-9a-fA-F]{6}/.test(sfcD));
+  check('W3-9.7g: المعاينة عبر fmPage نفسه بنص القديم (v-html)', sfcD.includes('fmPage(fk.value, pg.value, ctx.value, { preview: true })') && sfcD.includes('v-html="previewHtml"'));
+  check('W3-9.7h: منطق الطباعة خارج Vue (لا desk.printHtml ولا fmDoc في الصفحة — تستدعي frmPrint فقط)', !sfcD.includes('desk.printHtml') && !sfcD.includes('fmDoc(') && sfcD.includes('frmPrint(w)'));
+  check('W3-9.7i: الصفحة توثّق حارس FSPEC وPR 33 (مربع البحث غير منقول) والتحقق اليدوي A4', sfcD.includes("typeof FSPEC !== 'undefined'") && sfcD.includes('PR 33') && sfcD.includes('A4'));
+
+  // W3-9.8: جرد نقاط دخول frm — كلها تمر عبر go()/nv() (أي عبر تغليف R.frm).
+  // ملاحظة: fsel/selF/fcmp/fsel2 أسهم const لا إعلانات function، فيُبلَّغ
+  // عنها enclosingFn باسم الدالة الإعلانية فوقها (frmFor/newPanel/saveNewEmp).
+  const enclosingFn9 = (lines, i) => {
+    for (let j = i; j >= Math.max(0, i - 25); j--) {
+      const m = /(?:async )?function (\w+)/.exec(lines[j]) || /G\.(\w+) = function/.exec(lines[j]);
+      if (m) return m[1];
+    }
+    return '?';
+  };
+  for (const plat of ['desktop', 'android']) {
+    const html = plat === 'desktop' ? deskHtml9 : andrHtml9;
+    const lines = html.split('\n');
+    const goIdx = lines.map((l, i) => (l.includes("go('frm')") ? i : -1)).filter((i) => i >= 0);
+    const allowedFrm = ['frmFor', 'fmode', 'fcal', 'fopt', 'nudge', 'fshift', 'fcalc', 'fcopyCal', 'nudge0', 'fcv', 'clrVals', 'newPanel', 'saveNewEmp', 'frmPrint'];
+    const strayFrm = goIdx.filter((i) => !allowedFrm.includes(enclosingFn9(lines, i)));
+    check(`W3-9.8a: نقاط دخول frm في index.html (${plat}) — go('frm') في 17 موضعاً كلها من دوال معروفة`, goIdx.length === 17 && strayFrm.length === 0, strayFrm.map((i) => `${i + 1}:${enclosingFn9(lines, i)}`).join(' | '));
+    check(`W3-9.8b: frmFor (${plat}) يفتح frm عبر nv('frm') (مرة واحدة)`, (html.match(/nv\('frm'\)/g) || []).length === 1 && html.includes('function frmFor(id)'));
+    check(`W3-9.8c: القائمة (${plat}) تضم frm في «التأمينات والمالية»`, html.includes("['frm','form','استمارات التأمينات']"));
+    check(`W3-9.8d: جدول الموظفين (${plat}) يفتح frm بزر «طباعة استمارة التأمينات»`, html.includes('طباعة استمارة التأمينات') && html.includes("frmFor('${e.id}')"));
+    check(`W3-9.8e: لا استدعاء مباشر لـ R.frm() (${plat})`, !html.includes('R.frm('));
+    const v15 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v15-forms.js'), 'utf8');
+    check(`W3-9.8f: التحميل الكسول (${plat}) يغلّف R.frm ويعيد فتحها بعد formsLoad`, v15.includes('const _frm = R.frm;') && v15.includes("if (cur === 'frm') go('frm')"));
+  }
+
+  // W3-9.9: بوابة الطباعة A4 — موثقة في الكود، والتحقق الفعلي يدوي معلّق.
+  for (const plat of ['desktop', 'android']) {
+    const v13 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
+    check(`W3-9.9a: التغليف (${plat}) يوثّق أن التحقق من الطباعة A4 يدوي قبل القلب`, v13.includes('A4') && v13.includes('يدوي'));
+  }
+  check('W3-9.9b: FrmPage.vue توثّق أن المفتاح يبقى مغلقاً حتى تحقق A4 اليدوي', sfcD.includes('A4') && sfcD.includes('يدوي') && sfcD.includes('مغلق'));
 }
 
 // ================= التحديث والخلاصة =================

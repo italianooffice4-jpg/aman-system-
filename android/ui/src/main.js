@@ -13,6 +13,7 @@ import LogPage from './LogPage.vue';
 import CarsPage from './CarsPage.vue';
 import AsstPage from './AsstPage.vue';
 import SetPage from './SetPage.vue';
+import FrmPage from './FrmPage.vue';
 import GlobalHost from './GlobalHost.vue';
 import { installAll } from './core/install.js';
 import { host } from './core/host.js';
@@ -76,6 +77,8 @@ const mountCars = (el) => mount(CarsPage, el, 'amanCarsFail');
 const mountAsst = (el) => mount(AsstPage, el, 'amanAsstFail');
 // الموجة 3، PR 3-3: الإعدادات كاملة (واجهة فقط — منطق المصادقة والقفل خارج Vue تماماً). معالج الفشل amanSetFail يولّده aman-v13-ui.js (انظر هناك)
 const mountSet = (el) => mount(SetPage, el, 'amanSetFail');
+// الموجة 3، PR 3-4: استمارات التأمينات (عرض وطباعة فقط — منطق الطباعة frmPrint/fmDoc خارج Vue تماماً). معالج الفشل amanFrmFail يولّده aman-v13-ui.js (انظر هناك)
+const mountFrm = (el) => mount(FrmPage, el, 'amanFrmFail');
 // لو فشلت بطاقات الإعدادات الملحقة بالقديم تُترك الإعدادات القديمة كما هي
 // (أما amanSetFail فهو معالج الصفحة الكاملة ويولّده aman-v13-ui.js)
 window.amanSetCardsFail = () => { unmount(); const el = document.getElementById('vue-set'); if (el) el.innerHTML = ''; };
@@ -95,7 +98,7 @@ function mountGlobal() {
 }
 
 window.AmanUI = {
-  mountEmp, mountDash, mountSettings, mountComp, mountReq, mountFin, mountLog, mountCars, mountAsst, mountSet, mountGlobal, unmount,
+  mountEmp, mountDash, mountSettings, mountComp, mountReq, mountFin, mountLog, mountCars, mountAsst, mountSet, mountFrm, mountGlobal, unmount,
   hostReady: () => !!host.ready,
   openEmpForm: (id, o) => { if (!host.openEmpForm) throw new Error('empform host not ready'); host.openEmpForm(id, o); },
   openEmpFile: (id, tab) => { if (!host.openEmpFile) throw new Error('empfile host not ready'); host.openEmpFile(id, tab); },
