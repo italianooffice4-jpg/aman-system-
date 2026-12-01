@@ -57,10 +57,11 @@ contextBridge.exposeInMainWorld('desk', {
   onScanFile: (cb) => ipcRenderer.on('desk:scanFile', (_e, f) => cb(f)),
   ai: (opts) => ipcRenderer.invoke('desk:ai', opts),
   // التحديث من GitHub
-  updInfo: () => ipcRenderer.invoke('desk:updInfo'),
-  updCheck: () => ipcRenderer.invoke('desk:updCheck'),
+  updInfo: (o) => ipcRenderer.invoke('desk:updInfo', o || {}),
+  updCheck: (o) => ipcRenderer.invoke('desk:updCheck', o || {}),
   updInstall: (o) => ipcRenderer.invoke('desk:updInstall', o),
   updOk: () => ipcRenderer.invoke('desk:updOk'),
+  updFail: (reason, detail) => ipcRenderer.invoke('desk:updFail', reason, detail),
   updAck: () => ipcRenderer.invoke('desk:updAck'),
   updSkip: (v) => ipcRenderer.invoke('desk:updSkip', v),
   updAuto: (on) => ipcRenderer.invoke('desk:updAuto', on),

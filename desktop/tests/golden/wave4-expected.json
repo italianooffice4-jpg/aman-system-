@@ -196,5 +196,52 @@
         "periodKey": "2026-11"
       }
     ]
+  },
+  "w47": {
+    "buckets": {
+      "dev-c": 0,
+      "dev-h": 9,
+      "dev-e": 14,
+      "dev-b": 19,
+      "dev-k": 52,
+      "dev-f": 95,
+      "owner-pc": 26,
+      "owner-mob": 51,
+      "a1b2c3d4e5f60718": 3,
+      "0011223344556677": 1
+    },
+    "eligible": {
+      "c10": {
+        "eligible": true,
+        "reason": "ok",
+        "bucket": 0
+      },
+      "e10": {
+        "eligible": false,
+        "reason": "not-in-channel",
+        "bucket": 14
+      },
+      "k50": {
+        "eligible": false,
+        "reason": "not-in-channel",
+        "bucket": 52
+      },
+      "owner50": {
+        "eligible": false,
+        "reason": "owner-last",
+        "bucket": 26
+      },
+      "paused": {
+        "eligible": false,
+        "reason": "paused",
+        "bucket": 0
+      }
+    },
+    "agg": {
+      "total": 4,
+      "ok": 1,
+      "failed": 3,
+      "failRate": 0.75
+    }
   }
 }

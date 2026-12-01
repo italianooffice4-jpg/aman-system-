@@ -5,6 +5,14 @@
 // ملف الغلاف (main.js, preload.js, library.js, updater.js) لا يتحدث بهذه الطريقة: لو احتاج إصدار نسخة جديدة منه يظهر للمستخدم
 // إشعار «يحتاج تنصيب نسخة جديدة» (shellApi في update.json أعلى من shellApi المثبّت).
 // الوحدة بلا أي اعتماد على Electron حتى تُختبر مباشرة بـ Node.
+// الموجة 4 — الخطوة 4-5أ: تدرج التحديثات (قنوات بالنسبة المئوية في
+// update.json + قاعدة R10: جهاز المستخدم الرئيسي آخر من يصله
+// التدرج) + تقرير تشغيل بلا بيانات شخصية + فحص سلامة موسَّع يرجع
+// للإصدار السابق تلقائياً عند الفشل (failHealth). التوقيع (4-5ب)
+// لا يبدأ هنا إطلاقاً — مقيَّد بقرار التوقيع (ADR-039). الدوال
+// النقية (fnv1a32/deviceBucket/parseRolloutPct/updateEligible)
+// مطابقة حرفياً لـ packages/aman-core/src/updates.js — والحزمة
+// الذهبية W4-7 تثبّت تطابقهما على مئات المعرّفات.
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -14,6 +22,23 @@ const crypto = require('crypto');
 const parseVer = (v) => String(v || '').replace(/^v/i, '').split(/[-+]/)[0].split('.').map(n => parseInt(n, 10) || 0).concat([0, 0, 0]).slice(0, 3);
 const cmpVer = (a, b) => { const x = parseVer(a), y = parseVer(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i] ? 1 : -1; return 0; };
 const isVer = (v) => /^v?\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/.test(String(v || ''));
+
+/* ---------------- التدرج (4-5أ) — مطابقة updates.js حرفياً ---------------- */
+const fnv1a32 = (str) => { let h = 0x811c9dc5; const s = String(str == null ? '' : str); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return h >>> 0; };
+const deviceBucket = (deviceId) => { if (deviceId == null) return null; const id = String(deviceId).trim(); if (!id) return null; return fnv1a32(id) % 100; };
+const parseRolloutPct = (raw, fallback = 100) => { if (raw == null) return fallback; if (typeof raw === 'string' && raw.trim() === '') return fallback; const v = typeof raw === 'string' ? Number(raw.trim()) : Number(raw); if (!Number.isFinite(v)) return fallback; const n = Math.floor(v); if (n < 0) return 0; if (n > 100) return 100; return n; };
+const parseManifestRollout = (m) => { const o = m && typeof m === 'object' ? m : {}; return { rolloutPct: parseRolloutPct(o.rollout, 100), rolloutPaused: o.rolloutPaused === true }; };
+// أهلية الجهاز: 'ok' | 'paused' | 'not-in-channel' | 'owner-last' | 'no-device-id'
+const updateEligible = ({ deviceId, ownerDeviceId, rolloutPct, rolloutPaused }) => {
+  const pct = parseRolloutPct(rolloutPct, 100);
+  const bucket = deviceBucket(deviceId);
+  if (rolloutPaused === true) return { eligible: false, reason: 'paused', bucket };
+  const d = String(deviceId == null ? '' : deviceId).trim(), o = String(ownerDeviceId == null ? '' : ownerDeviceId).trim();
+  if (d !== '' && o !== '' && d === o && pct < 100) return { eligible: false, reason: 'owner-last', bucket };
+  if (bucket === null) return pct >= 100 ? { eligible: true, reason: 'ok', bucket } : { eligible: false, reason: 'no-device-id', bucket };
+  return bucket < pct ? { eligible: true, reason: 'ok', bucket } : { eligible: false, reason: 'not-in-channel', bucket };
+};
+const HEALTH_REASONS = ['ui-errors', 'ui-missing', 'mirror-drift', 'verify-live', 'boot-timeout'];
 
 /* ---------------- مسموح تحديثه فقط ---------------- */
 const allowed = (rel) => rel === 'index.html' || rel === 'version.json' || rel.startsWith('src/');
@@ -90,6 +115,22 @@ class Updater {
     this.prev = path.join(this.dir, 'prev');
     this.stateFile = path.join(this.dir, 'state.json');
     this.last = null;               // آخر نتيجة check (لاستخدامها في install)
+    // معرّف ثابت لهذا الجهاز (يُولَّد مرة واحدة ويُحفظ في state.json):
+    // أساس شريحة التدرج — بلا أي بيانات شخصية (عشوائي خالص).
+    this.deviceId = o.deviceId || this.state().deviceId || crypto.randomBytes(8).toString('hex');
+    if (!this.state().deviceId) this.save({ deviceId: this.deviceId });
+  }
+
+  /* مزامنة خيارات الواجهة إلى الحالة (تأتي من الـ renderer عبر
+     updInfo/updCheck — العملية الرئيسية لا تقرأ localStorage):
+     upd = مفتاح القلب ins_sync_upd؛ وownerDeviceId = معرّف «جهازي
+     الرئيسي» (R10) أو '' لإلغائه. */
+  syncUpdOpts(opts) {
+    if (!opts || typeof opts !== 'object') return;
+    const patch = {};
+    if (opts.upd !== undefined) patch.updFlag = opts.upd === true;
+    if (opts.ownerDeviceId !== undefined) patch.ownerDeviceId = String(opts.ownerDeviceId || '');
+    if (Object.keys(patch).length) this.save(patch);
   }
 
   /* ---------- حالة ---------- */
@@ -99,10 +140,15 @@ class Updater {
   overrideVersion() { const j = readJson(path.join(this.cur, 'version.json')); return j && j.version && fs.existsSync(path.join(this.cur, 'index.html')) ? j.version : null; }
   version() { const o = this.overrideVersion(), b = this.bundledVersion(); return o && cmpVer(o, b) > 0 ? o : b; }
   usingOverride() { const o = this.overrideVersion(); return !!o && cmpVer(o, this.bundledVersion()) > 0; }
-  info() {
+  info(opts) {
+    if (opts) this.syncUpdOpts(opts);
     const s = this.state();
+    const reports = Array.isArray(s.runReports) ? s.runReports : [];
     return { version: this.version(), bundled: this.bundledVersion(), shellApi: this.shellApi, repo: this.repo, override: this.usingOverride(),
-      auto: s.auto !== false, skip: s.skip || '', bad: s.bad || [], staged: s.staged || '', justUpdated: s.justUpdated || '', justNotes: s.justNotes || '', rolledBack: s.rolledBack || null, lastCheck: s.lastCheck || 0 };
+      auto: s.auto !== false, skip: s.skip || '', bad: s.bad || [], staged: s.staged || '', justUpdated: s.justUpdated || '', justNotes: s.justNotes || '', rolledBack: s.rolledBack || null, lastCheck: s.lastCheck || 0,
+      deviceId: this.deviceId, bucket: deviceBucket(this.deviceId),
+      owner: !!(s.ownerDeviceId && s.ownerDeviceId === this.deviceId), ownerDeviceId: s.ownerDeviceId || '',
+      updFlag: s.updFlag === true, runReports: reports.slice(-5), reportTotal: reports.length, reportFailed: reports.filter(r => r && r.ok === false).length };
   }
 
   /* ---------- عند بدء البرنامج (قبل فتح النافذة) ---------- */
@@ -138,6 +184,7 @@ class Updater {
   }
   async check(opts) {
     opts = opts || {};
+    this.syncUpdOpts(opts);
     const cur = this.version();
     const base = { current: cur, shellApi: this.shellApi };
     if (!this.repo || /OWNER\//i.test(this.repo) || !/^[\w.-]+\/[\w.-]+$/.test(this.repo)) return { ...base, status: 'norepo', message: 'لم يُضبط مستودع GitHub للتحديثات بعد (ملف update-config.json)' };
@@ -157,10 +204,27 @@ class Updater {
       if (!aa) return { ...base, status: 'error', message: 'ملف التحديث ' + m.asset + ' غير موجود في الإصدار' };
       this.save({ lastCheck: Date.now() });
       const s = this.state();
+      // التدرج (4-5أ): يُطبَّق فقط عندما يكون مفتاح القلب مفعَّلاً
+      // (ins_sync_upd='1' — مزامَن من الواجهة عبر updInfo/updCheck)؛
+      // والمغلق = سلوك ما قبل التدرج (الإصدار متاح للكل كما اليوم).
+      const roll = parseManifestRollout(m);
+      const gated = s.updFlag === true;
+      const el = gated
+        ? updateEligible({ deviceId: this.deviceId, ownerDeviceId: s.ownerDeviceId || '', rolloutPct: roll.rolloutPct, rolloutPaused: roll.rolloutPaused })
+        : { eligible: true, reason: 'ok', bucket: deviceBucket(this.deviceId) };
       const res = { ...base, latest: m.version, notes: String(m.notes || rel.body || '').slice(0, 4000), date: m.date || rel.published_at || '', size: m.size || aa.size || 0,
-        releaseUrl: rel.html_url || '', skipped: s.skip === m.version, bad: (s.bad || []).includes(m.version) };
+        releaseUrl: rel.html_url || '', skipped: s.skip === m.version, bad: (s.bad || []).includes(m.version),
+        bucket: el.bucket, rolloutPct: gated ? roll.rolloutPct : 100, rolloutPaused: gated ? roll.rolloutPaused : false, ownerLast: el.reason === 'owner-last' };
       if (cmpVer(m.version, cur) <= 0) { this.last = null; return { ...res, status: 'uptodate' }; }
       if ((m.shellApi || 1) > this.shellApi) { this.last = null; return { ...res, status: 'needs-shell', message: 'هذا التحديث يحتاج تنصيب نسخة جديدة من البرنامج (ملف التثبيت من صفحة الإصدار)' }; }
+      if (!el.eligible) {
+        this.last = null;
+        const msg = el.reason === 'paused' ? 'التدرج متوقف مؤقتاً (تقارير فشل أو إيقاف من الناشر) — لن يُنزَّل الآن'
+          : el.reason === 'owner-last' ? 'هذا جهازك الرئيسي — يصله التحديث عند اكتمال التدرج (100%)'
+          : el.reason === 'no-device-id' ? 'تعذّر تحديد قناة هذا الجهاز — يصله التحديث عند اكتمال التدرج'
+          : 'التحديث لم يصل لقناتك بعد (التدرج ' + roll.rolloutPct + '% — جهازك في الشريحة ' + el.bucket + '%)';
+        return { ...res, status: el.reason === 'paused' ? 'paused' : 'notyet', message: msg };
+      }
       this.last = { manifest: m, url: aa.browser_download_url };
       return { ...res, status: 'available' };
     } catch (e) {
@@ -210,12 +274,14 @@ class Updater {
     return vj.version;
   }
   /* ← رجوع للنسخة السابقة (أو للمثبَّتة لو لا توجد) */
-  rollback(reason) {
+  rollback(reason, code) {
     const s = this.state();
     rmrf(this.cur);
     if (fs.existsSync(this.prev)) { try { fs.renameSync(this.prev, this.cur); } catch (e) { rmrf(this.prev); } }
     const bad = Array.from(new Set([...(s.bad || []), s.version].filter(Boolean)));
     this.save({ pending: false, bad, rolledBack: { from: s.version || '', at: Date.now(), reason: reason || '' }, version: this.overrideVersion() || '' });
+    // تقرير فشل التشغيل (بلا بيانات شخصية — الإصدار + فئة السبب فقط).
+    this.recordRunReport({ v: s.version || '', ok: false, reason: code || 'boot-timeout', at: Date.now() });
   }
   /* الواجهة اشتغلت بسلام */
   markOk() {
@@ -223,11 +289,33 @@ class Updater {
     if (!s.pending) return false;
     rmrf(this.prev);
     this.save({ pending: false, justUpdated: s.version || '', justNotes: s.activeNotes || '' });
+    this.recordRunReport({ v: s.version || '', ok: true, reason: 'ok', at: Date.now() });
     return true;
+  }
+  /* تقرير تشغيل (نجاح/فشل) بلا بيانات شخصية — الإصدار + النتيجة +
+     فئة سبب ثابتة + الطابع الزمني فقط؛ ويُحفظ آخر 20 تقريراً في
+     state.json (يقرؤها الناشر عند رفع التدرج — انظر ADR-039). */
+  recordRunReport(rep) {
+    const s = this.state();
+    const list = (Array.isArray(s.runReports) ? s.runReports : []).slice(-19);
+    const reason = HEALTH_REASONS.includes(rep.reason) ? rep.reason : (rep.ok ? 'ok' : 'unknown');
+    list.push({ v: String((rep && rep.v) || '').slice(0, 64), ok: rep.ok === true, reason, at: Number.isFinite(Number(rep.at)) ? Math.floor(Number(rep.at)) : Date.now() });
+    this.save({ runReports: list });
+    return list;
+  }
+  /* فشل فحص السلامة الموسَّع بعد التحديث (من الـ renderer عبر
+     desk:updFail): تراجع فوري للإصدار السابق + تسجيل السبب؛
+     وتُعيد الواجهة التحميل على النسخة السابقة (المعالج في main.js). */
+  failHealth(reasonCode, detail) {
+    const s = this.state();
+    if (!s.pending) return { ok: false, message: 'لا يوجد تحديث بانتظار التأكيد' };
+    const code = HEALTH_REASONS.includes(reasonCode) ? reasonCode : 'unknown';
+    this.rollback('فشل فحص السلامة بعد التحديث: ' + code + (detail ? ' — ' + String(detail).slice(0, 200) : ''), code);
+    return { ok: true, rolledBackTo: this.version(), reason: code };
   }
   ackJustUpdated() { if (this.state().justUpdated) this.save({ justUpdated: '', justNotes: '' }); }
   skip(v) { this.save({ skip: v || '' }); }
   setAuto(on) { this.save({ auto: !!on }); }
 }
 
-module.exports = { Updater, parseVer, cmpVer, isVer, extractTarGz, untar, safeRel, allowed };
+module.exports = { Updater, parseVer, cmpVer, isVer, extractTarGz, untar, safeRel, allowed, fnv1a32, deviceBucket, parseRolloutPct, parseManifestRollout, updateEligible, HEALTH_REASONS };

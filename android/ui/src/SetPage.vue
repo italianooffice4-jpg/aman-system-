@@ -129,6 +129,32 @@ const reportFreqVal = computed(() => {
   ver.value;
   try { return localStorage.getItem('ins_report_freq') || 'monthly'; } catch (e) { return 'monthly'; }
 });
+// الموجة 4 — الخطوة 4-5أ: مفتاح التدرج وقاعدة الجهاز الرئيسي (§4.8 + R10).
+const updOnVal = computed(() => {
+  ver.value;
+  try { return localStorage.getItem('ins_sync_upd') === '1'; } catch (e) { return false; }
+});
+const updDeviceVal = computed(() => {
+  ver.value;
+  try { return localStorage.getItem('ins_upd_device_id') || '—'; } catch (e) { return '—'; }
+});
+const updBucketVal = computed(() => {
+  ver.value;
+  try {
+    const id = localStorage.getItem('ins_upd_device_id') || '';
+    if (!id || !window.amanCore || typeof window.amanCore.deviceBucket !== 'function') return '—';
+    const b = window.amanCore.deviceBucket(id);
+    return b == null ? '—' : String(b);
+  } catch (e) { return '—'; }
+});
+const updOwnerVal = computed(() => {
+  ver.value;
+  try {
+    const id = localStorage.getItem('ins_upd_device_id') || '';
+    const ow = localStorage.getItem('ins_upd_owner_device') || '';
+    return !!id && id === ow;
+  } catch (e) { return false; }
+});
 const hasLib = computed(() => {
   try { return !!(typeof window !== 'undefined' && window.desk && window.desk.libInfo); } catch (e) { return false; }
 });
@@ -193,6 +219,14 @@ const A = {
   payDaysSave: (ev) => A.alertDaysSave('ins_alert_pay_days', payDaysVal.value, ev, 'مهلة صفوف الكشف غير المطابقة'),
   licenseDaysSave: (ev) => A.alertDaysSave('ins_alert_license_days', licenseDaysVal.value, ev, 'نافذة انتهاء الرخصة'),
   reportFreqSave: (ev) => { const v = ev.target.value; if (!['off', 'weekly', 'monthly'].includes(v)) { ev.target.value = reportFreqVal.value; return; } try { localStorage.setItem('ins_report_freq', v); } catch (e) {} toast(v === 'off' ? 'التقارير الدورية متوقفة' : 'التقارير الدورية: ' + (v === 'weekly' ? 'أسبوعي' : 'شهري'), 1); refresh(); },
+  updToggle: (ev) => { try { localStorage.setItem('ins_sync_upd', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'التدرج مفعّل — التحديثات تصل حسب القناة' : 'التدرج متوقف — التحديثات كما قبل (متاحة للكل)', 1); refresh(); },
+  updOwnerToggle: (ev) => {
+    try {
+      if (window.amanUpdate && typeof window.amanUpdate.setOwnerDevice === 'function') window.amanUpdate.setOwnerDevice(ev.target.checked);
+      else { const id = localStorage.getItem('ins_upd_device_id') || ''; localStorage.setItem('ins_upd_owner_device', ev.target.checked ? id : ''); }
+    } catch (e) {}
+    toast(ev.target.checked ? 'هذا جهازك الرئيسي — يصله التحديث عند اكتمال التدرج (100%)' : 'أُلغيت علامة الجهاز الرئيسي', 1); refresh();
+  },
   old: () => amanSwitchSet(false),
   lockSetup: () => amanLock.setupPin(),
   lockNow: () => amanLock.lock('manual'),
@@ -295,6 +329,13 @@ defineExpose({ refresh });
         <input type="number" min="0" max="365" :value="payDaysVal" @change="A.payDaysSave">
         <label class="mut">التقارير الدورية (ins_report_freq)</label>
         <select :value="reportFreqVal" @change="A.reportFreqSave"><option value="off">متوقفة</option><option value="weekly">أسبوعي</option><option value="monthly">شهري</option></select>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('refresh', 18)"></span> التحديثات المتدرجة</h3>
+        <p class="mut">الموجة 4 — 4-5أ (§4.8): التحديث يصل لقناة من الأجهزة حسب نسبتها (10% ثم 50% ثم 100% — يرفعها الناشر عند النشر)، وشريحة هذا الجهاز من معرّفه الثابت. جهازك الرئيسي يصله التحديث أخيراً عند اكتمال التدرج (قاعدة R10). عند فشل التشغيل بعد التحديث يرجع البرنامج للإصدار السابق تلقائياً ويُسجَّل السبب في سجل العمليات. التحقق من التوقيع (4-5ب) مقيَّد بقرار التوقيع — لم يبدأ بعد.</p>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" :checked="updOnVal" @change="A.updToggle"> تفعيل التدرج (ins_sync_upd)</label>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="updOwnerVal" @change="A.updOwnerToggle"> هذا جهازي الرئيسي — يصله التحديث عند اكتمال التدرج (100%)</label>
+        <p>معرّف الجهاز: <b>{{ updDeviceVal }}</b> · الشريحة: <b>{{ updBucketVal }}</b></p>
       </div>
       <ShortcutsSettings />
       <div v-if="lockCfg" class="card" id="lock_card">

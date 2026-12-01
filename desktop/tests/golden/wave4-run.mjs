@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // اختبارات ذهبية لقلب المزامنة — الموجة 4، الخطوات 4-1 (بروتوكول v8)
 // و4-2 (المستندات بالبصمة) و4-3 (ثقة المطابقة وطابور المراجعة)
-// و4-4 (التنبيهات المجدولة والتقارير الدورية).
+// و4-4 (التنبيهات المجدولة والتقارير الدورية)
+// و4-5أ (التحديثات المتدرجة وتقوية التراجع — بلا توقيع).
 // node فقط بلا متصفح وبلا شبكة: جهازان محاكيان = نسختان من المرآة +
 // طابورين + خادم محاكى يشغّل applySyncBatch نفسه (المرجع النقي الذي
 // تنقله دالة aman-sync حرفياً) + مخزن مستندات محاكى (المسار = البصمة).
@@ -23,12 +24,20 @@
 //   W4-6 التنبيهات والتقارير (§4.7 — الخطوة 4-4: الرخصة ≤ 30 يوماً
 //         والتأكيد > N يوماً والكشف غير المطابق بعد M يوماً
 //         واستحقاق التقارير والمفتاح والغراء والإعدادات)
+//   W4-7 التدرج والتراجع (§4.8 — الخطوة 4-5أ: القنوات + R10 +
+//         تقارير التشغيل بلا بيانات شخصية + فحص السلامة الموسَّع +
+//         محاكاة Updater كاملة + الغراء والإعدادات والنشر)
+//   E7 (مكتمل) الأتمتة تعمل (§1.2 — تحديث متدرج يتراجع آلياً عند
+//         فشل التشغيل، على بيانات اصطناعية وبيئة اختبار)
 //   E7 (جزئياً) الأتمتة تعمل (§1.2 — تنبيه يظهر في موعده بتقديم
 //         الساعة الوهمية؛ وتقرير دوري يستحق ثم يختفي بعد التوليد)
 // الاستخدام (من مجلد desktop):  node tests/golden/wave4-run.mjs [--root <جذر المستودع>] [--update]
 // --update يعيد توليد الأجزاء المحسوبة في wave4-expected.json من الكود
 // الحالي — راجع الفروق قبل تثبيتها.
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, mkdtempSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { gzipSync } from 'node:zlib';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -1302,7 +1311,196 @@ console.log('\n— E4: مطابقة في دقائق بتقرير فروقات (�
   check('E4-g: تفصيل القرار في audit_log يحمل الثقة والرمز', (conv.rows[0].meta.d || '').includes('0.6') && conv.rows[0].meta.d.includes('[rev|'), conv.rows[0].meta.d);
 }
 
-// ================= التحديث والخلاصة =================
+// ================= W4-7: التدرج والتراجع (§4.8 — الخطوة 4-5أ) =================
+console.log('\n— W4-7: التحديثات المتدرجة وتقوية التراجع (§4.8 — بلا توقيع) —');
+const U47 = cases.updates;
+const e7 = { stagedReached: false, outBlocked: false, autoRollback: false };
+{
+  // W4-7.1: الشريحة — تجزئة FNV-1a حتمية، وتطابق النواة مع updater.js.
+  function fnv1a32Independent(str) { // إعادة تنفيذ مستقلة للتثبيت (لا تستورد النواة)
+    let h = 0x811c9dc5;
+    const s = String(str == null ? '' : str);
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return h >>> 0;
+  }
+  const indepBucket = (id) => (id == null || String(id).trim() === '' ? null : fnv1a32Independent(id) % 100);
+  const bucketsMatch = U47.devices.every((d) => core.deviceBucket(d) === indepBucket(d));
+  check('W4-7.1a: شريحة النواة تطابق إعادة تنفيذ FNV-1a المستقلة (10 معرّفات)', bucketsMatch, JSON.stringify(U47.devices.map((d) => [d, core.deviceBucket(d)])));
+  check('W4-7.1b: شرائح ثابتة: dev-c=0 · dev-h=9 · dev-e=14 · dev-b=19 · dev-k=52 · dev-f=95', core.deviceBucket('dev-c') === 0 && core.deviceBucket('dev-h') === 9 && core.deviceBucket('dev-e') === 14 && core.deviceBucket('dev-b') === 19 && core.deviceBucket('dev-k') === 52 && core.deviceBucket('dev-f') === 95, JSON.stringify(U47.devices.map((d) => core.deviceBucket(d))));
+  check('W4-7.1c: الفارغ/الغائب = null (مجهول — لا يدخل تدرجاً جزئياً)', core.deviceBucket('') === null && core.deviceBucket(null) === null && core.deviceBucket('   ') === null, '');
+  check('W4-7.1d: حتمية — نفس المعرّف = نفس الشريحة دائماً', core.deviceBucket('owner-pc') === core.deviceBucket('owner-pc') && core.deviceBucket('owner-pc') === 26, '');
+  const dist = new Set();
+  for (let i = 0; i < 200; i++) dist.add(core.deviceBucket('w47-dev-' + i));
+  check('W4-7.1e: التوزيع: 200 معرّفاً اصطناعياً تغطي ≥ 50 شريحة مختلفة (بلا تركيز)', dist.size >= 50 && [...dist].every((b) => b >= 0 && b <= 99), 'متميزة: ' + dist.size);
+
+  // W4-7.2: تحليل نسبة التدرج وبيانات الإصدار.
+  check('W4-7.2a: parseRolloutPct: نص/عدد يُقبلان والفاسد يعود 100', core.parseRolloutPct('10') === 10 && core.parseRolloutPct(50) === 50 && core.parseRolloutPct('abc') === 100 && core.parseRolloutPct('') === 100 && core.parseRolloutPct(null) === 100, '');
+  check('W4-7.2b: خارج النطاق يُقصّ: 150 ← 100 و-5 ← 0', core.parseRolloutPct(150) === 100 && core.parseRolloutPct(-5) === 0, '');
+  check('W4-7.2c: parseManifestRollout: غائب = مكتمل غير موقوف', JSON.stringify(core.parseManifestRollout({})) === JSON.stringify({ rolloutPct: 100, rolloutPaused: false }) && JSON.stringify(core.parseManifestRollout(U47.manifests.rPaused)) === JSON.stringify({ rolloutPct: 10, rolloutPaused: true }) && core.parseManifestRollout({ rollout: '50' }).rolloutPct === 50, JSON.stringify(core.parseManifestRollout(U47.manifests.rPaused)));
+  check('W4-7.2d: مراحل التدرج المقترحة 10 ثم 50 ثم 100', JSON.stringify(core.UPD_ROLLOUT_STAGES) === JSON.stringify([10, 50, 100]), JSON.stringify(core.UPD_ROLLOUT_STAGES));
+
+  // W4-7.3: الأهلية — القناة + قاعدة R10 (الجهاز الرئيسي أخيراً) + الإيقاف.
+  const el = (deviceId, ownerDeviceId, rolloutPct, rolloutPaused) => core.updateEligible({ deviceId, ownerDeviceId, rolloutPct, rolloutPaused });
+  check('W4-7.3a: التدرج 10%: الشريحتان 0 و9 داخل والشريحة 14 خارج', el('dev-c', '', 10).eligible === true && el('dev-h', '', 10).eligible === true && el('dev-e', '', 10).eligible === false && el('dev-e', '', 10).reason === 'not-in-channel', '');
+  check('W4-7.3b: التدرج 50%: الشريحة 14 داخل والشريحة 52 خارج', el('dev-e', '', 50).eligible === true && el('dev-k', '', 50).eligible === false, '');
+  check('W4-7.3c: التدرج 100%: الكل داخل (95 أيضاً)', el('dev-f', '', 100).eligible === true && el('dev-k', '', 100).eligible === true, '');
+  check('W4-7.3d: R10 — الجهاز الرئيسي (owner-pc، الشريحة 26) ينتظر عند 50% ويدخل عند 100%', el('owner-pc', 'owner-pc', 50).eligible === false && el('owner-pc', 'owner-pc', 50).reason === 'owner-last' && el('owner-pc', 'owner-pc', 100).eligible === true, JSON.stringify([el('owner-pc', 'owner-pc', 50), el('owner-pc', 'owner-pc', 100)]));
+  check('W4-7.3e: جهاز آخر غير الرئيسي لا يتأثر بقاعدة R10', el('dev-c', 'owner-pc', 10).eligible === true && el('owner-pc', 'owner-mob', 50).eligible === true, '');
+  check('W4-7.3f: التدرج موقوف يمنع الكل حتى الشريحة 0', el('dev-c', '', 10, true).eligible === false && el('dev-c', '', 10, true).reason === 'paused' && el('dev-c', '', 100, true).reason === 'paused', '');
+  check('W4-7.3g: بلا معرّف جهاز: خارج عند 10% وداخل عند 100% فقط', el('', '', 10).eligible === false && el('', '', 10).reason === 'no-device-id' && el('', '', 100).eligible === true, '');
+  check('W4-7.3h: parseUpdSettings: مغلق افتراضياً + الجهاز الرئيسي يُكتشف', core.parseUpdSettings({}).enabled === false && core.parseUpdSettings({ ins_sync_upd: '1', ins_upd_device_id: 'owner-pc', ins_upd_owner_device: 'owner-pc' }).isOwner === true && core.parseUpdSettings({ ins_sync_upd: '1', ins_upd_device_id: 'dev-c', ins_upd_owner_device: 'owner-pc' }).isOwner === false, '');
+
+  // W4-7.4: تقارير التشغيل — بلا بيانات شخصية بالبناء + عتبة الإيقاف.
+  const rep = core.makeRunReport({ version: '99.0.0', ok: false, reason: 'verify-live', at: 1796000001000, deviceId: 'secret-id', data: { name: 'x' } });
+  check('W4-7.4a: التقرير يحمل الإصدار والنتيجة والسبب والوقت فقط (معرّف الجهاز والبيانات يُسقَطان)', JSON.stringify(Object.keys(rep).sort()) === JSON.stringify(['at', 'ok', 'reason', 'v']) && rep.v === '99.0.0' && rep.ok === false, JSON.stringify(rep));
+  check('W4-7.4b: سبب مجهول ← unknown، ونجاح بلا سبب ← ok', core.makeRunReport({ version: '9', ok: false, reason: 'bogus', at: 1 }).reason === 'unknown' && core.makeRunReport({ version: '9', ok: true, at: 1 }).reason === 'ok', '');
+  const agg47 = core.aggregateReports(U47.reports);
+  check('W4-7.4c: التجميع: 4 تقارير · 3 فاشلة · نسبة فشل 0.75', agg47.total === 4 && agg47.failed === 3 && agg47.ok === 1 && Math.abs(agg47.failRate - 0.75) < 1e-9, JSON.stringify(agg47));
+  const oneFail = [{ v: '9', ok: false, reason: 'ui-errors', at: 1 }, { v: '9', ok: true, reason: 'ok', at: 2 }, { v: '9', ok: true, reason: 'ok', at: 3 }, { v: '9', ok: true, reason: 'ok', at: 4 }];
+  const fewFail = [{ v: '9', ok: false, reason: 'ui-errors', at: 1 }, { v: '9', ok: false, reason: 'ui-errors', at: 2 }, { v: '9', ok: false, reason: 'ui-errors', at: 3 }];
+  check('W4-7.4d: الإيقاف التلقائي: 3/4 فشل يُوقف · 1/4 لا يُوقف · 3 تقارير كلها فاشلة لا تكفي (دون الحد الأدنى 4)', core.shouldPauseRollout(U47.reports) === true && core.shouldPauseRollout(oneFail) === false && core.shouldPauseRollout(fewFail) === false && core.shouldPauseRollout([]) === false, '');
+  check('W4-7.4e: عتبة الفشل 25%: 3/20 (15%) لا يُوقف و6/20 (30%) يُوقف', core.shouldPauseRollout([...Array(3)].map((_, i) => ({ v: '9', ok: false, reason: 'ui-errors', at: i })).concat([...Array(17)].map((_, i) => ({ v: '9', ok: true, reason: 'ok', at: 100 + i })))) === false && core.shouldPauseRollout([...Array(6)].map((_, i) => ({ v: '9', ok: false, reason: 'ui-errors', at: i })).concat([...Array(14)].map((_, i) => ({ v: '9', ok: true, reason: 'ok', at: 100 + i })))) === true, '');
+
+  // W4-7.5: فحص السلامة الموسَّع بعد التحديث.
+  const hc = (env) => core.runUpdateHealthCheck(env);
+  check('W4-7.5a: سليم تماماً (بلا أخطاء + واجهة + مرآة غير جاهزة فتُتخطى) = ناجح', hc({ errors: 0, uiOk: true, mirror: null }).ok === true, '');
+  check('W4-7.5b: أخطاء غير ملتقطة ← ui-errors', JSON.stringify(hc({ errors: 2, uiOk: true, mirror: null }).failures) === JSON.stringify(['ui-errors']), '');
+  check('W4-7.5c: واجهة بلا محتوى ← ui-missing', JSON.stringify(hc({ errors: 0, uiOk: false, mirror: null }).failures) === JSON.stringify(['ui-missing']), '');
+  check('W4-7.5d: انحراف المرآة ← mirror-drift والفشل العام ← verify-live', JSON.stringify(hc({ errors: 0, uiOk: true, mirror: { ok: false, problems: ['انحراف المرآة: employees 3 بدل 2'] } }).failures) === JSON.stringify(['mirror-drift']) && JSON.stringify(hc({ errors: 0, uiOk: true, mirror: { ok: false, problems: ['version غير صالح'] } }).failures) === JSON.stringify(['verify-live']), '');
+  check('W4-7.5e: فشلان معاً يُبلَّغان معاً (أخطاء + واجهة)', JSON.stringify(hc({ errors: 1, uiOk: false, mirror: { ok: true } }).failures) === JSON.stringify(['ui-errors', 'ui-missing']), '');
+
+  // W4-7.6: تطابق updater.js (العملية الرئيسية، CJS) مع النواة.
+  const require = createRequire(import.meta.url);
+  const updaterMod = require(path.join(ROOT, 'desktop', 'updater.js'));
+  const crossIds = [...U47.devices];
+  for (let i = 0; i < 200; i++) crossIds.push('w47-dev-' + i);
+  check('W4-7.6a: شريحة updater.js تطابق النواة على 210 معرّفات', crossIds.every((d) => updaterMod.deviceBucket(d) === core.deviceBucket(d)), '');
+  check('W4-7.6b: أهلية updater.js تطابق النواة (قناة + مالك + إيقاف)', crossIds.slice(0, 20).every((d) => JSON.stringify(updaterMod.updateEligible({ deviceId: d, ownerDeviceId: 'owner-pc', rolloutPct: 10, rolloutPaused: false })) === JSON.stringify(core.updateEligible({ deviceId: d, ownerDeviceId: 'owner-pc', rolloutPct: 10, rolloutPaused: false }))) && JSON.stringify(updaterMod.updateEligible({ deviceId: 'owner-pc', ownerDeviceId: 'owner-pc', rolloutPct: 50 })) === JSON.stringify(core.updateEligible({ deviceId: 'owner-pc', ownerDeviceId: 'owner-pc', rolloutPct: 50 })), '');
+  check('W4-7.6c: parseRolloutPct في updater.js يطابق النواة', updaterMod.parseRolloutPct('10') === 10 && updaterMod.parseRolloutPct('abc') === 100 && updaterMod.parseRolloutPct(150) === 100, '');
+
+  // W4-7.7: محاكاة Updater كاملة — تدرج + تراجع آلي (بلا شبكة حقيقية).
+  function tarEntry(name, data) {
+    const b = Buffer.alloc(512);
+    b.write(name, 0, 100); b.write('0000644\0', 100); b.write('0000000\0', 108); b.write('0000000\0', 116);
+    b.write(data.length.toString(8).padStart(11, '0') + '\0', 124); b.write('00000000000\0', 136);
+    b.write('        ', 148); b.write('0', 156); b.write('ustar\0', 257); b.write('00', 263);
+    let sum = 0; for (let i = 0; i < 512; i++) sum += b[i];
+    b.write(sum.toString(8).padStart(6, '0') + '\0 ', 148);
+    return Buffer.concat([b, data, Buffer.alloc((512 - (data.length % 512)) % 512)]);
+  }
+  function makeUpdateTarball(version) {
+    return gzipSync(Buffer.concat([
+      tarEntry('index.html', Buffer.from('<html><body>' + 'x'.repeat(100) + '</body></html>', 'utf8')),
+      tarEntry('version.json', Buffer.from(JSON.stringify({ version }), 'utf8')),
+      Buffer.alloc(1024),
+    ]));
+  }
+  function fakeUpdaterFetch(manifest, gzBuf) {
+    const sha = createHash('sha256').update(gzBuf).digest('hex');
+    const m = { ...manifest, asset: 'aman-web-' + manifest.version + '.tar.gz', sha256: sha, size: gzBuf.length };
+    const rel = { tag_name: 'v' + manifest.version, body: 'ملاحظات', published_at: '2026-12-01T00:00:00Z', html_url: 'https://github.com/x/y/releases/tag/v' + manifest.version,
+      assets: [{ name: 'update.json', browser_download_url: 'https://example.com/update.json' }, { name: m.asset, browser_download_url: 'https://example.com/' + m.asset, size: gzBuf.length }] };
+    return async (url) => {
+      if (String(url).includes('/releases/latest')) return { status: 200, ok: true, json: async () => rel };
+      if (String(url).includes('update.json')) return { status: 200, ok: true, json: async () => m };
+      return { status: 200, ok: true, headers: { get: () => String(gzBuf.length) }, arrayBuffer: async () => gzBuf };
+    };
+  }
+  function makeUpdater(deviceId, fetchFn) {
+    const dir = mkdtempSync(path.join(tmpdir(), 'w47-'));
+    const root = path.join(dir, 'root');
+    mkdirSync(root, { recursive: true });
+    writeFileSync(path.join(root, 'version.json'), JSON.stringify({ version: '15.9.0', shellApi: 4 }));
+    const upd = new updaterMod.Updater({ root, dataDir: path.join(dir, 'data'), shellApi: 4, repo: 'italianooffice4-jpg/aman-system-', fetch: fetchFn, deviceId });
+    return upd;
+  }
+  const gz990 = makeUpdateTarball('99.0.0');
+  const gz991 = makeUpdateTarball('99.0.1');
+  const gz992 = makeUpdateTarball('99.0.2');
+  const uA = makeUpdater('dev-c', fakeUpdaterFetch(U47.manifests.r10, gz990));
+  const rA = await uA.check({ upd: true });
+  check('W4-7.7a: التدرج 10%: الشريحة 0 يصلها التحديث (available)', rA.status === 'available' && rA.bucket === 0 && rA.rolloutPct === 10, JSON.stringify([rA.status, rA.bucket, rA.rolloutPct]));
+  e7.stagedReached = rA.status === 'available';
+  const uB = makeUpdater('dev-f', fakeUpdaterFetch(U47.manifests.r10, gz990));
+  const rB = await uB.check({ upd: true });
+  check('W4-7.7b: التدرج 10%: الشريحة 95 لا يصلها (notyet) — بلا تنزيل', rB.status === 'notyet' && rB.bucket === 95, JSON.stringify([rB.status, rB.bucket]));
+  e7.outBlocked = rB.status === 'notyet';
+  const uC = makeUpdater('dev-c', fakeUpdaterFetch(U47.manifests.rPaused, gz990));
+  const rC = await uC.check({ upd: true });
+  check('W4-7.7c: التدرج موقوف: الشريحة 0 نفسها لا يصلها (paused)', rC.status === 'paused', JSON.stringify([rC.status]));
+  const uD = makeUpdater('owner-pc', fakeUpdaterFetch(U47.manifests.r50, gz990));
+  const rD = await uD.check({ upd: true, ownerDeviceId: 'owner-pc' });
+  check('W4-7.7d: R10 في المحدِّث: الجهاز الرئيسي لا يصله التدرج 50% (notyet + ownerLast)', rD.status === 'notyet' && rD.ownerLast === true, JSON.stringify([rD.status, rD.ownerLast]));
+  uD.fetch = fakeUpdaterFetch(U47.manifests.r100, gz990);
+  const rD2 = await uD.check({ upd: true, ownerDeviceId: 'owner-pc' });
+  check('W4-7.7e: R10 في المحدِّث: الجهاز الرئيسي يصله التحديث عند 100%', rD2.status === 'available', JSON.stringify([rD2.status]));
+  const uE = makeUpdater('dev-f', fakeUpdaterFetch(U47.manifests.r10, gz990));
+  const rE = await uE.check({});
+  check('W4-7.7f: المفتاح مغلق = سلوك ما قبل التدرج (الشريحة 95 يصلها)', rE.status === 'available' && rE.rolloutPct === 100, JSON.stringify([rE.status, rE.rolloutPct]));
+  // دورة حياة كاملة: تنزيل + تفعيل + نجاح، ثم تحديث فاشل يتراجع آلياً.
+  const uF = makeUpdater('dev-c', fakeUpdaterFetch(U47.manifests.r10, gz990));
+  const rF = await uF.check({ upd: true });
+  check('W4-7.7g: دورة الحياة: فحص ثم تنزيل ثم تفعيل 99.0.0 (pending)', rF.status === 'available' && (await uF.stage()).version === '99.0.0' && uF.activate() === '99.0.0' && uF.version() === '99.0.0', uF.version());
+  check('W4-7.7h: تأكيد النجاح (markOk) يسجّل تقرير تشغيل ناجح', uF.markOk() === true && uF.info().reportTotal === 1 && uF.info().reportFailed === 0, JSON.stringify(uF.info().runReports));
+  uF.fetch = fakeUpdaterFetch({ version: '99.0.1', rollout: 100 }, gz991);
+  const rF2 = await uF.check({ upd: true });
+  check('W4-7.7i: التحديث التالي 99.0.1 متاح ثم يُفعَّل (pending)', rF2.status === 'available' && (await uF.stage()).version === '99.0.1' && uF.activate() === '99.0.1' && uF.version() === '99.0.1', uF.version());
+  const fail = uF.failHealth('verify-live', 'mirror drift in test');
+  check('W4-7.7j: فشل فحص السلامة يرجع للإصدار السابق فوراً (99.0.0) ويسجّل السبب', fail.ok === true && fail.rolledBackTo === '99.0.0' && uF.version() === '99.0.0' && uF.info().rolledBack.from === '99.0.1' && uF.info().bad.includes('99.0.1'), JSON.stringify(fail));
+  check('W4-7.7k: التراجع يسجّل تقرير فشل (إجمالي 2 · فاشل 1)', uF.info().reportTotal === 2 && uF.info().reportFailed === 1, JSON.stringify([uF.info().reportTotal, uF.info().reportFailed]));
+  e7.autoRollback = uF.version() === '99.0.0' && uF.info().reportFailed === 1;
+  uF.fetch = fakeUpdaterFetch({ version: '99.0.2', rollout: 100 }, gz992);
+  const rF3 = await uF.check({ upd: true });
+  check('W4-7.7l: تحديث 99.0.2 يُفعَّل بلا تأكيد (pending)', rF3.status === 'available' && (await uF.stage()).version === '99.0.2' && uF.activate() === '99.0.2' && uF.version() === '99.0.2', uF.version());
+  // تشغيل جديد بلا تأكيد = فشل إقلاع → تراجع عند boot.
+  const uF2 = new updaterMod.Updater({ root: uF.root, dataDir: uF.dir, shellApi: 4, repo: 'italianooffice4-jpg/aman-system-', fetch: uF.fetch, deviceId: 'dev-c' });
+  uF2.boot();
+  check('W4-7.7m: إقلاع بلا تأكيد يتراجع تلقائياً عند التشغيل التالي (99.0.0) ويسجّل فشل إقلاع', uF2.version() === '99.0.0' && uF2.info().reportFailed === 2 && uF2.info().rolledBack.from === '99.0.2', JSON.stringify([uF2.version(), uF2.info().reportFailed]));
+  check('W4-7.7n: failHealth بلا تحديث معلَّق يرفض (لا تراجع وهمي)', uF2.failHealth('ui-errors').ok === false, '');
+  check('W4-7.7o: info يكشف معرّف الجهاز وشريحته وعلامة المالك', uF.info().deviceId === 'dev-c' && uF.info().bucket === 0 && uF.info().owner === false, JSON.stringify([uF.info().deviceId, uF.info().bucket]));
+
+  // W4-7.8: فحوصات ثابتة — الغراء والإعدادات والنشر.
+  check('W4-7.8a: ins_sync_upd محجوز في SYNC_FLIP_KEYS', core.SYNC_FLIP_KEYS.upd === 'ins_sync_upd', core.SYNC_FLIP_KEYS.upd);
+  const updSrc = readFileSync(path.join(ROOT, 'desktop', 'updater.js'), 'utf8');
+  check('W4-7.8b: updater.js يحمل التدرج والتراجع والتقارير', updSrc.includes('failHealth') && updSrc.includes('rolloutPaused') && updSrc.includes('notyet') && updSrc.includes('recordRunReport') && updSrc.includes('deviceId'), 'updater.js ناقص');
+  const mainSrc = readFileSync(path.join(ROOT, 'desktop', 'main.js'), 'utf8');
+  const preloadSrc = readFileSync(path.join(ROOT, 'desktop', 'preload.js'), 'utf8');
+  check('W4-7.8c: main.js + preload.js يعرّفان قناة updFail', mainSrc.includes('desk:updFail') && preloadSrc.includes('updFail'), '');
+  const auD = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-update.js'), 'utf8');
+  check('W4-7.8d: aman-update.js: فحص موسَّع + تراجع فوري + تسجيل السبب في S.log', auD.includes('healthCheck') && auD.includes('verifyLiveNow') && auD.includes('updFail') && auD.includes('logRollbackOnce') && auD.includes('ins_sync_upd'), 'الغراء ناقص');
+  for (const plat of ['desktop', 'android']) {
+    const v18 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v18-relational.js'), 'utf8');
+    check(`W4-7.8e: verifyLiveNow في aman-v18-relational.js (${plat})`, v18.includes('verifyLiveNow'));
+  }
+  const setD7 = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'SetPage.vue'), 'utf8');
+  const setA7 = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'SetPage.vue'), 'utf8');
+  check('W4-7.8f: SetPage.vue متطابق ويحمل بطاقة التدرج (المفتاح + الجهاز الرئيسي)', setD7 === setA7 && setD7.includes('ins_sync_upd') && setD7.includes('ins_upd_owner_device') && setD7.includes('التحديثات المتدرجة'), 'SetPage ناقص/غير متطابق');
+  const auA = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-update-android.js'), 'utf8');
+  check('W4-7.8g: محدِّث الأندرويد: تدرج عبر update.json + معرّف جهاز + مالك', auA.includes('rolloutOf') && auA.includes('ins_upd_device_id') && auA.includes('updateEligible') && auA.includes('ins_sync_upd'), 'محدِّث الأندرويد ناقص');
+  const mrSrc = readFileSync(path.join(ROOT, 'desktop', 'scripts', 'make-release.mjs'), 'utf8');
+  check('W4-7.8h: make-release: خيارات التدرج + إيقاف تلقائي بالتقارير', mrSrc.includes('--rollout') && mrSrc.includes('shouldPauseRollout') && mrSrc.includes('rolloutPaused') && mrSrc.includes('--force-rollout'), 'make-release ناقص');
+  const bD = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-core.bundle.js'), 'utf8');
+  const bA = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-core.bundle.js'), 'utf8');
+  check('W4-7.8i: حزمة النواة متطابقة بين المنصتين وتحمل updates.js', bD === bA && bD.includes('updateEligible') && bD.includes('runUpdateHealthCheck'), '');
+  // المتوقع الذهبي للتجميع (يُعاد توليده بـ --update بعد المراجعة).
+  freshExpected.w47 = {
+    buckets: Object.fromEntries(U47.devices.map((d) => [d, core.deviceBucket(d)])),
+    eligible: { c10: el('dev-c', '', 10), e10: el('dev-e', '', 10), k50: el('dev-k', '', 50), owner50: el('owner-pc', 'owner-pc', 50), paused: el('dev-c', '', 10, true) },
+    agg: agg47,
+  };
+  const d47 = [];
+  diffs(freshExpected.w47, expected.w47, 'w47', d47);
+  check('W4-7.8j: التجميع الذهبي يطابق المتوقع (شرائح + أهلية + تقارير)', d47.length === 0, d47.join(' | '));
+}
+
+// ================= E7 (مكتمل): تحديث متدرج يتراجع آلياً عند فشل التشغيل =================
+console.log('\n— E7 (مكتمل): تحديث متدرج يتراجع آلياً عند فشل التشغيل —');
+{
+  check('E7-a: التدرج 10% يصل للشريحة 0 فقط (99.0.0) ويحجب الشريحة 95', e7.stagedReached === true && e7.outBlocked === true, JSON.stringify(e7));
+  check('E7-b: فشل التشغيل يرجع للإصدار السابق تلقائياً (محاكاة Updater كاملة)', e7.autoRollback === true, JSON.stringify(e7));
+  const updSrc7 = readFileSync(path.join(ROOT, 'desktop', 'updater.js'), 'utf8');
+  check('E7-c: التوقيع (4-5ب) لم يبدأ — لا دالة تحقق توقيع في النواة ولا في المحدِّث، والقيد موثَّق صراحة', typeof core.verifyUpdateSignature === 'undefined' && !updSrc7.includes('verifySignature') && updSrc7.includes('4-5ب') && readFileSync(path.join(ROOT, 'packages', 'aman-core', 'src', 'updates.js'), 'utf8').includes('4-5ب'), 'انظر ADR-039: التحقق من التوقيع مقيَّد بقرار التوقيع');
+}
 if (updateMode) {
   const merged = { ...expected, ...freshExpected };
   writeFileSync(EXPECTED_PATH, JSON.stringify(merged, null, 2) + '\n');

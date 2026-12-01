@@ -1,5 +1,8 @@
 /* واجهة التحديث من GitHub (JS عادي بدون بناء — حتى لو تعطلت واجهة Vue يبقى التحديث متاحًا).
-   تعمل فقط داخل تطبيق سطح المكتب (window.desk.updInfo). المنطق الفعلي في updater.js بجانب main.js. */
+   تعمل فقط داخل تطبيق سطح المكتب (window.desk.updInfo). المنطق الفعلي في updater.js بجانب main.js.
+   الموجة 4 — الخطوة 4-5أ: فحص سلامة موسَّع بعد التحديث (أخطاء + واجهة مرسومة + verifyLive)
+   بدل عدّ الأخطاء فقط؛ والفشل يرجع للإصدار السابق فوراً عبر updFail ويُسجَّل السبب في
+   S.log عند التشغيل التالي؛ والتدرج (قنوات + جهاز رئيسي أخيراً) خلف ins_sync_upd. */
 (function () {
   'use strict';
   const D = window.desk;
@@ -7,8 +10,47 @@
 
   let errs = 0;
   window.addEventListener('error', () => { errs++; });
-  // الواجهة اشتغلت 4 ثوانٍ بلا أخطاء غير ملتقطة = نجاح التحديث (وإلا يُرجَع للنسخة السابقة عند التشغيل القادم)
-  setTimeout(() => { if (!errs) D.updOk().catch(() => {}); }, 4000);
+  function lsGet(k) { try { return window.localStorage ? window.localStorage.getItem(k) : null; } catch (e) { return null; } }
+  function lsSet(k, v) { try { if (window.localStorage) window.localStorage.setItem(k, String(v)); } catch (e) {} }
+  // خيارات التدرج للمزامنة مع العملية الرئيسية (لا تقرأ localStorage):
+  // مفتاح القلب + معرّف «جهازي الرئيسي» (R10) أو '' لإلغائه.
+  function updOpts() { return { upd: lsGet('ins_sync_upd') === '1', ownerDeviceId: lsGet('ins_upd_owner_device') || '' }; }
+  // فحص السلامة الموسَّع بعد التحديث (4-5أ): أخطاء غير ملتقطة +
+  // الواجهة مرسومة فعلاً + المرآة سليمة (verifyLive) — بدل عدّ
+  // الأخطاء فقط. يُشغَّل بعد 4 ثوانٍ فقط إن كان هناك تحديث بانتظار
+  // التأكيد؛ والفشل = تراجع فوري عبر updFail (لا انتظار التشغيل
+  // القادم)؛ والنجاح = updOk كما كان. النواة غير متاحة = السلوك
+  // القديم (عدّ الأخطاء فقط) — لا يُفشِل تحديثاً سليماً لسبب تقني.
+  function healthCheck() {
+    D.updInfo(updOpts()).then((i) => {
+      if (!i || !i.pending) return;
+      let failures = null;
+      try {
+        const c = window.amanCore;
+        if (c && typeof c.runUpdateHealthCheck === 'function') {
+          let mirror = null;
+          try { const R = window.__amanRel; if (R && typeof R.verifyLiveNow === 'function') mirror = R.verifyLiveNow(); } catch (e) { mirror = { ok: false, problems: ['تعذر فحص المرآة'] }; }
+          let uiOk = true;
+          try { uiOk = !!(document.body && document.body.textContent && document.body.textContent.trim().length > 50); } catch (e) { uiOk = false; }
+          failures = c.runUpdateHealthCheck({ errors: errs, uiOk, mirror }).failures;
+        }
+      } catch (e) { failures = null; }
+      if (failures === null) { if (!errs) D.updOk().catch(() => {}); return; }
+      if (!failures.length) { D.updOk().catch(() => {}); return; }
+      D.updFail(failures[0], failures.join(',')).catch(() => {});
+    }).catch(() => {});
+  }
+  setTimeout(healthCheck, 4000);
+  // سبب التراجع في S.log مرة واحدة عند التشغيل التالي (السجل الدائم
+  // هو state.json في العملية الرئيسية؛ وهذا المدخل يظهر في «آخر
+  // العمليات» ويُحفَظ مع أول save() تالٍ).
+  function logRollbackOnce(i) {
+    if (!i || !i.rolledBack || !i.rolledBack.from) return;
+    const mark = String(i.rolledBack.from) + '@' + String(i.rolledBack.at || '');
+    if (lsGet('ins_upd_rb_logged') === mark) return;
+    lsSet('ins_upd_rb_logged', mark);
+    try { if (typeof lg === 'function') lg('تراجع تحديث', 'رجع للإصدار السابق بعد فشل الإصدار ' + i.rolledBack.from + (i.rolledBack.reason ? ' (' + i.rolledBack.reason + ')' : '')); } catch (e) {}
+  }
 
   const css = document.createElement('style');
   css.textContent = `
@@ -89,11 +131,14 @@
   function closeModal() { if (!ov) return; window.removeEventListener('keydown', ov._esc, true); ov.remove(); ov = null; }
   async function paintModal(checking) {
     if (!ov) return;
-    info = await D.updInfo().catch(() => info);
+    info = await D.updInfo(updOpts()).catch(() => info);
     const md = ov.querySelector('#au-md'); md.textContent = '';
     md.appendChild($e('h3', '', 'تحديثات البرنامج'));
     const kv = (k, v) => { const r = $e('div', 'au-kv'); r.appendChild($e('span', '', k)); r.appendChild($e('span', '', v)); md.appendChild(r); };
     kv('الإصدار الحالي', info ? info.version : '—');
+    if (info && info.deviceId) kv('معرّف الجهاز (للتدرج)', String(info.deviceId).slice(0, 12) + '… — الشريحة ' + (info.bucket != null ? info.bucket : '—'));
+    if (info && info.owner) md.appendChild($e('div', 'au-msg warn', 'هذا جهازك الرئيسي — يصله التحديث عند اكتمال التدرج (100%) فقط.'));
+    if (info && info.reportFailed) md.appendChild($e('div', 'au-msg warn', 'تقارير فشل تشغيل مسجلة على هذا الجهاز: ' + info.reportFailed + ' من ' + info.reportTotal + ' — تُجمَع عند رفع التدرج.'));
     kv('مصدر التحديثات', info && info.repo && !/OWNER\//.test(info.repo) ? 'GitHub: ' + info.repo : 'غير مضبوط');
     if (info && info.lastCheck) kv('آخر فحص', new Date(info.lastCheck).toLocaleString('ar-EG'));
     if (info && info.override) kv('نسخة الواجهة', 'محدَّثة من GitHub (الأصلية ' + info.bundled + ')');
@@ -110,17 +155,22 @@
     }
     const lab = $e('label', 'au-row'); const cb = $e('input'); cb.type = 'checkbox'; cb.checked = !info || info.auto !== false; cb.onchange = () => D.updAuto(cb.checked).catch(() => {});
     lab.appendChild(cb); lab.appendChild($e('span', '', 'فحص التحديثات تلقائيًا (عند التشغيل ثم كل 6 ساعات)')); md.appendChild(lab);
-    const row = $e('div', 'au-row'); row.appendChild(btn('فحص الآن', async () => { await paintModal(true); last = await D.updCheck().catch((e) => ({ status: 'error', message: String(e) })); paintChip(); paintModal(); }));
+    const row = $e('div', 'au-row'); row.appendChild(btn('فحص الآن', async () => { await paintModal(true); last = await D.updCheck(updOpts()).catch((e) => ({ status: 'error', message: String(e) })); paintChip(); paintModal(); }));
     row.appendChild($e('span', 'au-sp')); row.appendChild(btn('إغلاق', closeModal, 's')); md.appendChild(row);
   }
 
   function start() {
     document.body.appendChild(chip);
-    D.updInfo().then((i) => {
+    D.updInfo(updOpts()).then((i) => {
       info = i; paintChip();
+      if (i && i.deviceId) lsSet('ins_upd_device_id', i.deviceId);
+      if (i) logRollbackOnce(i);
       if (i && i.justUpdated) banner({ version: i.justUpdated, notes: i.justNotes || '' }, 'ok');
     }).catch(() => {});
   }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
-  window.amanUpdate = { open: openModal, check: async () => { last = await D.updCheck(); paintChip(); return last; } };
+  window.amanUpdate = { open: openModal, check: async () => { last = await D.updCheck(updOpts()); paintChip(); return last; },
+    deviceId: () => { try { return lsGet('ins_upd_device_id') || (info && info.deviceId) || ''; } catch (e) { return ''; } },
+    // تعليم هذا الجهاز «جهازي الرئيسي» (R10): يصله التحديث أخيراً عند 100%.
+    setOwnerDevice: (on) => { try { const id = window.amanUpdate.deviceId(); lsSet('ins_upd_owner_device', on ? id : ''); if (D.updInfo) D.updInfo(updOpts()).catch(() => {}); } catch (e) {} } };
 })();
