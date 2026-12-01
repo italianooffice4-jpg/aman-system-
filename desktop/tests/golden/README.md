@@ -353,3 +353,18 @@ node tests/golden/wave1-run.mjs --update   # إعادة توليد wave1-expecte
   يستدعي `host.openSummary(true)` بينما التعريف بلا وسائط فيتجاهل الوسيط —
   بلا أثر. بلا دفع وبلا PR الليلة (قرار منسّق — بطاقتا موافقة GitHub انتهتا
   بلا رد والمستخدم نايم)؛ والالتزام محلي فقط على `wave3/step6-dash`.
+
+## حزمة التعبئة — تغطية قائمة files (PR 45)
+
+المشغّل: `packaging-run.mjs` — node فقط بلا متصفح وبلا اعتماديات.
+يثبّت أن كل استدعاء محلي في `main.js` و`preload.js` (وما يستدعيانه
+بدورهما — مثلاً `datastore.js` يستدعي `zip.js`) مغطى بقائمة `build.files`
+في `desktop/package.json`، وأن كل مدخل صريح في القائمة موجود فعلاً على
+القرص. الخلفية: المثبّت المبني انهار عند التشغيل بخطأ
+`Cannot find module './security'` لأن `security.js` و`secrets.js`
+(أُضيفا مع PR 18) لم يكونا في القائمة، واختبار الدخان في CI يعمل من
+الشجرة المصدرية لا من الحزمة المبنية فلم يكتشف العيب. `package.json`
+نفسها مغطاة تلقائياً (electron-builder يضمّنها دائماً).
+
+التشغيل من مجلد `desktop`: `node tests/golden/packaging-run.mjs`
+(13 فحصاً)، ومربوطة في `tests/run-all.sh` كجناح `golden (packaging)`.
