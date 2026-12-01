@@ -15,8 +15,10 @@
 // FSPEC تُحمَّل كسولاً (aman-v15-forms.js)؛ والتغليف في aman-v13-ui.js
 // لا يركّب Vue قبل تحميلها (حارس guard) فيُعرض الشكل القديم مع
 // «جارٍ تحميل الاستمارات…» حتى تكتمل، ثم يعيد go('frm') التركيب.
-// ملاحظة: قائمة الموظفين هنا كما في القديم عند هذا الالتزام — بلا
-// مربع بحث؛ مربع البحث في PR 33 (مفتوح، غير مدموج) لم يُنقَل هنا.
+// ملاحظة: مربع بحث الموظفين هنا كما في القديم (PR 33) — نفس السلوك
+// حرفياً (تصفية بالنص الكامل أثناء الكتابة، والمختار الحالي وخيار
+// «موظف جديد» ظاهران، والنص في FS.empQ ويُصفَّر عند التبديل بين
+// الاستمارتين)؛ والتصفية بمُطبِّع البرنامج nz()/hay() نفسه.
 // التحقق من الطباعة على A4 يدوي على طابعة فعلية قبل قلب المفتاح
 // (المسودة §3.3) — المفتاح ins_ui_frm يبقى مغلقاً افتراضياً.
 // ملاحظة: السكربت بصياغة JS متوافقة (بلا تعليقات أنواع) لأن lint_sfc.py
@@ -63,6 +65,24 @@ const empSelVal = computed(() => {
     if (f === 'new' || emps.value.some((e) => e.id === f)) return f;
     return (ctxE.value && ctxE.value.id) || '';
   } catch (e) { return ''; }
+});
+const empQ = computed(() => {
+  ver.value;
+  try { return (typeof FS !== 'undefined' && FS.empQ) || ''; } catch (e) { return ''; }
+});
+const empsFiltered = computed(() => {
+  ver.value;
+  try {
+    const q = (typeof nz === 'function') ? nz(empQ.value || '') : (empQ.value || '');
+    if (!q) return emps.value;
+    const cur = (ctxE.value && ctxE.value.id) || '';
+    const sel = (typeof FS !== 'undefined' && FS.emp) || '';
+    return emps.value.filter((e) => e.id === cur || e.id === sel || (typeof hay === 'function' ? hay(e).includes(q) : true));
+  } catch (e) { return emps.value; }
+});
+const empNoRes = computed(() => {
+  ver.value;
+  try { return emps.value.length > 0 && empsFiltered.value.length === 0 && fk.value !== 'entry'; } catch (e) { return false; }
 });
 const empIsNew = computed(() => {
   ver.value;
@@ -187,6 +207,14 @@ const A = {
   dmaskIn: (f, ev) => { if (f.t === 'dbox') dmask(ev.target); },
   old: () => amanSwitchFrm(false),
 };
+const onEmpQ = (v) => {
+  try { if (typeof FS !== 'undefined') FS.empQ = v; } catch (e) {}
+  refresh();
+};
+const switchForm = (k) => {
+  try { if (typeof FS !== 'undefined') FS.empQ = ''; } catch (e) {}
+  A.fsel('form', k);
+};
 function refresh() { ver.value++; }
 defineExpose({ refresh });
 </script>
@@ -197,13 +225,15 @@ defineExpose({ refresh });
     <div v-else class="grid" style="grid-template-columns:minmax(300px,400px) 1fr;align-items:start">
       <div class="card">
         <h3><span v-html="icon('form', 18)"></span> طباعة الاستمارات على الورق المطبوع</h3>
-        <div class="chips"><button v-for="k in FORM_KEYS" :key="k" class="chip" :class="{ on: fk === k }" @click="A.fsel('form', k)">{{ formTitle(k) }}</button></div>
+        <div class="chips"><button v-for="k in FORM_KEYS" :key="k" class="chip" :class="{ on: fk === k }" @click="switchForm(k)">{{ formTitle(k) }}</button></div>
         <label class="mut">الموظف</label>
-        <select :value="empSelVal" @change="A.fsel('emp', $event.target.value)">
+        <input placeholder="ابحث بالاسم أو الكود أو الشركة…" :value="empQ" @input="onEmpQ($event.target.value)">
+        <select id="empSel" :value="empSelVal" @change="A.fsel('emp', $event.target.value)">
           <option v-if="fk === 'entry'" value="new">➕ موظف جديد (غير مسجل بعد)</option>
-          <option v-for="e in emps" :key="e.id" :value="e.id">{{ e.name }} — {{ compName(e.cid) }}{{ e.status === 'active' ? '' : ' (مستقيل)' }}</option>
+          <option v-for="e in empsFiltered" :key="e.id" :value="e.id">{{ e.name }} — {{ compName(e.cid) }}{{ e.status === 'active' ? '' : ' (مستقيل)' }}</option>
           <option v-if="!emps.length">لا يوجد موظفون</option>
         </select>
+        <div v-if="empNoRes" class="mut">لا يوجد موظف مطابق للبحث</div>
         <div v-if="empIsNew" class="card" style="margin-top:12px;box-shadow:none;border-color:var(--pri2)">
           <b><span v-html="icon('uplus', 16)"></span> موظف جديد غير مسجل</b>
           <p class="mut">اكتب بيانات الموظف في الحقول الصغيرة تحت كل خانة (الاسم، الرقم القومي، الأجر، تاريخ بدء الاشتراك…). تظهر فورًا على الاستمارة، وعند «حفظ الموظف» يُضاف تلقائيًا إلى سجلات المؤمن عليهم.</p>

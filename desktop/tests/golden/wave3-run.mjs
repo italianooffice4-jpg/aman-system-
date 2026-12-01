@@ -1974,6 +1974,73 @@ console.log('\n— W3-11: لوحة التحكم (تحقق فقط) —');
   }
 }
 
+// ================= W3-12: مربع بحث الموظفين في FrmPage.vue =================
+console.log('\n— W3-12: مربع بحث الموظفين في شاشة الاستمارات —');
+{
+  // W3-12.1: nz وhay مستخرجان حرفياً من index.html المنصتين (المُطبِّع
+  // نفسه الذي يستخدمه مربع البحث القديم في PR 33 والصفحة الجديدة).
+  const deskHtml12 = readFileSync(path.join(ROOT, 'desktop', 'index.html'), 'utf8');
+  const andrHtml12 = readFileSync(path.join(ROOT, 'android', 'index.html'), 'utf8');
+  const mustFind12 = (src, re, what) => {
+    const m = src.match(re);
+    if (!m) throw new Error(`تعذّر استخراج ${what} من index.html — تغيّر شكل الكود؟`);
+    return m[0];
+  };
+  const nzSrcD = mustFind12(deskHtml12, /const nz=s=>[^;]+;/, 'nz');
+  const nzSrcA = mustFind12(andrHtml12, /const nz=s=>[^;]+;/, 'nz');
+  const haySrcD = mustFind12(deskHtml12, /function hay\(o\)\{[\s\S]*?return nz\(p\.join\(' '\)\)\}/, 'hay');
+  const haySrcA = mustFind12(andrHtml12, /function hay\(o\)\{[\s\S]*?return nz\(p\.join\(' '\)\)\}/, 'hay');
+  const hskSrcD = mustFind12(deskHtml12, /const HSK=\[[^\]]*\];/, 'HSK');
+  const hskSrcA = mustFind12(andrHtml12, /const HSK=\[[^\]]*\];/, 'HSK');
+  const dmySrcD = mustFind12(deskHtml12, /const dmy=s=>\{[^\n]*\n/, 'dmy');
+  const dmySrcA = mustFind12(andrHtml12, /const dmy=s=>\{[^\n]*\n/, 'dmy');
+  check('W3-12.1a: nz وhay وHSK وdmy مستخرجة متطابقة بين المنصتين', nzSrcD === nzSrcA && haySrcD === haySrcA && hskSrcD === hskSrcA && dmySrcD === dmySrcA);
+  // سياق تشغيل: cn من شركات الحالات، وdmy كما في القديم.
+  const frmCases12 = cases.frm;
+  const searchCtx = { cn: (id) => (frmCases12.companies.find((c) => c.id === id) || {}).name || '' };
+  vm.createContext(searchCtx);
+  vm.runInContext([nzSrcD, hskSrcD, dmySrcD, haySrcD].join('\n'), searchCtx);
+  const nz12 = vm.runInContext('nz', searchCtx);
+  const hay12 = vm.runInContext('hay', searchCtx);
+  // مرشح الصفحة كما في FrmPage.vue حرفياً: النص في FS.empQ، والمختار
+  // الحالي وFS.emp يبقيان ظاهرين دائماً.
+  const fmatch = (e, qRaw, cur, sel) => {
+    const q = nz12(qRaw || '');
+    if (!q) return true;
+    return e.id === cur || e.id === sel || hay12(e).includes(q);
+  };
+  const ids = (qRaw, cur = '', sel = '') => frmCases12.emps.filter((e) => fmatch(e, qRaw, cur, sel)).map((e) => e.id).join(',');
+  check('W3-12.1b: بلا نص — كل الموظفين ظاهرون', ids('') === 'e1,e2');
+  check('W3-12.1c: بالاسم «محمد» — الأول فقط', ids('محمد') === 'e1');
+  check('W3-12.1d: توحيد الهمزة — «احمد» بلا همزة يطابق «أحمد»', ids('احمد') === 'e1');
+  check('W3-12.1e: بالشركة «النيل» — الاثنان (اسم الشركة في نص البحث)', ids('النيل') === 'e1,e2');
+  check('W3-12.1f: بالرقم التأميني «123456789» — الأول فقط', ids('123456789') === 'e1');
+  check('W3-12.1g: بالرقم القومي «29901011234567» — الأول فقط', ids('29901011234567') === 'e1');
+  check('W3-12.1h: أرقام مشرقية «٢٩٩٠» — الأول فقط (توحيد الأرقام)', ids('٢٩٩٠') === 'e1');
+  check('W3-12.1i: بالوظيفة «سكرتيرة» — الثانية فقط', ids('سكرتيرة') === 'e2');
+  check('W3-12.1j: بالحالة «مستقيل» — الثانية فقط', ids('مستقيل') === 'e2');
+  check('W3-12.1k: بلا مطابقة «zzz» — لا أحد', ids('zzz') === '');
+  check('W3-12.1l: المختار الحالي يبقى ظاهراً رغم عدم المطابقة (بحث «سارة» والسياق e1)', ids('سارة', 'e1', 'e1') === 'e1,e2');
+  check('W3-12.1m: المحدد FS.emp يبقى ظاهراً رغم عدم المطابقة (بحث «سارة» وFS.emp=e1)', ids('سارة', '', 'e1') === 'e1,e2');
+
+  // W3-12.2: بنية FrmPage.vue — المربع كما في القديم حرفياً.
+  const sfcD12 = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'FrmPage.vue'), 'utf8');
+  const sfcA12 = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'FrmPage.vue'), 'utf8');
+  check('W3-12.2a: FrmPage.vue متطابق بايتاً بين المنصتين', sfcD12 === sfcA12);
+  const labelIdx = sfcD12.indexOf('<label class="mut">الموظف</label>');
+  const inputIdx = sfcD12.indexOf('placeholder="ابحث بالاسم أو الكود أو الشركة…"');
+  const selectIdx = sfcD12.indexOf('<select id="empSel"');
+  check('W3-12.2b: مربع البحث فوق القائمة مباشرة بنص القديم نفسه (بعد تسمية «الموظف» وقبل <select>)', labelIdx >= 0 && inputIdx > labelIdx && selectIdx > inputIdx);
+  check('W3-12.2c: القائمة معرّفة id="empSel" وقيمتها من empSelVal', sfcD12.includes('<select id="empSel" :value="empSelVal"'));
+  check('W3-12.2d: الخيارات من القائمة المصفّاة empsFiltered لا من emps الكاملة', sfcD12.includes('v-for="e in empsFiltered"') && !/v-for="e in emps"/.test(sfcD12));
+  check('W3-12.2e: خيار «موظف جديد» غير مصفّى (v-if على الاستمارة فقط) و«لا يوجد موظفون» محفوظ', sfcD12.includes('<option v-if="fk === \'entry\'" value="new">') && sfcD12.includes('<option v-if="!emps.length">لا يوجد موظفون</option>'));
+  check('W3-12.2f: رسالة «لا يوجد موظف مطابق للبحث» بعد القائمة وتظهر عند empNoRes', sfcD12.indexOf('لا يوجد موظف مطابق للبحث') > selectIdx && sfcD12.includes('v-if="empNoRes"'));
+  check('W3-12.2g: المُصفّاة empsFiltered بنفس مساواة القديم (nz على FS.empQ، وhay، والمختار الحالي وFS.emp مستثنيان)', sfcD12.includes('nz(empQ.value') && sfcD12.includes('hay(e).includes(q)') && sfcD12.includes('e.id === cur') && sfcD12.includes('e.id === sel'));
+  check('W3-12.2h: الإدخال يحدّث FS.empQ ويعيد الرسم (onEmpQ)', sfcD12.includes('@input="onEmpQ($event.target.value)"') && sfcD12.includes('FS.empQ = v'));
+  check('W3-12.2i: التبديل بين الاستمارتين يصفّر FS.empQ قبل fsel (switchForm)', sfcD12.includes('@click="switchForm(k)"') && sfcD12.includes("FS.empQ = ''") && sfcD12.includes("A.fsel('form', k)"));
+  check('W3-12.2j: الصفحة توثّق مربع البحث (PR 33) بنفس سلوك القديم', sfcD12.includes('PR 33') && sfcD12.includes('FS.empQ'));
+}
+
 // ================= التحديث والخلاصة =================
 if (updateMode) {
   const merged = { ...expected, ...freshExpected };
