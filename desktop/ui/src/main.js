@@ -12,6 +12,7 @@ import FinPage from './FinPage.vue';
 import LogPage from './LogPage.vue';
 import CarsPage from './CarsPage.vue';
 import AsstPage from './AsstPage.vue';
+import SetPage from './SetPage.vue';
 import GlobalHost from './GlobalHost.vue';
 import { installAll } from './core/install.js';
 import { host } from './core/host.js';
@@ -63,7 +64,7 @@ function mount(comp, el, failName) {
 }
 const mountEmp = (el) => mount(EmpPage, el, 'amanUIFail');
 const mountDash = (el) => mount(DashPage, el, 'amanDashFail');
-const mountSettings = (el) => mount(SettingsExtra, el, 'amanSetFail');
+const mountSettings = (el) => mount(SettingsExtra, el, 'amanSetCardsFail');
 // المرحلة 4 (13): الشركات، طلبات الدخول، التقارير المالية، السجل. معالج الفشل لكل صفحة يعيد الشكل القديم (انظر aman-v13-ui.js)
 const mountComp = (el) => mount(CompPage, el, 'amanCompFail');
 const mountReq = (el) => mount(ReqPage, el, 'amanReqFail');
@@ -73,8 +74,11 @@ const mountLog = (el) => mount(LogPage, el, 'amanLogFail');
 const mountCars = (el) => mount(CarsPage, el, 'amanCarsFail');
 // الموجة 3، PR 3-2: المساعد الشخصي (واجهة فقط — منطق المحادثة خارج Vue). معالج الفشل يعيد الشكل القديم (انظر aman-v13-ui.js)
 const mountAsst = (el) => mount(AsstPage, el, 'amanAsstFail');
-// لو فشلت بطاقات الإعدادات الجديدة تُترك الإعدادات القديمة كما هي
-window.amanSetFail = () => { unmount(); const el = document.getElementById('vue-set'); if (el) el.innerHTML = ''; };
+// الموجة 3، PR 3-3: الإعدادات كاملة (واجهة فقط — منطق المصادقة والقفل خارج Vue تماماً). معالج الفشل amanSetFail يولّده aman-v13-ui.js (انظر هناك)
+const mountSet = (el) => mount(SetPage, el, 'amanSetFail');
+// لو فشلت بطاقات الإعدادات الملحقة بالقديم تُترك الإعدادات القديمة كما هي
+// (أما amanSetFail فهو معالج الصفحة الكاملة ويولّده aman-v13-ui.js)
+window.amanSetCardsFail = () => { unmount(); const el = document.getElementById('vue-set'); if (el) el.innerHTML = ''; };
 
 // تطبيق Vue عام ودائم (إشعارات، جرس، بحث سريع، اختصارات) خارج #view
 let gapp = null;
@@ -91,7 +95,7 @@ function mountGlobal() {
 }
 
 window.AmanUI = {
-  mountEmp, mountDash, mountSettings, mountComp, mountReq, mountFin, mountLog, mountCars, mountAsst, mountGlobal, unmount,
+  mountEmp, mountDash, mountSettings, mountComp, mountReq, mountFin, mountLog, mountCars, mountAsst, mountSet, mountGlobal, unmount,
   hostReady: () => !!host.ready,
   openEmpForm: (id, o) => { if (!host.openEmpForm) throw new Error('empform host not ready'); host.openEmpForm(id, o); },
   openEmpFile: (id, tab) => { if (!host.openEmpFile) throw new Error('empfile host not ready'); host.openEmpFile(id, tab); },

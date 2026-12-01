@@ -130,11 +130,12 @@
    نفس شبكة الأمان: الحزمة غير مبنية أو خطأ وقت العرض ← الصفحة القديمة كما هي. مفاتيح التبديل: ins_ui_comp / ins_ui_req / ins_ui_fin / ins_ui_log ('0' = القديم).
    الموجة 3، PR 3-1: تراخيص السيارات (cars) بنفس العقد — لكن مفتاحها ins_ui_cars افتراضياً '0' (الشكل القديم) حسب المسودة §4.1/2: لا قلب تلقائي لأي شاشة جديدة؛ القلب بقرار صريح بعد البوابة.
    الموجة 3، PR 3-2: المساعد الشخصي (asst) بنفس العقد ومفتاحه ins_ui_asst افتراضياً '0' (الشكل القديم) — واجهة فقط؛ منطق المحادثة (chatSend → desk.ai) يبقى خارج Vue.
-   مطابقة كشوف المرتبات (rec) والإعدادات (set) لم تُحوَّلا بعد (تبقى القديمة + بطاقات Vue التي أُضيفت للإعدادات في المرحلة 1).
+   الموجة 3، PR 3-3: الإعدادات كاملة (set) بنفس العقد ومفتاحها ins_ui_set افتراضياً '0' (الشكل القديم) — واجهة فقط؛ منطق المصادقة (الدخول/تغيير كلمة السر) والقفل (PIN) يبقى خارج Vue تماماً.
+   مطابقة كشوف المرتبات (rec) لم تُحوَّل بعد (تبقى القديمة).
    ====================================================================== */
 (function () {
-  window.amanVuePages = ['dash', 'emp', 'comp', 'req', 'fin', 'log', 'cars', 'asst'];
-  const defs = { comp: ['Comp', 'mountComp', 'الشركات'], req: ['Req', 'mountReq', 'طلبات الدخول'], fin: ['Fin', 'mountFin', 'التقارير المالية'], log: ['Log', 'mountLog', 'سجل العمليات'], cars: ['Cars', 'mountCars', 'تراخيص السيارات', false], asst: ['Asst', 'mountAsst', 'المساعد الشخصي', false] };
+  window.amanVuePages = ['dash', 'emp', 'comp', 'req', 'fin', 'log', 'cars', 'asst', 'set'];
+  const defs = { comp: ['Comp', 'mountComp', 'الشركات'], req: ['Req', 'mountReq', 'طلبات الدخول'], fin: ['Fin', 'mountFin', 'التقارير المالية'], log: ['Log', 'mountLog', 'سجل العمليات'], cars: ['Cars', 'mountCars', 'تراخيص السيارات', false], asst: ['Asst', 'mountAsst', 'المساعد الشخصي', false], set: ['Set', 'mountSet', 'الإعدادات', false] };
   Object.keys(defs).forEach((page) => {
     const [N, mountFn, title, defOn = true] = defs[page], legacy = R[page], boxId = 'vue-' + page, key = 'ins_ui_' + page;
     const on = () => { try { const v = localStorage.getItem(key); return defOn ? v !== '0' : v === '1'; } catch (e) { return defOn; } };
