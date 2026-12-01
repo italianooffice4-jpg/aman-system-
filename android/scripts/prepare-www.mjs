@@ -14,6 +14,11 @@ cpSync(join(root, 'android-shim.js'), join(www, 'android-shim.js'));
 // والمتصفح معاً — نفس الملفات، بلا نسخة مكررة).
 cpSync(join(root, 'manifest.webmanifest'), join(www, 'manifest.webmanifest'));
 cpSync(join(root, 'sw.js'), join(www, 'sw.js'));
+// الموجة 4 — 4-5ب: المفتاح العام للتحقق من توقيع بيان التحديث —
+// يُنسخ إن وُجد (يُضمَّن في PR لاحق بعد توليد المفتاح)؛ وغيابه لا
+// يفشل البناء — التحقق يبقى غير مفعَّل (sha256 فقط + توقيع الـ APK
+// على نظام أندرويد).
+if (existsSync(join(root, 'update-pubkey.json'))) cpSync(join(root, 'update-pubkey.json'), join(www, 'update-pubkey.json'));
 
 const xl = join(root, 'node_modules', 'xlsx', 'dist', 'xlsx.full.min.js');
 if (!existsSync(xl)) { console.error('ناقص xlsx — شغّل npm install أولاً'); process.exit(1); }

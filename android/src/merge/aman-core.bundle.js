@@ -76,6 +76,9 @@ var amanCore = (() => {
     UPD_KEYS: () => UPD_KEYS,
     UPD_REPORT_CAP: () => UPD_REPORT_CAP,
     UPD_ROLLOUT_STAGES: () => UPD_ROLLOUT_STAGES,
+    UPD_SIG_ALG: () => UPD_SIG_ALG,
+    UPD_SIG_FIELDS: () => UPD_SIG_FIELDS,
+    UPD_SIG_REASONS: () => UPD_SIG_REASONS,
     addCompany: () => addCompany,
     addEmployee: () => addEmployee,
     addRequest: () => addRequest,
@@ -95,6 +98,7 @@ var amanCore = (() => {
     calc: () => calc,
     calcPiasters: () => calcPiasters,
     canonicalEntry: () => canonicalEntry,
+    canonicalManifestString: () => canonicalManifestString,
     canonicalRowsHash: () => canonicalRowsHash,
     cfOf: () => cfOf,
     cfRank: () => cfRank,
@@ -174,6 +178,7 @@ var amanCore = (() => {
     parseReviewLog: () => parseReviewLog,
     parseRolloutPct: () => parseRolloutPct,
     parseUpdSettings: () => parseUpdSettings,
+    parseUpdatePubkey: () => parseUpdatePubkey,
     payAlerts: () => payAlerts,
     readFlip: () => readFlip,
     reconAll: () => reconAll,
@@ -233,6 +238,7 @@ var amanCore = (() => {
     verify: () => verify,
     verifyAuditChain: () => verifyAuditChain,
     verifyLive: () => verifyLive,
+    verifyManifestSignature: () => verifyManifestSignature,
     visibleRows: () => visibleRows,
     wireOp: () => wireOp
   });
@@ -5133,6 +5139,68 @@ ${JSON.stringify(sortDeep(rest))}`);
       }
     }
     return { ok: failures.length === 0, failures };
+  }
+  var UPD_SIG_ALG = "ed25519";
+  var UPD_SIG_FIELDS = ["version", "shellApi", "date", "asset", "sha256", "size", "files", "rollout", "rolloutPaused", "notes"];
+  var UPD_SIG_REASONS = ["ok", "no-pubkey", "no-signature", "bad-signature", "bad-alg", "mismatch-key", "invalid", "no-verifier", "verify-error", "invalid-signature"];
+  var hexBytes = (hex) => {
+    if (typeof hex !== "string") return null;
+    const s = hex.trim().toLowerCase();
+    if (!/^[0-9a-f]+$/.test(s) || s.length % 2 !== 0) return null;
+    const out = new Uint8Array(s.length / 2);
+    for (let i = 0; i < out.length; i++) out[i] = parseInt(s.slice(i * 2, i * 2 + 2), 16);
+    return out;
+  };
+  function canonicalManifestString(manifest) {
+    const m = manifest && typeof manifest === "object" ? manifest : null;
+    if (!m || typeof m.version !== "string" || m.version === "") return null;
+    const o = {};
+    for (const f of UPD_SIG_FIELDS) {
+      const v = m[f];
+      if (v !== void 0 && v !== null) o[f] = v;
+    }
+    try {
+      return JSON.stringify(o);
+    } catch (e) {
+      return null;
+    }
+  }
+  function parseUpdatePubkey(raw) {
+    if (raw == null) return { ok: false, reason: "no-pubkey" };
+    let o = raw;
+    if (typeof raw === "string") {
+      try {
+        o = JSON.parse(raw);
+      } catch (e) {
+        return { ok: false, reason: "bad-pubkey" };
+      }
+    }
+    if (!o || typeof o !== "object") return { ok: false, reason: "bad-pubkey" };
+    if (o.alg !== void 0 && o.alg !== UPD_SIG_ALG) return { ok: false, reason: "bad-pubkey" };
+    const pk = hexBytes(o.publicKey);
+    if (!pk || pk.length !== 32) return { ok: false, reason: "bad-pubkey" };
+    const keyId = typeof o.keyId === "string" && /^[0-9a-f]{8}$/i.test(o.keyId.trim()) ? o.keyId.trim().toLowerCase() : null;
+    return { ok: true, alg: UPD_SIG_ALG, keyId, publicKey: pk, required: o.required === true };
+  }
+  function verifyManifestSignature(manifest, pubkey, signature, verifyFn) {
+    if (!pubkey || pubkey.ok !== true) return { ok: false, reason: "no-pubkey" };
+    const m = manifest && typeof manifest === "object" ? manifest : null;
+    if (!m) return { ok: false, reason: "invalid" };
+    if (typeof signature !== "string" || signature.trim() === "") return { ok: false, reason: "no-signature" };
+    if (m.sigAlg !== void 0 && m.sigAlg !== UPD_SIG_ALG) return { ok: false, reason: "bad-alg" };
+    if (typeof m.sigKeyId === "string" && m.sigKeyId !== "" && pubkey.keyId && m.sigKeyId.trim().toLowerCase() !== pubkey.keyId) return { ok: false, reason: "mismatch-key" };
+    const sig = hexBytes(signature);
+    if (!sig || sig.length !== 64) return { ok: false, reason: "bad-signature" };
+    const canonical = canonicalManifestString(m);
+    if (canonical === null) return { ok: false, reason: "invalid" };
+    if (typeof verifyFn !== "function") return { ok: false, reason: "no-verifier" };
+    let v = false;
+    try {
+      v = verifyFn({ message: new TextEncoder().encode(canonical), signature: sig, publicKey: pubkey.publicKey }) === true;
+    } catch (e) {
+      return { ok: false, reason: "verify-error" };
+    }
+    return v ? { ok: true, reason: "ok" } : { ok: false, reason: "invalid-signature" };
   }
   return __toCommonJS(bundle_entry_exports);
 })();

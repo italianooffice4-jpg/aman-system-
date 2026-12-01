@@ -2,7 +2,9 @@
    تعمل فقط داخل تطبيق سطح المكتب (window.desk.updInfo). المنطق الفعلي في updater.js بجانب main.js.
    الموجة 4 — الخطوة 4-5أ: فحص سلامة موسَّع بعد التحديث (أخطاء + واجهة مرسومة + verifyLive)
    بدل عدّ الأخطاء فقط؛ والفشل يرجع للإصدار السابق فوراً عبر updFail ويُسجَّل السبب في
-   S.log عند التشغيل التالي؛ والتدرج (قنوات + جهاز رئيسي أخيراً) خلف ins_sync_upd. */
+   S.log عند التشغيل التالي؛ والتدرج (قنوات + جهاز رئيسي أخيراً) خلف ins_sync_upd.
+   الموجة 4 — الخطوة 4-5ب (ADR-042): عرض حالة التحقق من توقيع البيان في النافذة
+   (مفعَّل/غير مفعَّل بعد + «موقَّع ومُتحقَّق منه» عند توفر تحديث موقَّع). */
 (function () {
   'use strict';
   const D = window.desk;
@@ -140,6 +142,10 @@
     if (info && info.owner) md.appendChild($e('div', 'au-msg warn', 'هذا جهازك الرئيسي — يصله التحديث عند اكتمال التدرج (100%) فقط.'));
     if (info && info.reportFailed) md.appendChild($e('div', 'au-msg warn', 'تقارير فشل تشغيل مسجلة على هذا الجهاز: ' + info.reportFailed + ' من ' + info.reportTotal + ' — تُجمَع عند رفع التدرج.'));
     kv('مصدر التحديثات', info && info.repo && !/OWNER\//.test(info.repo) ? 'GitHub: ' + info.repo : 'غير مضبوط');
+    // التوقيع (4-5ب): حالة التحقق من توقيع البيان — بلا مفتاح مضمّن
+    // يبقى التحقق sha256 فقط، وتُقال صراحةً لا تُخفى.
+    if (info) kv('التحقق من التوقيع', info.sigKey ? (info.sigRequired ? 'مفعَّل — التوقيع إلزامي' : 'مفعَّل') : 'غير مفعَّل بعد (sha256 فقط)');
+    if (info && info.sigKeyError) md.appendChild($e('div', 'au-msg warn', 'ملف المفتاح العام للتحديثات غير صالح (' + info.sigKeyError + ') — لن تُقبَل تحديثات حتى يُصلَح.'));
     if (info && info.lastCheck) kv('آخر فحص', new Date(info.lastCheck).toLocaleString('ar-EG'));
     if (info && info.override) kv('نسخة الواجهة', 'محدَّثة من GitHub (الأصلية ' + info.bundled + ')');
     if (info && info.rolledBack) { const m = $e('div', 'au-msg warn', 'تم الرجوع تلقائيًا للنسخة السابقة لأن الإصدار ' + info.rolledBack.from + ' لم يعمل بشكل سليم. لن يُنزَّل تلقائيًا مرة أخرى.'); md.appendChild(m); }
@@ -147,6 +153,8 @@
     else if (last) {
       if (last.status === 'available') {
         md.appendChild($e('div', 'au-msg', '🔔 يتوفر الإصدار ' + last.latest + (last.size ? ' (' + mb(last.size) + ')' : '')));
+        if (last.sigStatus === 'verified') md.appendChild($e('div', 'au-msg', '✔ التحديث موقَّع ومُتحقَّق منه' + (last.sigKeyId ? ' (keyId ' + last.sigKeyId + ')' : '')));
+        else if (last.sigStatus === 'unsigned') md.appendChild($e('div', 'au-msg warn', 'التحديث بلا توقيع — قُبل لأن المفتاح المضمّن لا يتطلب التوقيع.'));
         if (last.bad) md.appendChild($e('div', 'au-msg warn', 'تنبيه: هذا الإصدار فشل على هذا الجهاز من قبل.'));
         md.appendChild($e('div', 'au-notes', last.notes || ''));
         const row = $e('div', 'au-row'); row.appendChild(btn('تحديث الآن', () => install('now'))); row.appendChild(btn('عند التشغيل القادم', () => install('next'), 's')); md.appendChild(row);

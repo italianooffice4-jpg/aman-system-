@@ -28,11 +28,13 @@
 //      أخطاء غير ملتقطة + الواجهة مرسومة فعلاً + المرآة سليمة
 //      (‏verifyLive)؛ وأي فشل يرجع للإصدار السابق تلقائياً ويُسجَّل
 //      السبب في S.log (الغراء يفعل ذلك عبر updFail).
-//   5. التوقيع (4-5ب): لا يبدأ إطلاقاً في هذه الخطوة — مقيَّد بقرار
-//      التوقيع (مفاتيح التوقيع الأربعة غير موجودة، بند موجة 0).
-//      لا مفتاح مؤقت ولا توقيع ذاتي يُقدَّم كتوقيع حقيقي.
-//      التحقق الوحيد هنا هو sha256 من update.json كما كان — وهو
-//      تحقق سلامة ملف لا توقيع هوية ناشر.
+//   5. التوقيع (4-5ب — ADR-042): توقيع البيان (manifest signing) بمفتاح
+//      Ed25519 خاص يملكه المستخدم وحده؛ والتحقق بالمفتاح العام
+//      المضمّن في التطبيق (update-pubkey.json — غير موجود بعد،
+//      فيُضمَّن في PR لاحق بعد توليد المفتاح على كمبيوتر المستخدم).
+//      بلا مفتاح مضمّن يبقى التحقق الوحيد sha256 من update.json
+//      كما كان — وهو تحقق سلامة ملف لا توقيع هوية ناشر. لا مفتاح
+//      مؤقت ولا توقيع ذاتي يُقدَّم كتوقيع حقيقي إطلاقاً.
 //   6. المفتاح: كل شيء خلف `ins_sync_upd` (افتراضياً مغلق) —
 //      والمغلق = سلوك المحدِّث كما هو اليوم (بلا تدرج).
 export const UPD_KEYS = {
@@ -194,4 +196,87 @@ export function runUpdateHealthCheck(env) {
     }
   }
   return { ok: failures.length === 0, failures };
+}
+
+// ================= التوقيع (4-5ب — ADR-042) =================
+// توقيع البيان (manifest signing): الناشر يوقّع السلسلة القانونية
+// للبيان بمفتاح Ed25519 خاص يملكه وحده؛ والبرنامج يتحقق بالمفتاح
+// العام المضمّن في التطبيق (update-pubkey.json — غير موجود بعد).
+// بلا مفتاح مضمّن يبقى سلوك اليوم (sha256 فقط) — فلا ينكسر أي
+// تحديث قبل توفير المفتاح. الدوال هنا نقية بلا DOM وبلا شبكة وبلا
+// Node: بدائي التحقق يُحقَن (verifyFn) من المنصة — في Node:
+// crypto.verify؛ وفي المتصفح: WebCrypto (غير متزامن فيُستدعى من
+// الغراء مباشرة لا هنا). نسخة CJS مطابقة حرفياً في desktop/updater.js.
+export const UPD_SIG_ALG = 'ed25519';
+// حقول البيان الموقَّعة — بهذا الترتيب الثابت فقط؛ وحقول التوقيع
+// نفسها (signature/sigAlg/sigKeyId) ليست من الحقول الموقَّعة
+// إطلاقاً. أي حقل جديد يُضاف للبيان لاحقاً لا يُوقَّع حتى يُضاف
+// هنا صراحةً (قرار نشر لا تغيير صامت).
+export const UPD_SIG_FIELDS = ['version', 'shellApi', 'date', 'asset', 'sha256', 'size', 'files', 'rollout', 'rolloutPaused', 'notes'];
+export const UPD_SIG_REASONS = ['ok', 'no-pubkey', 'no-signature', 'bad-signature', 'bad-alg', 'mismatch-key', 'invalid', 'no-verifier', 'verify-error', 'invalid-signature'];
+
+const hexBytes = (hex) => {
+  if (typeof hex !== 'string') return null;
+  const s = hex.trim().toLowerCase();
+  if (!/^[0-9a-f]+$/.test(s) || s.length % 2 !== 0) return null;
+  const out = new Uint8Array(s.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(s.slice(i * 2, i * 2 + 2), 16);
+  return out;
+};
+
+// السلسلة القانونية للبيان: JSON لحقول UPD_SIG_FIELDS بالترتيب
+// الثابت، والغائب منها يُحذف؛ والقيم كما هي (أرقام/نصوص/منطقية).
+// تُرجع null إن لم يكن البيان كائناً أو بلا version صالح —
+// فلا شيء يُوقَّع بلا إصدار.
+export function canonicalManifestString(manifest) {
+  const m = manifest && typeof manifest === 'object' ? manifest : null;
+  if (!m || typeof m.version !== 'string' || m.version === '') return null;
+  const o = {};
+  for (const f of UPD_SIG_FIELDS) {
+    const v = m[f];
+    if (v !== undefined && v !== null) o[f] = v;
+  }
+  try { return JSON.stringify(o); } catch (e) { return null; }
+}
+
+// تحليل ملف المفتاح العام المضمّن (update-pubkey.json):
+// { alg: 'ed25519', keyId: '<8 hex>', publicKey: '<64 hex>', required: bool }.
+// تُرجع { ok: true, alg, keyId, publicKey (Uint8Array 32 بايتاً), required }
+// أو { ok: false, reason: 'no-pubkey' | 'bad-pubkey' }.
+export function parseUpdatePubkey(raw) {
+  if (raw == null) return { ok: false, reason: 'no-pubkey' };
+  let o = raw;
+  if (typeof raw === 'string') { try { o = JSON.parse(raw); } catch (e) { return { ok: false, reason: 'bad-pubkey' }; } }
+  if (!o || typeof o !== 'object') return { ok: false, reason: 'bad-pubkey' };
+  if (o.alg !== undefined && o.alg !== UPD_SIG_ALG) return { ok: false, reason: 'bad-pubkey' };
+  const pk = hexBytes(o.publicKey);
+  if (!pk || pk.length !== 32) return { ok: false, reason: 'bad-pubkey' };
+  const keyId = typeof o.keyId === 'string' && /^[0-9a-f]{8}$/i.test(o.keyId.trim()) ? o.keyId.trim().toLowerCase() : null;
+  return { ok: true, alg: UPD_SIG_ALG, keyId, publicKey: pk, required: o.required === true };
+}
+
+// التحقق من توقيع البيان.
+//   manifest: كائن update.json (يحمل signature/sigAlg/sigKeyId).
+//   pubkey: ناتج parseUpdatePubkey (أو null).
+//   signature: حقل signature من البيان (سداسي 128 حرفاً = 64 بايتاً).
+//   verifyFn: بدائي المنصة ({ message, signature, publicKey }: Uint8Array) => boolean.
+// تُرجع { ok: true } أو { ok: false, reason } من UPD_SIG_REASONS.
+// الترتيب مقصود: فحص الشكل قبل أي عمل تشفير — والتوقيع الصحيح
+// شكلياً والفاشل تشفيرياً يُرفضان بسببين مختلفين ('bad-signature'
+// مقابل 'invalid-signature').
+export function verifyManifestSignature(manifest, pubkey, signature, verifyFn) {
+  if (!pubkey || pubkey.ok !== true) return { ok: false, reason: 'no-pubkey' };
+  const m = manifest && typeof manifest === 'object' ? manifest : null;
+  if (!m) return { ok: false, reason: 'invalid' };
+  if (typeof signature !== 'string' || signature.trim() === '') return { ok: false, reason: 'no-signature' };
+  if (m.sigAlg !== undefined && m.sigAlg !== UPD_SIG_ALG) return { ok: false, reason: 'bad-alg' };
+  if (typeof m.sigKeyId === 'string' && m.sigKeyId !== '' && pubkey.keyId && m.sigKeyId.trim().toLowerCase() !== pubkey.keyId) return { ok: false, reason: 'mismatch-key' };
+  const sig = hexBytes(signature);
+  if (!sig || sig.length !== 64) return { ok: false, reason: 'bad-signature' };
+  const canonical = canonicalManifestString(m);
+  if (canonical === null) return { ok: false, reason: 'invalid' };
+  if (typeof verifyFn !== 'function') return { ok: false, reason: 'no-verifier' };
+  let v = false;
+  try { v = verifyFn({ message: new TextEncoder().encode(canonical), signature: sig, publicKey: pubkey.publicKey }) === true; } catch (e) { return { ok: false, reason: 'verify-error' }; }
+  return v ? { ok: true, reason: 'ok' } : { ok: false, reason: 'invalid-signature' };
 }
