@@ -43,7 +43,7 @@
 | `node tests/library.test.js` | اختبار مكتبة المستندات | ✅ `ALL OK` |
 | `node tests/page-library.sim.js` | محاكاة سكربت المكتبة في الواجهة | ✅ نجح |
 | `node tests/page-settings.sim.js` | محاكاة كارت الإعدادات | ✅ نجح |
-| `1-install.bat` ≡ `npm install` (ثم `postinstall`: تحميل OCR + `vite build`) | تثبيت التبعيات وبناء الواجهة | ⚠️ لم يُجرَّب بنسخة v13 (يحتاج إنترنت) |
+| `1-install.bat` ≡ `npm ci` (ثم `postinstall`: تحميل OCR + `vite build`؛ وفشل بناء الواجهة يوقف التثبيت ولا يطبع Done) | تثبيت التبعيات وبناء الواجهة | ⚠️ لم يُجرَّب بنسخة v13 (يحتاج إنترنت) |
 | `npm run setup-ocr` (`node scripts/setup-ocr.mjs`) | تنزيل محرك/لغة OCR العربي إلى `src/vendor/` | ⚠️ لم يُجرَّب (إنترنت) |
 | `npm run ui:build` (`node ../packages/aman-ui/scripts/gen-theme.mjs && node scripts/lint-vue.mjs && vite build --config ui/vite.config.js`) | توليد `ui/src/core/theme.js` من `theme-tokens.css` ثم بناء واجهة Vue إلى `src/ui/aman-ui.js` و`.css` | ⚠️ لم يُجرَّب — **لم يُترجَم الـ SFC من قبل** |
 | `2-run.bat` ≡ `npm run ui:build` ثم `npm start` (`electron .`) | تشغيل البرنامج للتجربة | ⚠️ لم يُجرَّب |

@@ -24,6 +24,8 @@ import * as notify from './core/notify.js';
 import * as search from './core/search.js';
 import * as incoming from './core/incoming.js';
 import * as shortcuts from './core/shortcuts.js';
+import * as gridnav from './core/gridnav.js';
+import * as customShortcuts from './core/custom-shortcuts.js';
 import * as stores from './core/stores.js';
 import './style.css';
 
@@ -110,7 +112,7 @@ window.AmanUI = {
   refresh: () => { if (vm && vm.refresh) vm.refresh(); },
   active: () => !!app
 };
-window.AmanCore = { store, prefs, notify, search, shortcuts, host, incoming, stores };   // للفحص والاختبار من وحدة التحكم
+window.AmanCore = { store, prefs, notify, search, shortcuts, gridnav, customShortcuts, host, incoming, stores };   // للفحص والاختبار من وحدة التحكم
 
 installAll();    // تغليف الدوال القديمة (toast، الجرس، البحث، EL، الدخول…) — كل جزء معزول ويعود للأصل عند الفشل
 // تركيب التطبيق العام (إشعارات/جرس/بحث) يُؤجَّل لما بعد أول رسم لشاشة الدخول: بناء ثيم PrimeVue ثقيل ويجمّد الشعار.
