@@ -66,6 +66,9 @@
     if (!top || top.dataset.fxn) return;
     const gsb = top.querySelector('.gsb'); if (!gsb) return;
     top.dataset.fxn = '1'; gsb.classList.add('fxn-hide');
+    /* أخفِ من صف #act الأزرار المكررة لفعلٍ في الشريط فقط (قواعد #act.fxn-dups في
+       aman-navbar.css) — ويبقى غير المكرر (استيراد/طباعة…) فلا يُكسر أي فعل. */
+    const act = top.querySelector('#act'); if (act) act.classList.add('fxn-dups');
     gsb.parentNode.insertBefore(buildNav(), gsb);
   }
 
