@@ -190,7 +190,7 @@ defineExpose({ refresh });
               <button class="btn s d" @click="A.clrP(mc.m)"><span v-html="icon('trash', 15)"></span> مسح كشوف الشهر</button>
             </span>
           </div>
-          <div class="tw"><table>
+          <div class="tw"><table data-gridnav tabindex="0">
             <tr><th>اسم الكشف</th><th>الملف</th><th>عدد الأسطر</th><th>تاريخ الرفع</th><th class="noprint"></th></tr>
             <tr v-for="b in mc.bs" :key="b.id">
               <td>{{ sheetName(b) }}</td>
@@ -257,7 +257,7 @@ defineExpose({ refresh });
       <div class="card mt">
         <h3><span v-html="icon('layers', 18)"></span> تفاصيل المطابقة (الفرق الإجمالي: {{ diffTotal }})</h3>
         <div class="chips"><button v-for="c in chips" :key="c.k" class="chip" :class="{ on: rf === c.k }" @click="A.sf(c.k)">{{ c.label }} ({{ num(c.n) }})</button></div>
-        <div class="tw"><table>
+        <div class="tw"><table data-gridnav tabindex="0">
           <tr><th>النوع</th><th>الكود</th><th>الاسم</th><th>الشركة بالنظام</th><th>اسم الكشف (للتوضيح)</th><th>الأجر (سجل / كشف)</th><th>المستحق</th><th>المخصوم</th><th>الفرق</th><th>الملاحظة</th></tr>
           <tr v-for="(r, idx) in rows" :key="idx">
             <td><span class="tag" :class="r.cls">{{ r.tag }}</span></td>
