@@ -862,6 +862,10 @@ console.log('\n— W3-9: شاشة استمارات التأمينات —');
     pd: mustFindFrm(html, /const pd=s=>\{[^\n]*\n/, 'pd'),
     dg2: mustFindFrm(html, /const dg2=s=>[^;]+;/, 'dg2'),
     esc: mustFindFrm(html, /const esc=s=>[^\n]*\n/, 'esc'),
+    nz: mustFindFrm(html, /const nz=s=>[^;]+;/, 'nz'),
+    hsk: mustFindFrm(html, /const HSK=\[[^\]]*\];/, 'HSK'),
+    hay: mustFindFrm(html, /function hay\(o\)\{[\s\S]*?return nz\(p\.join\(' '\)\)\}/, 'hay'),
+    fempMatch: mustFindFrm(html, /function fempMatch\(e,cur\)\{[^\n]*\n/, 'fempMatch'),
     fval: mustFindFrm(html, /function fval\(f,ctx\)\{[^\n]*\n/, 'fval'),
     isAuto: mustFindFrm(html, /const isAuto=\(fk,f\)=>\{[^\n]*\n/, 'isAuto'),
     fctx: mustFindFrm(html, /const fctx=\(\)=>\{[^\n]*\n/, 'fctx'),
@@ -886,7 +890,7 @@ console.log('\n— W3-9: شاشة استمارات التأمينات —');
   const dFrm = extractFrm(deskHtml9);
   const aFrm = extractFrm(andrHtml9);
   const diffFrm = Object.keys(dFrm).filter((k) => dFrm[k] !== aFrm[k]);
-  check('W3-9.1a: منطق الاستمارات المستخرج متطابق بين المنصتين (fval/fctx/warns/fbox/fmPage/fmDoc/cvv/cvInput/R.frm/fcalc/fcv/newEmpPrep/resignPrep/frmPrint)', diffFrm.length === 0, diffFrm.join(', '));
+  check('W3-9.1a: منطق الاستمارات المستخرج متطابق بين المنصتين (fval/fctx/warns/fbox/fmPage/fmDoc/cvv/cvInput/R.frm/fcalc/fcv/newEmpPrep/resignPrep/frmPrint + nz/HSK/hay/fempMatch لمربع البحث)', diffFrm.length === 0, diffFrm.join(', '));
   check('W3-9.1b: ملف بيانات الاستمارات src/forms/forms-data.js متطابق بين المنصتين', readFileSync(path.join(ROOT, 'desktop', 'src', 'forms', 'forms-data.js'), 'utf8') === readFileSync(path.join(ROOT, 'android', 'src', 'forms', 'forms-data.js'), 'utf8'));
   check('W3-9.1c: frmPrint وsaveNewEmp مكرران — الأول بلا autoreg/newEmpPrep والثاني الفعّال بهما', (deskHtml9.match(/function frmPrint\(w\)\{/g) || []).length === 2 && (deskHtml9.match(/function saveNewEmp\(pr\)\{/g) || []).length === 2 && !dFrm.frmPrint1.includes('autoreg') && !dFrm.frmPrint1.includes('newEmpPrep') && dFrm.frmPrint.includes('FM().autoreg') && dFrm.frmPrint.includes('newEmpPrep()') && dFrm.saveNewEmp1.includes('اكتب أولًا') && dFrm.saveNewEmp.includes('newEmpPrep()'));
 
@@ -900,7 +904,7 @@ console.log('\n— W3-9: شاشة استمارات التأمينات —');
 
   // سياق تشغيل مشترك: الدوال المستخرجة داخل with(ctx) على نمط W3-8؛
   // today مثبّت على تاريخ الحالات، وchk مزيف بلا خطأ، وuid ثابت.
-  const frmPieces = [dFrm.adg, dFrm.setmap, dFrm.fcss, dFrm.dmy, dFrm.pd, dFrm.dg2, dFrm.esc, dFrm.fval, dFrm.isAuto, dFrm.fctx, dFrm.warns, dFrm.fbox, dFrm.fmPage, dFrm.fmDoc, dFrm.cvv, dFrm.cvInput, dFrm.newPanel, dFrm.sample, dFrm.rfrm, dFrm.fcalc, dFrm.fcv, dFrm.newEmpPrep, dFrm.resignPrep, dFrm.saveNewEmp, dFrm.frmPrint].join('\n');
+  const frmPieces = [dFrm.adg, dFrm.setmap, dFrm.fcss, dFrm.dmy, dFrm.pd, dFrm.dg2, dFrm.esc, dFrm.nz, dFrm.hsk, dFrm.hay, dFrm.fempMatch, dFrm.fval, dFrm.isAuto, dFrm.fctx, dFrm.warns, dFrm.fbox, dFrm.fmPage, dFrm.fmDoc, dFrm.cvv, dFrm.cvInput, dFrm.newPanel, dFrm.sample, dFrm.rfrm, dFrm.fcalc, dFrm.fcv, dFrm.newEmpPrep, dFrm.resignPrep, dFrm.saveNewEmp, dFrm.frmPrint].join('\n');
   const runFrm = (ret) => new Function('ctx', 'with(ctx){\n' + frmPieces + '\nreturn (' + ret + ');\n}');
   const frmRet = '{ fval, isAuto, fctx, warns, fmPage, fmDoc, cvv, fcv, fcalc, newEmpPrep, resignPrep, saveNewEmp, frmPrint, R, dmy, pd, SAMPLE }';
   const mkFrmCtx = (over = {}) => {
@@ -933,6 +937,7 @@ console.log('\n— W3-9: شاشة استمارات التأمينات —');
     const ctx = mkFrmCtx(over);
     if (over.form) ctx.FS.form = over.form;
     if (over.emp !== undefined) ctx.FS.emp = over.emp;
+    if (over.empQ !== undefined) ctx.FS.empQ = over.empQ;
     if (over.pg !== undefined) ctx.FS.pg = over.pg;
     if (over.newVals) ctx.S.fm.vals['new|entry'] = clone(over.newVals);
     const F = runFrm(frmRet)(ctx);
@@ -1087,6 +1092,14 @@ console.log('\n— W3-9: شاشة استمارات التأمينات —');
   const missingEntry = needEntry.filter((t) => !rEntry.html.includes(t));
   check('W3-9.3d: الشاشة الكاملة R.frm (دخول/وجه) تحمل نصوص القديم نفسها (مبدّل/موظف/طباعة/معايرة/خانات/معاينة)', missingEntry.length === 0, missingEntry.join('، '));
   check('W3-9.3e: الشاشة الكاملة R.frm (دخول/وجه) بلا «قلب الظهر» وبلا تحذير أطوال', !rEntry.html.includes('قلب الظهر 180°') && !rEntry.html.includes('الرقم أطول من المربعات'));
+  // W3-9.3d2..d4: مربع بحث الموظفين (PR 33) — يظهر في R.frm ويصفّي
+  // الخيارات عند العرض عبر fempMatch (كان غيابها من الاستخراج يكسر
+  // الحزمة بـ ReferenceError قبل هذا الإصلاح).
+  check('W3-9.3d2: R.frm تعرض مربع البحث (نص القديم + id=empSel + رسالة بلا مطابقة)', rEntry.html.includes("placeholder='ابحث بالاسم أو الكود أو الشركة…'") && rEntry.html.includes('id=empSel') && rEntry.html.includes('id=empNoRes') && rEntry.html.includes('لا يوجد موظف مطابق للبحث'));
+  const rNoMatch = renderFrm({ emp: 'e2', empQ: 'zzz' });
+  check('W3-9.3d3: بحث بلا مطابقة «zzz» — المختار الحالي (سارة) يبقى وغيره يختفي', rNoMatch.html.includes('سارة محمود إبراهيم') && !rNoMatch.html.includes('محمد أحمد علي حسن'));
+  const rMatch = renderFrm({ emp: 'e2', empQ: 'محمد' });
+  check('W3-9.3d4: بحث «محمد» — المطابق يظهر مع المختار الحالي', rMatch.html.includes('محمد أحمد علي حسن') && rMatch.html.includes('سارة محمود إبراهيم'));
   const rExit = renderFrm({ form: 'exit', emp: 'e2' });
   const needExit = ['إخطار بانتهاء اشتراك مؤمن عليه (نموذج 6)', 'سارة محمود إبراهيم', 'عند الطباعة: تسجيل خروج الموظف تلقائيًا', 'الرقم أطول من المربعات', 'الرقم التأميني للمؤمن عليه (9 أرقام والمربعات 8)'];
   const missingExit = needExit.filter((t) => !rExit.html.includes(t));
@@ -1189,9 +1202,13 @@ console.log('\n— W3-9: شاشة استمارات التأمينات —');
   check('W3-9.7i: الصفحة توثّق حارس FSPEC وPR 33 (مربع البحث غير منقول) والتحقق اليدوي A4', sfcD.includes("typeof FSPEC !== 'undefined'") && sfcD.includes('PR 33') && sfcD.includes('A4'));
 
   // W3-9.8: جرد نقاط دخول frm — كلها تمر عبر go()/nv() (أي عبر تغليف R.frm).
-  // ملاحظة: fsel/selF/fcmp/fsel2 أسهم const لا إعلانات function، فيُبلَّغ
-  // عنها enclosingFn باسم الدالة الإعلانية فوقها (frmFor/newPanel/saveNewEmp).
+  // النسبة دقيقة: السهم const الذي يحمل go('frm') في سطره نفسه يُنسب
+  // لنفسه (fsel/selF/fcmp/fsel2/fin)، وإلا يُنسب لأقرب إعلان function
+  // فوقه؛ فإدخال دالتي البحث fempMatch/fempQ (PR 33) فوق selF كان
+  // يُنسب go('frm') الخاص بـ selF خطأً إلى fempQ قبل هذا التصحيح.
   const enclosingFn9 = (lines, i) => {
+    const selfArrow = /^\s*const (\w+)\s*=\s*(?:async\s+)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/.exec(lines[i]);
+    if (selfArrow) return selfArrow[1];
     for (let j = i; j >= Math.max(0, i - 25); j--) {
       const m = /(?:async )?function (\w+)/.exec(lines[j]) || /G\.(\w+) = function/.exec(lines[j]);
       if (m) return m[1];
@@ -1202,9 +1219,9 @@ console.log('\n— W3-9: شاشة استمارات التأمينات —');
     const html = plat === 'desktop' ? deskHtml9 : andrHtml9;
     const lines = html.split('\n');
     const goIdx = lines.map((l, i) => (l.includes("go('frm')") ? i : -1)).filter((i) => i >= 0);
-    const allowedFrm = ['frmFor', 'fmode', 'fcal', 'fopt', 'nudge', 'fshift', 'fcalc', 'fcopyCal', 'nudge0', 'fcv', 'clrVals', 'newPanel', 'saveNewEmp', 'frmPrint'];
+    const allowedFrm = ['frmFor', 'fmode', 'fcal', 'fopt', 'nudge', 'fshift', 'fcalc', 'fcopyCal', 'nudge0', 'fcv', 'clrVals', 'newPanel', 'saveNewEmp', 'frmPrint', 'fsel', 'selF', 'fcmp', 'fsel2', 'fin'];
     const strayFrm = goIdx.filter((i) => !allowedFrm.includes(enclosingFn9(lines, i)));
-    check(`W3-9.8a: نقاط دخول frm في index.html (${plat}) — go('frm') في 17 موضعاً كلها من دوال معروفة`, goIdx.length === 17 && strayFrm.length === 0, strayFrm.map((i) => `${i + 1}:${enclosingFn9(lines, i)}`).join(' | '));
+    check(`W3-9.8a: نقاط دخول frm في index.html (${plat}) — go('frm') في 17 موضعاً كلها من دوال معروفة (أسهم const تُنسب لنفسها)`, goIdx.length === 17 && strayFrm.length === 0, strayFrm.map((i) => `${i + 1}:${enclosingFn9(lines, i)}`).join(' | '));
     check(`W3-9.8b: frmFor (${plat}) يفتح frm عبر nv('frm') (مرة واحدة)`, (html.match(/nv\('frm'\)/g) || []).length === 1 && html.includes('function frmFor(id)'));
     check(`W3-9.8c: القائمة (${plat}) تضم frm في «التأمينات والمالية»`, html.includes("['frm','form','استمارات التأمينات']"));
     check(`W3-9.8d: جدول الموظفين (${plat}) يفتح frm بزر «طباعة استمارة التأمينات»`, html.includes('طباعة استمارة التأمينات') && html.includes("frmFor('${e.id}')"));
