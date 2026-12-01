@@ -73,6 +73,14 @@ try{if(typeof CU!=='undefined'&&CU)A.syncAvatar()}catch(e){}
 const LOCAL=new URL('src/vendor/tesseract/',document.baseURI).href;
 const CDN='https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js';
 const BEST='https://cdn.jsdelivr.net/npm/@tesseract.js-data/ara/4.0.0_best_int';
+/* تثبيت متغير الـ core: إصدارا relaxed-simd في tesseract.js-core 7.0.0
+   معطوبان (غلاف JS يتوقع الدالة _ZN9tesseract13DotProductSSEEPKfS1_i
+   بينما الـ wasm المضمّن لا يصدّرها)، فيُجهَض التعرّف على أي متصفح يدعم
+   relaxed SIMD. نمرّر ملف الـ core مباشرة (مسار ينتهي بـ .js يُحمَّل
+   كما هو بلا كشف تلقائي)، ونثبّت simd-lstm مع تراجع إلى lstm ثم CDN. */
+const CORE_PINNED='tesseract-core-simd-lstm.wasm.js';
+const CORE_SAFE='tesseract-core-lstm.wasm.js';
+const CDN_CORE='https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0/';
 const E={worker:null,ready:null,local:true};
 const loadScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('تعذر تحميل '+src));document.head.appendChild(s)});
 const ST={'loading tesseract core':'تحميل محرك القراءة','initializing tesseract':'تجهيز المحرك','initialized tesseract':'تجهيز المحرك','loading language traineddata':'تحميل بيانات اللغة العربية','loaded language traineddata':'تحميل بيانات اللغة','initializing api':'تجهيز المحرك','initialized api':'تجهيز المحرك','recognizing text':'قراءة النص'};
@@ -89,11 +97,11 @@ async function engine(onStatus){
     const mk=o=>Tesseract.createWorker('ara',1,Object.assign({logger},o)); /* عربي فقط: خلط الإنجليزية يُدخل حروفاً لاتينية بين الأرقام والكلمات */
     let w;
     if(E.local){
-      try{w=await mk({workerPath:LOCAL+'worker.min.js',corePath:LOCAL,langPath:LOCAL+'lang',gzip:true,workerBlobURL:false})}
-      catch(e){w=await mk({})} /* ملفات اللغة المحلية ناقصة → جرّب التنزيل من الإنترنت */
+      try{w=await mk({workerPath:LOCAL+'worker.min.js',corePath:LOCAL+CORE_PINNED,langPath:LOCAL+'lang',gzip:true,workerBlobURL:false})}
+      catch(e){try{w=await mk({workerPath:LOCAL+'worker.min.js',corePath:LOCAL+CORE_SAFE,langPath:LOCAL+'lang',gzip:true,workerBlobURL:false})}catch(e2){w=await mk({corePath:CDN_CORE+CORE_PINNED})}} /* المحلي ناقص → تراجع ثم CDN مثبّت */
     }else{
-      /* لا ملفات محلية: نموذج العربية الدقيق (best) من الشبكة، ثم الافتراضي إن تعذر */
-      try{w=await mk({langPath:BEST})}catch(e){w=await mk({})}
+      /* لا ملفات محلية: نموذج العربية الدقيق (best) من الشبكة، والـ core مثبّت كما في المحلي */
+      try{w=await mk({corePath:CDN_CORE+CORE_PINNED,langPath:BEST})}catch(e){w=await mk({corePath:CDN_CORE+CORE_SAFE,langPath:BEST})}
     }
     await w.setParameters({preserve_interword_spaces:'1',user_defined_dpi:'300'});
     E.worker=w;return w;
