@@ -11,6 +11,7 @@ import ReqPage from './ReqPage.vue';
 import FinPage from './FinPage.vue';
 import LogPage from './LogPage.vue';
 import CarsPage from './CarsPage.vue';
+import AsstPage from './AsstPage.vue';
 import GlobalHost from './GlobalHost.vue';
 import { installAll } from './core/install.js';
 import { host } from './core/host.js';
@@ -70,6 +71,8 @@ const mountFin = (el) => mount(FinPage, el, 'amanFinFail');
 const mountLog = (el) => mount(LogPage, el, 'amanLogFail');
 // الموجة 3، PR 3-1: تراخيص السيارات (أول شاشة جديدة). معالج الفشل يعيد الشكل القديم (انظر aman-v13-ui.js)
 const mountCars = (el) => mount(CarsPage, el, 'amanCarsFail');
+// الموجة 3، PR 3-2: المساعد الشخصي (واجهة فقط — منطق المحادثة خارج Vue). معالج الفشل يعيد الشكل القديم (انظر aman-v13-ui.js)
+const mountAsst = (el) => mount(AsstPage, el, 'amanAsstFail');
 // لو فشلت بطاقات الإعدادات الجديدة تُترك الإعدادات القديمة كما هي
 window.amanSetFail = () => { unmount(); const el = document.getElementById('vue-set'); if (el) el.innerHTML = ''; };
 
@@ -88,7 +91,7 @@ function mountGlobal() {
 }
 
 window.AmanUI = {
-  mountEmp, mountDash, mountSettings, mountComp, mountReq, mountFin, mountLog, mountCars, mountGlobal, unmount,
+  mountEmp, mountDash, mountSettings, mountComp, mountReq, mountFin, mountLog, mountCars, mountAsst, mountGlobal, unmount,
   hostReady: () => !!host.ready,
   openEmpForm: (id, o) => { if (!host.openEmpForm) throw new Error('empform host not ready'); host.openEmpForm(id, o); },
   openEmpFile: (id, tab) => { if (!host.openEmpFile) throw new Error('empfile host not ready'); host.openEmpFile(id, tab); },
