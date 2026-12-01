@@ -63,7 +63,7 @@ function mount(comp, el, failName) {
     if (/event handler/i.test(String(info))) { try { toast('تعذر تنفيذ الإجراء: ' + ((err && err.message) || err)); } catch (e) { /* لا شيء */ } return; }
     if (typeof window[failName] === 'function') window[failName]();
   };
-  app.use(PrimeVue, { theme: { preset: Plum, options: { darkModeSelector: '[data-theme="dark"]' } }, locale: ar });
+  app.use(PrimeVue, { theme: { preset: Plum, options: { darkModeSelector: '[data-theme="dark"]' } }, locale: ar, license: __PRIMEUI_LICENSE_KEY__ || undefined });
   app.use(pinia);
   vm = app.mount(el);
 }
