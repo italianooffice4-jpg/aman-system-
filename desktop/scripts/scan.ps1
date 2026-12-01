@@ -122,17 +122,30 @@ try {
     if ($Mode -eq 'diag') { Write-Output 'DIAG_OK'; exit 0 }
 
     if ($Adf -eq '1') { Set-Prop $dev.Properties 3088 1 'feeder' } else { Set-Prop $dev.Properties 3088 2 'flatbed' }
+    # Clamp the requested DPI to the device's optical max for the selected
+    # source: this HP driver reports 300 dpi with the feeder selected and
+    # rejects 600 with "The parameter is incorrect", so an ADF scan would
+    # silently fall back to the driver's 200 dpi default (scan.log
+    # 2026-11-28: "set xres FAILED: The parameter is incorrect.").
+    $effDpi = $Dpi
+    try {
+      $maxDpi = [Math]::Min([int](Get-PropByName $dev.Properties 'Horizontal Optical Resolution'), [int](Get-PropByName $dev.Properties 'Vertical Optical Resolution'))
+      if ($maxDpi -gt 0 -and $effDpi -gt $maxDpi) {
+        Write-Log ('dpi clamped to ' + $maxDpi + ' (requested ' + $Dpi + ', optical max ' + $maxDpi + ')')
+        $effDpi = $maxDpi
+      }
+    } catch { }
     Set-Prop $item.Properties 6146 $Intent 'intent'
-    Set-Prop $item.Properties 6147 $Dpi 'xres'
-    Set-Prop $item.Properties 6148 $Dpi 'yres'
+    Set-Prop $item.Properties 6147 $effDpi 'xres'
+    Set-Prop $item.Properties 6148 $effDpi 'yres'
     Set-Prop $item.Properties 6149 0 'xpos'
     Set-Prop $item.Properties 6150 0 'ypos'
     if ($Adf -ne '1') {
-      $w = [int](8.27 * $Dpi); $h = [int](11.69 * $Dpi)
+      $w = [int](8.27 * $effDpi); $h = [int](11.69 * $effDpi)
       $bw = Get-PropByName $dev.Properties 'Horizontal Bed Size'
       $bh = Get-PropByName $dev.Properties 'Vertical Bed Size'
-      if ($bw -and $bw -gt 0) { $mw = [int]($bw * $Dpi / 1000); if ($mw -gt 100 -and $mw -lt $w) { $w = $mw } }
-      if ($bh -and $bh -gt 0) { $mh = [int]($bh * $Dpi / 1000); if ($mh -gt 100 -and $mh -lt $h) { $h = $mh } }
+      if ($bw -and $bw -gt 0) { $mw = [int]($bw * $effDpi / 1000); if ($mw -gt 100 -and $mw -lt $w) { $w = $mw } }
+      if ($bh -and $bh -gt 0) { $mh = [int]($bh * $effDpi / 1000); if ($mh -gt 100 -and $mh -lt $h) { $h = $mh } }
       Set-Prop $item.Properties 6151 $w 'xextent'
       Set-Prop $item.Properties 6152 $h 'yextent'
     }

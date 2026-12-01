@@ -47,5 +47,16 @@ ok('مهلة المسح المباشر ما زالت 90 ثانية (لم تُم�
 ok('مهلة نافذة التعريف ما زالت 5 دقائق', /5 \* 60 \* 1000/.test(mainJs));
 ok('سجل التشخيص scan.log في مجلد بيانات البرنامج (userData)', /app\.getPath\('userData'\), 'scan\.log'/.test(mainJs));
 
+/* ---------- 6) الدقة تُقصّ على حدّ التعريف الضوئي للمصدر المختار ---------- */
+// الخلفية (scan.log 2026-11-28، طابعة HP نفسها): مع المغذي مختاراً يبلغ
+// التعريف الحد الأقصى 300 dpi فيرفض التعريف 600 («set xres FAILED: The
+// parameter is incorrect.») فيسقط المسح صامتاً إلى 200 dpi الافتراضية.
+ok('السكربت يقرأ الحد الضوئي الأفقي والعمودي من التعريف', /Horizontal Optical Resolution/.test(script) && /Vertical Optical Resolution/.test(script));
+ok('السكربت يقصّ الدقة المطلوبة على الحد الضوئي ويسجّل ذلك', /dpi clamped to/.test(script) && /\$effDpi = \$maxDpi/.test(script));
+ok('xres/yres يستخدمان الدقة المقصوصة لا المطلوبة', /6147 \$effDpi 'xres'/.test(script) && /6148 \$effDpi 'yres'/.test(script));
+ok('حساب أبعاد المسطح يستخدم الدقة المقصوصة أيضاً', /8\.27 \* \$effDpi/.test(script) && /11\.69 \* \$effDpi/.test(script));
+ok('القصّ يخفض فقط ولا يرفع أبداً (حارس maxDpi > 0 و effDpi > maxDpi)', /\$maxDpi -gt 0 -and \$effDpi -gt \$maxDpi/.test(script));
+ok('القصّ يحدث بعد اختيار المصدر 3088 (الحد يعتمد على المصدر)', (() => { const i = script.indexOf("3088 1 'feeder'"); const j = script.indexOf('$effDpi = $Dpi'); return i !== -1 && j !== -1 && j > i; })());
+
 console.log(`\n=== scan: ${pass} نجح / ${fail} فشل ===`);
 process.exit(fail ? 1 : 0);
