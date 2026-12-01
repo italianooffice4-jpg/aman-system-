@@ -17,6 +17,7 @@ import { parseTokens, generateTheme } from '../../../packages/aman-ui/scripts/ge
 import { dataVersion, notifySave } from '../../ui/src/core/store.js';
 import { loadUiState, saveUiState, sanitizeUiState } from '../../ui/src/core/ui-state.js';
 import { getViewMode, setViewMode } from '../../ui/src/core/prefs.js';
+import * as DH from '../../ui/src/core/dash.js';
 import { createPinia, setActivePinia } from 'pinia';
 import { useUiStore, usePrefsStore, useViewsStore } from '../../ui/src/core/stores.js';
 
@@ -1534,6 +1535,425 @@ console.log('\n— W3-10: شاشة مطابقة كشوف المرتبات —');
     check(`W3-10.6b: القائمة (${plat}) تضم rec في «التأمينات والمالية»`, html.includes("['rec','layers','مطابقة كشوف المرتبات']"));
     check(`W3-10.6c: الموزّع (${plat}) يبدّل بين recList والتفاصيل حسب RC`, html.includes('const _rec=R.rec;R.rec=()=>RC?_rec():recList();'));
     check(`W3-10.6d: لا استدعاء مباشر لـ R.rec() (${plat})`, !html.includes('R.rec('));
+  }
+}
+
+// ================= W3-11: لوحة التحكم — مرور تحقق فقط (PR 3-6) =================
+console.log('\n— W3-11: لوحة التحكم (تحقق فقط) —');
+{
+  // W3-11.1: أرقام dx الذهبية — دوال dash.js على بذرة المطابقة نفسها
+  // (15 موظفاً + كشفان من cases.json، موسعة بطلبات وسجل وسيارات ومهام
+  // وحالتي رسالة تأكيد) وتُقارن بذهبي C-3 من wave2c: dx القديم من
+  // aman-v9.js = dx الجديد المستخرج على أشهر البذرة نفسها. ساعة
+  // الاختبار مثبّتة على منتصف يوم الحالات (2026-11-30 12:00) أثناء
+  // الحساب فقط ثم تعود — على نمط W3-7.2 (kpis/summary/expiries تقرأ
+  // new Date() وtoday()).
+  const mCases11 = JSON.parse(readFileSync(path.join(HERE, 'cases.json'), 'utf8'));
+  const dashCases = cases.dash;
+  const buildDashS = () => {
+    const S = {
+      cfg: { ...mCases11.cfg },
+      companies: mCases11.companies.map((c) => ({ ...c })),
+      emps: mCases11.employees.map((e) => ({ ...e })),
+      reqs: clone(dashCases.reqs),
+      pay: mCases11.sheets.map((s) => ({ ...s, rows: s.rows.map((r) => ({ ...r })) })),
+      tasks: clone(cases.asst.tasks),
+      cars: clone(cases.cars.list),
+      log: clone(dashCases.log),
+      app: {}, fm: {},
+    };
+    for (const p of dashCases.empPatches) {
+      const e = S.emps.find((x) => x.id === p.id);
+      if (e) { if (p.inSt !== undefined) e.inSt = p.inSt; if (p.outSt !== undefined) e.outSt = p.outSt; }
+    }
+    return S;
+  };
+  const mustFindDash = (src, re, what) => {
+    const m = src.match(re);
+    if (!m) throw new Error(`تعذّر استخراج ${what} من index.html — تغيّر شكل الكود؟`);
+    return m[0];
+  };
+  const sliceDash = (src, from, to, what) => {
+    const a = src.indexOf(from);
+    if (a < 0) throw new Error(`تعذّر استخراج ${what} — غابت بدايته`);
+    const b = to ? src.indexOf(to, a) : src.length;
+    if (b < 0) throw new Error(`تعذّر استخراج ${what} — غابت نهايته`);
+    return src.slice(a, b);
+  };
+  const extractDash = (html) => ({
+    qpy: mustFindDash(html, /const Q=\(\)=>[^\n]*,TOL=[0-9.]+;/, 'Q/PY/TOL'),
+    calc: mustFindDash(html, /function calc\(e\)\{[^\n]*\n/, 'calc'),
+    stats: mustFindDash(html, /function stats\(cid\)\{[^\n]*\n/, 'stats'),
+    insIn: mustFindDash(html, /const insIn=\(e,mo\)=>[^\n]*\n/, 'insIn'),
+    fm: mustFindDash(html, /const fm=n=>[^;]+,mny=n=>[^;]+,m2=n=>[^;]+;/, 'fm/mny/m2'),
+    today: mustFindDash(html, /const today=\(\)=>new Date\(\)\.toISOString\(\)\.slice\(0,10\),month0=\(\)=>[^;]+;/, 'today/month0'),
+    cn: mustFindDash(html, /const cn=id=>[^\n]*\n/, 'cn'),
+    qs: mustFindDash(html, /const RT=\[[^\]]+\],QS=\[[^\]]+\];/, 'RT/QS'),
+    xlxf: mustFindDash(html, /const XL=\{[^}]+\},XF2=\{[^}]+\};/, 'XL/XF2'),
+    qc: mustFindDash(html, /const qc=q=>[^\n]*\n/, 'qc'),
+    tscs: mustFindDash(html, /const TS=\(\)=>[^\n]*,CS=\(\)=>[^\n]*,AP=\(\)=>[^\n]*,FM=\(\)=>[^\n]*;/, 'TS/CS/AP/FM'),
+    tend: mustFindDash(html, /const tend=t=>new Date\(t\.due[^;]+;/, 'tend'),
+    tst: mustFindDash(html, /function tst\(t\)\{[^\n]*\n/, 'tst'),
+    tsort: mustFindDash(html, /const tsort=\(a,b\)=>[^;]+;/, 'tsort'),
+    cfs: mustFindDash(html, /const CFS=\[[^\]]+\];/, 'CFS'),
+    cfOf: mustFindDash(html, /const cfOf=e=>\{[^\n]*\n/, 'cfOf'),
+    cfExt: mustFindDash(html, /XF2\.cfp=e=>[^\n]*\n/, 'XF2.cfp/cfi + XL'),
+    dst: mustFindDash(html, /function dst\(d\)\{[^\n]*\n/, 'dst'),
+    cworst: mustFindDash(html, /const cworst=c=>\{[^\n]*\n/, 'cworst'),
+    alerts: sliceDash(html, 'function alerts(){', '\nlet AL=[];', 'alerts'),
+    xal: sliceDash(html, 'function xal(a){', '\nconst _d1=R.dash;', 'xal'),
+    xal2: mustFindDash(html, /function xal2\(a\)\{[^\n]*\n/, 'xal2'),
+  });
+  const deskHtml11 = readFileSync(path.join(ROOT, 'desktop', 'index.html'), 'utf8');
+  const andrHtml11 = readFileSync(path.join(ROOT, 'android', 'index.html'), 'utf8');
+  const dParts11 = extractDash(deskHtml11);
+  const aParts11 = extractDash(andrHtml11);
+  check('W3-11.1a: منطق اللوحة المستخرج (stats/calc/insIn/Q/fm/cn/QS/XL/XF2/cfOf/qc/TS/CS/tend/tst/alerts/xal/xal2/dst/cworst) متطابق بين المنصتين', JSON.stringify(dParts11) === JSON.stringify(aParts11), Object.keys(dParts11).filter((k) => dParts11[k] !== aParts11[k]).join(', '));
+
+  // dx القديم من aman-v9.js (على نمط C-3 في wave2c — استخراج مستقل
+  // بمتتبع أقواس) لمقارنته بالجديد على بذرة dash نفسها.
+  const moDataNorm11 = (D) => D.map((x) => ({ ...x, hires: (x.hires || []).map((e) => e.id), leaves: (x.leaves || []).map((e) => e.id) }));
+  const DX_SRC11 = path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v9.js');
+  const DX_NAMES11 = ['N', 'pad', 'isoD', 'mon6', 'mlab', 'series', 'monN', 'mlabY', 'mlabL', 'monthKey', 'payMo', 'compact', 'niceStep', 'CHM', 'activeIn', 'moData', 'delta', 'mlabC', 'dFmt', 'dtxt', 'greet'];
+  function extractStatement11(src, name) {
+    const re = new RegExp(`(?:^|\\n)const ${name}=`);
+    const m = re.exec(src);
+    if (!m) throw new Error('لم أجد ' + name + ' في aman-v9.js');
+    let i = src.indexOf('=', m.index) + 1;
+    let depth = 0, inStr = null, esc = false;
+    for (; i < src.length; i++) {
+      const ch = src[i];
+      if (inStr) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === inStr) inStr = null; continue; }
+      if (ch === "'" || ch === '"' || ch === '`') { inStr = ch; continue; }
+      if (ch === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
+      if (ch === '/' && src[i + 1] === '*') { i += 2; while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) i++; i++; continue; }
+      if (ch === '(' || ch === '[' || ch === '{') depth++;
+      else if (ch === ')' || ch === ']' || ch === '}') depth--;
+      else if (ch === ';' && depth === 0) return src.slice(m.index, i + 1);
+    }
+    throw new Error('لم تنته جملة ' + name);
+  }
+  function loadOldDx11(S) {
+    const src = readFileSync(DX_SRC11, 'utf8');
+    const code = DX_NAMES11.map((n) => extractStatement11(src, n)).join('\n');
+    const rulesCfg = { emp: S.cfg.emp, er: S.cfg.er, min: S.cfg.min, max: S.cfg.max };
+    const ctx = {
+      S,
+      calc: (e) => core.calc(e, rulesCfg),
+      insIn: core.insIn,
+      PY: () => S.pay || [],
+      fm: (n) => Number(n || 0).toLocaleString('ar-EG', { maximumFractionDigits: 0 }),
+      mny: (n) => Number(n || 0).toLocaleString('ar-EG', { maximumFractionDigits: 0 }) + ' ج.م',
+      A: { pass() {}, chState: {}, dx: null },
+      console,
+      // ساعة vm مثبّتة مثل ساعة الاختبار (وإلا حسب series القديم
+      // أشهراً من التاريخ الحقيقي).
+      Date: FixedDate11,
+    };
+    vm.createContext(ctx);
+    vm.runInContext(code, ctx);
+    return vm.runInContext('({monN, moData, CHM, compact, niceStep, delta, mlabC, mlabL, series, dtxt, greet})', ctx);
+  }
+
+  // تثبيت السياق العام الذي تقرأه dash.js: S نفسه (لا نسخة) + دوال
+  // القديم المستخرجة + window.a9.dx — حتى يضيّق scoped() الـ S نفسه
+  // الذي تقرأه stats/alerts.
+  const dashPieces = [dParts11.qpy, dParts11.calc, dParts11.stats, dParts11.insIn, dParts11.fm, dParts11.today, dParts11.cn, dParts11.qs, dParts11.xlxf, dParts11.qc, dParts11.tscs, dParts11.tend, dParts11.tst, dParts11.tsort, dParts11.cfs, dParts11.cfOf, dParts11.cfExt, dParts11.dst, dParts11.cworst, dParts11.alerts, dParts11.xal, dParts11.xal2].join('\n');
+  const dashFactory = new Function('S', `${dashPieces}\n;return { Q, PY, TOL, calc, stats, insIn, fm, mny, m2, today, month0, cn, RT, QS, XL, XF2, qc, TS, CS, AP, FM, tend, tst, tsort, CFS, cfOf, dst, cworst, alerts };`);
+  const savedGlobals11 = {};
+  const installDashGlobals = (S, F, dx) => {
+    const g = { S, window: { a9: { dx } }, ...F };
+    for (const k of Object.keys(g)) { if (!(k in savedGlobals11)) savedGlobals11[k] = globalThis[k]; globalThis[k] = g[k]; }
+  };
+  const restoreDashGlobals = () => {
+    for (const k of Object.keys(savedGlobals11)) {
+      if (savedGlobals11[k] === undefined) delete globalThis[k]; else globalThis[k] = savedGlobals11[k];
+    }
+  };
+
+  const RealDate11 = Date;
+  const FIXED_NOW11 = new RealDate11('2026-11-30T12:00:00').getTime();
+  class FixedDate11 extends RealDate11 {
+    constructor(...a) { super(...(a.length ? a : [FIXED_NOW11])); }
+    static now() { return FIXED_NOW11; }
+  }
+  globalThis.Date = FixedDate11;
+  try {
+    const dashS = buildDashS();
+    const F11 = dashFactory(dashS);
+    const dx11 = core.createDx({ S: dashS, calc: F11.calc, insIn: F11.insIn, PY: () => dashS.pay || [], fm: F11.fm, mny: F11.mny });
+    installDashGlobals(dashS, F11, dx11);
+
+    // W3-11.1b: ذهبي C-3 على بذرة dash الموسعة (شامل).
+    const months3 = ['2026-09', '2026-10', '2026-11'];
+    const oldDx11 = loadOldDx11(dashS);
+    {
+      const d = [];
+      diffs(moDataNorm11(oldDx11.moData(months3)), moDataNorm11(dx11.moData(months3)), 'moData', d);
+      check('W3-11.1b: ذهبي C-3 على بذرة dash — moData القديم = الجديد (3 أشهر)', d.length === 0, d.slice(0, 3).join(' | '));
+    }
+    {
+      const d = [];
+      diffs(oldDx11.series(), dx11.series(), 'series', d);
+      check('W3-11.1b2: ذهبي C-3 على بذرة dash — series القديم = الجديد', d.length === 0, d.slice(0, 3).join(' | '));
+    }
+
+    // W3-11.1c: نطاق الشركة — kpis('co-test-1') يطابق stats المباشر
+    // (بلا تضييق) في العدد والإجماليات، وشركة واحدة وصف واحد.
+    {
+      const kAll = DH.kpis('', 12);
+      const kC1 = DH.kpis('co-test-1', 12);
+      const sAll = F11.stats();
+      const sC1 = F11.stats('co-test-1');
+      const okAll = JSON.stringify(kAll.t) === JSON.stringify(sAll) && kAll.companies === 2 && kAll.coRows.length === 2;
+      const okC1 = JSON.stringify(kC1.t) === JSON.stringify(sC1) && kC1.companies === 1 && kC1.coRows.length === 1 && kC1.coRows[0].id === 'co-test-1';
+      check('W3-11.1c: نطاق الشركة — kpis(شامل) = stats() وkpis(c1) = stats(c1) وصف واحد', okAll && okC1, `all=${JSON.stringify(kAll.t)} vs ${JSON.stringify(sAll)}; c1=${JSON.stringify(kC1.t)} vs ${JSON.stringify(sC1)}`);
+    }
+
+    // W3-11.1d: استعادة scoped() — بعد رمي استثناء، وبنطاق companyId
+    // عبر stats(c.id) داخل التضييق؛ وشركة مجهولة تعني «الكل» بلا تضييق.
+    {
+      const before = { emps: dashS.emps, reqs: dashS.reqs, pay: dashS.pay };
+      let threw = false;
+      try { DH.scoped('co-test-1', () => { throw new Error('مصطنع'); }); } catch { threw = true; }
+      const restored = dashS.emps === before.emps && dashS.reqs === before.reqs && dashS.pay === before.pay;
+      const narrowed = DH.scoped('co-test-1', () => F11.stats().n);
+      const unscoped = DH.scoped('nope', () => F11.stats().n);
+      check('W3-11.1d: scoped يستعيد S بعد استثناء (10 داخل النطاق، 15 خارجه، والمجهولة = الكل)', threw && restored && narrowed === 10 && unscoped === 15, `threw=${threw} restored=${restored} narrowed=${narrowed} unscoped=${unscoped}`);
+    }
+
+    // إسقاطات ذهبية (تُولَّد بـ --update وتُراجَع قبل التثبيت).
+    const projKpis = (k) => ({
+      t: k.t, cp: k.cp, pendN: k.pendN, totalReq: k.totalReq, companies: k.companies,
+      cntDelta: k.cntDelta, totDelta: k.totDelta, hires: k.hires, leaves: k.leaves,
+      srCnt: k.sr.cnt, srWage: k.sr.wage, wageMoney: k.wageMoney,
+      ops: k.ops.map((o) => ({ a: o.a, d: o.d })),
+      pendIds: k.pend.map((q) => q.id),
+      coRows: k.coRows,
+    });
+    const projReview = (r) => ({ total: r.total, cats: r.cats.map((c) => ({ k: c.k, s: c.s, label: c.label, n: c.n, list: c.list })) });
+    const projCompare = (c) => ({ sumH: c.sumH, sumL: c.sumL, labels: c.labels, net: c.net, hires: c.hires, leaves: c.leaves, months: c.D.map((x) => ({ mo: x.mo, h: x.hires.length, l: x.leaves.length })) });
+    freshExpected.dash = freshExpected.dash || {};
+    const checkGolden = (name, actual, key) => {
+      freshExpected.dash[key] = actual;
+      const d = [];
+      diffs(actual, expected.dash && expected.dash[key], 'dash.' + key, d);
+      check(name, d.length === 0, d.slice(0, 3).join(' | '));
+    };
+    checkGolden('W3-11.1e: kpis شامل — المؤشرات والإجماليات وصفوف الشركات والعمليات', projKpis(DH.kpis('', 12)), 'kpisAll');
+    checkGolden('W3-11.1e2: kpis نطاق c1 — شركة واحدة وصف واحد', projKpis(DH.kpis('co-test-1', 12)), 'kpisC1');
+    checkGolden('W3-11.1f: review شامل — الفئات الست (noins/cfi/low/noout/nostart/cfp) وقوائمها', projReview(DH.review('')), 'reviewAll');
+    checkGolden('W3-11.1f2: review نطاق c1 — الفئات بعد التضييق', projReview(DH.review('co-test-1')), 'reviewC1');
+    checkGolden('W3-11.1g: distribution شامل — حسب المنشأة بألوان PALETTE مرتبة تنازلياً', DH.distribution(''), 'distAll');
+    checkGolden('W3-11.1g2: distribution نطاق c1 — وضع الحالة (نشط/مستقيل)', DH.distribution('co-test-1'), 'distC1');
+    checkGolden('W3-11.1h: bars شامل — الأجور والاشتراكات والكشوف واكتمال الأرقام', DH.bars(''), 'barsAll');
+    checkGolden('W3-11.1h2: bars نطاق c1 — بعد التضييق', DH.bars('co-test-1'), 'barsC1');
+    checkGolden('W3-11.1i: alertList شامل — التنبيهات الثمانية بنصوصها', DH.alertList(''), 'alertsAll');
+    checkGolden('W3-11.1i2: alertList نطاق c1 — بعد التضييق', DH.alertList('co-test-1'), 'alertsC1');
+    checkGolden('W3-11.1j: summary — الملخص اليومي كاملاً (متأخرة/اليوم/التالية/معلقة/منتهية/تنبيهات/مراجعة/التحاق/خروج)', DH.summary(), 'summary');
+    check('W3-11.1j2: hasSummary صحيح على بذرة dash', DH.hasSummary() === true);
+    checkGolden('W3-11.1k: expirySummary — كل المنتهية/القريبة/السارية', DH.expirySummary(), 'expiry');
+    check('W3-11.1k2: expiryText — منتهي/اليوم/غداً/متبقي', DH.expiryText(-5) === 'منتهي منذ ٥ يوم' && DH.expiryText(0) === 'ينتهي اليوم' && DH.expiryText(1) === 'ينتهي غدًا' && DH.expiryText(15) === 'متبقي ١٥ يوم', `${DH.expiryText(-5)} / ${DH.expiryText(0)} / ${DH.expiryText(1)} / ${DH.expiryText(15)}`);
+    checkGolden('W3-11.1l: compare شامل 12 شهراً — الالتحاق/الخروج والصافي والتسميات', projCompare(DH.compare('', 12)), 'compareAll');
+    checkGolden('W3-11.1l2: compare نطاق c1 بفترة 3 أشهر', projCompare(DH.compare('co-test-1', 3)), 'compareC1');
+
+    // W3-11.1m: monthly/empsOf/validCo/PERIODS.
+    {
+      const mo12 = DH.monthly('', 12);
+      const moC1 = DH.monthly('co-test-1', 12);
+      const d = [];
+      diffs(moDataNorm11(mo12), moDataNorm11(dx11.moData(dx11.monN(12))), 'monthly', d);
+      check('W3-11.1m: monthly(12 شهراً) = dx.moData(monN(12))، وmonthly(c1) أضيق منه', d.length === 0 && moC1.length === 12 && moC1.every((x, i) => x.mo === mo12[i].mo) && moC1.reduce((s, x) => s + x.cnt, 0) < mo12.reduce((s, x) => s + x.cnt, 0), d.slice(0, 3).join(' | '));
+      check('W3-11.1m2: empsOf/validCo/PERIODS — 10 لشركة c1 و15 للكل والمجهولة فارغة', DH.empsOf('co-test-1').length === 10 && DH.empsOf('').length === 15 && DH.validCo('nope') === '' && DH.validCo('co-test-1') === 'co-test-1' && JSON.stringify(DH.PERIODS) === JSON.stringify([{ v: 3, l: '٣ أشهر' }, { v: 6, l: '٦ أشهر' }, { v: 12, l: '١٢ شهر' }]), `empsOf(c1)=${DH.empsOf('co-test-1').length}`);
+    }
+
+    // W3-11.1n: التنقّل (openEmps/openReqs/openAlert) + خطافات النطاق.
+    {
+      const navCalls = [], profCalls = [], toastCalls = [];
+      const stubKeys = ['flt', 'ep', 'qf', 'cf', 'nv', 'prof', 'toast', 'openRec'];
+      const stubSaved = {};
+      for (const k of stubKeys) stubSaved[k] = globalThis[k];
+      globalThis.flt = {}; globalThis.ep = 0; globalThis.qf = {}; globalThis.cf = '';
+      globalThis.nv = (v) => navCalls.push(v);
+      globalThis.prof = (id) => profCalls.push(id);
+      globalThis.toast = (m) => toastCalls.push(m);
+      globalThis.openRec = (m) => navCalls.push('openRec:' + m);
+      try {
+        DH.openEmps({ co: 'co-test-1', s: 'active' });
+        await sleep(10);
+        const a = globalThis.flt.c === 'co-test-1' && globalThis.flt.s === 'active' && globalThis.ep === 0 && navCalls[navCalls.length - 1] === 'emp';
+        DH.openEmps({ x: 'noins' });
+        await sleep(10);
+        const b = globalThis.flt.x === 'noins';
+        DH.openEmps({ x: 'badkey' });
+        await sleep(10);
+        const c = globalThis.flt.x === '';
+        DH.openReqs('co-test-1');
+        await sleep(10);
+        const d = globalThis.qf.c === 'شركة اختبار الأولى' && navCalls[navCalls.length - 1] === 'req';
+        DH.openAlert({ g: 'req' }, '');
+        await sleep(10);
+        const e = navCalls[navCalls.length - 1] === 'req';
+        DH.openAlert({ g: 'emp', x: 'low' }, 'co-test-1');
+        await sleep(10);
+        const f = globalThis.flt.x === 'low' && globalThis.flt.c === 'co-test-1' && navCalls[navCalls.length - 1] === 'emp';
+        DH.openAlert({ rec: 'emp', id: 'e01' }, '');
+        await sleep(10);
+        const g = profCalls[profCalls.length - 1] === 'e01';
+        DH.openAlert({ g: 'rec', month: '2026-09' }, '');
+        await sleep(10);
+        const h = navCalls.includes('rec') && navCalls.includes('openRec:2026-09');
+        check('W3-11.1n: التنقّل — openEmps (شركة/حالة/مرشح/مفتاح مرفوض) وopenReqs وopenAlert (طلبات/موظفون/ملف/مطابقة)', a && b && c && d && e && f && g && h, `a=${a} b=${b} c=${c} d=${d} e=${e} f=${f} g=${g} h=${h}`);
+      } finally {
+        for (const k of stubKeys) { if (stubSaved[k] === undefined) delete globalThis[k]; else globalThis[k] = stubSaved[k]; }
+      }
+      // خطافات نوافذ تفاصيل الشهر: تُغلَّف طوال بقاء اللوحة وتُستعاد عند الفك.
+      const scopeSeen = [];
+      const origA9 = globalThis.window.a9;
+      globalThis.window.a9 = {
+        dx: dx11,
+        chOpen: () => scopeSeen.push(['chOpen', globalThis.S.emps.length]),
+        chSel: () => scopeSeen.push(['chSel', globalThis.S.emps.length]),
+        chTable: () => scopeSeen.push(['chTable', globalThis.S.emps.length]),
+      };
+      const uninstallScope = DH.installScopeHooks(() => 'co-test-1');
+      globalThis.window.a9.chOpen();
+      globalThis.window.a9.chSel();
+      const wrapped = scopeSeen.length === 2 && scopeSeen.every((s) => s[1] === 10);
+      uninstallScope();
+      globalThis.window.a9.chOpen();
+      const unwrapped = scopeSeen.length === 3 && scopeSeen[2][1] === 15;
+      globalThis.window.a9 = origA9;
+      check('W3-11.1n2: installScopeHooks — chOpen/chSel داخل نطاق الشركة (10) ثم بلا نطاق بعد الفك (15)', wrapped && unwrapped, JSON.stringify(scopeSeen));
+    }
+
+    // W3-11.4 (سلوكي — داخل الساعة المثبّتة لأن hasSummary يقرأ التاريخ):
+    // maybeSummary/openSummary المستخرجتان حرفياً من GlobalHost.vue.
+    {
+      const ghSrc = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'GlobalHost.vue'), 'utf8');
+      const openSummarySrc = sliceDash(ghSrc, 'host.openSummary = () =>', '\n  host.maybeSummary', 'openSummary');
+      const maybeSummarySrc = sliceDash(ghSrc, 'host.maybeSummary = () =>', '\n  host.openEmpForm', 'maybeSummary');
+      const runSumDay = (S, summaryInit, sumDayInit) => {
+        if (S) { const F2 = dashFactory(S); installDashGlobals(S, F2, dx11); }
+        DH.setDash({ summary: summaryInit, sumDay: sumDayInit });
+        const sumOpen = { value: false };
+        const host = {};
+        const ctx = { sumOpen, host, getDash: DH.getDash, setDash: DH.setDash, today: () => dashCases.today, hasSummary: DH.hasSummary };
+        new Function('ctx', 'with(ctx){\n' + openSummarySrc + '\n' + maybeSummarySrc + '\n}')(ctx);
+        return { sumOpen, host };
+      };
+      const rA = runSumDay(null, true, dashCases.today);
+      rA.host.maybeSummary();
+      const aOk = rA.sumOpen.value === false && DH.getDash().sumDay === dashCases.today;
+      const rB = runSumDay(null, false, '');
+      rB.host.maybeSummary();
+      const bOk = rB.sumOpen.value === false;
+      const emptyS = { cfg: { ...mCases11.cfg }, companies: [], emps: [], reqs: [], pay: [], tasks: [], cars: [], log: [], app: {}, fm: {} };
+      const rC = runSumDay(emptyS, true, '');
+      rC.host.maybeSummary();
+      const cOk = rC.sumOpen.value === false;
+      const rD = runSumDay(dashS, true, '');
+      rD.host.maybeSummary();
+      const dOk = rD.sumOpen.value === true && DH.getDash().sumDay === dashCases.today;
+      check('W3-11.4h: maybeSummary — لا يفتح إن عُرض اليوم، ولا إن أُوقف الملخص، ولا إن كان فارغاً؛ ويفتح ويسجّل اليوم في الحالة العادية', aOk && bOk && cOk && dOk, `A=${aOk} B=${bOk} C=${cOk} D=${dOk}`);
+      DH.setDash({ summary: true, sumDay: '' });
+    }
+  } finally {
+    globalThis.Date = RealDate11;
+    restoreDashGlobals();
+  }
+
+  // W3-11.2: الرموز — إعادة تأكيد W3-3.5/3.5b + مسح موحد بلا سداسي في
+  // SFCs الخمس الجديدة.
+  // (موثّق لا يُصلح بلا قرار: PALETTE في dash.js ما زال يحمل #7c3aed
+  // البنفسجي القديم، وSpark في DashPage.vue بألوان #0d9488/#8b5cf6 —
+  // تغيير أي منها يغيّر الشكل، فتُثبَّت كما هي هنا حتى يلتقط أي تغيير
+  // لاحق.)
+  const dashSfc = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'DashPage.vue'), 'utf8');
+  {
+    const kcLines = dashSfc.split('\n').filter((l) => l.includes('--kc') && /#[0-9a-fA-F]{6}/.test(l)).length;
+    check('W3-11.2a: إعادة تأكيد W3-3.5b — ألوان --kc الموثقة في DashPage.vue = 5', kcLines === expected.dashKcCount, `${kcLines} بدل ${expected.dashKcCount}`);
+    check('W3-11.2b: PALETTE في dash.js يبدأ بالبنفسجي القديم #7c3aed (موثّق — خارج النطاق)', DH.PALETTE[0] === '#7c3aed' && DH.PALETTE.length === 8, DH.PALETTE.join(','));
+    check('W3-11.2c: ألوان Spark في DashPage.vue كما هي (#0d9488/#8b5cf6 — موثّقة)', dashSfc.includes('color="#0d9488"') && dashSfc.includes('color="#8b5cf6"'));
+    const dashHexes = [...new Set([...dashSfc.matchAll(/#[0-9a-fA-F]{6}/g)].map((m) => m[0]))];
+    const dashAllowed = ['#0d9488', '#34d399', '#7c3aed', '#8b5cf6', '#f59e0b', '#16a34a'];
+    check('W3-11.2d: سداسيات DashPage.vue كلها من المجموعة الموثقة (--kc الخمسة + لونا Spark)', dashHexes.length === 6 && dashHexes.every((h) => dashAllowed.includes(h)), dashHexes.join(', '));
+    for (const [file, allowed] of [['CarsPage.vue', []], ['SetPage.vue', []], ['FrmPage.vue', []], ['RecPage.vue', []], ['AsstPage.vue', ['#dc2626', '#16a34a', '#d97706', '#0284c7']]]) {
+      const sfc = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', file), 'utf8');
+      const hexes = [...new Set([...sfc.matchAll(/#[0-9a-fA-F]{6}/g)].map((m) => m[0]))];
+      const bad = hexes.filter((h) => !allowed.includes(h));
+      check(`W3-11.2e: لا لون حرفي في ${file} إلا الموثّق`, bad.length === 0, bad.join(', '));
+    }
+  }
+
+  // W3-11.3: عقد v14 — يختلف عن نمط defs: المفتاح افتراضياً مفتوح.
+  for (const plat of ['desktop', 'android']) {
+    const v13 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
+    check(`W3-11.3a: عقد v14 (${plat}) — ins_ui_dash افتراضياً مفتوح (!== '0' لا '1' فقط)`, /localStorage\.getItem\('ins_ui_dash'\) !== '0'/.test(v13));
+    check(`W3-11.3b: عقد v14 (${plat}) — amanDashFail يعيد رسم القديم داخل vue-dash + toast`, v13.includes('window.amanDashFail') && v13.includes("document.getElementById('vue-dash')") && v13.includes('تعذر تحميل الشكل الجديد للشاشة الرئيسية'));
+    check(`W3-11.3c: عقد v14 (${plat}) — amanSwitchDash يكتب المفتاح ويعيد go('dash')`, v13.includes('window.amanSwitchDash') && /localStorage\.setItem\('ins_ui_dash', v \? '1' : '0'\)/.test(v13));
+    check(`W3-11.3d: عقد v14 (${plat}) — بلا حزمة أو بلا mountDash ← الشكل القديم`, /if \(!window\.AmanUI \|\| !AmanUI\.mountDash\) return legacy\.apply\(this, arguments\);/.test(v13));
+    check(`W3-11.3e: عقد v14 (${plat}) — زرا التبديل بنصيهما الحرفيين`, v13.includes("bar('الشكل القديم', false)") && v13.includes("bar('جرّب الشكل الجديد (تجريبي)', true)"));
+    check(`W3-11.3f: عقد v14 (${plat}) — go() يفكّ التركيب عند مغادرة صفحة Vue`, /if \(!\(window\.amanVuePages/.test(v13) && v13.includes('AmanUI.unmount()'));
+    check(`W3-11.3g: التغليف (${plat}) يضم dash في amanVuePages`, /amanVuePages = \[[^\]]*'dash'[^\]]*\]/.test(v13));
+    check(`W3-11.3h: dash ليس في defs العامة (عقد v14 مستقل لا نمط defs)`, !/defs = \{[^}]*dash:/.test(v13));
+  }
+  {
+    // سلوك on() المستخرج من عقد v14 نفسه: غائب ← مفتوح، '0' ← مغلق،
+    // '1' ← مفتوح، وخطأ التخزين ← مفتوح.
+    const v13d = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
+    const onLine = mustFindDash(v13d, /const on = \(\) => \{ try \{ return localStorage\.getItem\('ins_ui_dash'\) !== '0'; \} catch \(e\) \{ return true; \} \};/, 'on() في عقد v14');
+    const runOn = (ls) => new Function('localStorage', onLine + '\nreturn on();')(ls);
+    const memLs = (v) => ({ getItem: () => v });
+    const throwingLs = { getItem: () => { throw new Error('مغلق'); } };
+    check("W3-11.3i: on() — غائب ← مفتوح، '0' ← مغلق، '1' ← مفتوح، وخطأ التخزين ← مفتوح", runOn(memLs(null)) === true && runOn(memLs('0')) === false && runOn(memLs('1')) === true && runOn(throwingLs) === true);
+  }
+  for (const plat of ['desktop', 'android']) {
+    const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
+    check(`W3-11.3j: main.js (${plat}) يستورد DashPage ويصدّر mountDash`, main.includes("import DashPage from './DashPage.vue';") && main.includes("const mountDash = (el) => mount(DashPage, el, 'amanDashFail');") && main.includes('mountDash,'));
+  }
+
+  // W3-11.4: عقد النافذة + sumDay (ثابت).
+  {
+    const modal = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'DashModal.vue'), 'utf8');
+    const modalA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'DashModal.vue'), 'utf8');
+    check('W3-11.4a: DashModal.vue متطابق بايتاً بين المنصتين', modal === modalA);
+    check('W3-11.4b: الإغلاق بـ Esc (keydown + Escape + emit close + إيقاف الانتشار)', modal.includes("if (e.key === 'Escape')") && modal.includes("emit('close')") && modal.includes('e.stopPropagation()'));
+    check('W3-11.4c: الإغلاق بالضغط خارج الصندوق (@mousedown.self)', modal.includes('@mousedown.self="emit(\'close\')"'));
+    check('W3-11.4d: التركيز عند الفتح (nextTick + box.focus) وإزالة المستمع عند الإغلاق/الفك', modal.includes('await nextTick()') && modal.includes('box.value.focus()') && modal.includes("window.removeEventListener('keydown', onKey, true)"));
+    check('W3-11.4e: دور الحوار (role=dialog + aria-modal + aria-label + tabindex=-1)', modal.includes('role="dialog"') && modal.includes('aria-modal="true"') && modal.includes(':aria-label="title"') && modal.includes('tabindex="-1"'));
+    check('W3-11.4f: النافذة Teleport إلى body وتُغلق بزر × (aria-label=إغلاق)', modal.includes('<Teleport to="body">') && modal.includes('aria-label="إغلاق"'));
+    const gh = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'GlobalHost.vue'), 'utf8');
+    const ghA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'GlobalHost.vue'), 'utf8');
+    check('W3-11.4g: GlobalHost.vue متطابق بايتاً بين المنصتين', gh === ghA);
+    check('W3-11.4g2: openSummary بلا وسائط (وسيط زر اللوحة true يُتجاهل) وmaybeSummary يفحص summary وsumDay وhasSummary', /host\.openSummary = \(\) =>/.test(gh) && gh.includes('if (!d.summary || d.sumDay === today() || !hasSummary()) return; host.openSummary();'));
+    const inst = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'core', 'install.js'), 'utf8');
+    check('W3-11.4i: install.js يؤجل الملخص 900ms — جاهز ← maybeSummary وإلا wantSummary', inst.includes('host.maybeSummary()') && inst.includes('host.wantSummary = true') && inst.includes('900'));
+    check('W3-11.4j: GlobalHost يفرّغ wantSummary بعد الجاهزية (مهلة 200ms ثم maybeSummary)', gh.includes('if (host.wantSummary)') && gh.includes('host.wantSummary = false') && gh.includes('200'));
+    // تعقيم sumDay/per/co في prefs.js (حقيقي لا نصي).
+    DH.setDash({ sumDay: 'bad', per: 5, co: 'x'.repeat(41) });
+    const rej = DH.getDash();
+    const rejOk = rej.sumDay === '' && rej.per === 12 && rej.co === '';
+    DH.setDash({ sumDay: '2026-11-29', per: 6, co: 'co-test-1' });
+    const acc = DH.getDash();
+    const accOk = acc.sumDay === '2026-11-29' && acc.per === 6 && acc.co === 'co-test-1';
+    DH.setDash({ co: '', per: 12, auto: true, summary: true, sumDay: '' });
+    check('W3-11.4k: تعقيم تفضيلات اللوحة — sumDay غير صالح وper خارج {3,6,12} وco الطويل تُرفض، والصالحة تُقبل', rejOk && accOk, JSON.stringify({ rej: { sumDay: rej.sumDay, per: rej.per, co: rej.co }, acc: { sumDay: acc.sumDay, per: acc.per, co: acc.co } }));
+    check('W3-11.4l: زر «ملخص اليوم» في DashPage.vue يستدعي host.openSummary(true)', dashSfc.includes('host.openSummary(true)'));
+  }
+
+  // W3-11.5: ثوابت DashPage.vue.
+  {
+    const dashSfcA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'DashPage.vue'), 'utf8');
+    check('W3-11.5a: DashPage.vue متطابق بايتاً بين المنصتين', dashSfc === dashSfcA);
+    check('W3-11.5b: السكربت JS عادي <script setup> بلا lang="ts" (خطوة التحقق لا تشترط TS)', dashSfc.includes('<script setup>') && !dashSfc.includes('<script setup lang="ts">'));
+    check('W3-11.5c: الصفحة تعرّف refresh للواجهة', dashSfc.includes('defineExpose({ refresh })'));
+    const needDash = ['نبض النظام في نظرة واحدة', 'المؤمن عليهم', 'الشركات', 'طلبات قيد المراجعة', 'إجمالي التأمينات الشهرية', 'ملفات تحتاج مراجعة', 'موظف جديد', 'طلب دخول', 'رفع كشف مرتبات', 'تقرير سريع', 'توزيع المشتركين حسب المنشأة', 'الأجور والاشتراكات', 'التنبيهات', 'انتهاء المستندات والتجديدات', 'طلبات بانتظار المراجعة', 'آخر العمليات', 'مساعد أمان — اسأل أو اطلب إجراء', 'مهامي القادمة', 'موقف الشركات', 'ملخص اليوم', 'تحديث تلقائي', 'لا توجد تنبيهات، كل شيء سليم.', 'كل الملفات سليمة ✓', 'إجمالي التأمينات الشهرية — تفصيل', 'فتح القائمة في صفحة الموظفين', 'التقارير المالية', 'لا توجد شركات'];
+    const missingDash = needDash.filter((t) => !dashSfc.includes(t));
+    check('W3-11.5d: الصفحة تحمل نصوص اللوحة نفسها (تحية/مؤشرات/إجراءات/أقسام/نوافذ/فراغ)', missingDash.length === 0, missingDash.join('، '));
+    check('W3-11.5e: الصفحة تستدعي دوال dash.js (kpis/review/distribution/bars/alertList/expirySummary) وتفتح الإجراءات القديمة', dashSfc.includes('DH.kpis(') && dashSfc.includes('DH.review(') && dashSfc.includes('DH.distribution(') && dashSfc.includes('DH.bars(') && dashSfc.includes('DH.alertList(') && dashSfc.includes('DH.expirySummary()') && dashSfc.includes('editE()') && dashSfc.includes('editQ()') && dashSfc.includes('impP()') && dashSfc.includes("nav('fin')"));
+    check('W3-11.5f: الصفحة تستخدم DashModal للنافذتين (الإجمالي + المراجعة)', dashSfc.includes('<DashModal :open="totalOpen"') && dashSfc.includes('<DashModal :open="reviewOpen"'));
+    check('W3-11.5g: الصفحة تستورد المكونات الستة + DashModal + host', dashSfc.includes("import DashModal from './DashModal.vue';") && dashSfc.includes("import CountUp from './CountUp.vue';") && dashSfc.includes("import Spark from './Spark.vue';") && dashSfc.includes("import TrendChart from './TrendChart.vue';") && dashSfc.includes("import DistChart from './DistChart.vue';") && dashSfc.includes("import CompareChart from './CompareChart.vue';") && dashSfc.includes("import { host } from './core/host.js';"));
   }
 }
 
