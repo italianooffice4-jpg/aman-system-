@@ -64,6 +64,9 @@ jobs:
     runs-on: windows-latest
     needs: test
     timeout-minutes: 30
+        env:
+      # مفتاح ترخيص PrimeUI: يُبنى المثبّت بالحزمة المرخّصة.
+      PRIMEUI_LICENSE_KEY: ${{ secrets.PRIMEUI_LICENSE_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
