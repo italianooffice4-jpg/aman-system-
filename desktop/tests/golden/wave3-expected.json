@@ -170,10 +170,119 @@
     "pri": "#714b67",
     "pri2": "#017e84"
   },
-  "uiSrcFileCount": 54,
+  "uiSrcFileCount": 55,
   "uiStateKeys": [
     "page",
     "perPage",
     "openModals"
-  ]
+  ],
+  "frm": {
+    "fval": {
+      "eName": "محمد أحمد علي حسن",
+      "cName": "شركة النيل للمقاولات",
+      "setOffice": "مكتب تأمينات",
+      "setInsno": "987654321",
+      "one": true,
+      "today": "2026-11-30",
+      "empty": "",
+      "wage": 5000
+    },
+    "fctx": {
+      "entry": {
+        "eId": "e1",
+        "cId": "c1",
+        "vals": {
+          "phone2": "01000000000"
+        }
+      },
+      "exit": {
+        "eId": "e2",
+        "cId": "c1",
+        "vals": {
+          "reason": "استقالة"
+        }
+      },
+      "newEmp": {
+        "eId": "new",
+        "name": "أحمد محمد السيد",
+        "nid": "29503011234567",
+        "start": "2026-11-01",
+        "wage": 4200,
+        "cid": "c1"
+      },
+      "emptyEmp": {
+        "eId": "e1"
+      }
+    },
+    "warns": {
+      "entryOk": [],
+      "entryLongApp": [
+        "الرقم التأميني لمقدم الطلب (10 أرقام والمربعات 9)"
+      ],
+      "exitLong": [
+        "الرقم التأميني للمؤمن عليه (9 أرقام والمربعات 8)"
+      ]
+    },
+    "auto": {
+      "wageSubOverridden": false,
+      "wageAllDefault": true,
+      "insNoDefault": false
+    },
+    "cvv": {
+      "manualWins": "01000000000",
+      "autoValue": 5000,
+      "manualEmpty": "",
+      "chkVal": true,
+      "chkEmpty": ""
+    },
+    "fcalc": {
+      "dx": -0.56,
+      "dy": 0.16,
+      "sx": 100.53,
+      "sy": 100.36,
+      "calls": [
+        "save",
+        "go",
+        "toast"
+      ]
+    },
+    "fcv": {
+      "afterValid": "2026-10-24",
+      "afterInvalid": "2026-10-24",
+      "phone2Deleted": true,
+      "toasts": [
+        "تاريخ غير صحيح، اكتبه بصيغة يوم/شهر/سنة"
+      ]
+    },
+    "fmPageEntry": {
+      "hasPgw": true,
+      "hasBg": true,
+      "pvbCount": 37,
+      "dgCount": 36,
+      "lnCount": 10,
+      "hasEstName": true,
+      "hasAppName": true,
+      "hasPhone2Manual": true,
+      "hasAppPhone": true,
+      "hasTransform": true,
+      "hasSelBox": true,
+      "noPageBreak": true
+    },
+    "fmPageExit": {
+      "dgCount": 54,
+      "lnCount": 6,
+      "hasName": true,
+      "hasReason": true,
+      "hasEstName": true
+    },
+    "fmDoc": {
+      "hasA4": true,
+      "hasPgwCss": true,
+      "pgw2": 2,
+      "pgw1": 1,
+      "marksTest": 16,
+      "marksNormal": 0,
+      "hasRtl": true
+    }
+  }
 }
