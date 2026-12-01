@@ -2,7 +2,7 @@ fbf17af4116a1176cf6bb823d34ca4412406b680f33242047007ae4cba9ffa38  ./.github/depe
 a9ccb07ea6c3108cb759ae67b979e79cdc36ba50f55848d01323309e05b18109  ./.github/workflows/build-apk.yml
 9e4e288d0fe6e64d50ce28926adca4565b664f6639385a3720ae49439fef00a6  ./.github/workflows/ci.yml
 649c984c1905050cbe56fa021f9edddcc50954fba19244ffecd5716cb3e4ab49  ./.github/workflows/release.yml
-28bded68e1e2ba68b18b30b3a14ef5618c06d8893bebe3342c484387b8f6b485  ./.gitignore
+11561439a6ad004dc0325e5ef7586eca03351144b200b13f36b3da98a6c9020f  ./.gitignore
 72575a00cec62688ee0eb897cadaf2cb6ed3fb22b4959c2af6992074a43a9d60  ./5-recover-old-docs.bat
 649c984c1905050cbe56fa021f9edddcc50954fba19244ffecd5716cb3e4ab49  ./AmanSystem_v15_5_1_fixes/AmanSystem_v15_5_1/.github/workflows/release.yml
 8034e9bdc9ec48dd4f8b82b43ffa7681834be2caf6b5f8eeedb3bbad5b4d8ce0  ./AmanSystem_v15_5_1_fixes/AmanSystem_v15_5_1/.gitignore
@@ -208,7 +208,7 @@ a04af1f0b709e2e128e804022dc930a96edf5646329520881fa4c1d206806083  ./AmanSystem_v
 66f2d42bc6658bda4f541a1b50ec65d82718c4b00f433996fd1b8a9970afdb73  ./BUILD_AND_RUN.md
 87f8a32817d5304fbd40282e32136686e7006dd316e3129acda4146870e6b9e7  ./FX_NOTES.md
 ab91b8d2131e9767a369bc925f23d377f9431b5848ce8746c9e682dfd9644744  ./HANDOFF.md
-56a81aa14809bab61c9462ec2573df5981301d13f47e7f2967afd668535dc976  ./MANIFEST.sha256
+889aebaf884034265e255ff5233e16c28710444c0ac45a05b55291c82f087774  ./MANIFEST.sha256
 bbc5547b71c0d79ef2cb8b400bc5274569229628de9432f07e6797f10427a9d5  ./NEXT_STEPS.md
 c206f18e93eed85f4b05505b4b83f3412c1700d062d21354aef443dc150564ec  ./PHASE1_NOTES.md
 84cc1c9ad5e80f840b7ea6e8df7992fb4f9c24ca01ecc25ca8e1376710cac0ef  ./PHASE2_NOTES.md
@@ -262,12 +262,12 @@ d569c1de8c33019c65f891ad58aba7c73a6ac38ccd44e8589885394720621c8f  ./android/icon
 18e7c6cc1ca1a3ee00926c8a823db32c850b758e48d014fce3d81f45a96074eb  ./android/index.legacy.html
 261c0566e368f3ee82e6f174e1434a8474aa425db0369b750a629408f175ae7b  ./android/manifest.webmanifest
 11e2cad5c2c4ede1e84800958c2389ba175b8a25b6cdce010b2798b2c723eb51  ./android/new-logo-mark-transparent.png
-786ebd76ad4847a18403a3221688202f1872b2c1a0ba2b028e33fbe27445f860  ./android/package-lock.json
-7209ced78ce1d71d887a011fa70c0d1864eb7612c48aac0d43ce6db096d1641f  ./android/package.json
+97ff5ee82db5ab93403a63a1d4abb4a9b7d8f25496470768c602a145b1125bb1  ./android/package-lock.json
+6f709c42aa38f10788f6349a0b7f777a0a14be66f06ebbc3e4103bca56dd0e1d  ./android/package.json
 a40da14914b39f3414c1eb638f93d08195abb47069223e120a9f687eef1a1977  ./android/scripts/android-init.mjs
 537010b07cd9315cc081fde8a9bfebbe79f43a97abe0c0329273ccea85e7491c  ./android/scripts/lint-vue.mjs
 267eed06dffed193e7a9b9a6f0c00ecfd63110b3d0bd7b84b30d09618945a717  ./android/scripts/prepare-www.mjs
-6679d53184895c239d3ce2a6f395b7fe544a727170d350f55660f5371c0c6008  ./android/scripts/setup-ocr.mjs
+0f745bcd634989291972bde9d0a473e9c5402dbb2c6e2a8b2b62223eacd2991a  ./android/scripts/setup-ocr.mjs
 1b36945f5f6a3d1fed3783999b887d0c56cfd66a41a04212a28aa79abbdff0e1  ./android/src/fonts/cairo-arabic-400-normal.woff2
 621909d2e4c8720d3af3a74028556956d343baaa5be48c47a0ad406607fc6515  ./android/src/fonts/cairo-arabic-600-normal.woff2
 673212b4908a9a6366ad6beb8a8a58c91bc3cb7e6cc4802b315a240c2dd80eb9  ./android/src/fonts/cairo-arabic-700-normal.woff2
@@ -287,7 +287,7 @@ edff4322759ffa2d90fa63af6704e94a02173a9268c054d86b2e56caab2dad51  ./android/src/
 ffd5b1c7e1d63f5dc8a30997cd049a760043e0d0974693b6088a5584da24562a  ./android/src/merge/aman-pwa.js
 d4a9fb46018934edade2fdd92370079c22c8113ec77e196b7ebf553c763b3cfe  ./android/src/merge/aman-update-android.js
 199a45f466ce3a70230928db7c2814718db4a49e65fa6baaab98d9342a3851d6  ./android/src/merge/aman-update.js
-302d3ce43cd8b44a141a5c5975a5cc5ea8cb0e68d8bb21b193da53a85b3342de  ./android/src/merge/aman-v10.js
+672c066aa4b5bce086b7e8f2dce8c85cba43e12fc654dbc554cf8196993c6abc  ./android/src/merge/aman-v10.js
 0c5d5ba215a3d290aa3969b646db6e06451f41bef5863f005d77ffa105d3ca4b  ./android/src/merge/aman-v12-library.js
 7e49741b24472f9b32567de72c63025e9af9f73eb5e8bb78882ca6a57578256f  ./android/src/merge/aman-v13-ui.js
 e2c6e7eee8244c7507191b758f6b248b2fb6b8755a7fe78422d1e98ab581f15e  ./android/src/merge/aman-v15-data.css
@@ -414,8 +414,8 @@ e0e4c015a6a2e0c628ebf2edc8c80e0171857d09fca868efefc05029e1e916f8  ./desktop/inde
 937cc3acd7a087fe29254db1dcb2b87d4681c60d009c77f043670f28d785f903  ./desktop/library.js
 3804883d8cdf7ac29847b9d8b8535816b75f3b6261a99782795931f2aeec9d45  ./desktop/main.js
 11e2cad5c2c4ede1e84800958c2389ba175b8a25b6cdce010b2798b2c723eb51  ./desktop/new-logo-mark-transparent.png
-1b4bedd34e0a1a19c5559343cfa896810c8ed17b72ea1e77b342ecf74795b94a  ./desktop/package-lock.json
-cb3073e05657dbcc6667f03200d1486e1df2dfb484672f43d30f00671c67d3ed  ./desktop/package.json
+fcd835cb2f6c6f68a671cc56334fe06a86bb9f349cb622fc334cf30b0fcae585  ./desktop/package-lock.json
+382b59b4b0dadf1a17459f30b4824a8da7ac42edfb3a85dc97ff992e14600439  ./desktop/package.json
 66512b2471b5fdd557817aad1c39b2a5b93107b504fe1e16258656c87db7af43  ./desktop/preload.js
 31514039f395d107677bee015c32fdb3846fe0619a8f7cd43f0a29bc7816525f  ./desktop/recover-old-docs.zip
 72575a00cec62688ee0eb897cadaf2cb6ed3fb22b4959c2af6992074a43a9d60  ./desktop/recover-old-docs/5-recover-old-docs.bat
@@ -432,7 +432,7 @@ affb35c9261aa1af8bfc693c7b1a3b1211c539859758eb45706e8ba8bf3dc9a1  ./desktop/scri
 3a268bd24d3b0f5317cbe8d9c9e7052be663feebcdc7419d8eb33182163e856d  ./desktop/scripts/measure-device.mjs
 0dba732c14da34bba089f38213cffc141b0ad02e43d44afd95e5cc3fcb66f0f6  ./desktop/scripts/postinstall.mjs
 62539ec631f553dd722083a95d1794915ef844d9a0c28706800d02522e7aea5f  ./desktop/scripts/scan.ps1
-6679d53184895c239d3ce2a6f395b7fe544a727170d350f55660f5371c0c6008  ./desktop/scripts/setup-ocr.mjs
+0f745bcd634989291972bde9d0a473e9c5402dbb2c6e2a8b2b62223eacd2991a  ./desktop/scripts/setup-ocr.mjs
 58d7219c38b4e2ef1f98444197f4633bae2b530c866035b345520e949269a7dd  ./desktop/secrets.js
 d8012ca87441db3b8138ec5e38d37e10bfca587134688930648c564b6fa0a99c  ./desktop/security.js
 1b36945f5f6a3d1fed3783999b887d0c56cfd66a41a04212a28aa79abbdff0e1  ./desktop/src/fonts/cairo-arabic-400-normal.woff2
@@ -451,7 +451,7 @@ edff4322759ffa2d90fa63af6704e94a02173a9268c054d86b2e56caab2dad51  ./desktop/src/
 7084bf63f36d9350e9e5c5ab34e542a88a730ed9da20f114a906f48acb70fe77  ./desktop/src/merge/aman-navbar.js
 0c410c0e9bba09a6673aadd9e0b96627934ab555f18f642b38013e25e24d489b  ./desktop/src/merge/aman-ocr-parse.js
 f48331c094bddbd082ff53fed29201a625503be3fea360328b7038a51efdb5ff  ./desktop/src/merge/aman-update.js
-302d3ce43cd8b44a141a5c5975a5cc5ea8cb0e68d8bb21b193da53a85b3342de  ./desktop/src/merge/aman-v10.js
+672c066aa4b5bce086b7e8f2dce8c85cba43e12fc654dbc554cf8196993c6abc  ./desktop/src/merge/aman-v10.js
 0c5d5ba215a3d290aa3969b646db6e06451f41bef5863f005d77ffa105d3ca4b  ./desktop/src/merge/aman-v12-library.js
 7e49741b24472f9b32567de72c63025e9af9f73eb5e8bb78882ca6a57578256f  ./desktop/src/merge/aman-v13-ui.js
 e2c6e7eee8244c7507191b758f6b248b2fb6b8755a7fe78422d1e98ab581f15e  ./desktop/src/merge/aman-v15-data.css
@@ -510,7 +510,7 @@ c77123453beed491218900b3032cb372a043d550e0ecf1c053ce7bfd1517376b  ./desktop/test
 debbdc517f0eb9bd8967ef71c579c190b5c5b23cf192d25ee049f5f68fffb61f  ./desktop/tests/phase1/keyboard.mjs
 ed0ebb128bf8cf05065f10168edab719111d65bd2f86c3a332b3d7ad6fa88998  ./desktop/tests/phase1/lib.mjs
 53dad6d0ce1d08be446ba98c43d8fb2c83c080076ef273e9959d39cf6a1ca47e  ./desktop/tests/phase1/lint_sfc.py
-5f01547174b70f801ec2e0a00db53a714b38c8ac4816cb2be3e9ca239137c0a0  ./desktop/tests/phase1/ocr.mjs
+34060f0b642b9dd2a5c645c90f8e12436d7488287fe6fae865946af50ecf12df  ./desktop/tests/phase1/ocr.mjs
 48f4e1440adfb5f6a51f036aa0824887e933876020b2e1f7c139987e7b7ca95b  ./desktop/tests/phase1/run.mjs
 bbe7999e41db805888028c95416a21e1633976887e0ce94ed02f4b485f7966df  ./desktop/tests/phase1/scan.mjs
 64c7fecc8094380b3d645edfe11bc4118e3c55dd2b5517705ddb843e7442c969  ./desktop/tests/phase1/suite.mjs
