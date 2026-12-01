@@ -10,6 +10,10 @@ mkdirSync(www, { recursive: true });
 for (const f of readdirSync(root)) if (/\.png$/i.test(f)) cpSync(join(root, f), join(www, f));
 cpSync(join(root, 'src'), join(www, 'src'), { recursive: true });
 cpSync(join(root, 'android-shim.js'), join(www, 'android-shim.js'));
+// الموجة 4 — 4-6 (PWA): البيان وService Worker إلى www/ (يخدمهما الغلاف
+// والمتصفح معاً — نفس الملفات، بلا نسخة مكررة).
+cpSync(join(root, 'manifest.webmanifest'), join(www, 'manifest.webmanifest'));
+cpSync(join(root, 'sw.js'), join(www, 'sw.js'));
 
 const xl = join(root, 'node_modules', 'xlsx', 'dist', 'xlsx.full.min.js');
 if (!existsSync(xl)) { console.error('ناقص xlsx — شغّل npm install أولاً'); process.exit(1); }
@@ -35,11 +39,17 @@ html = html.replace(m[0], '<script src="src/merge/aman-app-version.js"></script>
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const repo = process.env.GITHUB_REPOSITORY || pkg.amanRepo || '';
 writeFileSync(join(www, 'src', 'merge', 'aman-app-version.js'), 'window.AMAN_APP=' + JSON.stringify({ version: pkg.version, repo }) + ';\n');
+// الموجة 4 — 4-6 (PWA): حقن رقم الإصدار في Service Worker (اسم الكاش) —
+// كل إصدار جديد يبني كاشاً جديداً ويحذف القديم تلقائياً عند التفعيل.
+const swPath = join(www, 'sw.js');
+let sw = readFileSync(swPath, 'utf8');
+if (!sw.includes('__AMAN_VERSION__')) { console.error('sw.js بلا عنصر __AMAN_VERSION__'); process.exit(1); }
+writeFileSync(swPath, sw.replaceAll('__AMAN_VERSION__', pkg.version));
 // تأكد أن ملفات الواجهة المهمة موجودة في www (فشل مبكر بدل شاشة بيضاء على الجهاز)
 // الموجة 2ج: بناء sql.js المخصص (FTS5) — يصل ضمن نسخ src/ أعلاه؛
 // والتحقق أدناه يفشل البناء مبكرًا إن غاب (وإلا سقط الجهاز لمسار
 // LIKE بصمت عند التفعيل).
-for (const f of ['src/ui/aman-ui.js', 'src/ui/aman-ui.css', 'src/forms/forms-data.js', 'src/merge/xlsx-worker.js', 'src/merge/aman-v17-lock.js', 'src/merge/aman-core.bundle.js', 'src/merge/aman-v18-relational.js', 'src/vendor/sqljs-fts5/sql-wasm.js', 'src/vendor/sqljs-fts5/sql-wasm.wasm', 'node_modules/sql.js/dist/sql-wasm.js', 'node_modules/sql.js/dist/sql-wasm.wasm']) {
+for (const f of ['src/ui/aman-ui.js', 'src/ui/aman-ui.css', 'src/forms/forms-data.js', 'src/merge/xlsx-worker.js', 'src/merge/aman-v17-lock.js', 'src/merge/aman-core.bundle.js', 'src/merge/aman-v18-relational.js', 'src/merge/aman-pwa.js', 'src/vendor/sqljs-fts5/sql-wasm.js', 'src/vendor/sqljs-fts5/sql-wasm.wasm', 'node_modules/sql.js/dist/sql-wasm.js', 'node_modules/sql.js/dist/sql-wasm.wasm', 'manifest.webmanifest', 'sw.js']) {
   if (!existsSync(join(www, f))) { console.error('ناقص ملف في www: ' + f); process.exit(1); }
 }
 writeFileSync(join(www, 'index.html'), html);

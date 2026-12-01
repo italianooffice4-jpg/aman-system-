@@ -96,7 +96,7 @@
 | الأمر | الغرض | الحالة |
 |---|---|---|
 | `node --check android-shim.js scripts/*.mjs` | فحص الصياغة | ✅ نجح |
-| `node scripts/prepare-www.mjs` | تجميع الواجهة في `www/` وحقن `android-shim.js` | ✅ جُرِّب **بملف xlsx وهمي** (نجح؛ النسخة الحقيقية تتطلب `npm install`) |
+| `node scripts/prepare-www.mjs` | تجميع الواجهة في `www/` وحقن `android-shim.js` + نسخ بيان PWA والـ SW وحقن الإصدار في الكاش (الموجة 4، 4-6) | ✅ جُرِّب **بملف xlsx وهمي** (نجح؛ النسخة الحقيقية تتطلب `npm install`) |
 | `npm install` | تثبيت التبعيات (+ تحميل OCR) | ⚠️ لم يُجرَّب |
 | `npm run android:init` | `prepare-www` + `cap add android` + صلاحية الكاميرا + أيقونة + `cap sync` | ⚠️ لم يُجرَّب |
 | `cd android && gradlew.bat assembleDebug` (ويندوز) / `./gradlew assembleDebug` (لينكس/ماك) | بناء APK | ⚠️ لم يُجرَّب |
@@ -110,6 +110,12 @@
 
 ### التوقيع
 APK الحالي موقّع بمفتاح **debug** (يُثبَّت عاديًا بتفعيل «مصادر غير معروفة»؛ لا يصلح للنشر على Google Play). توقيع release يتطلب مفتاحًا يملكه المستخدم (`.jks`) وكلمات مروره — **لا تُضمَّن في أي أرشيف**. نموذج فارغ: `config-samples/android-signing.sample.properties`. التنفيذ لم يتم (NEXT_STEPS خطوة 7).
+
+### تطبيق الويب التقدمي PWA (الموجة 4، الخطوة 4-6)
+- **الملفات:** `android/manifest.webmanifest` + `android/sw.js` + غراء `android/src/merge/aman-pwa.js` (أندرويد فقط). `prepare-www.mjs` ينسخ البيان والـ SW إلى `www/` ويحقن رقم الإصدار من `package.json` في اسم الكاش (`aman-pwa-<إصدار>`) — كل إصدار جديد يبني كاشاً جديداً تلقائياً.
+- **التفعيل:** مفتاح القلب `ins_sync_pwa` افتراضياً مغلق (بطاقة الإعدادات «تطبيق الويب التقدمي (PWA)»)؛ والتسجيل يعمل على http(s) فقط — لا `file://`.
+- **الاختبار محلياً:** خدم `www/` عبر HTTP (مثال: `python3 -m http.server 8123 --directory android/www`) وافتح `http://127.0.0.1:8123/` في Chrome — سجّل `ins_sync_pwa='1'` من وحدة التحكم وأعد التحميل؛ والغلاف يعمل دون اتصال بعد تحميل واحد متصل.
+- **النشر (قرار لاحق للمستخدم):** التثبيت الفعلي على أندرويد يحتاج مضيف HTTPS يخدم `www/` (البيان بمسارات نسبية فيعمل تحت أي مسار فرعي) — لا مضيف اليوم، وبلا مضيف يعمل PWA محلياً فقط. لا أسرار في أي ملف PWA؛ والبيانات تبقى محلية (localStorage + IndexedDB) والمزامنة فوقها كما هي.
 
 ---
 

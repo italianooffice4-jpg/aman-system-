@@ -154,6 +154,19 @@ const updOwnerVal = computed(() => {
     return !!id && id === ow;
   } catch (e) { return false; }
 });
+// الموجة 4 — الخطوة 4-6: مفتاح PWA وحالة التثبيت والتحديث (§2.8 + Q3).
+const pwaOnVal = computed(() => {
+  ver.value;
+  try { return localStorage.getItem('ins_sync_pwa') === '1'; } catch (e) { return false; }
+});
+const pwaInstallableVal = computed(() => {
+  ver.value;
+  try { return !!(window.amanPwa && window.amanPwa.installable && window.amanPwa.installable()); } catch (e) { return false; }
+});
+const pwaUpdateVal = computed(() => {
+  ver.value;
+  try { return !!(window.amanPwa && window.amanPwa.updateAvailable); } catch (e) { return false; }
+});
 const hasLib = computed(() => {
   try { return !!(typeof window !== 'undefined' && window.desk && window.desk.libInfo); } catch (e) { return false; }
 });
@@ -195,7 +208,7 @@ async function loadPc() {
     pcLoaded.value = true;
   } catch (e) { /* يبقى نص «جارٍ التحميل…» كما في القديم عند الفشل */ }
 }
-onMounted(() => { if (hasLib.value) { loadLib(); loadPc(); } });
+onMounted(() => { if (hasLib.value) { loadLib(); loadPc(); } window.addEventListener('aman-pwa-installable', refresh); window.addEventListener('aman-pwa-update', refresh); });
 
 const A = {
   saveCfg: () => saveCfg(),
@@ -226,6 +239,8 @@ const A = {
     } catch (e) {}
     toast(ev.target.checked ? 'هذا جهازك الرئيسي — يصله التحديث عند اكتمال التدرج (100%)' : 'أُلغيت علامة الجهاز الرئيسي', 1); refresh();
   },
+  pwaToggle: (ev) => { try { localStorage.setItem('ins_sync_pwa', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'تطبيق الويب التقدمي مفعّل — أعد تحميل الصفحة لتسجيل Service Worker' : 'تطبيق الويب التقدمي متوقف', 1); refresh(); },
+  pwaInstall: () => { try { if (window.amanPwa && window.amanPwa.install) window.amanPwa.install(); } catch (e) {} },
   old: () => amanSwitchSet(false),
   lockSetup: () => amanLock.setupPin(),
   lockNow: () => amanLock.lock('manual'),
@@ -335,6 +350,13 @@ defineExpose({ refresh });
         <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" :checked="updOnVal" @change="A.updToggle"> تفعيل التدرج (ins_sync_upd)</label>
         <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="updOwnerVal" @change="A.updOwnerToggle"> هذا جهازي الرئيسي — يصله التحديث عند اكتمال التدرج (100%)</label>
         <p>معرّف الجهاز: <b>{{ updDeviceVal }}</b> · الشريحة: <b>{{ updBucketVal }}</b></p>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('down', 18)"></span> تطبيق الويب التقدمي (PWA)</h3>
+        <p class="mut">الموجة 4 — 4-6 (§2.8 + Q3): الواجهة نفسها تعمل كتطبيق ويب مثبَّت على أندرويد بلا غلاف Capacitor — الغلاف من Service Worker، والبيانات محلية دون اتصال، والتحديثات تصل بإعادة التحميل (بلا APK). التثبيت الفعلي يحتاج مضيف HTTPS (قرار نشر لاحق). زر الرجوع يتنقل داخل التطبيق عند التفعيل.</p>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" :checked="pwaOnVal" @change="A.pwaToggle"> تفعيل تطبيق الويب التقدمي (ins_sync_pwa)</label>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button v-if="pwaInstallableVal" class="btn" @click="A.pwaInstall"><span v-html="icon('down', 15)"></span> تثبيت التطبيق على هذا الجهاز</button><span v-else class="mut">التثبيت يظهر هنا عندما يعرض المتصفح إمكانية التثبيت.</span></div>
+        <p v-if="pwaUpdateVal" class="mut">يتوفر إصدار جديد — أعد تحميل الصفحة للتحديث.</p>
       </div>
       <div v-if="lockCfg" class="card" id="lock_card">
         <h3>🔒 الأمان والقفل</h3>

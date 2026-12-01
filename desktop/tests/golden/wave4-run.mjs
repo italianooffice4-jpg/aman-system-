@@ -27,6 +27,9 @@
 //   W4-7 التدرج والتراجع (§4.8 — الخطوة 4-5أ: القنوات + R10 +
 //         تقارير التشغيل بلا بيانات شخصية + فحص السلامة الموسَّع +
 //         محاكاة Updater كاملة + الغراء والإعدادات والنشر)
+//   W4-8 PWA بلا ازدواج (§2.8 + Q3 + §6 — الخطوة 4-6: البيان +
+//         Service Worker + الغراء خلف ins_sync_pwa + الكود المشترك
+//         فعلاً مشترك بلا منطق مكرر بين المنصتين).
 //   E7 (مكتمل) الأتمتة تعمل (§1.2 — تحديث متدرج يتراجع آلياً عند
 //         فشل التشغيل، على بيانات اصطناعية وبيئة اختبار)
 //   E7 (جزئياً) الأتمتة تعمل (§1.2 — تنبيه يظهر في موعده بتقديم
@@ -34,7 +37,7 @@
 // الاستخدام (من مجلد desktop):  node tests/golden/wave4-run.mjs [--root <جذر المستودع>] [--update]
 // --update يعيد توليد الأجزاء المحسوبة في wave4-expected.json من الكود
 // الحالي — راجع الفروق قبل تثبيتها.
-import { readFileSync, writeFileSync, readdirSync, mkdtempSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, mkdtempSync, mkdirSync, existsSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { gzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
@@ -1501,6 +1504,99 @@ console.log('\n— E7 (مكتمل): تحديث متدرج يتراجع آليا�
   const updSrc7 = readFileSync(path.join(ROOT, 'desktop', 'updater.js'), 'utf8');
   check('E7-c: التوقيع (4-5ب) لم يبدأ — لا دالة تحقق توقيع في النواة ولا في المحدِّث، والقيد موثَّق صراحة', typeof core.verifyUpdateSignature === 'undefined' && !updSrc7.includes('verifySignature') && updSrc7.includes('4-5ب') && readFileSync(path.join(ROOT, 'packages', 'aman-core', 'src', 'updates.js'), 'utf8').includes('4-5ب'), 'انظر ADR-039: التحقق من التوقيع مقيَّد بقرار التوقيع');
 }
+// ================= W4-8: PWA بلا ازدواج (§2.8 + Q3 + §6 — الخطوة 4-6) =================
+console.log('\n— W4-8: PWA بلا ازدواج (الكود المشترك فعلاً مشترك) —');
+{
+  // W4-8.1: البيان.
+  const pwaMan = JSON.parse(readFileSync(path.join(ROOT, 'android', 'manifest.webmanifest'), 'utf8'));
+  check('W4-8.1a: البيان صالح: name/short_name/start_url/scope/display/lang/dir', !!pwaMan.name && !!pwaMan.short_name && pwaMan.start_url === 'index.html' && pwaMan.scope === '.' && pwaMan.display === 'standalone' && pwaMan.lang === 'ar' && pwaMan.dir === 'rtl', JSON.stringify({ start_url: pwaMan.start_url, scope: pwaMan.scope, display: pwaMan.display }));
+  const iconOk = ['192x192', '512x512'].every((s) => (pwaMan.icons || []).some((i) => i.sizes === s)) && (pwaMan.icons || []).every((i) => typeof i.src === 'string' && !i.src.startsWith('/') && existsSync(path.join(ROOT, 'android', i.src)));
+  check('W4-8.1b: أيقونتا 192 و512 بمسارات نسبية وملفاتهما موجودة في android/', iconOk, JSON.stringify(pwaMan.icons));
+  check('W4-8.1c: ألوان الهوية الداكنة (#12101a) في البيان', pwaMan.background_color === '#12101a' && pwaMan.theme_color === '#12101a', `${pwaMan.background_color}/${pwaMan.theme_color}`);
+
+  // W4-8.2: Service Worker.
+  const swSrc = readFileSync(path.join(ROOT, 'android', 'sw.js'), 'utf8');
+  check('W4-8.2a: SW فيه install/activate/fetch واسم الكاش موسوم بالإصدار (__AMAN_VERSION__)', swSrc.includes("addEventListener('install'") && swSrc.includes("addEventListener('activate'") && swSrc.includes("addEventListener('fetch'") && swSrc.includes('__AMAN_VERSION__'), '');
+  const navIdx = swSrc.indexOf("mode === 'navigate'");
+  const fbCount = (swSrc.match(/caches\.match\('index\.html'\)/g) || []).length;
+  check('W4-8.2b: بديل index.html للتنقل فقط (لا HTML لطلب سكربت — درس Spike 4-6)', navIdx >= 0 && fbCount === 1 && swSrc.indexOf("caches.match('index.html')") > navIdx, `navigate@${navIdx} · تكرارات البديل: ${fbCount}`);
+  const preBlock = (swSrc.match(/var PRECACHE = \[([\s\S]*?)\];/) || [])[1] || '';
+  const preFiles = [...preBlock.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  // src/merge/aman-app-version.js مولَّد عند التجميع (prepare-www يكتبه في
+  // www/) فلا يوجد في android/ — يُتحقق من توليده في W4-8.2e بدل وجوده.
+  const GENERATED_PRECACHE = ['src/merge/aman-app-version.js'];
+  const preMissing = preFiles.filter((f) => !GENERATED_PRECACHE.includes(f) && (f.startsWith('node_modules/') ? !existsSync(path.join(ROOT, 'desktop', f)) && !existsSync(path.join(ROOT, 'android', f)) : !existsSync(path.join(ROOT, 'android', f))));
+  check('W4-8.2c: كل ملف في precache موجود (android/ أو node_modules المصدر)', preFiles.length > 0 && preMissing.length === 0, `ناقص: ${preMissing.join(', ')} (من ${preFiles.length})`);
+  check('W4-8.2d: بلا clients.claim — التحديث يُطبَّق عند إعادة التحميل لا فوق الصفحة الحية', !swSrc.includes('clients.claim') && swSrc.includes('skipWaiting'), '');
+  const prepSrc = readFileSync(path.join(ROOT, 'android', 'scripts', 'prepare-www.mjs'), 'utf8');
+  check('W4-8.2e: prepare-www ينسخ البيان والـ SW ويحقن الإصدار في الكاش ويولّد aman-app-version.js', prepSrc.includes("cpSync(join(root, 'manifest.webmanifest')") && prepSrc.includes("cpSync(join(root, 'sw.js')") && prepSrc.includes('__AMAN_VERSION__') && prepSrc.includes('pkg.version') && prepSrc.includes("writeFileSync(join(www, 'src', 'merge', 'aman-app-version.js')"), '');
+
+  // W4-8.3: الكود المشترك فعلاً مشترك.
+  const bD = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-core.bundle.js'));
+  const bA = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-core.bundle.js'));
+  check('W4-8.3a: حزمة النواة متطابقة بايتاً بين المنصتين', bD.equals(bA), '');
+  function walkHashes(dir, base = dir, out = {}) {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walkHashes(p, base, out);
+      else out[path.relative(base, p)] = sha256Hex(readFileSync(p));
+    }
+    return out;
+  }
+  const uiA = walkHashes(path.join(ROOT, 'android', 'ui', 'src'));
+  const uiD = walkHashes(path.join(ROOT, 'desktop', 'ui', 'src'));
+  const uiDiff = [...new Set([...Object.keys(uiA), ...Object.keys(uiD)])].filter((k) => uiA[k] !== uiD[k]);
+  check('W4-8.3b: ui/src متطابق بين المنصتين (قائمة + بايتات)', uiDiff.length === 0 && Object.keys(uiA).length > 0, `${uiDiff.slice(0, 5).join(', ')} (${Object.keys(uiA).length} ملفاً)`);
+  const DIVERGENT_MERGE = { 'aman-update.js': 'محدِّث المنصة (Electron مقابل APK)', 'aman-v16-secure.js': 'جسر Gemini على أندرويد (desk.ai) — غير موجود على سطح المكتب', 'aman-v17-lock.js': 'تحديث زر القفل فور التفعيل (أندرويد)' };
+  const ANDROID_ONLY_MERGE = { 'aman-android-back.js': 'زر الرجوع (Capacitor App)', 'aman-navbar.css': 'شريط التنقل (أندرويد)', 'aman-navbar.js': 'شريط التنقل (أندرويد)', 'aman-update-android.js': 'محدِّث APK (GitHub Releases)', 'aman-pwa.js': 'غراء PWA (متصفح فقط)' };
+  const isFile = (d, f) => { try { return statSync(path.join(d, f)).isFile(); } catch { return false; } };
+  const mergeDirA = path.join(ROOT, 'android', 'src', 'merge');
+  const mergeDirD = path.join(ROOT, 'desktop', 'src', 'merge');
+  const mergeA = readdirSync(mergeDirA).filter((f) => isFile(mergeDirA, f));
+  const mergeD = readdirSync(mergeDirD).filter((f) => isFile(mergeDirD, f));
+  const bothMerge = mergeA.filter((f) => mergeD.includes(f));
+  const divergent = bothMerge.filter((f) => !readFileSync(path.join(mergeDirA, f)).equals(readFileSync(path.join(mergeDirD, f))));
+  const onlyA = mergeA.filter((f) => !mergeD.includes(f));
+  const onlyD = mergeD.filter((f) => !mergeA.includes(f));
+  check('W4-8.3c: ملفات الدمج المشتركة متطابقة عدا قائمة الانحراف الموثقة', divergent.every((f) => f in DIVERGENT_MERGE) && Object.keys(DIVERGENT_MERGE).every((f) => divergent.includes(f)), `منحرف: ${divergent.join(', ')}`);
+  check('W4-8.3d: ملفات أندرويد فقط = شيمات المنصة الموثقة، ولا ملفات سطح مكتب فقط', onlyA.every((f) => f in ANDROID_ONLY_MERGE) && Object.keys(ANDROID_ONLY_MERGE).every((f) => onlyA.includes(f)) && onlyD.length === 0, `أندرويد فقط: ${onlyA.join(', ')} · سطح مكتب فقط: ${onlyD.join(', ')}`);
+
+  // W4-8.4: الحواجز والغراء والمفتاح.
+  const capCandidates = [path.join(ROOT, 'android', 'index.html'), path.join(ROOT, 'android', 'android-shim.js'), ...mergeA.map((f) => path.join(mergeDirA, f))];
+  const capFiles = capCandidates.filter((p) => { try { return readFileSync(p, 'utf8').includes('Capacitor'); } catch { return false; } }).map((p) => path.relative(path.join(ROOT, 'android'), p));
+  const capBad = capFiles.filter((rel) => {
+    let src = readFileSync(path.join(ROOT, 'android', rel), 'utf8');
+    src = src.replace(/<!--[\s\S]*?-->/g, '');
+    const rest = src.split('\n').filter((l) => !/!!\s*window\.Capacitor/.test(l)).join('\n');
+    return rest.includes('Capacitor') && !rest.includes('isNativePlatform');
+  });
+  check('W4-8.4a: كل استخدام لـ Capacitor محروس بفحص isNativePlatform', capBad.length === 0 && capFiles.length > 0, `بلا حارس: ${capBad.join(', ')} (ملفات Capacitor: ${capFiles.join(', ')})`);
+  for (const side of ['android', 'desktop']) {
+    const html = readFileSync(path.join(ROOT, side, 'index.html'), 'utf8');
+    const good = (html.match(/if\(!\(window\.desk&&desk\.scan\)\)return toast\('المسح/g) || []).length;
+    const old = (html.match(/if\(!window\.desk\)return toast\('المسح/g) || []).length;
+    check(`W4-8.4b-${side}: حارس scanDoc يفحص desk.scan (4 مواضع، بلا نمط قديم)`, good === 4 && old === 0, `صحيح: ${good} · قديم: ${old}`);
+  }
+  const pwaSrc = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-pwa.js'), 'utf8');
+  check('W4-8.4c: غراء PWA خلف ins_sync_pwa (تسجيل SW والرجوع معاً)', (pwaSrc.match(/if \(!pwaOn\(\)\) return;/g) || []).length >= 2 && pwaSrc.includes("localStorage.getItem(KEY) === '1'"), '');
+  check('W4-8.4d: الغراء يخرج مبكراً في Capacitor وسطح المكتب، ويسجّل SW ويعالج التثبيت والرجوع', pwaSrc.includes('isNativePlatform') && pwaSrc.includes("typeof window.desk.dbStatus === 'function'") && pwaSrc.includes("register('sw.js')") && pwaSrc.includes('beforeinstallprompt') && pwaSrc.includes("addEventListener('popstate'"), '');
+  const htmlA = readFileSync(path.join(ROOT, 'android', 'index.html'), 'utf8');
+  const htmlD = readFileSync(path.join(ROOT, 'desktop', 'index.html'), 'utf8');
+  check('W4-8.4e: أندرويد يربط البيان والغراء؛ وسطح المكتب بلا PWA', htmlA.includes('<link rel="manifest" href="manifest.webmanifest">') && htmlA.includes('<script src="src/merge/aman-pwa.js"></script>') && !htmlD.includes('manifest.webmanifest') && !htmlD.includes('aman-pwa.js'), '');
+  const setA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'SetPage.vue'), 'utf8');
+  const setD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'SetPage.vue'), 'utf8');
+  check('W4-8.4f: بطاقة PWA في الإعدادات (المنصتان متطابقتان) بمفتاح ins_sync_pwa وزر تثبيت', setA === setD && setA.includes('ins_sync_pwa') && setA.includes('pwaInstall') && setA.includes('تثبيت التطبيق على هذا الجهاز'), '');
+  const uiBundleA = readFileSync(path.join(ROOT, 'android', 'src', 'ui', 'aman-ui.js'), 'utf8');
+  const uiBundleD = readFileSync(path.join(ROOT, 'desktop', 'src', 'ui', 'aman-ui.js'), 'utf8');
+  check('W4-8.4g: الحزمتان المبنيتان تحملان مفتاح PWA ومتطابقتان', uiBundleA === uiBundleD && (uiBundleA.match(/ins_sync_pwa/g) || []).length >= 3, `تكرارات ins_sync_pwa: ${(uiBundleA.match(/ins_sync_pwa/g) || []).length}`);
+  // المسار الحي للمسح هو scanPages في aman-v10.js (تعريفات scanDoc في
+  // index.html مظلَّلة بآخرها) — وحارسه يفحص desk.scan لا window.desk وحده.
+  for (const side of ['android', 'desktop']) {
+    const v10 = readFileSync(path.join(ROOT, side, 'src', 'merge', 'aman-v10.js'), 'utf8');
+    check(`W4-8.4h-${side}: حارس scanPages الحي يفحص desk.scan (المسح الضوئي)`, v10.includes("if(!(window.desk&&desk.scan)){toast('المسح الضوئي متاح") && !v10.includes("if(!window.desk){toast('المسح الضوئي متاح"), '');
+  }
+}
+
 if (updateMode) {
   const merged = { ...expected, ...freshExpected };
   writeFileSync(EXPECTED_PATH, JSON.stringify(merged, null, 2) + '\n');
