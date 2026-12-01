@@ -127,5 +127,74 @@
     "job": "سائق",
     "version": 3
   },
-  "mirrorUpdateSites": 5
+  "mirrorUpdateSites": 5,
+  "w46": {
+    "license": [
+      {
+        "carId": "car-2",
+        "plate": "س ع ص 5678",
+        "licExp": "2026-11-25",
+        "daysLeft": -5,
+        "severity": "r"
+      },
+      {
+        "carId": "car-3",
+        "plate": "ق ر ت 9012",
+        "licExp": "2026-11-30",
+        "daysLeft": 0,
+        "severity": "w"
+      },
+      {
+        "carId": "car-1",
+        "plate": "أ ب ج 1234",
+        "licExp": "2026-12-15",
+        "daysLeft": 15,
+        "severity": "w"
+      },
+      {
+        "carId": "car-4",
+        "plate": "م ن و 3456",
+        "licExp": "2026-12-30",
+        "daysLeft": 30,
+        "severity": "w"
+      }
+    ],
+    "confirm": [
+      {
+        "empId": "e-f",
+        "name": "ليلى",
+        "kind": "in",
+        "waitedDays": 20,
+        "baseDate": "2026-11-10"
+      },
+      {
+        "empId": "e-d",
+        "name": "هدى",
+        "kind": "out",
+        "waitedDays": 15,
+        "baseDate": "2026-11-15"
+      },
+      {
+        "empId": "e-a",
+        "name": "أحمد",
+        "kind": "in",
+        "waitedDays": 10,
+        "baseDate": "2026-11-20"
+      }
+    ],
+    "pay": [
+      {
+        "month": "2026-09",
+        "unmatched": 3,
+        "waitedDays": 10,
+        "oldestAt": "2026-11-20"
+      }
+    ],
+    "reports": [
+      {
+        "kind": "monthly",
+        "periodKey": "2026-11"
+      }
+    ]
+  }
 }
