@@ -205,10 +205,10 @@ bb9bf17560292b3cacb29717f0ca5daad06c728ac16b15730933352df9bcd419  ./AmanSystem_v
 bdd618cd3ca4f057e6def33526395be7464ce7cabea3a5050a674b237d8483ac  ./AmanSystem_v15_5_1_fixes/AmanSystem_v15_5_1/desktop/version.json
 904443b30d5ff191045c661ad20431298a2541fd1284625437aa23ebf1e4d529  ./AmanSystem_v15_5_1_fixes/AmanSystem_v15_5_1/original-upload/AmanSystem_v11.zip
 a04af1f0b709e2e128e804022dc930a96edf5646329520881fa4c1d206806083  ./AmanSystem_v15_5_1_fixes/AmanSystem_v15_5_1/reference/scan-error-screenshot.png
-be2b44431479e8bd3b649f626bf6df9c3ad01b985e17d3a4d7e28e761e0174bb  ./BUILD_AND_RUN.md
+067802ebf0016e5fc072e156ca9737e3179075d43117f1de4a92f9ef39cd5baf  ./BUILD_AND_RUN.md
 87f8a32817d5304fbd40282e32136686e7006dd316e3129acda4146870e6b9e7  ./FX_NOTES.md
 ab91b8d2131e9767a369bc925f23d377f9431b5848ce8746c9e682dfd9644744  ./HANDOFF.md
-452ef758a43a62cb74785e888d33c4b8dba473284cc16cd86ec91aa900eec9af  ./MANIFEST.sha256
+8acd32d5c00ba9cb4f71087f9cfdc5672f10dbc533e341fe56c3a4cdf1d690c1  ./MANIFEST.sha256
 bbc5547b71c0d79ef2cb8b400bc5274569229628de9432f07e6797f10427a9d5  ./NEXT_STEPS.md
 c206f18e93eed85f4b05505b4b83f3412c1700d062d21354aef443dc150564ec  ./PHASE1_NOTES.md
 84cc1c9ad5e80f840b7ea6e8df7992fb4f9c24ca01ecc25ca8e1376710cac0ef  ./PHASE2_NOTES.md
@@ -387,7 +387,7 @@ d569c1de8c33019c65f891ad58aba7c73a6ac38ccd44e8589885394720621c8f  ./design-asset
 11e2cad5c2c4ede1e84800958c2389ba175b8a25b6cdce010b2798b2c723eb51  ./design-assets/new-logo-mark-transparent.png
 6aaab3dc298233e8395bd549273c2026c9b1b36ff56a90bf7da074d8381992c0  ./design-assets/theme-tokens.css
 0b005f8dfbb21276bce4bd9001684a13845bc4e19e46ba6c67fc6e8c01b7814f  ./desktop/.gitignore
-c5701b8e69a789108309a44c6f7b3c6b45ed811772d9f855b7698bde47690567  ./desktop/1-install.bat
+89c3689162468ab3a83a659e701aa18a937db2267ffa3554063131810daaef40  ./desktop/1-install.bat
 97807d1cd005d941d79051a6c2ccc55f536d65257e99d6a171b83d763a7baff4  ./desktop/2-run.bat
 d29f66abb2147062163180ca09a57fa0c4cd91a00ea16263a118c0dbd95336d3  ./desktop/3-build-installer.bat
 13a2b248455d8e3776612aee88415aba8e416b35260d6cac1d6663f5ecb16311  ./desktop/4-release.bat
@@ -405,7 +405,7 @@ d569c1de8c33019c65f891ad58aba7c73a6ac38ccd44e8589885394720621c8f  ./desktop/icon
 e3df44138711e0de022ca34f4fe416a46beb9bebcc4dd20d657b66990c5ed0f6  ./desktop/main.js
 11e2cad5c2c4ede1e84800958c2389ba175b8a25b6cdce010b2798b2c723eb51  ./desktop/new-logo-mark-transparent.png
 1b4bedd34e0a1a19c5559343cfa896810c8ed17b72ea1e77b342ecf74795b94a  ./desktop/package-lock.json
-2998d61e979b0499e6fb9cdd5d1b48f9a4004443c9dab360c4b5c9c1da943b26  ./desktop/package.json
+3d2da2aa5affbbf76ab7f8409006421b45ad87e6dbabd5eab23e66bdf69539e4  ./desktop/package.json
 c33d802ca5ea5db4da3707746f7dfb70b525e64b2df8523449b2fcab36a80170  ./desktop/preload.js
 31514039f395d107677bee015c32fdb3846fe0619a8f7cd43f0a29bc7816525f  ./desktop/recover-old-docs.zip
 72575a00cec62688ee0eb897cadaf2cb6ed3fb22b4959c2af6992074a43a9d60  ./desktop/recover-old-docs/5-recover-old-docs.bat
@@ -421,7 +421,7 @@ affb35c9261aa1af8bfc693c7b1a3b1211c539859758eb45706e8ba8bf3dc9a1  ./desktop/scri
 537010b07cd9315cc081fde8a9bfebbe79f43a97abe0c0329273ccea85e7491c  ./desktop/scripts/lint-vue.mjs
 8967929c4018a5e7c474eca7c81a87ec311bd2d9e62b19d5783a3e0713732098  ./desktop/scripts/make-release.mjs
 3a268bd24d3b0f5317cbe8d9c9e7052be663feebcdc7419d8eb33182163e856d  ./desktop/scripts/measure-device.mjs
-3cd93bf049e80624c7b4fba17c22ccdbdd1603d695877028c2afea5988c50642  ./desktop/scripts/postinstall.mjs
+0dba732c14da34bba089f38213cffc141b0ad02e43d44afd95e5cc3fcb66f0f6  ./desktop/scripts/postinstall.mjs
 8e96f9f002824ee38e2f0c8398e9325fe1c0af451b1d741dfef80a1695c7e10e  ./desktop/scripts/scan.ps1
 6679d53184895c239d3ce2a6f395b7fe544a727170d350f55660f5371c0c6008  ./desktop/scripts/setup-ocr.mjs
 58d7219c38b4e2ef1f98444197f4633bae2b530c866035b345520e949269a7dd  ./desktop/secrets.js
@@ -462,9 +462,10 @@ f636f2c3d8f0e9107ccb8572fc0782ffe3ba2cf21582f346d657b5d41618a014  ./desktop/src/
 9225b4c686f7e20ed82392d9928f0ddef0e3e95b90d2a2318666fa438bd001e7  ./desktop/src/vendor/sqljs-fts5/README.md
 18f2087e78c5d6fd6f9f7246a4575039acecde61f5fff29025adfe82312304a3  ./desktop/src/vendor/sqljs-fts5/sql-wasm.js
 94dfdb2a0657bdf88f8a32cd4438e35c3bd75c7944edda9426500da47b4b56f1  ./desktop/src/vendor/sqljs-fts5/sql-wasm.wasm
-c39e4e5f45444dbb59099936f96e69f09509ab57e112153dfe528019bd1d88b9  ./desktop/tests/golden/README.md
+072746448e724b36b76679eaa1b93d09a06fe805f934ba194451fd4576a1c00d  ./desktop/tests/golden/README.md
 c3756e4836a2728d1bdb94f9039a476a9f363397ed8beec39940bd8443effeae  ./desktop/tests/golden/cases.json
 5355b3291c8320ae60102993f65444f2b87de2eaf5d484a74b66b2c959465a4c  ./desktop/tests/golden/expected.json
+9635a28c91032ee9a016df1b0c790818123161df3690d85bd9f768a7c779bcea  ./desktop/tests/golden/packaging-run.mjs
 534becfd4938e91dae8da456b8bf3cb0859a29e8f9d01c1168e21fd443ae90b3  ./desktop/tests/golden/run.mjs
 677d7e76c9a707f9171479c14e4c746802de123bbd7a99e52e3cb0b649dde3a1  ./desktop/tests/golden/wave1-cases.json
 c1d7831c0efaeb64447c8ab1274f12b60623724faa67805c64b1c81a936ab68f  ./desktop/tests/golden/wave1-expected.json
@@ -509,7 +510,7 @@ e15757c436a5297376586a4e467e865bdb76072e61e5d0dc1c6e6c29c1f7424d  ./desktop/test
 f24a91d3b7ebd55774614c22ca9f0498cbf81d352226df9cbf9ca76ac81bee50  ./desktop/tests/phase9/sync.py
 57306c3e3c6770ba6fae7a30d2535c31f08fc3f1d0ce3f0d5e15fa012f75f41e  ./desktop/tests/recover/page.py
 b0ea60f29920d5deba2e0d1e0e383fcbeda1cddf62c4fee2f83ddcdf2b14eb96  ./desktop/tests/recover/recover.test.mjs
-d2e570763276dc4c87b1307138dc3949b7d28614c18cd2c3b0ee28032a3be5c2  ./desktop/tests/run-all.sh
+6f7ae19430742148ac8c901566b84b197d4fd02038058692b497e0749542229b  ./desktop/tests/run-all.sh
 2bc1b6aff8547ea718e896f07b313da61474f759584b732e5fea5832556e5ad6  ./desktop/tests/sec/electron-smoke.py
 01e49759ed1b48588b3fb73da70acf8df5dc635ad798d6207a14fe054109d625  ./desktop/tests/sec/secrets.test.mjs
 80bb67773f8c5804fdc53fcd4a36e3c568f4d75cf9cd19ae47de7e51b2550cb8  ./desktop/tests/sec/security.test.mjs
