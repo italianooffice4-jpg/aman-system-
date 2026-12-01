@@ -26,6 +26,7 @@
 // يفحص سكربت SFCs كـ JS؛ تعليقات الأنواع تحتاج تحديث الفاحص أولاً.
 import { ref, computed, onMounted } from 'vue';
 import SettingsExtra from './SettingsExtra.vue';
+import ShortcutsSettings from './ShortcutsSettings.vue';
 
 const ver = ref(0);
 const icon = (n, s) => ic(n, s || 16);
@@ -107,27 +108,6 @@ const reviewOnVal = computed(() => {
   ver.value;
   try { return localStorage.getItem('ins_sync_review') === '1'; } catch (e) { return false; }
 });
-// الموجة 4 — الخطوة 4-4: مفتاح التنبيهات المجدولة وعتباتها وتردد التقارير (§4.7).
-const alertsOnVal = computed(() => {
-  ver.value;
-  try { return localStorage.getItem('ins_sync_alerts') === '1'; } catch (e) { return false; }
-});
-const confirmDaysVal = computed(() => {
-  ver.value;
-  try { return localStorage.getItem('ins_alert_confirm_days') || '7'; } catch (e) { return '7'; }
-});
-const payDaysVal = computed(() => {
-  ver.value;
-  try { return localStorage.getItem('ins_alert_pay_days') || '7'; } catch (e) { return '7'; }
-});
-const licenseDaysVal = computed(() => {
-  ver.value;
-  try { return localStorage.getItem('ins_alert_license_days') || '30'; } catch (e) { return '30'; }
-});
-const reportFreqVal = computed(() => {
-  ver.value;
-  try { return localStorage.getItem('ins_report_freq') || 'monthly'; } catch (e) { return 'monthly'; }
-});
 const hasLib = computed(() => {
   try { return !!(typeof window !== 'undefined' && window.desk && window.desk.libInfo); } catch (e) { return false; }
 });
@@ -186,12 +166,6 @@ const A = {
   aiKeyM: () => aiKeyM(),
   matchConfSave: (ev) => { const v = parseFloat(ev.target.value); if (!(v > 0 && v <= 1)) { ev.target.value = matchConfVal.value; return toast('اكتب عتبة بين 0 و1 (مثال 0.95)'); } try { localStorage.setItem('ins_match_conf', String(v)); } catch (e) {} toast('تم حفظ عتبة المطابقة التلقائية', 1); refresh(); },
   reviewToggle: (ev) => { try { localStorage.setItem('ins_sync_review', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'طابور المراجعة مفعّل' : 'طابور المراجعة متوقف', 1); refresh(); },
-  alertsToggle: (ev) => { try { localStorage.setItem('ins_sync_alerts', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'التنبيهات المجدولة مفعّلة' : 'التنبيهات المجدولة متوقفة', 1); refresh(); },
-  alertDaysSave: (key, cur, ev, label) => { const v = Math.floor(Number(ev.target.value)); if (!Number.isFinite(v) || v < 0 || v > 365) { ev.target.value = cur; return toast('اكتب عدد أيام بين 0 و365'); } try { localStorage.setItem(key, String(v)); } catch (e) {} toast('تم حفظ ' + label, 1); refresh(); },
-  confirmDaysSave: (ev) => A.alertDaysSave('ins_alert_confirm_days', confirmDaysVal.value, ev, 'مهلة انتظار رسالة التأكيد'),
-  payDaysSave: (ev) => A.alertDaysSave('ins_alert_pay_days', payDaysVal.value, ev, 'مهلة صفوف الكشف غير المطابقة'),
-  licenseDaysSave: (ev) => A.alertDaysSave('ins_alert_license_days', licenseDaysVal.value, ev, 'نافذة انتهاء الرخصة'),
-  reportFreqSave: (ev) => { const v = ev.target.value; if (!['off', 'weekly', 'monthly'].includes(v)) { ev.target.value = reportFreqVal.value; return; } try { localStorage.setItem('ins_report_freq', v); } catch (e) {} toast(v === 'off' ? 'التقارير الدورية متوقفة' : 'التقارير الدورية: ' + (v === 'weekly' ? 'أسبوعي' : 'شهري'), 1); refresh(); },
   old: () => amanSwitchSet(false),
   lockSetup: () => amanLock.setupPin(),
   lockNow: () => amanLock.lock('manual'),
@@ -282,19 +256,7 @@ defineExpose({ refresh });
         <input type="number" step="0.05" min="0.05" max="1" :value="matchConfVal" @change="A.matchConfSave">
         <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="reviewOnVal" @change="A.reviewToggle"> تفعيل طابور مراجعة المطابقة (ins_sync_review)</label>
       </div>
-      <div class="card">
-        <h3><span v-html="icon('bell', 18)"></span> التنبيهات المجدولة والتقارير الدورية</h3>
-        <p class="mut">الموجة 4 — 4-4 (§4.7): رخصة تنتهي خلال النافذة · طلب بانتظار رسالة تأكيد أكثر من N يوماً · كشف بصفوف غير مطابقة بعد M يوماً. الفحص كل 15 دقيقة وعند الفتح، والتنبيه لا يحجب العمل (لا نوافذ قسرية). التقرير الدوري تذكير يفتح منشئ التقارير — لا إرسال تلقائي.</p>
-        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" :checked="alertsOnVal" @change="A.alertsToggle"> تفعيل التنبيهات المجدولة والتقارير الدورية (ins_sync_alerts)</label>
-        <label class="mut">رخصة تنتهي خلال (يوم — ins_alert_license_days)</label>
-        <input type="number" min="0" max="365" :value="licenseDaysVal" @change="A.licenseDaysSave">
-        <label class="mut">طلب بانتظار رسالة تأكيد أكثر من (يوم — ins_alert_confirm_days)</label>
-        <input type="number" min="0" max="365" :value="confirmDaysVal" @change="A.confirmDaysSave">
-        <label class="mut">كشف بصفوف غير مطابقة بعد (يوم — ins_alert_pay_days)</label>
-        <input type="number" min="0" max="365" :value="payDaysVal" @change="A.payDaysSave">
-        <label class="mut">التقارير الدورية (ins_report_freq)</label>
-        <select :value="reportFreqVal" @change="A.reportFreqSave"><option value="off">متوقفة</option><option value="weekly">أسبوعي</option><option value="monthly">شهري</option></select>
-      </div>
+      <ShortcutsSettings />
       <div v-if="lockCfg" class="card" id="lock_card">
         <h3>🔒 الأمان والقفل</h3>
         <p class="mut">قفل شاشة بـ PIN (4–8 أرقام) يظهر عند الخمول أو بـ <kbd>Ctrl L</kbd>. <b>هذا قفل للواجهة وليس تشفيرًا للبيانات</b>؛ يمنع من يمر بجوار جهازك لا من يملك ملفاته.</p>
