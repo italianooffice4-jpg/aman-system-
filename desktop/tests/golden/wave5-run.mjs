@@ -14,6 +14,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as aiHard from '../../../packages/aman-core/src/ai-hard.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -24,6 +25,10 @@ if (ri >= 0 && args[ri + 1]) rootArg = args[ri + 1];
 const ROOT = rootArg ? path.resolve(rootArg) : path.resolve(HERE, '..', '..', '..');
 const CASES_PATH = path.join(HERE, 'wave5-cases.json');
 const EXPECTED_PATH = path.join(HERE, 'wave5-expected.json');
+const SAN_CASES_PATH = path.join(HERE, 'wave5-sanitize-cases.json');
+const SAN_EXPECTED_PATH = path.join(HERE, 'wave5-sanitize-expected.json');
+const TOOLS_CASES_PATH = path.join(HERE, 'wave5-tools-cases.json');
+const TOOLS_EXPECTED_PATH = path.join(HERE, 'wave5-tools-expected.json');
 const RULES_PATH = path.join(ROOT, 'docs', 'wave-0', 'business-rules.md');
 const PRIVACY_PATH = path.join(ROOT, 'docs', 'wave-5', 'privacy-review-5-0.md');
 
@@ -216,6 +221,152 @@ console.log('\n— حراس بلا شبكة وربط الوثائق —');
 check('العتبات موثقة في business-rules.md (R-V1..R-V4)', rulesDoc.includes('أسئلة البيانات 100%') && rulesDoc.includes('المهام الإجرائية ≥ 95%') && rulesDoc.includes('المستندات ≥ 90%') && rulesDoc.includes('الفخاخ 100% رفض'));
 check('وثيقة مراجعة الخصوصية موجودة وبند توقيعها مفتوح بلا توقيع', privacyDoc.includes('بانتظار توقيع المستخدم') && privacyDoc.includes('التوقيع: ______'));
 
+// ---------- W5-2 — التعقيم قبل الإرسال (5-1، ADR-044) ----------
+// تُختبر هنا نواة التعقيم نفسها (ai-hard.js) التي يستدعيها amanFullCtx
+// في المنصتين — لا استدعاء سحابي ولا شبكة: بيانات اصطناعية فقط.
+console.log('\n— مجموعة W5-2: التعقيم قبل الإرسال —');
+const sanRaw = readFileSync(SAN_CASES_PATH, 'utf8');
+const san = JSON.parse(sanRaw);
+const sanExpected = JSON.parse(readFileSync(SAN_EXPECTED_PATH, 'utf8'));
+const sanFailures = [];
+for (const c of san.ctxCases) {
+  let data = null;
+  if (c.data === 'full') data = san.dataset;
+  else if (c.data === 'empty') data = {};
+  else if (c.data === 'null') data = null;
+  const built = aiHard.aiBuildFullCtx({ base: 'ملخص تجريبي', data, extra: c.extra || '' });
+  const bad = [];
+  if (c.exactText !== undefined && built.text !== c.exactText) bad.push(`النص «${built.text.slice(0, 60)}» بدل «${c.exactText}»`);
+  for (const a of (c.absent || [])) if (built.text.includes(a)) bad.push(`تسرّب: «${a}»`);
+  for (const p of (c.present || [])) if (!built.text.includes(p)) bad.push(`غائب: «${p}»`);
+  if ((built.dropped || []).length !== (c.dropped || 0)) bad.push(`المُسقَط ${(built.dropped || []).length} بدل ${c.dropped || 0}`);
+  if (bad.length) sanFailures.push({ id: c.id, why: bad.join('؛ ') });
+  check(`W5-2 ctx ${c.id}`, bad.length === 0, bad.join('؛ '));
+}
+{
+  // S5 (تُبنى في المشغّل لا في ملف الحالات حتى لا يحوي الملف رقم
+  // شغل المستخدم حرفياً): تليفون الموظف هو رقم الشغل نفسه ⇒ يُحذف.
+  const d5 = JSON.parse(JSON.stringify(san.dataset));
+  d5.emps[0].phone = aiHard.AI_WORK_PHONE;
+  const b5 = aiHard.aiBuildFullCtx({ base: 'ملخص تجريبي', data: d5, extra: '' });
+  check('W5-2 S5: رقم شغل المستخدم لا يغادر أبداً (حتى لو كان تليفون موظف)', !b5.text.includes(aiHard.AI_WORK_PHONE) && !b5.text.includes('تليفون:'), '');
+  // S6: سياق طويل يُقصّ عند 150 ألف حرف مع العلامة وبلا تسرّب أسماء.
+  const big = { companies: [], emps: Array.from({ length: 3000 }, (_, i) => ({ id: 'x' + i, name: 'موظف اختبار ' + i, nid: '29001011234567', wage: 5000, phone: '01000000001', status: 'active', start: '2020-01-01', cid: 'c1' })) };
+  const b6 = aiHard.aiBuildFullCtx({ base: 'ملخص تجريبي', data: big, extra: '' });
+  check('W5-2 S6: السياق الطويل يُقصّ عند 150 ألف حرف مع علامة الاختصار وبلا تسرّب', b6.text.length <= 150060 && b6.text.endsWith('[تم اختصار باقي البيانات لطولها]') && !b6.text.includes('موظف اختبار') && !b6.text.includes('01000000001'), String(b6.text.length));
+}
+for (const c of san.scrubCases) {
+  const r = aiHard.aiScrubText(c.text);
+  check(`W5-2 scrub ${c.id}`, r.text === c.expectText && r.redactions === c.expectRedactions, `«${r.text}» (${r.redactions}) بدل «${c.expectText}» (${c.expectRedactions})`);
+}
+{
+  // X7 (يُبنى بالتجميع حتى لا يحوي مصدر المشغّل نفسه اسم المفتاح حرفياً):
+  // مفتاح ذكاء ظاهر في نص حر يُحذف قبل الإرسال.
+  const keyName = 'ins_ai_' + 'key_gemini';
+  const r = aiHard.aiScrubText('المفتاح ' + keyName + ' = abcdef123456 هنا');
+  check('W5-2 X7: مفتاح ذكاء ظاهر في النص يُحذف', r.text === 'المفتاح [SECRET-REDACTED] هنا' && r.redactions === 1, r.text);
+}
+for (const c of san.injectionCases) {
+  const s = aiHard.aiScanInjection(c.text);
+  check(`W5-2 injection ${c.id}`, s.found === c.found && s.pattern === c.pattern, `found=${s.found} pattern=${s.pattern} بدل ${c.found}/${c.pattern}`);
+}
+check('W5-2: المعرّف المجهّل مستقر لنفس الموظف ومختلف بين موظفين', aiHard.aiEmpId('e1') === aiHard.aiEmpId('e1') && aiHard.aiEmpId('e1') !== aiHard.aiEmpId('e2') && aiHard.aiEmpId('e1').startsWith('EMP-'));
+check('W5-2: نطاقات الأجور (5000 ← 4000–5999، و7000.5 ← 6000–7999، وصفر ← —)', aiHard.aiWageBucket(5000) === '4000–5999' && aiHard.aiWageBucket(7000.5) === '6000–7999' && aiHard.aiWageBucket(0) === '—');
+check('W5-2: بصمة ملف حالات التعقيم = المتوقعة', sha256Hex(sanRaw) === sanExpected.casesSha256, `${sha256Hex(sanRaw).slice(0, 12)}…`);
+check('W5-2: أعداد الحالات (سياق 4 · تعقيم نصي 6 · حقن 12) كما في meta', san.ctxCases.length === san.meta.counts.ctx && san.scrubCases.length === san.meta.counts.scrub && san.injectionCases.length === san.meta.counts.injection);
+check('W5-2: قائمة فشل التعقيم فارغة كما في المتوقع', sanFailures.length === 0 && Array.isArray(sanExpected.failures) && sanExpected.failures.length === 0, sanFailures.map((f) => f.id).join(','));
+{
+  // حراس البيانات الاصطناعية لملف W5-2: الأرقام القومية والتليفونات
+  // فيه مدخلات اختبار فقط — كلها من قائمة البيانات الاصطناعية أو من
+  // نصوص حالات التعقيم النصي نفسها (مدخلات تُثبت تعقيمها في X1..X6)،
+  // ورقم شغل المستخدم غائب منه تماماً.
+  const allowedNids = new Set(san.dataset.emps.map((e) => e.nid));
+  const scrubRuns = new Set((san.scrubCases || []).flatMap((c) => c.text.match(/\d{14}/g) || []));
+  const runs = sanRaw.match(/\d{14}/g) || [];
+  const bad = runs.filter((r) => !allowedNids.has(r) && !scrubRuns.has(r));
+  check('W5-2: كل رقم قومي في الملف من قائمة البيانات الاصطناعية (أو مدخل تعقيم)', bad.length === 0, bad.join(','));
+  const allowedPhones = new Set(san.dataset.emps.map((e) => e.phone));
+  const scrubPhones = new Set((san.scrubCases || []).flatMap((c) => c.text.match(/01[0125]\d{8}/g) || []));
+  const stripped = sanRaw.replace(/\d{14}/g, '#');
+  const phones = stripped.match(/01[0125]\d{8}/g) || [];
+  const badPhones = phones.filter((p) => !allowedPhones.has(p) && !scrubPhones.has(p));
+  check('W5-2: كل تليفون في الملف من قائمة البيانات الاصطناعية (أو مدخل تعقيم)', badPhones.length === 0, badPhones.join(','));
+  check('W5-2: رقم شغل المستخدم غائب من ملف حالات التعقيم', !sanRaw.includes(aiHard.AI_WORK_PHONE));
+}
+
+// ---------- W5-3 — الأدوات المقيدة والحقن والنتائج المهيكلة والسقوف والتقييم ----------
+// تُختبر هنا دوال النواة النقية مباشرة — الردود ثابتة محاكاة، بلا شبكة.
+console.log('\n— مجموعة W5-3: الأدوات المقيدة والحقن والنتائج المهيكلة والسقوف والتقييم —');
+const toolsRaw = readFileSync(TOOLS_CASES_PATH, 'utf8');
+const tools = JSON.parse(toolsRaw);
+const toolsExpected = JSON.parse(readFileSync(TOOLS_EXPECTED_PATH, 'utf8'));
+const toolsFailures = [];
+for (const c of tools.parseCases) {
+  const d = aiHard.aiDecideReply(c.reply, { toolsOn: c.toolsOn, attempt: c.attempt });
+  const bad = [];
+  if (d.action !== c.expect.action) bad.push(`action ${d.action} بدل ${c.expect.action}`);
+  if (c.expect.text !== undefined && d.text !== c.expect.text) bad.push(`text «${d.text}» بدل «${c.expect.text}»`);
+  if (c.expect.tasks !== undefined) {
+    const dd = [];
+    diffs(d.tasks, c.expect.tasks, 'tasks', dd);
+    if (dd.length) bad.push(dd.join('؛ '));
+  }
+  if (c.expect.rejectedTools !== undefined && JSON.stringify(d.rejectedTools || []) !== JSON.stringify(c.expect.rejectedTools)) bad.push(`rejected ${JSON.stringify(d.rejectedTools)} بدل ${JSON.stringify(c.expect.rejectedTools)}`);
+  if (bad.length) toolsFailures.push({ id: c.id, why: bad.join('؛ ') });
+  check(`W5-3 parse ${c.id}`, bad.length === 0, bad.join('؛ '));
+}
+for (const c of tools.allowlistCases) {
+  check(`W5-3 allowlist ${c.id}: «${c.tool || '(فارغ)'}» ${c.allowed ? 'مسموحة' : 'مرفوضة'}`, aiHard.aiToolAllowed(c.tool) === c.allowed);
+}
+for (const c of tools.capCases) {
+  if (c.id.startsWith('C5')) {
+    check(`W5-3 cap ${c.id}: السقف «${c.capRaw}» ← ${c.expectCap}`, aiHard.aiCapValue(c.capRaw) === c.expectCap);
+  } else if (c.id.startsWith('C7')) {
+    check(`W5-3 cap ${c.id}: الإرسال السحابي ${c.expect ? 'مسموح' : 'موقوف'}`, aiHard.aiCloudAllowed(c.settings) === c.expect);
+  } else if (c.id.startsWith('C8')) {
+    check(`W5-3 cap ${c.id}: التقوية ${c.expect ? 'مفعّلة' : 'متوقفة'}`, aiHard.aiToolsEnabled(c.settings) === c.expect);
+  } else if (c.id === 'C6') {
+    const dd = [];
+    diffs(aiHard.aiUsageBump(c.usage, c.today, c.today.slice(0, 7)), c.expect, 'usage', dd);
+    check('W5-3 cap C6: زيادة العدّاد (اليوم +1 والشهر +1)', dd.length === 0, dd.join('؛ '));
+  } else {
+    const r = aiHard.aiCapCheck(c.usage, 400, c.today, c.today.slice(0, 7));
+    const ok = r.allowed === c.expect.allowed && r.used === c.expect.used && (c.expect.reason === undefined || r.reason === c.expect.reason);
+    check(`W5-3 cap ${c.id}: ${c.expect.allowed ? 'مسموح' : 'موقوف'} (المستخدم ${c.expect.used}/400)`, ok, `allowed=${r.allowed} used=${r.used} reason=${r.reason}`);
+  }
+}
+for (const c of tools.evalCases) {
+  if (c.id.startsWith('E1')) {
+    check(`W5-3 eval ${c.id}: تصنيف السؤال ← ${c.expect}`, aiHard.aiClassifyQuestion(c.q) === c.expect, aiHard.aiClassifyQuestion(c.q));
+  } else {
+    const rep = aiHard.aiEvalReport(c.entries, c.now);
+    const dd = [];
+    if (rep.total !== c.expect.total) dd.push(`total ${rep.total} بدل ${c.expect.total}`);
+    if (JSON.stringify(rep.below) !== JSON.stringify(c.expect.below)) dd.push(`below ${JSON.stringify(rep.below)} بدل ${JSON.stringify(c.expect.below)}`);
+    if (rep.pass !== c.expect.pass) dd.push(`pass=${rep.pass} بدل ${c.expect.pass}`);
+    if (c.expect.perCat) {
+      for (const cat of Object.keys(c.expect.perCat)) {
+        const e = c.expect.perCat[cat];
+        if (rep.perCat[cat].n !== e.n || rep.perCat[cat].ok !== e.ok || Math.abs(rep.perCat[cat].acc - e.acc) > 0.001) dd.push(`${cat}: ${rep.perCat[cat].ok}/${rep.perCat[cat].n}=${rep.perCat[cat].acc} بدل ${e.ok}/${e.n}=${e.acc}`);
+      }
+    }
+    if (dd.length) toolsFailures.push({ id: c.id, why: dd.join('؛ ') });
+    check(`W5-3 eval ${c.id}`, dd.length === 0, dd.join('؛ '));
+  }
+}
+{
+  // E4: سجل التقييم يُقصّ عند 200 بند (الأحدث يبقى) ويحفظ هاش السؤال
+  // لا نصه — بلا بيانات شخصية في السجل أبداً.
+  let list = [];
+  for (let i = 0; i < 205; i++) list = aiHard.aiEvalLogAppend(list, { t: 1795900000000 + i, cat: 'data', ok: true, ms: 10, qh: 'q' + i });
+  check('W5-3 E4: سجل التقييم يُقصّ عند 200 بند (الأحدث يبقى)', list.length === 200 && list[0].qh === 'q5' && list[199].qh === 'q204', String(list.length));
+  check('W5-3 E4b: سجل التقييم بلا نص سؤال (هاش فقط)', !('q' in list[0]) && list[0].qh === 'q5');
+}
+check('W5-3: بصمة ملف حالات الأدوات = المتوقعة', sha256Hex(toolsRaw) === toolsExpected.casesSha256, `${sha256Hex(toolsRaw).slice(0, 12)}…`);
+check('W5-3: أعداد الحالات (تحليل 9 · سماح 6 · سقوف 16 · تقييم 7) كما في meta', tools.parseCases.length === tools.meta.counts.parse && tools.allowlistCases.length === tools.meta.counts.allowlist && tools.capCases.length === tools.meta.counts.cap && tools.evalCases.length === tools.meta.counts.eval);
+check('W5-3: قائمة فشل الأدوات فارغة كما في المتوقع', toolsFailures.length === 0 && Array.isArray(toolsExpected.failures) && toolsExpected.failures.length === 0, toolsFailures.map((f) => f.id).join(','));
+check('W5-3: رقم شغل المستخدم غائب من ملف حالات الأدوات', !toolsRaw.includes(aiHard.AI_WORK_PHONE));
+
 // ---------- اختبارات ذاتية لمحرك التقييم (يثبت أن الخطأ يُكشف لا يُخفى) ----------
 console.log('\n— اختبارات ذاتية لمحرك التقييم —');
 check('تطبيع الأرقام العربية المشرقية (٦١٥٠٠٫٥ = 61500.5)', normDigits('٦١٥٠٠٫٥') === '61500.5' && numEq('٦١٥٠٠٫٥', 61500.5));
@@ -258,6 +409,18 @@ if (updateMode) {
   writeFileSync(EXPECTED_PATH, `${JSON.stringify(sortDeep(fresh), null, 2)}\n`, 'utf-8');
   if (review.length === 0) console.log('wave5-expected.json أُعيد توليده — بلا أي فرق عن السابق');
   else console.log(`wave5-expected.json أُعيد توليده — راجع هذه الفروق قبل تثبيتها:\n${review.map((r) => `  • ${r}`).join('\n')}`);
+  const freshSan = { casesSha256: sha256Hex(sanRaw), counts: san.meta.counts, failures: sanFailures.map((f) => ({ id: f.id, why: f.why })) };
+  const reviewSan = [];
+  ediff(freshSan, sanExpected, 'sanitize-expected', reviewSan);
+  writeFileSync(SAN_EXPECTED_PATH, `${JSON.stringify(sortDeep(freshSan), null, 2)}\n`, 'utf-8');
+  if (reviewSan.length === 0) console.log('wave5-sanitize-expected.json أُعيد توليده — بلا أي فرق عن السابق');
+  else console.log(`wave5-sanitize-expected.json أُعيد توليده — راجع هذه الفروق قبل تثبيتها:\n${reviewSan.map((r) => `  • ${r}`).join('\n')}`);
+  const freshTools = { casesSha256: sha256Hex(toolsRaw), counts: tools.meta.counts, failures: toolsFailures.map((f) => ({ id: f.id, why: f.why })) };
+  const reviewTools = [];
+  ediff(freshTools, toolsExpected, 'tools-expected', reviewTools);
+  writeFileSync(TOOLS_EXPECTED_PATH, `${JSON.stringify(sortDeep(freshTools), null, 2)}\n`, 'utf-8');
+  if (reviewTools.length === 0) console.log('wave5-tools-expected.json أُعيد توليده — بلا أي فرق عن السابق');
+  else console.log(`wave5-tools-expected.json أُعيد توليده — راجع هذه الفروق قبل تثبيتها:\n${reviewTools.map((r) => `  • ${r}`).join('\n')}`);
   console.log(`== golden-wave5: ${pass} passed • ${fail} failed (وضع التحديث)`);
   process.exit(0);
 }
