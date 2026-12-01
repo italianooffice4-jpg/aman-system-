@@ -20,7 +20,7 @@ import { toRows, verify, verifyLive as convertVerifyLive, convertLog, empFromRow
 import { verifyAuditChain } from './audit.js';
 import { ruleFromCfg } from './rules.js';
 import { hayText, SEARCHABLE_TABLES } from './normalize.js';
-import { createOutbox } from './sync.js';
+import { createOutbox, validateDocMeta } from './sync.js';
 
 // مجموعات الصفوف في toRows — أسماؤها = أسماء الجداول.
 export const MIRROR_GROUPS = [
@@ -116,6 +116,7 @@ export function createMirror(opts = {}) {
   let opened = false;
   let lastAuditHash = 'GENESIS';
   let staged = []; // مدخلات تدقيق مجمَّعة (من lg) بانتظار معاملة الحفظ التالية
+  let stagedDocOps = []; // عمليات مستندات مرحَّلة (من addDocs/dd) بانتظار معاملة الحفظ التالية
   let drift = { count: 0, lastAt: null, lastReason: '', lastGroup: '', consecutive: {} };
 
   // ---------- أدوات SQL ----------
@@ -457,6 +458,27 @@ export function createMirror(opts = {}) {
     return full;
   }
 
+  // الموجة 4 — الخطوة 4-2: ترحيل عملية مستند (من addDocs/dd في
+  // index.html عبر الغراء) لتُفرَّغ داخل معاملة mirrorSave التالية —
+  // فالبيانات الوصفية (في S، كُتبت قبلها) والعملية معاً أو لا شيء
+  // (§4.1)، وعلى نمط stageAudit تماماً. يُتحقق من الشكل هنا (قبل
+  // المعاملة) فيرمي الفاسد بلا إسقاط الحفظة؛ والبوابة (ins_sync_docs)
+  // في DataService لا هنا.
+  // العملية: {kind:'add', ownerTable, ownerId, doc:{id,name,kind,type,size,sha256}}
+  // أو {kind:'delete', ownerTable, ownerId, docId, sha256}.
+  function stageDocOp(op) {
+    if (!op || typeof op !== 'object') throw new Error('stageDocOp: عملية غير صالحة');
+    if (op.kind !== 'add' && op.kind !== 'delete') throw new Error(`stageDocOp: نوع غير معروف (${op.kind})`);
+    if (op.ownerTable !== 'employees' && op.ownerTable !== 'vehicles') throw new Error(`stageDocOp: جدول مالك غير صالح (${op.ownerTable})`);
+    if (!op.ownerId) throw new Error('stageDocOp: يلزم معرّف المالك');
+    if (op.kind === 'add') {
+      if (!op.doc || typeof op.doc !== 'object') throw new Error('stageDocOp: يلزم doc للإضافة');
+      validateDocMeta(op.doc); // بصمة/حجم صالحان — وإلا يرمي هنا لا داخل المعاملة
+    } else if (!op.docId) throw new Error('stageDocOp: يلزم docId للحذف');
+    stagedDocOps.push({ ...op });
+    return stagedDocOps.length;
+  }
+
   function mirrorSave(getStore, getUsers, opts = {}) {
     if (!enabled) return { ok: false, skipped: 'disabled' };
     if (!opened || !db) return { ok: false, skipped: 'not-open' };
@@ -507,11 +529,18 @@ export function createMirror(opts = {}) {
       const same = open && open.min_piasters === ruleSeed.min_piasters && open.max_piasters === ruleSeed.max_piasters && open.emp_bp === ruleSeed.emp_bp && open.er_bp === ruleSeed.er_bp;
       if (!same) changed.push('insurance_rules');
     }
-    if (!changed.length && !auditToWrite.length) {
+    // الموجة 4 — الخطوة 4-2: عمليات مستندات مرحَّلة (من stageDocOp)
+    // + عمليات مباشرة في opts.docOps (للاختبارات) — تُفرَّغ داخل
+    // معاملة الحفظ نفسها أدناه.
+    const docOps = [...stagedDocOps, ...((opts && opts.docOps) || [])];
+    if (!changed.length && !auditToWrite.length && !docOps.length) {
       return { ok: true, changed: [], ms: stamp() - t0 };
     }
     const today = new Date(stamp()).toISOString().slice(0, 10);
     const nowMs = stamp();
+    // لا تفريغ عند تطبيق بيانات مسحوبة (recordOps=false — الوارد ليس
+    // تعديلاً محلياً)؛ فيبقى المرحَّل للحفظة التالية.
+    const flushDocs = docOps.length > 0 && opts.recordOps !== false;
     try {
       tx(() => {
         // FK مفعّلة دائمًا (PRAGMA داخل المعاملة بلا أثر)؛ والدمج
@@ -538,6 +567,19 @@ export function createMirror(opts = {}) {
           insertRows('audit_log', auditToWrite);
           lastAuditHash = auditToWrite[auditToWrite.length - 1].hash;
         }
+        // الموجة 4 — الخطوة 4-2: تفريغ عمليات المستندات المرحَّلة داخل
+        // المعاملة نفسها (البيانات + العملية معاً أو لا شيء — §4.1)؛
+        // والمفتاح المغلق (ins_sync_outbox) يسقط المرحَّل (تستعيده
+        // المصالحة reconcileDocs عند التفعيل لاحقاً).
+        if (flushDocs && syncEnabled()) {
+          const ob = ensureOutbox();
+          if (ob) {
+            for (const d of docOps) {
+              if (d.kind === 'add') ob.enqueueDoc({ ownerTable: d.ownerTable, ownerId: d.ownerId, doc: d.doc, created_at_ms: nowMs });
+              else ob.enqueueDocDelete({ ownerTable: d.ownerTable, ownerId: d.ownerId, docId: d.docId, sha256: d.sha256 || null, created_at_ms: nowMs });
+            }
+          }
+        }
         setMeta('last_mirror_at', String(stamp()));
       });
     } catch (e) {
@@ -545,6 +587,7 @@ export function createMirror(opts = {}) {
       return { ok: false, error: String(e.message || e), changed };
     }
     staged = [];
+    if (flushDocs) stagedDocOps = [];
     const fks = fkViolations();
     if (fks.length) emit({ type: 'fk', violations: fks });
     return { ok: true, changed, ms: stamp() - t0, fkViolations: fks };
@@ -754,7 +797,7 @@ export function createMirror(opts = {}) {
 
   return {
     open, mirrorSave, backfill, rebuildSearchText, verifyLive, exportBytes, importBytes,
-    needsRemirror, status, disable, enable, close, stageAudit,
+    needsRemirror, status, disable, enable, close, stageAudit, stageDocOp,
     getMeta, readRows, readAllRows,
     // الموجة 4 — الخطوة 4-0: الطابور وحالة القلب.
     getOutbox: () => ensureOutbox(),

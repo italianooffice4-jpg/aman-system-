@@ -2,6 +2,11 @@
 // الخطوة 4-1: بروتوكول v8 — تحويل السلك + تطبيق الدفعة على الخادم
 // (applySyncBatch: المرجع النقي الذي تُطابقه دالة aman-sync) + حسم
 // التعارضات من الواجهة.
+// الخطوة 4-2: المستندات ببصمة SHA-256 (§4.5) — عمليتا doc/doc-delete
+// في الطابور + جدول doc_sync (هجرة 0006) لتتبع الرفع/التنزيل؛
+// والثنائية نفسها لا تمر هنا أبداً (تُرفع/تُنزَّل منفصلة عبر مخزن
+// aman-docs في الغراء — انظر aman-v19-sync.js)؛ والبصمة وحدها هي
+// التي تسافر في العملية وفي البيانات الوصفية (e.docs[].sha256).
 // نقي: يستقبل قاعدة sql.js كمعامل — بلا Node وبلا DOM وبلا شبكة.
 // القواعد (من مسودة الموجة 4 §4):
 //   - الكتابة المحلية أولاً دائماً؛ والبيانات + العملية في معاملة واحدة
@@ -13,8 +18,9 @@
 //   - الإرسال (الشبكة) خارج save() تماماً — مشغّل إعادة التشغيل فقط
 //     (createReplay)؛ والمرسِل في 4-1 هو دالة aman-sync (يمرّرها
 //     المتصل؛ وفي الاختبارات: خادم محاكى بنفس المنطق).
-//   - doc/doc-delete محجوزان للمستندات (4-2)؛ وdoc_sync جدول محجوز
-//     في الهجرة 0006 — لا عمليات مستندات في هذه الخطوة.
+//   - doc/doc-delete عمليات مستندات (4-2): حمولتها البيانات الوصفية
+//     + البصمة فقط؛ وتُسجَّل عبر stageDocOp وتُفرَّغ داخل معاملة
+//     mirrorSave؛ وdoc_sync (هجرة 0006) يتبع حالة الرفع/التنزيل.
 //   - السلك (wire): العمليات تُرسَل بشكل JSON المخزَّن (mirrorRowToJson)
 //     لا بشكل المرآة — لأن الخادم يعمل على صف workspace.data الواحد.
 //     التحويل في createReplay (لا في الطابور): الطابور يحتفظ بشكل
@@ -40,6 +46,27 @@ export const SYNC_LOG_CAP = 400; // السجل المدمج (كما في v7)
 export const SYNC_APPLIED_CAP = 500; // معرّفات العمليات المطبَّقة المحفوظة (FIFO)
 export const SYNC_SERVER_LOG_CAP = 100; // سجل عمليات الخادم (_sync.log)
 export const SYNC_REMOTE_CAP = 100; // عمليات الجهاز الآخر في رد واحد
+
+// ---------- المستندات (§4.5 — الخطوة 4-2) ----------
+// الحد 8MB نفسه المطبَّق في addDocs (index.html) — يُعاد التحقق منه
+// هنا (لا ثقة في المتصل وحده)؛ وأي مستند بلا بصمة صالحة أو فوق الحد
+// يُرفض قبل التسجيل (لا عملية بلا بصمة أبداً).
+export const DOC_MAX_BYTES = 8_000_000;
+// جدول المرآة (المالك) ← موضعه في workspace.data (شكل JSON).
+export const DOC_OWNER_TABLES = { employees: 'emps', vehicles: 'cars' };
+export const DOC_OWNER_LISTS = ['employees', 'vehicles'];
+const SHA256_RE = /^[0-9a-f]{64}$/;
+export function validateDocMeta(doc) {
+  if (!doc || typeof doc !== 'object') throw new Error('sync: بيانات مستند غير صالحة');
+  if (typeof doc.id !== 'string' || !doc.id) throw new Error('sync: المستند بلا معرّف (id)');
+  if (typeof doc.name !== 'string' || !doc.name) throw new Error('sync: المستند بلا اسم');
+  if (typeof doc.sha256 !== 'string' || !SHA256_RE.test(doc.sha256)) throw new Error('sync: بصمة SHA-256 غير صالحة للمستند');
+  const size = Number(doc.size);
+  if (!Number.isInteger(size) || size < 0 || size > DOC_MAX_BYTES) throw new Error(`sync: حجم المستند غير صالح (0–${DOC_MAX_BYTES})`);
+  if (doc.kind !== undefined && typeof doc.kind !== 'string') throw new Error('sync: نوع المستند (kind) غير صالح');
+  if (doc.type !== undefined && typeof doc.type !== 'string') throw new Error('sync: نوع الملف (type) غير صالح');
+  return { id: doc.id, name: doc.name, kind: doc.kind || '', type: doc.type || '', size, sha256: doc.sha256 };
+}
 
 // خريطة جدول المرآة ← موضعه في workspace.data (شكل JSON).
 // array: مصفوفة عليا تُبحث بالـ id؛ moves: حركات داخل emps[].moves
@@ -79,6 +106,9 @@ export function syncOutboxEnabled(storage) {
 }
 export function syncV8Enabled(storage) {
   return syncFlipEnabled(storage, SYNC_FLIP_KEYS.v8);
+}
+export function syncDocsEnabled(storage) {
+  return syncFlipEnabled(storage, SYNC_FLIP_KEYS.docs);
 }
 
 // ---------- غلاف العملية (envelope — §4.2) ----------
@@ -211,6 +241,92 @@ export function createOutbox(db, opts = {}) {
     const r = qOne(db, 'SELECT changes() AS n');
     return r ? r.n : 0;
   }
+  // ---------- المستندات (§4.5 — الخطوة 4-2) ----------
+  // عمليتا doc/doc-delete: حمولتهما بيانات وصفية فقط (لا ثنائية)؛
+  // وbase_version/new_version هنا 0/1 شكلياً — فعمليات المستندات لا
+  // تُحسم بإصدار الصف (ليس لها صف مرآة) بل بمعرّف العملية وبصمة
+  // المحتوى؛ والتكرار آمن (إعادة التطبيق مطابقة بالمعرّف والبصمة).
+  // تُستدعيان من تفريغ العمليات المرحَّلة داخل معاملة mirrorSave
+  // (لا مباشرة من الواجهة)؛ والبوابة (ins_sync_docs) في stageDocOp
+  // لا هنا — فهذا المستوى منخفض (يُستخدم في الاختبارات مباشرةً).
+  // enqueueDoc تسجّل أيضاً صف doc_sync (pending) في المعاملة نفسها
+  // — فتتبع الرفع لا ينفصل عن العملية؛ وإن كان الصف موجوداً بحالة
+  // uploaded بقي uploaded (لا رفع مكرر)؛ وإن كان deleted عاد pending
+  // (أُعيد رفع المحتوى نفسه كمستند جديد بعد حذف سابق).
+  function enqueueDoc(d = {}) {
+    if (!DOC_OWNER_LISTS.includes(d.ownerTable)) throw new Error(`sync: جدول مالك المستند غير صالح (${d.ownerTable})`);
+    if (!d.ownerId) throw new Error('sync: يلزم معرّف المالك للمستند');
+    const meta = validateDocMeta(d.doc);
+    const e = makeEnvelope({
+      op: 'doc', table_name: d.ownerTable, row_id: String(d.ownerId),
+      base_version: 0, new_version: 1, payload: meta,
+      device_id: deviceId, created_at_ms: Number(d.created_at_ms) || now(),
+      op_id: d.op_id || idFn(),
+    });
+    db.run(
+      'INSERT INTO outbox (op_id, device_id, op, table_name, row_id, base_version, new_version, payload, base_payload, created_at_ms, status, attempts, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [e.op_id, e.device_id, e.op, e.table_name, e.row_id, e.base_version, e.new_version, e.payload, null, e.created_at_ms, e.status, e.attempts, e.last_error],
+    );
+    db.run(
+      "INSERT OR IGNORE INTO doc_sync (sha256, name, size, status, created_at_ms) VALUES (?, ?, ?, 'pending', ?)",
+      [meta.sha256, meta.name, meta.size, e.created_at_ms],
+    );
+    db.run("UPDATE doc_sync SET status = 'pending' WHERE sha256 = ? AND status = 'deleted'", [meta.sha256]);
+    return e;
+  }
+  function enqueueDocDelete(d = {}) {
+    if (!DOC_OWNER_LISTS.includes(d.ownerTable)) throw new Error(`sync: جدول مالك المستند غير صالح (${d.ownerTable})`);
+    if (!d.ownerId || !d.docId) throw new Error('sync: يلزم معرّف المالك ومعرّف المستند لحذف مستند');
+    const payload = { doc_id: String(d.docId), sha256: d.sha256 || null };
+    const e = makeEnvelope({
+      op: 'doc-delete', table_name: d.ownerTable, row_id: String(d.ownerId),
+      base_version: 0, new_version: 1, payload,
+      device_id: deviceId, created_at_ms: Number(d.created_at_ms) || now(),
+      op_id: d.op_id || idFn(),
+    });
+    db.run(
+      'INSERT INTO outbox (op_id, device_id, op, table_name, row_id, base_version, new_version, payload, base_payload, created_at_ms, status, attempts, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [e.op_id, e.device_id, e.op, e.table_name, e.row_id, e.base_version, e.new_version, e.payload, null, e.created_at_ms, e.status, e.attempts, e.last_error],
+    );
+    return e;
+  }
+  // تتبع الرفع/التنزيل (doc_sync — هجرة 0006): pending = بانتظار
+  // الرفع؛ uploaded = الثنائية في المخزن؛ downloaded = نُزّلت عند
+  // الطلب؛ deleted = حُذفت فعلياً من المخزن بعد تأكيد حذفها.
+  function docGet(sha256) {
+    return qOne(db, 'SELECT * FROM doc_sync WHERE sha256 = ?', [String(sha256 || '')]);
+  }
+  function docListByStatus(status) {
+    return qAll(db, 'SELECT * FROM doc_sync WHERE status = ? ORDER BY created_at_ms ASC, rowid ASC', [status]);
+  }
+  function docListPending() {
+    return docListByStatus('pending');
+  }
+  function docCountPending() {
+    const r = qOne(db, "SELECT COUNT(*) AS n FROM doc_sync WHERE status = 'pending'");
+    return r ? r.n : 0;
+  }
+  function docMarkUploaded(sha256, atMs) {
+    db.run('UPDATE doc_sync SET status = ?, uploaded_at_ms = ? WHERE sha256 = ?', ['uploaded', Number(atMs) || now(), String(sha256 || '')]);
+  }
+  function docMarkDownloaded(sha256) {
+    // على جهاز لم يرفع (بلا صف) يُنشأ الصف بحالة downloaded — فتتبع
+    // التنزيل لا يعتمد على من رفع أولاً.
+    db.run("INSERT OR IGNORE INTO doc_sync (sha256, name, size, status, created_at_ms) VALUES (?, '', 0, 'downloaded', ?)", [String(sha256 || ''), now()]);
+    db.run("UPDATE doc_sync SET status = 'downloaded' WHERE sha256 = ? AND status = 'uploaded'", [String(sha256 || '')]);
+  }
+  function docMarkDeleted(sha256) {
+    db.run("UPDATE doc_sync SET status = 'deleted' WHERE sha256 = ?", [String(sha256 || '')]);
+  }
+  // عمليات الطابور بمرشح (للمصالحة والتنظيف): {op, status}.
+  function listOps(filter = {}) {
+    const conds = [];
+    const params = [];
+    if (filter.op) { conds.push('op = ?'); params.push(filter.op); }
+    if (filter.status) { conds.push('status = ?'); params.push(filter.status); }
+    const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
+    return qAll(db, `SELECT * FROM outbox ${where} ORDER BY rowid ASC`, params).map(parseOp);
+  }
   function recordConflict(c = {}) {
     if (!c.table_name || !c.row_id) throw new Error('sync: يلزم table_name وrow_id للتعارض');
     const row = {
@@ -265,6 +381,9 @@ export function createOutbox(db, opts = {}) {
   return {
     enqueue, listPending, countPending, countByStatus,
     markSent, markAcked, markFailed, markPending, pruneAcked,
+    enqueueDoc, enqueueDocDelete,
+    docGet, docListByStatus, docListPending, docCountPending,
+    docMarkUploaded, docMarkDownloaded, docMarkDeleted, listOps,
     recordConflict, listConflicts, countOpenConflicts, resolveConflict,
     get deviceId() { return deviceId; },
   };
@@ -343,6 +462,22 @@ export function resolveConflict(base, local, server) {
 // (users) — فيعيدها createReplay مرفوضة لا مرسَلة.
 export function wireOp(op) {
   if (!op || !op.op_id) throw new Error('sync: عملية بلا op_id');
+  // عمليات المستندات (§4.5): الحمولة بيانات وصفية بشكل JSON أصلاً —
+  // لا تحويل مرآة (فليس للمستند صف مرآة)؛ والبصمة تُتحقق هنا فيُرفَض
+  // الفاسد محلياً (failed) بلا إرسال. base/new شكليان (0/1).
+  if (op.op === 'doc' || op.op === 'doc-delete') {
+    if (!DOC_OWNER_LISTS.includes(op.table_name)) throw new Error(`sync: جدول مالك المستند غير صالح (${op.table_name})`);
+    const payload = op.op === 'doc'
+      ? validateDocMeta(op.payload || {})
+      : { doc_id: String((op.payload || {}).doc_id || ''), sha256: (op.payload || {}).sha256 || null };
+    if (op.op === 'doc-delete' && !payload.doc_id) throw new Error('sync: حذف مستند بلا doc_id');
+    return {
+      op_id: op.op_id, device_id: op.device_id, op: op.op,
+      table_name: op.table_name, row_id: op.row_id,
+      base_version: 0, new_version: 1, payload, base: null,
+      created_at_ms: op.created_at_ms || 0,
+    };
+  }
   if (!SYNC_DATA_KEYS[op.table_name]) throw new Error(`sync: الجدول ${op.table_name} لا يُزامَن عبر aman-sync`);
   const payload = mirrorRowToJson(op.table_name, op.payload || {});
   payload.version = op.new_version;
@@ -503,8 +638,65 @@ export function applySyncBatch(dataIn, req, opts = {}) {
       rejected.push({ op_id: op && op.op_id ? String(op.op_id) : '', error: 'عملية غير صالحة (جدول/معرّف)' });
       continue;
     }
+    // عمليات المستندات (§4.5 — الخطوة 4-2): بلا قفل version (ليس لها
+    // صف مرآة) — عدم التكرار بمعرّف العملية أولاً، ثم مطابقة المحتوى
+    // بالمعرّف والبصمة؛ والبيانات الوصفية وحدها هي التي تُطبَّق هنا،
+    // والثنائية تُرفع/تُنزَّل منفصلة عبر المخزن (الغراء).
+    if (op.op === 'doc' || op.op === 'doc-delete') {
+      if (appliedSet.has(op.op_id)) { acked.push(op.op_id); continue; }
+      if (!DOC_OWNER_LISTS.includes(op.table_name)) {
+        rejected.push({ op_id: op.op_id, error: `جدول مالك مستند غير صالح (${op.table_name})` });
+        continue;
+      }
+      const ownerKey = DOC_OWNER_TABLES[op.table_name];
+      const ownerList = Array.isArray(data[ownerKey]) ? data[ownerKey] : [];
+      const owner = ownerList.find((r) => r && r.id === op.row_id) || null;
+      if (op.op === 'doc') {
+        let meta;
+        try { meta = validateDocMeta(op.payload || {}); } catch (e) {
+          rejected.push({ op_id: op.op_id, error: String((e && e.message) || e) });
+          continue;
+        }
+        if (!owner) {
+          // المالك غائب (حُذف؟ أو عمليته في دفعة لاحقة): لا فقد صامت —
+          // تعارض مراجعة بلا تطبيق، والعملية تبقى sent حتى يُحسم.
+          conflicts.push(conflictRec(op, 0, null, 'review', false));
+          continue;
+        }
+        if (!Array.isArray(owner.docs)) owner.docs = [];
+        const ix = owner.docs.findIndex((d) => d && d.id === meta.id);
+        if (ix >= 0 && owner.docs[ix].sha256 === meta.sha256) {
+          // مطابقة بالمعرّف والبصمة: طُبّقت من قبل (سقط op_id من ذاكرة
+          // عدم التكرار) — تُؤكَّد بلا إعادة تطبيق.
+          noteApplied(op);
+          acked.push(op.op_id);
+          continue;
+        }
+        if (ix >= 0) owner.docs[ix] = { ...meta };
+        else owner.docs.push({ ...meta });
+        noteApplied(op); noteLog(op, { ...meta });
+        acked.push(op.op_id); mutated = true;
+        continue;
+      }
+      // doc-delete: حذف البيانات الوصفية فقط؛ والثنائية في المخزن لا
+      // تُمس هنا (الحذف الفعلي بعد تأكيد المزامنة — تنظيف الغراء).
+      const docId = op.payload && op.payload.doc_id ? String(op.payload.doc_id) : '';
+      if (!docId) {
+        rejected.push({ op_id: op.op_id, error: 'حذف مستند بلا doc_id' });
+        continue;
+      }
+      if (!owner || !Array.isArray(owner.docs) || !owner.docs.some((d) => d && d.id === docId)) {
+        noteApplied(op);
+        acked.push(op.op_id);
+        continue;
+      }
+      owner.docs = owner.docs.filter((d) => d && d.id !== docId);
+      noteApplied(op); noteLog(op, { doc_id: docId, sha256: (op.payload && op.payload.sha256) || null });
+      acked.push(op.op_id); mutated = true;
+      continue;
+    }
     if (!['insert', 'update', 'delete'].includes(op.op)) {
-      rejected.push({ op_id: op.op_id, error: `عملية ${op.op} غير مدعومة في 4-1 (المستندات في 4-2)` });
+      rejected.push({ op_id: op.op_id, error: `عملية ${op.op} غير مدعومة` });
       continue;
     }
     const key = `${op.table_name}:${op.row_id}`;

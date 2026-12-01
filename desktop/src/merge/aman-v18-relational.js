@@ -300,6 +300,55 @@
       return r;
     } catch (e) { if (!quiet) toast('تعذرت إعادة الإرسال: ' + (e && e.message), 0); return null; }
   };
+  // ---------- المستندات (الموجة 4 — الخطوة 4-2) ----------
+  // جسر رفيع فوق ds.sync لملف aman-v19-sync.js وaddDocs/dd في
+  // index.html. كلها آمنة قبل الجاهزية (تعيد قيماً فارغة بلا رمي).
+  // stageDoc: ترحيل عملية مستند (تُفرَّغ داخل معاملة mirrorSave
+  // التالية) — تُستدعى من addDocs/dd بعد تعديل e.docs؛ والحفظة
+  // نفسها (save) هي التي تُفرّغها، فلا تسجيل بلا بيانات.
+  G.stageDoc = function (op) {
+    if (!ds || !ready) return { ok: false, skipped: 'not-ready' };
+    try { return ds.sync.stageDocOp(op); } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  };
+  G.docGet = function (sha256) {
+    try { return (ds && ds.sync) ? ds.sync.docGet(sha256) : null; } catch (e) { return null; }
+  };
+  G.docPendingCount = function () {
+    try { return (ds && ds.sync) ? ds.sync.docPendingCount() : 0; } catch (e) { return 0; }
+  };
+  G.docListPending = function () {
+    try { return (ds && ds.sync) ? ds.sync.docListPending() : []; } catch (e) { return []; }
+  };
+  G.docMarkUploaded = function (sha256) {
+    try { if (ds && ds.sync) ds.sync.docMarkUploaded(sha256); } catch (e) {}
+  };
+  G.docMarkDownloaded = function (sha256) {
+    try { if (ds && ds.sync) ds.sync.docMarkDownloaded(sha256); } catch (e) {}
+  };
+  G.docMarkDeleted = function (sha256) {
+    try { if (ds && ds.sync) ds.sync.docMarkDeleted(sha256); } catch (e) {}
+  };
+  G.ackedDocDeletes = function () {
+    try { return (ds && ds.sync) ? ds.sync.listDocOps({ op: 'doc-delete', status: 'acked' }) : []; } catch (e) { return []; }
+  };
+  G.pendingDocDeleteIds = function () {
+    try { return (ds && ds.sync) ? ds.sync.pendingDocDeleteIds() : []; } catch (e) { return []; }
+  };
+  // مصالحة المستندات عند البدء (مرة واحدة): أي مستند في S ببصمة
+  // صالحة بلا عملية مسجلة يُرحَّل من جديد (تعويض ترحيل فائت).
+  G.reconcileDocsOnce = function () {
+    if (!ds || !ready) return { ok: false, skipped: 'not-ready', staged: 0 };
+    try {
+      var all = [];
+      if (typeof S !== 'undefined' && S) {
+        (S.emps || []).forEach(function (e) { (e.docs || []).forEach(function (d) { all.push({ ownerTable: 'employees', ownerId: e.id, doc: d }); }); });
+        (S.cars || []).forEach(function (c) { (c.docs || []).forEach(function (d) { all.push({ ownerTable: 'vehicles', ownerId: c.id, doc: d }); }); });
+      }
+      var r = ds.sync.reconcileDocs(all);
+      try { if (r && r.staged) { if (typeof save === 'function') save(); } } catch (e) {}
+      return r;
+    } catch (e) { return { ok: false, error: String(e && e.message || e), staged: 0 }; }
+  };
   G.compatSnapshotNow = function () {
     if (!ds || !ready) { toast('المرآة غير جاهزة بعد', 0); return null; }
     try {
@@ -405,6 +454,9 @@
       }
       ready = true;
       if (pendingMirror) { pendingMirror = false; G.mirrorSave(); }
+      // الموجة 4 — الخطوة 4-2: مصالحة المستندات مرة واحدة عند البدء
+      // (ترحيل أي مستند ببصمة فاته التسجيل — لا شيء إن كان المفتاح مغلقاً).
+      try { var rc = G.reconcileDocsOnce(); if (rc && rc.staged) log('reconcileDocs:', rc.staged, 'عملية مستند رُحّلت'); } catch (e) { log('reconcileDocs error:', e && e.message); }
       document.addEventListener('visibilitychange', function () { if (document.hidden) writeFileNow(); });
       // 2ج: بناء search_text مرة واحدة بعد الترقية (إن غابت العلامة).
       try {

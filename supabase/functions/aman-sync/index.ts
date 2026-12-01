@@ -1,10 +1,13 @@
-// aman-sync — قلب مزامنة v8 بين جهازي Aman System (الموجة 4، الخطوة 4-1).
+// aman-sync — قلب مزامنة v8 بين جهازي Aman System (الموجة 4، الخطوتان 4-1 و4-2).
 //
 // ماذا تفعل؟
 //   تستقبل دفعة عمليات Outbox (حتى 50 عملية) من جهاز، وتطبّقها على صف
 //   workspace.data الواحد في معاملة واحدة محروسة (PATCH بحارس
 //   updated_at)، وتعيد: المقبولة، والتعارضات (محسومة بقواعد §4.4)،
 //   والمرفوضة، وعمليات الجهاز الآخر منذ آخر سحب، والبيانات الجديدة.
+//   الخطوة 4-2: تقبل أيضاً عمليتي المستندات doc/doc-delete (§4.5) —
+//   البيانات الوصفية + البصمة فقط؛ والثنائية لا تمر هنا أبداً (مخزن
+//   aman-docs منفصلاً، والعميل يرفعها/ينزّلها مباشرة عبر Storage REST).
 //
 // العقد الكامل في README.md بجانب هذا الملف. المرجع النقي للمنطق هو
 // applySyncBatch في packages/aman-core/src/sync.js — أي تغيير في
@@ -233,8 +236,60 @@ function applySyncBatch(dataIn: Row, req: { device_id?: string; ops?: Row[]; log
       rejected.push({ op_id: op && op.op_id ? String(op.op_id) : "", error: "عملية غير صالحة (جدول/معرّف)" });
       continue;
     }
+    // عمليات المستندات (§4.5 — الخطوة 4-2): نقل حرفي من sync.js —
+    // بلا قفل version؛ والبيانات الوصفية وحدها تُطبَّق هنا، والثنائية
+    // تُرفع/تُنزَّل منفصلة عبر مخزن aman-docs (الغراء).
+    if (op.op === "doc" || op.op === "doc-delete") {
+      if (appliedSet.has(op.op_id as string)) { acked.push(op.op_id as string); continue; }
+      if (op.table_name !== "employees" && op.table_name !== "vehicles") {
+        rejected.push({ op_id: op.op_id, error: `جدول مالك مستند غير صالح (${op.table_name})` });
+        continue;
+      }
+      const ownerKey = op.table_name === "employees" ? "emps" : "cars";
+      const ownerList = (Array.isArray(data[ownerKey]) ? data[ownerKey] : []) as Row[];
+      const owner = ownerList.find((r) => r && r.id === op.row_id) || null;
+      if (op.op === "doc") {
+        const meta = (op.payload || {}) as Row;
+        const shaOk = typeof meta.sha256 === "string" && /^[0-9a-f]{64}$/.test(meta.sha256 as string);
+        const sizeOk = Number.isInteger(meta.size) && (meta.size as number) >= 0 && (meta.size as number) <= 8000000;
+        if (typeof meta.id !== "string" || !meta.id || typeof meta.name !== "string" || !meta.name || !shaOk || !sizeOk) {
+          rejected.push({ op_id: op.op_id, error: "بيانات مستند غير صالحة (معرّف/اسم/بصمة/حجم)" });
+          continue;
+        }
+        if (!owner) {
+          conflicts.push(conflictRec(op, 0, null, "review", false));
+          continue;
+        }
+        if (!Array.isArray(owner.docs)) owner.docs = [];
+        const ix = (owner.docs as Row[]).findIndex((d) => d && d.id === meta.id);
+        if (ix >= 0 && (owner.docs as Row[])[ix].sha256 === meta.sha256) {
+          noteApplied(op);
+          acked.push(op.op_id as string);
+          continue;
+        }
+        if (ix >= 0) (owner.docs as Row[])[ix] = { ...meta };
+        else (owner.docs as Row[]).push({ ...meta });
+        noteApplied(op); noteLog(op, { ...meta });
+        acked.push(op.op_id as string); mutated = true;
+        continue;
+      }
+      const docId = op.payload && (op.payload as Row).doc_id ? String((op.payload as Row).doc_id) : "";
+      if (!docId) {
+        rejected.push({ op_id: op.op_id, error: "حذف مستند بلا doc_id" });
+        continue;
+      }
+      if (!owner || !Array.isArray(owner.docs) || !(owner.docs as Row[]).some((d) => d && d.id === docId)) {
+        noteApplied(op);
+        acked.push(op.op_id as string);
+        continue;
+      }
+      owner.docs = (owner.docs as Row[]).filter((d) => d && d.id !== docId);
+      noteApplied(op); noteLog(op, { doc_id: docId, sha256: (op.payload as Row).sha256 || null });
+      acked.push(op.op_id as string); mutated = true;
+      continue;
+    }
     if (!["insert", "update", "delete"].includes(op.op as string)) {
-      rejected.push({ op_id: op.op_id, error: `عملية ${op.op} غير مدعومة في 4-1 (المستندات في 4-2)` });
+      rejected.push({ op_id: op.op_id, error: `عملية ${op.op} غير مدعومة` });
       continue;
     }
     const key = `${op.table_name}:${op.row_id}`;

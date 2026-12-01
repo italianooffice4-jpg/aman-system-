@@ -25,6 +25,9 @@ var amanCore = (() => {
     BY_RECENT_ORDER: () => BY_RECENT_ORDER,
     CFS: () => CFS,
     DEFAULT_RULES: () => DEFAULT_RULES,
+    DOC_MAX_BYTES: () => DOC_MAX_BYTES,
+    DOC_OWNER_LISTS: () => DOC_OWNER_LISTS,
+    DOC_OWNER_TABLES: () => DOC_OWNER_TABLES,
     DRIFT_LIMIT: () => DRIFT_LIMIT,
     DX_EXPORTED: () => DX_EXPORTED,
     DX_FUNCTIONS: () => DX_FUNCTIONS,
@@ -150,6 +153,7 @@ var amanCore = (() => {
     softDelete: () => softDelete,
     stateOf: () => stateOf,
     stats: () => stats,
+    syncDocsEnabled: () => syncDocsEnabled,
     syncFlipEnabled: () => syncFlipEnabled,
     syncOutboxEnabled: () => syncOutboxEnabled,
     syncV8Enabled: () => syncV8Enabled,
@@ -162,6 +166,7 @@ var amanCore = (() => {
     updateRules: () => updateRules,
     updateTask: () => updateTask,
     updateVehicle: () => updateVehicle,
+    validateDocMeta: () => validateDocMeta,
     validateRules: () => validateRules,
     validateWage: () => validateWage,
     vehicleFromRow: () => vehicleFromRow,
@@ -1331,6 +1336,21 @@ ${canonicalEntry(entry)}`);
   var SYNC_APPLIED_CAP = 500;
   var SYNC_SERVER_LOG_CAP = 100;
   var SYNC_REMOTE_CAP = 100;
+  var DOC_MAX_BYTES = 8e6;
+  var DOC_OWNER_TABLES = { employees: "emps", vehicles: "cars" };
+  var DOC_OWNER_LISTS = ["employees", "vehicles"];
+  var SHA256_RE = /^[0-9a-f]{64}$/;
+  function validateDocMeta(doc) {
+    if (!doc || typeof doc !== "object") throw new Error("sync: \u0628\u064A\u0627\u0646\u0627\u062A \u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629");
+    if (typeof doc.id !== "string" || !doc.id) throw new Error("sync: \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u0628\u0644\u0627 \u0645\u0639\u0631\u0651\u0641 (id)");
+    if (typeof doc.name !== "string" || !doc.name) throw new Error("sync: \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u0628\u0644\u0627 \u0627\u0633\u0645");
+    if (typeof doc.sha256 !== "string" || !SHA256_RE.test(doc.sha256)) throw new Error("sync: \u0628\u0635\u0645\u0629 SHA-256 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629 \u0644\u0644\u0645\u0633\u062A\u0646\u062F");
+    const size = Number(doc.size);
+    if (!Number.isInteger(size) || size < 0 || size > DOC_MAX_BYTES) throw new Error(`sync: \u062D\u062C\u0645 \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (0\u2013${DOC_MAX_BYTES})`);
+    if (doc.kind !== void 0 && typeof doc.kind !== "string") throw new Error("sync: \u0646\u0648\u0639 \u0627\u0644\u0645\u0633\u062A\u0646\u062F (kind) \u063A\u064A\u0631 \u0635\u0627\u0644\u062D");
+    if (doc.type !== void 0 && typeof doc.type !== "string") throw new Error("sync: \u0646\u0648\u0639 \u0627\u0644\u0645\u0644\u0641 (type) \u063A\u064A\u0631 \u0635\u0627\u0644\u062D");
+    return { id: doc.id, name: doc.name, kind: doc.kind || "", type: doc.type || "", size, sha256: doc.sha256 };
+  }
   var SYNC_DATA_KEYS = {
     companies: { key: "companies", kind: "array" },
     employees: { key: "emps", kind: "array" },
@@ -1355,6 +1375,9 @@ ${canonicalEntry(entry)}`);
   }
   function syncV8Enabled(storage) {
     return syncFlipEnabled(storage, SYNC_FLIP_KEYS.v8);
+  }
+  function syncDocsEnabled(storage) {
+    return syncFlipEnabled(storage, SYNC_FLIP_KEYS.docs);
   }
   function makeEnvelope(o = {}) {
     if (!SYNC_OPS.includes(o.op)) throw new Error(`sync: \u0639\u0645\u0644\u064A\u0629 \u063A\u064A\u0631 \u0642\u0627\u0646\u0648\u0646\u064A\u0629 (${o.op})`);
@@ -1477,6 +1500,90 @@ ${canonicalEntry(entry)}`);
       const r = qOne(db, "SELECT changes() AS n");
       return r ? r.n : 0;
     }
+    function enqueueDoc(d = {}) {
+      if (!DOC_OWNER_LISTS.includes(d.ownerTable)) throw new Error(`sync: \u062C\u062F\u0648\u0644 \u0645\u0627\u0644\u0643 \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (${d.ownerTable})`);
+      if (!d.ownerId) throw new Error("sync: \u064A\u0644\u0632\u0645 \u0645\u0639\u0631\u0651\u0641 \u0627\u0644\u0645\u0627\u0644\u0643 \u0644\u0644\u0645\u0633\u062A\u0646\u062F");
+      const meta = validateDocMeta(d.doc);
+      const e = makeEnvelope({
+        op: "doc",
+        table_name: d.ownerTable,
+        row_id: String(d.ownerId),
+        base_version: 0,
+        new_version: 1,
+        payload: meta,
+        device_id: deviceId,
+        created_at_ms: Number(d.created_at_ms) || now(),
+        op_id: d.op_id || idFn()
+      });
+      db.run(
+        "INSERT INTO outbox (op_id, device_id, op, table_name, row_id, base_version, new_version, payload, base_payload, created_at_ms, status, attempts, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [e.op_id, e.device_id, e.op, e.table_name, e.row_id, e.base_version, e.new_version, e.payload, null, e.created_at_ms, e.status, e.attempts, e.last_error]
+      );
+      db.run(
+        "INSERT OR IGNORE INTO doc_sync (sha256, name, size, status, created_at_ms) VALUES (?, ?, ?, 'pending', ?)",
+        [meta.sha256, meta.name, meta.size, e.created_at_ms]
+      );
+      db.run("UPDATE doc_sync SET status = 'pending' WHERE sha256 = ? AND status = 'deleted'", [meta.sha256]);
+      return e;
+    }
+    function enqueueDocDelete(d = {}) {
+      if (!DOC_OWNER_LISTS.includes(d.ownerTable)) throw new Error(`sync: \u062C\u062F\u0648\u0644 \u0645\u0627\u0644\u0643 \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (${d.ownerTable})`);
+      if (!d.ownerId || !d.docId) throw new Error("sync: \u064A\u0644\u0632\u0645 \u0645\u0639\u0631\u0651\u0641 \u0627\u0644\u0645\u0627\u0644\u0643 \u0648\u0645\u0639\u0631\u0651\u0641 \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u0644\u062D\u0630\u0641 \u0645\u0633\u062A\u0646\u062F");
+      const payload = { doc_id: String(d.docId), sha256: d.sha256 || null };
+      const e = makeEnvelope({
+        op: "doc-delete",
+        table_name: d.ownerTable,
+        row_id: String(d.ownerId),
+        base_version: 0,
+        new_version: 1,
+        payload,
+        device_id: deviceId,
+        created_at_ms: Number(d.created_at_ms) || now(),
+        op_id: d.op_id || idFn()
+      });
+      db.run(
+        "INSERT INTO outbox (op_id, device_id, op, table_name, row_id, base_version, new_version, payload, base_payload, created_at_ms, status, attempts, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [e.op_id, e.device_id, e.op, e.table_name, e.row_id, e.base_version, e.new_version, e.payload, null, e.created_at_ms, e.status, e.attempts, e.last_error]
+      );
+      return e;
+    }
+    function docGet(sha256) {
+      return qOne(db, "SELECT * FROM doc_sync WHERE sha256 = ?", [String(sha256 || "")]);
+    }
+    function docListByStatus(status) {
+      return qAll(db, "SELECT * FROM doc_sync WHERE status = ? ORDER BY created_at_ms ASC, rowid ASC", [status]);
+    }
+    function docListPending() {
+      return docListByStatus("pending");
+    }
+    function docCountPending() {
+      const r = qOne(db, "SELECT COUNT(*) AS n FROM doc_sync WHERE status = 'pending'");
+      return r ? r.n : 0;
+    }
+    function docMarkUploaded(sha256, atMs) {
+      db.run("UPDATE doc_sync SET status = ?, uploaded_at_ms = ? WHERE sha256 = ?", ["uploaded", Number(atMs) || now(), String(sha256 || "")]);
+    }
+    function docMarkDownloaded(sha256) {
+      db.run("INSERT OR IGNORE INTO doc_sync (sha256, name, size, status, created_at_ms) VALUES (?, '', 0, 'downloaded', ?)", [String(sha256 || ""), now()]);
+      db.run("UPDATE doc_sync SET status = 'downloaded' WHERE sha256 = ? AND status = 'uploaded'", [String(sha256 || "")]);
+    }
+    function docMarkDeleted(sha256) {
+      db.run("UPDATE doc_sync SET status = 'deleted' WHERE sha256 = ?", [String(sha256 || "")]);
+    }
+    function listOps(filter = {}) {
+      const conds = [];
+      const params = [];
+      if (filter.op) {
+        conds.push("op = ?");
+        params.push(filter.op);
+      }
+      if (filter.status) {
+        conds.push("status = ?");
+        params.push(filter.status);
+      }
+      const where = conds.length ? `WHERE ${conds.join(" AND ")}` : "";
+      return qAll(db, `SELECT * FROM outbox ${where} ORDER BY rowid ASC`, params).map(parseOp);
+    }
     function recordConflict(c = {}) {
       if (!c.table_name || !c.row_id) throw new Error("sync: \u064A\u0644\u0632\u0645 table_name \u0648row_id \u0644\u0644\u062A\u0639\u0627\u0631\u0636");
       const row = {
@@ -1539,6 +1646,16 @@ ${canonicalEntry(entry)}`);
       markFailed,
       markPending,
       pruneAcked,
+      enqueueDoc,
+      enqueueDocDelete,
+      docGet,
+      docListByStatus,
+      docListPending,
+      docCountPending,
+      docMarkUploaded,
+      docMarkDownloaded,
+      docMarkDeleted,
+      listOps,
       recordConflict,
       listConflicts,
       countOpenConflicts,
@@ -1597,6 +1714,23 @@ ${canonicalEntry(entry)}`);
   }
   function wireOp(op) {
     if (!op || !op.op_id) throw new Error("sync: \u0639\u0645\u0644\u064A\u0629 \u0628\u0644\u0627 op_id");
+    if (op.op === "doc" || op.op === "doc-delete") {
+      if (!DOC_OWNER_LISTS.includes(op.table_name)) throw new Error(`sync: \u062C\u062F\u0648\u0644 \u0645\u0627\u0644\u0643 \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (${op.table_name})`);
+      const payload2 = op.op === "doc" ? validateDocMeta(op.payload || {}) : { doc_id: String((op.payload || {}).doc_id || ""), sha256: (op.payload || {}).sha256 || null };
+      if (op.op === "doc-delete" && !payload2.doc_id) throw new Error("sync: \u062D\u0630\u0641 \u0645\u0633\u062A\u0646\u062F \u0628\u0644\u0627 doc_id");
+      return {
+        op_id: op.op_id,
+        device_id: op.device_id,
+        op: op.op,
+        table_name: op.table_name,
+        row_id: op.row_id,
+        base_version: 0,
+        new_version: 1,
+        payload: payload2,
+        base: null,
+        created_at_ms: op.created_at_ms || 0
+      };
+    }
     if (!SYNC_DATA_KEYS[op.table_name]) throw new Error(`sync: \u0627\u0644\u062C\u062F\u0648\u0644 ${op.table_name} \u0644\u0627 \u064A\u064F\u0632\u0627\u0645\u064E\u0646 \u0639\u0628\u0631 aman-sync`);
     const payload = mirrorRowToJson(op.table_name, op.payload || {});
     payload.version = op.new_version;
@@ -1744,8 +1878,64 @@ ${canonicalEntry(entry)}`);
         rejected.push({ op_id: op && op.op_id ? String(op.op_id) : "", error: "\u0639\u0645\u0644\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629 (\u062C\u062F\u0648\u0644/\u0645\u0639\u0631\u0651\u0641)" });
         continue;
       }
+      if (op.op === "doc" || op.op === "doc-delete") {
+        if (appliedSet.has(op.op_id)) {
+          acked.push(op.op_id);
+          continue;
+        }
+        if (!DOC_OWNER_LISTS.includes(op.table_name)) {
+          rejected.push({ op_id: op.op_id, error: `\u062C\u062F\u0648\u0644 \u0645\u0627\u0644\u0643 \u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (${op.table_name})` });
+          continue;
+        }
+        const ownerKey = DOC_OWNER_TABLES[op.table_name];
+        const ownerList = Array.isArray(data[ownerKey]) ? data[ownerKey] : [];
+        const owner = ownerList.find((r2) => r2 && r2.id === op.row_id) || null;
+        if (op.op === "doc") {
+          let meta;
+          try {
+            meta = validateDocMeta(op.payload || {});
+          } catch (e) {
+            rejected.push({ op_id: op.op_id, error: String(e && e.message || e) });
+            continue;
+          }
+          if (!owner) {
+            conflicts.push(conflictRec(op, 0, null, "review", false));
+            continue;
+          }
+          if (!Array.isArray(owner.docs)) owner.docs = [];
+          const ix = owner.docs.findIndex((d) => d && d.id === meta.id);
+          if (ix >= 0 && owner.docs[ix].sha256 === meta.sha256) {
+            noteApplied(op);
+            acked.push(op.op_id);
+            continue;
+          }
+          if (ix >= 0) owner.docs[ix] = { ...meta };
+          else owner.docs.push({ ...meta });
+          noteApplied(op);
+          noteLog(op, { ...meta });
+          acked.push(op.op_id);
+          mutated = true;
+          continue;
+        }
+        const docId = op.payload && op.payload.doc_id ? String(op.payload.doc_id) : "";
+        if (!docId) {
+          rejected.push({ op_id: op.op_id, error: "\u062D\u0630\u0641 \u0645\u0633\u062A\u0646\u062F \u0628\u0644\u0627 doc_id" });
+          continue;
+        }
+        if (!owner || !Array.isArray(owner.docs) || !owner.docs.some((d) => d && d.id === docId)) {
+          noteApplied(op);
+          acked.push(op.op_id);
+          continue;
+        }
+        owner.docs = owner.docs.filter((d) => d && d.id !== docId);
+        noteApplied(op);
+        noteLog(op, { doc_id: docId, sha256: op.payload && op.payload.sha256 || null });
+        acked.push(op.op_id);
+        mutated = true;
+        continue;
+      }
       if (!["insert", "update", "delete"].includes(op.op)) {
-        rejected.push({ op_id: op.op_id, error: `\u0639\u0645\u0644\u064A\u0629 ${op.op} \u063A\u064A\u0631 \u0645\u062F\u0639\u0648\u0645\u0629 \u0641\u064A 4-1 (\u0627\u0644\u0645\u0633\u062A\u0646\u062F\u0627\u062A \u0641\u064A 4-2)` });
+        rejected.push({ op_id: op.op_id, error: `\u0639\u0645\u0644\u064A\u0629 ${op.op} \u063A\u064A\u0631 \u0645\u062F\u0639\u0648\u0645\u0629` });
         continue;
       }
       const key = `${op.table_name}:${op.row_id}`;
@@ -2104,6 +2294,7 @@ ${canonicalEntry(entry)}`);
     let opened = false;
     let lastAuditHash = "GENESIS";
     let staged = [];
+    let stagedDocOps = [];
     let drift = { count: 0, lastAt: null, lastReason: "", lastGroup: "", consecutive: {} };
     function execStatements(sqlText) {
       for (const st of splitStatements(sqlText)) db.exec(st);
@@ -2376,6 +2567,18 @@ ${canonicalEntry(entry)}`);
       staged.push(full);
       return full;
     }
+    function stageDocOp(op) {
+      if (!op || typeof op !== "object") throw new Error("stageDocOp: \u0639\u0645\u0644\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629");
+      if (op.kind !== "add" && op.kind !== "delete") throw new Error(`stageDocOp: \u0646\u0648\u0639 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641 (${op.kind})`);
+      if (op.ownerTable !== "employees" && op.ownerTable !== "vehicles") throw new Error(`stageDocOp: \u062C\u062F\u0648\u0644 \u0645\u0627\u0644\u0643 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (${op.ownerTable})`);
+      if (!op.ownerId) throw new Error("stageDocOp: \u064A\u0644\u0632\u0645 \u0645\u0639\u0631\u0651\u0641 \u0627\u0644\u0645\u0627\u0644\u0643");
+      if (op.kind === "add") {
+        if (!op.doc || typeof op.doc !== "object") throw new Error("stageDocOp: \u064A\u0644\u0632\u0645 doc \u0644\u0644\u0625\u0636\u0627\u0641\u0629");
+        validateDocMeta(op.doc);
+      } else if (!op.docId) throw new Error("stageDocOp: \u064A\u0644\u0632\u0645 docId \u0644\u0644\u062D\u0630\u0641");
+      stagedDocOps.push({ ...op });
+      return stagedDocOps.length;
+    }
     function mirrorSave(getStore, getUsers, opts2 = {}) {
       if (!enabled) return { ok: false, skipped: "disabled" };
       if (!opened || !db) return { ok: false, skipped: "not-open" };
@@ -2420,11 +2623,13 @@ ${JSON.stringify(sortDeep(rest))}`);
         const same = open2 && open2.min_piasters === ruleSeed.min_piasters && open2.max_piasters === ruleSeed.max_piasters && open2.emp_bp === ruleSeed.emp_bp && open2.er_bp === ruleSeed.er_bp;
         if (!same) changed.push("insurance_rules");
       }
-      if (!changed.length && !auditToWrite.length) {
+      const docOps = [...stagedDocOps, ...opts2 && opts2.docOps || []];
+      if (!changed.length && !auditToWrite.length && !docOps.length) {
         return { ok: true, changed: [], ms: stamp() - t0 };
       }
       const today = new Date(stamp()).toISOString().slice(0, 10);
       const nowMs = stamp();
+      const flushDocs = docOps.length > 0 && opts2.recordOps !== false;
       try {
         tx(() => {
           for (const g of changed) {
@@ -2448,6 +2653,15 @@ ${JSON.stringify(sortDeep(rest))}`);
             insertRows("audit_log", auditToWrite);
             lastAuditHash = auditToWrite[auditToWrite.length - 1].hash;
           }
+          if (flushDocs && syncEnabled()) {
+            const ob = ensureOutbox();
+            if (ob) {
+              for (const d of docOps) {
+                if (d.kind === "add") ob.enqueueDoc({ ownerTable: d.ownerTable, ownerId: d.ownerId, doc: d.doc, created_at_ms: nowMs });
+                else ob.enqueueDocDelete({ ownerTable: d.ownerTable, ownerId: d.ownerId, docId: d.docId, sha256: d.sha256 || null, created_at_ms: nowMs });
+              }
+            }
+          }
           setMeta("last_mirror_at", String(stamp()));
         });
       } catch (e) {
@@ -2455,6 +2669,7 @@ ${JSON.stringify(sortDeep(rest))}`);
         return { ok: false, error: String(e.message || e), changed };
       }
       staged = [];
+      if (flushDocs) stagedDocOps = [];
       const fks = fkViolations();
       if (fks.length) emit({ type: "fk", violations: fks });
       return { ok: true, changed, ms: stamp() - t0, fkViolations: fks };
@@ -2677,6 +2892,7 @@ ${JSON.stringify(sortDeep(rest))}`);
       enable,
       close,
       stageAudit,
+      stageDocOp,
       getMeta,
       readRows,
       readAllRows,
@@ -3818,10 +4034,19 @@ ${JSON.stringify(sortDeep(rest))}`);
         // الموجة 4 — الخطوة 4-0: تسجيل Outbox خلف ins_sync_outbox
         // (افتراضياً مغلق — لا عمليات إطلاقاً). deviceId ثابت لكل جهاز
         // ويُحفظ في app_meta عند أول فتح إن لم يُمرَّر صراحةً.
+        // الخطوة 4-2: مفتاح المستندات ins_sync_docs (افتراضياً مغلق)
+        // يُقرأ حياً عند كل ترحيل عملية مستند.
         sync: {
           enabled: () => {
             try {
               return syncOutboxEnabled(storage);
+            } catch {
+              return false;
+            }
+          },
+          docsEnabled: () => {
+            try {
+              return syncDocsEnabled(storage);
             } catch {
               return false;
             }
@@ -4177,7 +4402,128 @@ ${JSON.stringify(sortDeep(rest))}`);
           log("\u062D\u0633\u0645 \u062A\u0639\u0627\u0631\u0636", `${rec.table_name} ${rec.row_id} \u2014 ${resolution === "merged" ? "\u062F\u0645\u062C \u064A\u062F\u0648\u064A" : resolution === "local-wins" ? "\u0646\u0633\u062E\u062A\u064A" : "\u0646\u0633\u062E\u0629 \u0627\u0644\u062C\u0647\u0627\u0632 \u0627\u0644\u0622\u062E\u0631"}`, rec.row_id);
           return { ok: true, table: rec.table_name, row_id: rec.row_id, row };
         },
-        pruneAcked: () => needMirror().getOutbox().pruneAcked(now() - SYNC_RETENTION_MS)
+        pruneAcked: () => needMirror().getOutbox().pruneAcked(now() - SYNC_RETENTION_MS),
+        // ---- المستندات (§4.5 — الخطوة 4-2) ----
+        // stageDocOp: ترحيل عملية مستند (من addDocs/dd) لتُفرَّغ داخل
+        // معاملة mirrorSave التالية (البيانات + العملية معاً أو لا شيء).
+        // البوابة هنا: ins_sync_docs مغلق → {skipped:'docs-off'} بلا
+        // تسجيل وبلا رمي (سلوك v7: المستندات محلية فقط)؛ والمفتاح
+        // ins_sync_outbox مغلق يسقطها أيضاً عند التفريغ (تستعيدها
+        // المصالحة عند التفعيل).
+        docsEnabled: () => {
+          try {
+            return syncDocsEnabled(storage);
+          } catch {
+            return false;
+          }
+        },
+        stageDocOp: (op) => {
+          if (!syncDocsEnabled(storage)) return { ok: false, skipped: "docs-off" };
+          if (!op || typeof op !== "object") return { ok: false, error: "\u0639\u0645\u0644\u064A\u0629 \u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629" };
+          try {
+            if (op.kind === "add") validateDocMeta(op.doc);
+            else if (op.kind !== "delete" || !op.docId) return { ok: false, error: "\u0639\u0645\u0644\u064A\u0629 \u062D\u0630\u0641 \u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629" };
+          } catch (e) {
+            return { ok: false, error: String(e && e.message || e) };
+          }
+          try {
+            needMirror().stageDocOp(op);
+          } catch (e) {
+            return { ok: false, error: String(e && e.message || e) };
+          }
+          return { ok: true };
+        },
+        // reconcileDocs: مصالحة عند البدء — أي مستند في S ببصمة صالحة
+        // بلا صف doc_sync وبلا عملية doc مسجلة (فُقد ترحيلها لأن المرآة
+        // كانت خاملة أو المفتاح مغلقاً) يُرحَّل من جديد. لا تلمس
+        // المستندات بلا بصمة (قديمة/محلية فقط).
+        reconcileDocs: (docs) => {
+          if (!syncDocsEnabled(storage)) return { ok: false, skipped: "docs-off", staged: 0 };
+          try {
+            const outbox = needMirror().getOutbox();
+            const known = new Set(outbox.listOps({ op: "doc" }).map((o) => o.payload && o.payload.id || ""));
+            let staged = 0;
+            let skipped = 0;
+            for (const d of Array.isArray(docs) ? docs : []) {
+              try {
+                if (!d || !d.doc) {
+                  skipped++;
+                  continue;
+                }
+                const meta = validateDocMeta(d.doc);
+                if (known.has(meta.id) || outbox.docGet(meta.sha256)) {
+                  skipped++;
+                  continue;
+                }
+                needMirror().stageDocOp({ kind: "add", ownerTable: d.ownerTable, ownerId: d.ownerId, doc: meta });
+                known.add(meta.id);
+                staged++;
+              } catch {
+                skipped++;
+              }
+            }
+            return { ok: true, staged, skipped };
+          } catch (e) {
+            return { ok: false, error: String(e && e.message || e), staged: 0 };
+          }
+        },
+        // تتبع الرفع/التنزيل (doc_sync) — للغراء (aman-v19-sync.js).
+        docGet: (sha256) => {
+          try {
+            return needMirror().getOutbox().docGet(sha256);
+          } catch {
+            return null;
+          }
+        },
+        docPendingCount: () => {
+          try {
+            return needMirror().getOutbox().docCountPending();
+          } catch {
+            return 0;
+          }
+        },
+        docListPending: () => {
+          try {
+            return needMirror().getOutbox().docListPending();
+          } catch {
+            return [];
+          }
+        },
+        docMarkUploaded: (sha256) => {
+          try {
+            needMirror().getOutbox().docMarkUploaded(sha256, now());
+          } catch {
+          }
+        },
+        docMarkDownloaded: (sha256) => {
+          try {
+            needMirror().getOutbox().docMarkDownloaded(sha256);
+          } catch {
+          }
+        },
+        docMarkDeleted: (sha256) => {
+          try {
+            needMirror().getOutbox().docMarkDeleted(sha256);
+          } catch {
+          }
+        },
+        // عمليات الطابور بمرشح {op, status} — للتنظيف بعد التأكيد
+        // (حذف الثنائية من المخزن) ولاستثناء المحذوف معلقاً من دمج
+        // البيانات الوصفية عند السحب.
+        listDocOps: (filter) => {
+          try {
+            return needMirror().getOutbox().listOps(filter || {});
+          } catch {
+            return [];
+          }
+        },
+        pendingDocDeleteIds: () => {
+          try {
+            return needMirror().getOutbox().listOps({ op: "doc-delete" }).filter((o) => o.status === "pending" || o.status === "sent").map((o) => ({ docId: o.payload && o.payload.doc_id || "", sha256: o.payload && o.payload.sha256 || null, ownerId: o.row_id }));
+          } catch {
+            return [];
+          }
+        }
       },
       needsRemirror: () => needMirror().needsRemirror(getStore()),
       exportBytes: () => needMirror().exportBytes(),
