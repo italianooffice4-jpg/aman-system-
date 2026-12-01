@@ -1,0 +1,131 @@
+{
+  "syncConflictColumns": [
+    "id",
+    "op_id",
+    "table_name",
+    "row_id",
+    "device_id",
+    "base_version",
+    "local_version",
+    "server_version",
+    "local_payload",
+    "server_payload",
+    "resolution",
+    "status",
+    "created_at_ms",
+    "resolved_at_ms",
+    "resolved_by"
+  ],
+  "docSyncColumns": [
+    "sha256",
+    "name",
+    "size",
+    "status",
+    "created_at_ms",
+    "uploaded_at_ms"
+  ],
+  "bundleSourceHash": "3df9656cc886a309",
+  "syncFlipKeys": {
+    "outbox": "ins_sync_outbox",
+    "v8": "ins_sync_v8",
+    "docs": "ins_sync_docs",
+    "review": "ins_sync_review",
+    "alerts": "ins_sync_alerts",
+    "upd": "ins_sync_upd"
+  },
+  "opsW41": [
+    {
+      "op": "update",
+      "table": "employees",
+      "row": "e1",
+      "base": 1,
+      "new": 2,
+      "id": "dev-A-op-1"
+    },
+    {
+      "op": "insert",
+      "table": "employees",
+      "row": "e9",
+      "base": 0,
+      "new": 1,
+      "id": "dev-A-op-2"
+    },
+    {
+      "op": "delete",
+      "table": "employees",
+      "row": "e3",
+      "base": 1,
+      "new": 2,
+      "id": "dev-A-op-3"
+    }
+  ],
+  "conflictUnit": {
+    "disjoint": {
+      "outcome": "merged",
+      "row": {
+        "id": "e1",
+        "job": "سائق",
+        "updated_at_ms": 3000,
+        "version": 3,
+        "wage_piasters": 600000
+      }
+    },
+    "localWins": {
+      "outcome": "local-wins",
+      "row": {
+        "id": "e1",
+        "job": "عامل",
+        "updated_at_ms": 2000,
+        "version": 3,
+        "wage_piasters": 600000
+      }
+    },
+    "serverWins": {
+      "outcome": "server-wins",
+      "row": {
+        "id": "e1",
+        "job": "عامل",
+        "updated_at_ms": 3000,
+        "version": 3,
+        "wage_piasters": 700000
+      }
+    },
+    "review": {
+      "outcome": "review",
+      "row": null
+    },
+    "deleteWins": {
+      "outcome": "delete-wins",
+      "row": {
+        "deleted_at": 2000,
+        "id": "e3",
+        "job": "سائق",
+        "updated_at_ms": 2000,
+        "version": 3,
+        "wage_piasters": 450000
+      }
+    },
+    "deleteConflict": {
+      "outcome": "delete-conflict",
+      "row": null
+    },
+    "bothDeleted": {
+      "outcome": "merged",
+      "row": {
+        "deleted_at": 3000,
+        "id": "e3",
+        "job": "سائق",
+        "updated_at_ms": 3000,
+        "version": 3,
+        "wage_piasters": 450000
+      }
+    }
+  },
+  "mergedDisjoint": {
+    "outcome": "merged",
+    "wage": 600000,
+    "job": "سائق",
+    "version": 3
+  },
+  "mirrorUpdateSites": 5
+}

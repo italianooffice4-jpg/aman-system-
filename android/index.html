@@ -826,7 +826,7 @@ catch(e){cs.msg='تعذرت المزامنة: '+e.message;if(manual)toast(cs.msg
 cs.busy=0;cloudUI();if(cs.again){cs.again=0;clearTimeout(cs.tm);cs.tm=setTimeout(()=>cloudSync(),800)}}
 function cloudDirty(){if(cs.apply)return;const c=CL.get();if(!c||!c.at)return;clearTimeout(cs.tm);cs.tm=setTimeout(()=>{if(cs.busy)cs.again=1;else cloudSync()},2500)}
 function cloudUI(){const e=$('cl_stat');if(e)e.innerHTML=cloudStat()}
-function cloudStat(){const c=CL.get();if(!c||!c.at)return `<span class='tag i'>غير متصل</span>`;return `<span class='tag a'>متصل: ${esc(c.email||'')}</span> <span class=mut>${esc(cs.msg||'')}${cs.t?' — '+new Date(cs.t).toLocaleTimeString('ar-EG'):''}</span>`}
+function cloudStat(){const c=CL.get();let _p='';try{var _s=window.__amanSync;if(_s&&_s.pendingOps){const _n=_s.pendingOps();if(_n>0)_p=' · '+_n+' عملية معلقة'}}catch(e){}if(!c||!c.at)return `<span class='tag i'>غير متصل</span>${_p?`<span class=mut>${_p}</span>`:''}`;return `<span class='tag a'>متصل: ${esc(c.email||'')}</span> <span class=mut>${esc(cs.msg||'')}${cs.t?' — '+new Date(cs.t).toLocaleTimeString('ar-EG'):''}${_p}</span>`}
 async function cloudConnect(kind){const c0={url:$('cl_url').value.trim(),key:$('cl_key').value.trim()},em=$('cl_em').value.trim(),pw=$('cl_pw').value;
 if(!/^https?:\/\//.test(c0.url)||!c0.key||!em||pw.length<6)return toast('اكتب رابط المشروع والمفتاح والبريد وكلمة سر لا تقل عن 6 أحرف');
 try{toast('جارٍ الاتصال…',1);let j;if(kind=='signup'){j=await authCall(c0,'signup',{email:em,password:pw});if(!j.access_token)return toast('تم إنشاء الحساب. افتح بريدك لتأكيده ثم اضغط «دخول» (أو عطّل Confirm email في إعدادات Supabase)',1)}else j=await authCall(c0,'token?grant_type=password',{email:em,password:pw});
@@ -943,6 +943,7 @@ document.addEventListener('mousedown',()=>{try{if(window.desk&&desk.refocus&&!do
 <script src="node_modules/sql.js/dist/sql-wasm.js"></script>
 <script src="src/merge/aman-core.bundle.js"></script>
 <script src="src/merge/aman-v18-relational.js"></script>
+<script src="src/merge/aman-v19-sync.js"></script>
 <script src="src/merge/aman-v17-lock.js"></script>
 <script src="src/merge/aman-v16-secure.js"></script>
 <script>

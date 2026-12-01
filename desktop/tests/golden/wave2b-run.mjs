@@ -506,13 +506,13 @@ console.log('\n— W-6: ترحيل السجل —');
 // ================= W-7: الهجرات (§5) =================
 console.log('\n— W-7: الهجرات —');
 {
-  // W-7.1: 0000+0001+0002+0003+0004 في معاملة واحدة → schema_version=0004
-  // + 12 جدولًا؛ و0005 (FTS5، علامة aman:requires-fts5) تُتخطَّى
-  // على المحرك الرسمي بلا FTS5 (الموجة 2ج) — فيبقى المخطط 0004
-  // وmeta `fts5` = 'unavailable'.
+  // W-7.1: 0000+0001+0002+0003+0004+0006 في معاملة واحدة → schema_version=0006
+  //؛ و0005 (FTS5، علامة aman:requires-fts5) تُتخطَّى على المحرك الرسمي
+  // بلا FTS5 (الموجة 2ج) — وmeta `fts5` = 'unavailable'.
+  // (الموجة 4: أُضيفت 0006 يدوياً بعد 0005؛ والهجرات الست تُطبَّق.)
   const svc = makeService(clone(cases.small));
   const o = svc.ds.open(null);
-  check('W-7.1: الهجرات الخمس تُطبَّق (schema_version=0004 + 12 جدولًا + 0005 متخطاة بلا FTS5)', o.ok === true && o.schemaVersion === '0004' && svc.ds.status().counts.companies === 0 && svc.ds.mirror.getMeta('fts5') === 'unavailable', `schema=${o.schemaVersion} fts5=${svc.ds.mirror.getMeta('fts5')}`);
+  check('W-7.1: الهجرات الست تُطبَّق (schema_version=0006 + 0005 متخطاة بلا FTS5)', o.ok === true && o.schemaVersion === '0006' && svc.ds.status().counts.companies === 0 && svc.ds.mirror.getMeta('fts5') === 'unavailable', `schema=${o.schemaVersion} fts5=${svc.ds.mirror.getMeta('fts5')}`);
 
   // W-7.2: هجرة فاسدة في المنتصف → ROLLBACK كامل (بلا مخطط نصف مطبَّق).
   const badMigrations = [migrations[0], { tag: '000X', sql: 'CREATE TABLE broken (x INVALIDTYPE' }, migrations[2]];

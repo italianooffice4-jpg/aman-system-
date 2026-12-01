@@ -12,7 +12,7 @@
     "users": 0,
     "audit_log": 50
   },
-  "backfill555ms": 108,
+  "backfill555ms": 114,
   "backfillCountsSmall": {
     "companies": 2,
     "employees": 3,
@@ -34,13 +34,14 @@
     "desktop": 49,
     "android": 49
   },
-  "bundleSourceHash": "0d8e30b9d4ec5b24",
+  "bundleSourceHash": "3df9656cc886a309",
   "migrations": [
     "0000_nice_dormammu.sql",
     "0001_tricky_micromax.sql",
     "0002_wakeful_thanos.sql",
     "0003_mysterious_norrin_radd.sql",
     "0004_rainy_talkback.sql",
-    "0005_fts5_trigram.sql"
+    "0005_fts5_trigram.sql",
+    "0006_outbox.sql"
   ]
 }

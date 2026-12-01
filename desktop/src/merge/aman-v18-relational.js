@@ -247,6 +247,29 @@
     if (!ds || !ds.sql) return { engine: G.sqlEngine || '—', fts5: false };
     try { return ds.sqlEngine(); } catch (e) { return { engine: G.sqlEngine || '—', fts5: false }; }
   };
+  // ---------- المزامنة (الموجة 4 — الخطوة 4-0) ----------
+  // واجهة رفيعة فوق ds.sync لملف aman-v19-sync.js وشريط الحالة.
+  // كلها آمنة قبل الجاهزية (تعيد 0/false بلا رمي).
+  G.syncEnabled = function () {
+    try { return !!(ds && ds.sync && ds.sync.enabled()); } catch (e) { return false; }
+  };
+  G.syncPending = function () {
+    try { return (ds && ds.sync) ? ds.sync.pendingCount() : 0; } catch (e) { return 0; }
+  };
+  G.syncConflicts = function () {
+    try { return (ds && ds.sync) ? ds.sync.openConflicts() : 0; } catch (e) { return 0; }
+  };
+  // إعادة إرسال يدوية: بلا مرسِل (4-1) تعيد no-sender — لا شبكة هنا.
+  G.syncReplay = async function () {
+    if (!ds || !ready) { toast('المرآة غير جاهزة بعد', 0); return null; }
+    try {
+      var r = await ds.sync.replay(null);
+      if (r && r.reason === 'no-sender') toast('إعادة الإرسال جاهزة — بلا مرسِل بعد (يأتي مع aman-sync في 4-1)' + (r.pending ? ' — ' + r.pending + ' عملية معلقة' : ''), 1);
+      else if (r && r.ok) toast('أُرسلت ' + r.acked + ' عملية' + (r.conflicts ? ' — ' + r.conflicts + ' تعارض يحتاج مراجعتك' : ''), 1);
+      else toast('تعذرت إعادة الإرسال: ' + ((r && r.error) || ''), 0);
+      return r;
+    } catch (e) { toast('تعذرت إعادة الإرسال: ' + (e && e.message), 0); return null; }
+  };
   G.compatSnapshotNow = function () {
     if (!ds || !ready) { toast('المرآة غير جاهزة بعد', 0); return null; }
     try {
@@ -271,13 +294,16 @@
     try {
       flips = '<div class=mut>القراءة: ' + ['dash', 'comp', 'emp', 'req', 'rec', 'fin', 'cars', 'tasks', 'log'].map(function (s) { return s + ':' + (G.readFrom(s) === 'sql' ? 'SQL' : 'JSON'); }).join(' · ') + '</div>';
     } catch (e) {}
+    // الموجة 4 — الخطوة 4-0: سطر حالة الطابور (من aman-v19-sync.js إن حُمّل).
+    var syncLine = '';
+    try { if (window.__amanSync && window.__amanSync.statusLine) syncLine = window.__amanSync.statusLine(); } catch (e) {}
     return '<div class=card><h3>🗄️ المرآة العلائقية (الموجة 2ب)</h3>'
       + '<p class=mut>الحالة: <b>' + state + '</b> · المخطط: ' + (st.schemaVersion || '—') + ' · آخر مرآة: ' + last + '</p>'
       + drift + vline
       + '<p class=mut>المرآة نسخة علائقية (SQLite) من JSON — للقراءة والتحقق فقط في 2ب. JSON يبقى مصدر الحقيقة، وأي فشل فيها لا يمنع الحفظ.</p>'
       + '<div class=card style="margin-top:8px"><h3>🔍 القراءة من الجديد — وضع الظل (الموجة 2ج)</h3>'
       + '<p class=mut>محرك البحث: <b>' + (eng.searchEngine === 'fts5' ? 'FTS5 (trigram)' : eng.searchEngine === 'like' ? 'LIKE (بلا FTS5)' : (eng.engine || '—')) + '</b> · SQLite ' + (eng.sqliteVersion || '—') + '</p>'
-      + shline + flips
+      + shline + flips + syncLine
       + '<div class=row style="display:flex;gap:8px;flex-wrap:wrap">'
       + '<button class="btn s" onclick="__amanRel.shadow()">فحص الظل الآن</button>'
       + '<button class="btn s" onclick="__amanRel.compatSnapshotNow()">لقطة توافق (ما قبل العقد)</button>'
