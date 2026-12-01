@@ -21,6 +21,7 @@ import * as DH from '../../ui/src/core/dash.js';
 import { createPinia, setActivePinia } from 'pinia';
 import { useUiStore, usePrefsStore, useViewsStore } from '../../ui/src/core/stores.js';
 import { nextCell, GRID_KEYS } from '../../ui/src/core/gridnav.js';
+import { nextField, FORM_KEYS } from '../../ui/src/core/formnav.js';
 import { parseCombo, comboKey, formatCombo, isReserved, validateBinding, sanitizeBindings, loadCustomShortcuts, saveCustomShortcuts, addBinding, removeBinding, resetCustomShortcuts, CUSTOM_ACTIONS, SHORTCUTS_KEY, MAX_CUSTOM } from '../../ui/src/core/custom-shortcuts.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -2156,8 +2157,54 @@ console.log('\n— W3-13: التنقل بالأسهم بين خلايا الجد
     const ssA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'ShortcutsSettings.vue'), 'utf8');
     check('W3-13.4i: الملفات الجديدة متطابقة بايتاً بين المنصتين (gridnav + custom-shortcuts + ShortcutsSettings)', gridD === gridA && custD === custA && ssD === ssA);
     const empSfc = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'EmpPage.vue'), 'utf8');
-    check('W3-13.4j: EmpPage.vue — جدول DataTable شبكي (تعميم على شاشة الموظفين)', empSfc.includes('<DataTable data-gridnav tabindex="0"'));
+    check('W3-13.4j: EmpPage.vue — جدول DataTable مغلف بديف شبكي (PrimeVue يسقط السمات على المكوّن نفسه)', empSfc.includes('<div data-gridnav tabindex="0">') && !empSfc.includes('<DataTable data-gridnav'));
     check('W3-13.4k: ShortcutsSettings.vue — التقاط + حفظ + حذف فردي + إعادة تعيين الكل', ssD.includes('startCap') && ssD.includes('addBinding') && ssD.includes('removeBinding') && ssD.includes('resetCustomShortcuts') && ssD.includes('إعادة تعيين الكل'));
+  }
+
+  // W3-13.5: التنقل بالأسهم وEnter بين حقول النماذج (formnav) + إصلاح أغلفة DataTable.
+  {
+    const P = { n: 12, i: 5 };
+    check('W3-13.5a: nextField الخالص — أسفل/Enter للتالي وأعلى للسابق', nextField(P.n, P.i, 'ArrowDown', true) === 6 && nextField(P.n, P.i, 'Enter', true) === 6 && nextField(P.n, P.i, 'ArrowUp', true) === 4);
+    check('W3-13.5b: nextField — يمين/يسار معكوسان في RTL', nextField(P.n, P.i, 'ArrowRight', true) === 4 && nextField(P.n, P.i, 'ArrowLeft', true) === 6 && nextField(P.n, P.i, 'ArrowRight', false) === 6 && nextField(P.n, P.i, 'ArrowLeft', false) === 4);
+    check('W3-13.5c: nextField — الحافات بلا التفاف (أعلى الأول وأسفل/Enter الأخير) ومفتاح غير مدعوم ← null', nextField(P.n, 0, 'ArrowUp', true) === null && nextField(P.n, 11, 'ArrowDown', true) === null && nextField(P.n, 11, 'Enter', true) === null && nextField(P.n, 11, 'ArrowLeft', true) === null && nextField(P.n, 0, 'ArrowRight', true) === null && nextField(P.n, P.i, 'Tab', true) === null && FORM_KEYS.length === 5 && FORM_KEYS.includes('Enter'));
+    const formD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'core', 'formnav.js'), 'utf8');
+    const formA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'core', 'formnav.js'), 'utf8');
+    check('W3-13.5d: formnav.js — التقاط قبل معالج Enter القديم + حارس قائمة الإكمال + منع الإرسال عند آخر حقل', formD.includes("document.addEventListener('keydown', onFormKey, true)") && formD.includes("form.querySelector('.ef-sg')") && formD.includes('stopPropagation') && formD.includes('isNavField'));
+    check('W3-13.5e: formnav.js متطابق بايتاً بين المنصتين', formD === formA);
+    const instD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'core', 'install.js'), 'utf8');
+    const instA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'core', 'install.js'), 'utf8');
+    const mainD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'main.js'), 'utf8');
+    const mainA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'main.js'), 'utf8');
+    check('W3-13.5f: install.js يثبّت formnav بجانب gridnav وmain.js يصدّره في AmanCore (المنصتان)', instD.includes("import { installFormNav } from './formnav.js';") && instD.includes("safe('formnav', installFormNav)") && instA.includes("import { installFormNav } from './formnav.js';") && instA.includes("safe('formnav', installFormNav)") && mainD.includes("import * as formnav from './core/formnav.js';") && mainD.includes('customShortcuts, formnav,') && mainA.includes("import * as formnav from './core/formnav.js';") && mainA.includes('customShortcuts, formnav,'));
+    const efD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'EmpForm.vue'), 'utf8');
+    const efA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'EmpForm.vue'), 'utf8');
+    check('W3-13.5g: EmpForm.vue — جسم النموذج فقط يحمل data-formnav (لا خطوة المراجعة)', (efD.match(/data-formnav/g) || []).length === 1 && efD.includes('<div v-else class="ef-b" data-formnav>') && !efD.includes('ef-rv" data-formnav') && efD === efA);
+    let wrapOk = true;
+    for (const f of ['EmpPage.vue', 'ReqPage.vue', 'FinPage.vue', 'LogPage.vue']) {
+      for (const plat of ['desktop', 'android']) {
+        const s = readFileSync(path.join(ROOT, plat, 'ui', 'src', f), 'utf8');
+        if ((s.match(/<div data-gridnav tabindex="0">/g) || []).length !== 1 || s.includes('<DataTable data-gridnav')) wrapOk = false;
+      }
+    }
+    check('W3-13.5h: Emp/Req/Fin/Log — كل DataTable مغلف بديف شبكي واحد ولا سمة على المكوّن نفسه (المنصتان)', wrapOk);
+    const carsD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'CarsPage.vue'), 'utf8');
+    const carsA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'CarsPage.vue'), 'utf8');
+    check('W3-13.5i: CarsPage.vue — الجدول العادي شبكي (المنصتان متطابقتان)', carsD.includes('<table data-gridnav tabindex="0">') && carsD === carsA);
+    let navOk = true;
+    for (const plat of ['desktop', 'android']) {
+      const html = readFileSync(path.join(ROOT, plat, 'index.html'), 'utf8');
+      if (!html.includes('function form(t,f,ok,w,nav)') || !html.includes("<div class=fg${nav?' data-formnav':''}>")) navOk = false;
+      if ((html.match(/,undefined,1\)/g) || []).length !== 2) navOk = false;
+    }
+    check('W3-13.5j: index.html — form() بمعامل خامس nav ويُمرَّر من editE وregQ فقط (مرتان لكل منصة)', navOk);
+    let v9Ok = true;
+    for (const plat of ['desktop', 'android']) {
+      const v9 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v9.js'), 'utf8');
+      if (!v9.includes('form=function(t,f,ok,w,nav){') || !v9.includes('_form(t,f,ok,w,nav);')) v9Ok = false;
+    }
+    const v9D = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v9.js'), 'utf8');
+    const v9A = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-v9.js'), 'utf8');
+    check('W3-13.5k: aman-v9.js — غلاف معاينة الرقم القومي يمرّر nav لـ form() (وإلا أسقطه الغلاف) والملف متطابق بايتاً بين المنصتين', v9Ok && v9D === v9A);
   }
 }
 

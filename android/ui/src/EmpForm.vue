@@ -242,7 +242,7 @@ async function doSave() {
         </div>
 
         <!-- ============ النموذج ============ -->
-        <div v-else class="ef-b">
+        <div v-else class="ef-b" data-formnav>
           <div v-if="attempted && nerr" class="ef-banner bad">لم يتم الحفظ: {{ num(nerr) }} حقل يحتاج تصحيحًا (معلَّم بالأحمر).</div>
           <div v-if="formErr" class="ef-banner bad">{{ formErr }}</div>
 

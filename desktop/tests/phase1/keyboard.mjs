@@ -52,6 +52,44 @@ const gridSize = (page) => page.evaluate(() => {
   return { rows: rows.length, cols: rows[0].length };
 });
 
+const waitGrid = (page, n) => page.waitForFunction((n) => {
+  const g = document.querySelector('#view [data-gridnav]');
+  return g && g.querySelectorAll('tr').length >= n;
+}, n, { timeout: 8000 });
+
+// في RTL: اليمين = العمود السابق في DOM، واليسار = التالي.
+async function tableArrowChecks(page, label, rows, cols) {
+  const size = await gridSize(page);
+  ok(label + `: جدول شبكي (${rows} صفوف × ${cols} أعمدة: ترويسة + بنود)`, size && size.rows === rows && size.cols === cols, size);
+  await focusCell(page, 1, 2);
+  ok(label + ': التركيز على خلية (1،2)', JSON.stringify(await pos(page)) === JSON.stringify({ row: 1, col: 2 }), await pos(page));
+  await page.keyboard.press('ArrowDown');
+  ok(label + ': السهم الأسفل ينزل صفاً في نفس العمود (2،2)', JSON.stringify(await pos(page)) === JSON.stringify({ row: 2, col: 2 }), await pos(page));
+  await page.keyboard.press('ArrowUp');
+  ok(label + ': السهم الأعلى يصعد صفاً (1،2)', JSON.stringify(await pos(page)) === JSON.stringify({ row: 1, col: 2 }), await pos(page));
+  await page.keyboard.press('ArrowRight');
+  ok(label + ': السهم الأيمن في RTL يذهب للعمود السابق (1،1)', JSON.stringify(await pos(page)) === JSON.stringify({ row: 1, col: 1 }), await pos(page));
+  await page.keyboard.press('ArrowLeft');
+  ok(label + ': السهم الأيسر في RTL يذهب للعمود التالي (1،2)', JSON.stringify(await pos(page)) === JSON.stringify({ row: 1, col: 2 }), await pos(page));
+  await page.keyboard.press('Enter');
+  ok(label + ': Enter ينزل للصف التالي في نفس العمود (2،2)', JSON.stringify(await pos(page)) === JSON.stringify({ row: 2, col: 2 }), await pos(page));
+  await page.keyboard.press('Enter');
+  ok(label + ': Enter في آخر صف لا يتحرك ولا يكسر شيئاً', JSON.stringify(await pos(page)) === JSON.stringify({ row: 2, col: 2 }), await pos(page));
+  await page.evaluate(() => { document.activeElement.blur(); document.querySelector('#view [data-gridnav]').focus(); });
+  await page.keyboard.press('ArrowDown');
+  ok(label + ': دخول Tab للجدول ثم سهم يضع التركيز على أول خلية (0،0)', JSON.stringify(await pos(page)) === JSON.stringify({ row: 0, col: 0 }), await pos(page));
+}
+
+const REQS = [
+  { id: 'q1', name: 'أحمد محمد حسن', code: 'R1', job: 'عامل', hdate: '2026-01-05', cname: 'شركة النيل للمقاولات', cid: 'c1', status: 'قيد الانتظار' },
+  { id: 'q2', name: 'منى علي أحمد', code: 'R2', job: 'محاسبة', hdate: '2026-02-01', cname: '', cid: '', status: 'معتمد' }
+];
+const LOGS = [
+  { t: Date.now(), a: 'إضافة موظف', d: 'أضيفت سارة محمود إبراهيم', u: 'Tester' },
+  { t: Date.now() - 60000, a: 'حذف طلب', d: 'حُذف طلب دخول', u: 'Tester' }
+];
+const fid = (page) => page.evaluate(() => document.activeElement && document.activeElement.id);
+
 // في RTL: اليمين = العمود السابق في DOM، واليسار = التالي.
 async function arrowChecks(page, label) {
   const size = await gridSize(page);
@@ -143,6 +181,118 @@ console.log('\n[3] اختصارات مخصصة (ins_shortcuts)');
   ok('تكرار الاختصار نفسه يُرفض', api.dup.ok === false, api.dup);
   ok('الحذف يفرغ القائمة وإعادة التعيين تترك التخزين []', api.afterDel.length === 0 && api.stored === '[]', api);
   ok('مخصص: بدون أخطاء JS', errors.filter((e) => !NOISE.test(e)).length === 0, errors.filter((e) => !NOISE.test(e)));
+  await page.close();
+}
+
+/* ---------- 4) أسهم DataTable في شاشة الموظفين Vue (الغلاف يحمل السمة لا المكوّن) ---------- */
+console.log('\n[4] الأسهم في جدول الموظفين — شاشة Vue (DataTable)');
+{
+  const { page, errors } = await open(browser, { core: true, prelude: "localStorage.setItem('ins_ui_prefs', JSON.stringify({dash:{summary:false}}))" });
+  await page.evaluate(([emps, comps]) => { S.emps = emps; S.companies = comps; }, [EMPS, COMPANIES]);
+  await page.evaluate(() => nv('emp'));
+  await waitGrid(page, 3);
+  const wrap = await page.evaluate(() => {
+    const g = document.querySelector('#view [data-gridnav]');
+    return { tag: g.tagName, hasTable: !!g.querySelector('table'), dtHasAttr: !!document.querySelector('#vue-emp DataTable, #vue-emp .p-datatable[data-gridnav]') };
+  });
+  ok('Vue Emp: الغلاف div يحمل data-gridnav ويحوي الجدول، والمكوّن نفسه بلا سمة', wrap.tag === 'DIV' && wrap.hasTable && !wrap.dtHasAttr, wrap);
+  await tableArrowChecks(page, 'Vue Emp', 3, 10);
+  ok('Vue Emp: بدون أخطاء JS', errors.filter((e) => !NOISE.test(e)).length === 0, errors.filter((e) => !NOISE.test(e)));
+  await page.close();
+}
+
+/* ---------- 5) أسهم DataTable في طلبات الدخول (قائمة) والتقارير المالية والسجل ---------- */
+console.log('\n[5] الأسهم في جداول DataTable — طلبات الدخول والمالية والسجل');
+{
+  const { page, errors } = await open(browser, { core: true, prelude: "localStorage.setItem('ins_ui_prefs', JSON.stringify({dash:{summary:false},view:{req:'list'}})); localStorage.setItem('ins_ui_req','1')" });
+  await page.evaluate(([emps, comps, reqs]) => { S.emps = emps; S.companies = comps; S.reqs = reqs; }, [EMPS, COMPANIES, REQS]);
+  await page.evaluate(() => nv('req'));
+  await waitGrid(page, 3);
+  await tableArrowChecks(page, 'Vue Req', 3, 8);
+  ok('Vue Req: بدون أخطاء JS', errors.filter((e) => !NOISE.test(e)).length === 0, errors.filter((e) => !NOISE.test(e)));
+  await page.close();
+}
+{
+  const { page, errors } = await open(browser, { core: true, prelude: "localStorage.setItem('ins_ui_prefs', JSON.stringify({dash:{summary:false}})); localStorage.setItem('ins_ui_fin','1')" });
+  await page.evaluate(([emps, comps]) => { S.emps = emps; S.companies = comps; }, [EMPS, COMPANIES]);
+  await page.evaluate(() => nv('fin'));
+  await waitGrid(page, 3);
+  await tableArrowChecks(page, 'Vue Fin', 3, 8);
+  ok('Vue Fin: بدون أخطاء JS', errors.filter((e) => !NOISE.test(e)).length === 0, errors.filter((e) => !NOISE.test(e)));
+  await page.close();
+}
+{
+  const { page, errors } = await open(browser, { core: true, prelude: "localStorage.setItem('ins_ui_prefs', JSON.stringify({dash:{summary:false}})); localStorage.setItem('ins_ui_log','1')" });
+  await page.evaluate(([logs]) => { S.log = logs; }, [LOGS]);
+  await page.evaluate(() => nv('log'));
+  await waitGrid(page, 3);
+  await tableArrowChecks(page, 'Vue Log', 3, 4);
+  ok('Vue Log: بدون أخطاء JS', errors.filter((e) => !NOISE.test(e)).length === 0, errors.filter((e) => !NOISE.test(e)));
+  await page.close();
+}
+
+/* ---------- 6) الأسهم وEnter بين حقول نموذج تعديل موظف — شاشة Vue (EmpForm) ---------- */
+console.log('\n[6] الأسهم وEnter بين حقول نموذج تعديل موظف — شاشة Vue');
+{
+  const { page, errors } = await open(browser, { core: true, prelude: "localStorage.setItem('ins_ui_prefs', JSON.stringify({dash:{summary:false}}))" });
+  await page.evaluate(([emps, comps]) => { S.emps = emps; S.companies = comps; }, [EMPS, COMPANIES]);
+  await page.waitForFunction(() => window.AmanUI && window.AmanUI.hostReady && window.AmanUI.hostReady(), null, { timeout: 8000 });
+  await page.evaluate(() => editE(''));
+  await page.waitForSelector('.ef-ov #f_name', { timeout: 8000 });
+  ok('Vue EmpForm: جسم النموذج يحمل data-formnav', await page.evaluate(() => !!document.querySelector('.ef-ov [data-formnav]')));
+  await page.evaluate(() => document.getElementById('f_name').focus());
+  ok('Vue EmpForm: التركيز على حقل الاسم', (await fid(page)) === 'f_name', await fid(page));
+  await page.keyboard.press('ArrowDown');
+  ok('Vue EmpForm: السهم الأسفل من الاسم ينقل للرقم القومي', (await fid(page)) === 'f_nid', await fid(page));
+  await page.keyboard.press('Enter');
+  ok('Vue EmpForm: Enter من الرقم القومي ينقل للرقم التأميني', (await fid(page)) === 'f_insno', await fid(page));
+  await page.keyboard.press('ArrowDown');
+  ok('Vue EmpForm: السهم الأسفل من الرقم التأميني ينقل للكود', (await fid(page)) === 'f_code', await fid(page));
+  await page.keyboard.press('ArrowDown');
+  ok('Vue EmpForm: السهم الأسفل من الكود يتخطى قائمة الشركة ويصل للوظيفة', (await fid(page)) === 'f_job', await fid(page));
+  await page.keyboard.press('ArrowUp');
+  ok('Vue EmpForm: السهم الأعلى من الوظيفة يعود للكود', (await fid(page)) === 'f_code', await fid(page));
+  await page.evaluate(() => document.getElementById('f_addr_g').focus());
+  ok('Vue EmpForm: التركيز على آخر حقل (المحافظة)', (await fid(page)) === 'f_addr_g', await fid(page));
+  await page.keyboard.press('Enter');
+  ok('Vue EmpForm: Enter في آخر حقل لا يحفظ ولا ينقل (النموذج ما زال مفتوحاً وعدد الموظفين كما هو)', (await fid(page)) === 'f_addr_g' && await page.evaluate(() => !!document.querySelector('.ef-ov') && S.emps.length === 2), await fid(page));
+  await page.evaluate(() => document.getElementById('f_name').focus());
+  await page.keyboard.type('محمد');
+  await page.waitForSelector('.ef-ov .ef-sg', { timeout: 5000 });
+  await page.keyboard.press('ArrowDown');
+  ok('Vue EmpForm: مع فتح قائمة الإكمال السهم الأسفل يبقى في حقل الاسم (لـ onNameKey)', (await fid(page)) === 'f_name', await fid(page));
+  ok('Vue EmpForm: بدون أخطاء JS', errors.filter((e) => !NOISE.test(e)).length === 0, errors.filter((e) => !NOISE.test(e)));
+  await page.close();
+}
+
+/* ---------- 7) الأسهم وEnter بين حقول نموذج تعديل موظف — الشكل القديم ---------- */
+console.log('\n[7] الأسهم وEnter بين حقول نموذج تعديل موظف — الشكل القديم');
+{
+  const { page, errors } = await open(browser, { core: true, prelude: "localStorage.setItem('ins_ui_prefs', JSON.stringify({dash:{summary:false}})); localStorage.setItem('ins_ui_form','0')" });
+  await page.evaluate(([emps, comps]) => { S.emps = emps; S.companies = comps; }, [EMPS, COMPANIES]);
+  await page.evaluate(() => editE('m1'));
+  await page.waitForSelector('.mb .fg[data-formnav] #f_name', { timeout: 8000 });
+  await page.evaluate(() => document.getElementById('f_name').focus());
+  ok('قديم EmpForm: التركيز على حقل الاسم', (await fid(page)) === 'f_name', await fid(page));
+  await page.keyboard.press('ArrowDown');
+  ok('قديم EmpForm: السهم الأسفل من الاسم ينقل للكود', (await fid(page)) === 'f_code', await fid(page));
+  await page.keyboard.press('Enter');
+  ok('قديم EmpForm: Enter من الكود يتخطى قائمة الشركة ويصل للرقم التأميني', (await fid(page)) === 'f_insno', await fid(page));
+  await page.keyboard.press('ArrowUp');
+  ok('قديم EmpForm: السهم الأعلى من الرقم التأميني يعود للكود', (await fid(page)) === 'f_code', await fid(page));
+  await page.evaluate(() => { const el = document.getElementById('f_code'); el.setSelectionRange(2, 2); });
+  await page.keyboard.press('ArrowLeft');
+  ok('قديم EmpForm: السهم الأيسر وسط الحقل لا ينقل (يحرك المؤشر فقط)', (await fid(page)) === 'f_code', await fid(page));
+  await page.evaluate(() => { const el = document.getElementById('f_code'); el.setSelectionRange(el.value.length, el.value.length); });
+  await page.keyboard.press('ArrowLeft');
+  ok('قديم EmpForm: السهم الأيسر عند حافة المؤشر (RTL) ينقل للحقل التالي', (await fid(page)) === 'f_insno', await fid(page));
+  await page.evaluate(() => document.getElementById('f_addr_g').focus());
+  ok('قديم EmpForm: التركيز على آخر حقل (المحافظة)', (await fid(page)) === 'f_addr_g', await fid(page));
+  await page.keyboard.press('Enter');
+  ok('قديم EmpForm: Enter في آخر حقل لا يحفظ (النافذة ما زالت مفتوحة وعدد الموظفين كما هو)', (await fid(page)) === 'f_addr_g' && await page.evaluate(() => !!document.querySelector('.mb') && S.emps.length === 2), await fid(page));
+  await page.keyboard.press('ArrowDown');
+  ok('قديم EmpForm: السهم الأسفل في آخر حقل لا ينقل', (await fid(page)) === 'f_addr_g', await fid(page));
+  ok('قديم EmpForm: بدون أخطاء JS', errors.filter((e) => !NOISE.test(e)).length === 0, errors.filter((e) => !NOISE.test(e)));
   await page.close();
 }
 

@@ -95,7 +95,7 @@ defineExpose({ refresh });
         </span>
       </div>
       <div v-if="mode === 'table'" class="tw">
-        <table>
+        <table data-gridnav tabindex="0">
           <tr><th>اللوحة</th><th>السيارة</th><th>المالك / الجهة</th><th>الرخصة</th><th>التأمين الإجباري</th><th>الفحص الفني</th><th class="noprint"></th></tr>
           <tr v-for="r in rows" :key="r.id">
             <td><b>{{ r.plate }}</b></td>

@@ -848,6 +848,85 @@
     document.addEventListener("focusin", onGridFocusIn);
   }
 
+  // ui/src/core/formnav.js
+  var FORM_ATTR = "data-formnav";
+  var FORM_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter"];
+  function nextField(n, i, key, rtl) {
+    let j = i;
+    if (key === "ArrowDown" || key === "Enter") j = i + 1;
+    else if (key === "ArrowUp") j = i - 1;
+    else if (key === "ArrowLeft") j = i + (rtl ? 1 : -1);
+    else if (key === "ArrowRight") j = i + (rtl ? -1 : 1);
+    else return null;
+    if (j < 0 || j >= n) return null;
+    return j;
+  }
+  function isNavField(el) {
+    if (!el || el.tagName !== "INPUT") return false;
+    const t = (el.type || "text").toLowerCase();
+    if (t === "checkbox" || t === "radio" || t === "file" || t === "button" || t === "submit" || t === "reset" || t === "hidden") return false;
+    if (el.disabled) return false;
+    return true;
+  }
+  function formFields(form) {
+    return [...form.querySelectorAll("input")].filter((el) => isNavField(el) && el.offsetParent !== null);
+  }
+  function isRtl2(form) {
+    try {
+      const d = form.ownerDocument || document;
+      const el = form.closest("[dir]") || d && d.documentElement;
+      if (el && el.dir) return el.dir.toLowerCase() === "rtl";
+      if (typeof getComputedStyle === "function") return getComputedStyle(form).direction === "rtl";
+    } catch (e) {
+    }
+    return true;
+  }
+  function atCaretEdge2(target, key, rtl) {
+    if (target.selectionStart == null || target.selectionEnd == null) return false;
+    if (target.selectionStart !== target.selectionEnd) return false;
+    if (key === "ArrowLeft") return rtl ? target.selectionStart >= (target.value || "").length : target.selectionStart === 0;
+    if (key === "ArrowRight") return rtl ? target.selectionStart === 0 : target.selectionStart >= (target.value || "").length;
+    return true;
+  }
+  function onFormKey(e) {
+    if (!e || e.defaultPrevented || e.isComposing) return false;
+    if (!FORM_KEYS.includes(e.key)) return false;
+    const t = e.target;
+    if (!t || !t.closest) return false;
+    const form = t.closest("[" + FORM_ATTR + "]");
+    if (!form) return false;
+    if (t.id === "f_name" && form.querySelector(".ef-sg")) return false;
+    if (t.tagName !== "INPUT" || !isNavField(t)) return false;
+    if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !atCaretEdge2(t, e.key, isRtl2(form))) return false;
+    const fields = formFields(form);
+    const i = fields.indexOf(t);
+    if (i < 0) return false;
+    const j = nextField(fields.length, i, e.key, isRtl2(form));
+    if (j === null) {
+      if ((e.key === "ArrowDown" || e.key === "Enter") && i === fields.length - 1) {
+        e.preventDefault();
+        e.stopPropagation();
+        return true;
+      }
+      return false;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      fields[j].focus();
+      if (fields[j].select) fields[j].select();
+    } catch (err) {
+      return false;
+    }
+    return true;
+  }
+  var installed3 = false;
+  function installFormNav() {
+    if (installed3 || typeof document === "undefined") return;
+    installed3 = true;
+    document.addEventListener("keydown", onFormKey, true);
+  }
+
   // ui/src/core/custom-shortcuts.js
   var custom_shortcuts_exports = {};
   __export(custom_shortcuts_exports, {
@@ -1089,10 +1168,10 @@
     e.stopPropagation();
     runCustomAction(id);
   }
-  var installed3 = false;
+  var installed4 = false;
   function installCustomShortcuts() {
-    if (installed3 || typeof document === "undefined") return;
-    installed3 = true;
+    if (installed4 || typeof document === "undefined") return;
+    installed4 = true;
     document.addEventListener("keydown", onCustomKey, true);
   }
 
@@ -5015,9 +5094,9 @@
   // node_modules/pinia/dist/pinia.mjs
   var activePinia;
   var setActivePinia = (pinia) => activePinia = pinia;
-  var piniaSymbol = true ? /* @__PURE__ */ Symbol("pinia") : (
+  var piniaSymbol = true ? Symbol("pinia") : (
     /* istanbul ignore next */
-    /* @__PURE__ */ Symbol()
+    Symbol()
   );
   function isPlainObject2(o) {
     return o && typeof o === "object" && Object.prototype.toString.call(o) === "[object Object]" && typeof o.toJSON !== "function";
@@ -5202,8 +5281,8 @@
     });
   }
   var fallbackRunWithContext = (fn) => fn();
-  var ACTION_MARKER = /* @__PURE__ */ Symbol();
-  var ACTION_NAME = /* @__PURE__ */ Symbol();
+  var ACTION_MARKER = Symbol();
+  var ACTION_NAME = Symbol();
   function mergeReactiveObjects(target, patchToApply) {
     if (target instanceof Map && patchToApply instanceof Map) {
       patchToApply.forEach((value, key) => target.set(key, value));
@@ -5223,9 +5302,9 @@
     }
     return target;
   }
-  var skipHydrateSymbol = true ? /* @__PURE__ */ Symbol("pinia:skipHydration") : (
+  var skipHydrateSymbol = true ? Symbol("pinia:skipHydration") : (
     /* istanbul ignore next */
-    /* @__PURE__ */ Symbol()
+    Symbol()
   );
   function shouldHydrate(obj) {
     return !isPlainObject2(obj) || !obj.hasOwnProperty(skipHydrateSymbol);
@@ -5324,7 +5403,7 @@
           events: debuggerEvents
         };
       }
-      const myListenerId = activeListener = /* @__PURE__ */ Symbol();
+      const myListenerId = activeListener = Symbol();
       nextTick().then(() => {
         if (activeListener === myListenerId) {
           isListening = true;
@@ -5825,6 +5904,7 @@ This will fail in production.`);
     safe("prefs", applyPrefs);
     safe("shortcuts", installShortcuts);
     safe("gridnav", installGridNav);
+    safe("formnav", installFormNav);
     safe("custom-shortcuts", installCustomShortcuts);
     safe("toast", () => {
       const _toast = window.toast;

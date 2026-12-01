@@ -48,14 +48,16 @@ defineExpose({ refresh });
     </div>
     <p v-if="bad" class="mut" style="color:var(--bad)">تاريخ غير صحيح في الفلتر؛ اكتبه بصيغة يوم/شهر/سنة.</p>
     <p class="mut">{{ num(rows.length) }} من {{ num(logs.length) }} عملية</p>
-    <DataTable :value="rows" dataKey="i" scrollable :paginator="!all" :rows="50" :rowsPerPageOptions="[50, 100, 200, 400]"
-      paginatorTemplate="FirstPageLink PrevPageLink CurrentPageReport NextPageLink LastPageLink RowsPerPageDropdown"
-      currentPageReportTemplate="{first} – {last} من {totalRecords}" sortField="t" :sortOrder="-1">
-      <template #empty>لا توجد عمليات مسجلة</template>
-      <Column field="t" header="الوقت" sortable><template #body="{ data: r }">{{ when(r.t) }}</template></Column>
-      <Column field="a" header="العملية" sortable><template #body="{ data: r }"><span class="p-tag p-component p-tag-info"><span class="p-tag-label">{{ r.a }}</span></span></template></Column>
-      <Column field="d" header="التفاصيل"><template #body="{ data: r }"><a v-if="r.has" href="#" @click.prevent="openFile(r.eid)">{{ r.d }}</a><template v-else>{{ r.d }}</template></template></Column>
-      <Column field="u" header="المستخدم" sortable><template #body="{ data: r }">{{ r.u || '—' }}</template></Column>
-    </DataTable>
+    <div data-gridnav tabindex="0">
+      <DataTable :value="rows" dataKey="i" scrollable :paginator="!all" :rows="50" :rowsPerPageOptions="[50, 100, 200, 400]"
+        paginatorTemplate="FirstPageLink PrevPageLink CurrentPageReport NextPageLink LastPageLink RowsPerPageDropdown"
+        currentPageReportTemplate="{first} – {last} من {totalRecords}" sortField="t" :sortOrder="-1">
+        <template #empty>لا توجد عمليات مسجلة</template>
+        <Column field="t" header="الوقت" sortable><template #body="{ data: r }">{{ when(r.t) }}</template></Column>
+        <Column field="a" header="العملية" sortable><template #body="{ data: r }"><span class="p-tag p-component p-tag-info"><span class="p-tag-label">{{ r.a }}</span></span></template></Column>
+        <Column field="d" header="التفاصيل"><template #body="{ data: r }"><a v-if="r.has" href="#" @click.prevent="openFile(r.eid)">{{ r.d }}</a><template v-else>{{ r.d }}</template></template></Column>
+        <Column field="u" header="المستخدم" sortable><template #body="{ data: r }">{{ r.u || '—' }}</template></Column>
+      </DataTable>
+    </div>
   </div>
 </template>
