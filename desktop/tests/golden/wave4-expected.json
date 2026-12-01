@@ -24,7 +24,7 @@
     "created_at_ms",
     "uploaded_at_ms"
   ],
-  "bundleSourceHash": "3df9656cc886a309",
+  "bundleSourceHash": "d86e6d59c72c082c",
   "syncFlipKeys": {
     "outbox": "ins_sync_outbox",
     "v8": "ins_sync_v8",
@@ -123,7 +123,7 @@
   },
   "mergedDisjoint": {
     "outcome": "merged",
-    "wage": 600000,
+    "wage": 6000,
     "job": "سائق",
     "version": 3
   },

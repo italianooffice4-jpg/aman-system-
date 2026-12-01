@@ -1,4 +1,7 @@
 // المزامنة — الموجة 4، الخطوة 4-0: الأسس (Outbox + قفل version + سجل تعارضات).
+// الخطوة 4-1: بروتوكول v8 — تحويل السلك + تطبيق الدفعة على الخادم
+// (applySyncBatch: المرجع النقي الذي تُطابقه دالة aman-sync) + حسم
+// التعارضات من الواجهة.
 // نقي: يستقبل قاعدة sql.js كمعامل — بلا Node وبلا DOM وبلا شبكة.
 // القواعد (من مسودة الموجة 4 §4):
 //   - الكتابة المحلية أولاً دائماً؛ والبيانات + العملية في معاملة واحدة
@@ -8,10 +11,15 @@
 //     وتُعرض في السجل (log) كحدث.
 //   - القلب بمفاتيح ins_sync_*: كلها افتراضياً مغلقة، والمغلق = v7 كما هو.
 //   - الإرسال (الشبكة) خارج save() تماماً — مشغّل إعادة التشغيل فقط
-//     (createReplay)؛ وفي 4-0 لا مرسِل بعد (aman-sync في 4-1)، فيعيد
-//     replayOnce() ‏{reason:'no-sender'} بلا لمس الطابور.
+//     (createReplay)؛ والمرسِل في 4-1 هو دالة aman-sync (يمرّرها
+//     المتصل؛ وفي الاختبارات: خادم محاكى بنفس المنطق).
 //   - doc/doc-delete محجوزان للمستندات (4-2)؛ وdoc_sync جدول محجوز
 //     في الهجرة 0006 — لا عمليات مستندات في هذه الخطوة.
+//   - السلك (wire): العمليات تُرسَل بشكل JSON المخزَّن (mirrorRowToJson)
+//     لا بشكل المرآة — لأن الخادم يعمل على صف workspace.data الواحد.
+//     التحويل في createReplay (لا في الطابور): الطابور يحتفظ بشكل
+//     المرآة (عقد 4-0)، والسلك يُبنى عند الإرسال فقط.
+import { mirrorRowToJson } from './convert.js';
 
 // ---------- الثوابت ----------
 export const SYNC_OPS = ['insert', 'update', 'delete', 'doc', 'doc-delete'];
@@ -28,13 +36,34 @@ export const SYNC_FLIP_KEYS = {
 };
 export const SYNC_RETENTION_MS = 7 * 24 * 3600 * 1000; // المؤكدة تُحذف بعد 7 أيام
 export const SYNC_BATCH_SIZE = 50; // حد الدفعة الواحدة (§4.3)
+export const SYNC_LOG_CAP = 400; // السجل المدمج (كما في v7)
+export const SYNC_APPLIED_CAP = 500; // معرّفات العمليات المطبَّقة المحفوظة (FIFO)
+export const SYNC_SERVER_LOG_CAP = 100; // سجل عمليات الخادم (_sync.log)
+export const SYNC_REMOTE_CAP = 100; // عمليات الجهاز الآخر في رد واحد
+
+// خريطة جدول المرآة ← موضعه في workspace.data (شكل JSON).
+// array: مصفوفة عليا تُبحث بالـ id؛ moves: حركات داخل emps[].moves
+// (تُبحث بمعرّف الموظف الأب ثم بالـ id/الموضع)؛ payitems: صفوف داخل
+// pay[].rows (تُبحث بمعرّف الكشف الأب ثم بالموضع من row_id).
+export const SYNC_DATA_KEYS = {
+  companies: { key: 'companies', kind: 'array' },
+  employees: { key: 'emps', kind: 'array' },
+  employee_moves: { key: 'emps', kind: 'moves' },
+  entry_requests: { key: 'reqs', kind: 'array' },
+  payroll_runs: { key: 'pay', kind: 'array' },
+  payroll_items: { key: 'pay', kind: 'payitems' },
+  tasks: { key: 'tasks', kind: 'array' },
+  vehicles: { key: 'cars', kind: 'array' },
+};
 
 // مفاتيح لا تدخل في مقارنة الحقول عند حسم التعارض (محاسبة لا بيانات).
 // search_text عمود مشتق من الصف نفسه (يُعاد حسابه عند كل كتابة) —
 // فإن دخل المقارنة لصار أي تعارض «تعارضاً في search_text» (كشفه
 // اختبار W4-2.2g: تعديل الأجر في جهاز والوظيفة في آخر يغيّر
 // search_text في الجهتين فيُحسم خطأً مراجعةً بدل الدمج الحقلي).
-const META_KEYS = ['version', 'updated_at_ms', 'created_at_ms', 'search_text'];
+// _u طابع «آخر تحديث» للعرض (ساعة حائط) — كل تعديل يرفعه في الجهتين،
+// فدخوله المقارنة يكسر الدمج الحقلي نفسه (W4-2.2h).
+const META_KEYS = ['version', 'updated_at_ms', 'created_at_ms', 'search_text', '_u'];
 
 // ---------- مفاتيح القلب ----------
 export function syncFlipEnabled(storage, key) {
@@ -47,6 +76,9 @@ export function syncFlipEnabled(storage, key) {
 }
 export function syncOutboxEnabled(storage) {
   return syncFlipEnabled(storage, SYNC_FLIP_KEYS.outbox);
+}
+export function syncV8Enabled(storage) {
+  return syncFlipEnabled(storage, SYNC_FLIP_KEYS.v8);
 }
 
 // ---------- غلاف العملية (envelope — §4.2) ----------
@@ -67,6 +99,11 @@ export function makeEnvelope(o = {}) {
     base_version: baseVersion,
     new_version: newVersion,
     payload: typeof o.payload === 'string' ? o.payload : JSON.stringify(o.payload || {}),
+    // الصف السابق كاملاً (أساس حسم التعارض — هجرة 0007)؛ وnull
+    // لعمليات الإدراج (بلا أساس). يُخزَّن نص JSON كالحمولة.
+    base_payload: o.base_payload == null
+      ? null
+      : (typeof o.base_payload === 'string' ? o.base_payload : JSON.stringify(o.base_payload)),
     created_at_ms: Number(o.created_at_ms) || 0,
     status: 'pending',
     attempts: 0,
@@ -97,7 +134,11 @@ function parseOp(row) {
   if (typeof payload === 'string' && payload) {
     try { payload = JSON.parse(payload); } catch { /* يبقى نصاً */ }
   }
-  return { ...row, payload };
+  let basePayload = row.base_payload ?? null;
+  if (typeof basePayload === 'string' && basePayload) {
+    try { basePayload = JSON.parse(basePayload); } catch { basePayload = null; }
+  }
+  return { ...row, payload, base_payload: basePayload };
 }
 function parseConflict(row) {
   if (!row) return null;
@@ -131,8 +172,8 @@ export function createOutbox(db, opts = {}) {
     // تكرر يرمي قيد المفتاح الأساسي — فإعادة الإرسال لا تُسجَّل مرتين.
     const e = makeEnvelope({ ...env, op_id: env.op_id || idFn() });
     db.run(
-      'INSERT INTO outbox (op_id, device_id, op, table_name, row_id, base_version, new_version, payload, created_at_ms, status, attempts, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [e.op_id, e.device_id, e.op, e.table_name, e.row_id, e.base_version, e.new_version, e.payload, e.created_at_ms, e.status, e.attempts, e.last_error],
+      'INSERT INTO outbox (op_id, device_id, op, table_name, row_id, base_version, new_version, payload, base_payload, created_at_ms, status, attempts, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [e.op_id, e.device_id, e.op, e.table_name, e.row_id, e.base_version, e.new_version, e.payload, e.base_payload, e.created_at_ms, e.status, e.attempts, e.last_error],
     );
     return e;
   }
@@ -183,7 +224,12 @@ export function createOutbox(db, opts = {}) {
       server_version: c.server_version == null ? null : Number(c.server_version),
       local_payload: typeof c.local_payload === 'string' ? c.local_payload : JSON.stringify(c.local_payload ?? null),
       server_payload: typeof c.server_payload === 'string' ? c.server_payload : JSON.stringify(c.server_payload ?? null),
-      resolution: c.resolution || null,
+      // نتيجة الخادم التلقائية (merged/local-wins/...) تُحفظ في
+      // resolution مع بقاء status=open: أي أن «الخادم طبّق كذا» معلومة
+      // لا حسم بشري — والحسم البشري (resolveConflict) يكتب فوقها
+      // مع resolved_by/resolved_at_ms. مفرداتها هي نفس مفردات قيد
+      // CHECK في الهجرة 0006، فلا يلزم عمود جديد.
+      resolution: c.resolution || c.outcome || null,
       status: c.status || 'open',
       created_at_ms: Number(c.created_at_ms) || now(),
       resolved_at_ms: c.resolved_at_ms == null ? null : Number(c.resolved_at_ms),
@@ -271,7 +317,13 @@ export function resolveConflict(base, local, server) {
     // فلا يُحمل من أي طرف (قد يكون قديماً في أحدهما).
     delete merged.search_text;
     merged.version = Math.max(local ? local.version || 0 : 0, server ? server.version || 0 : 0) + 1;
-    merged.updated_at_ms = Math.max(local ? local.updated_at_ms || 0 : 0, server ? server.updated_at_ms || 0 : 0);
+    // طابع التحديث بمفتاح الصف نفسه: _u في شكل JSON، وupdated_at_ms
+    // في شكل المرآة — لا يُختلق المفتاح الآخر (يلوّث شكل الصف).
+    if ('_u' in (local || {}) || '_u' in (server || {})) {
+      merged._u = Math.max(local ? local._u || 0 : 0, server ? server._u || 0 : 0);
+    } else {
+      merged.updated_at_ms = Math.max(local ? local.updated_at_ms || 0 : 0, server ? server.updated_at_ms || 0 : 0);
+    }
     return { outcome: 'merged', row: merged, loser: null, changedLocal: cl, changedServer: cs };
   }
   // القاعدة 2 — نفس الحقل بقيمتين → الأعلى version يفوز، والخاسرة محفوظة.
@@ -283,49 +335,493 @@ export function resolveConflict(base, local, server) {
   return { outcome: 'review', row: null, loser: local, changedLocal: cl, changedServer: cs };
 }
 
+// ---------- السلك: عملية مخزنة ← عملية سلك v8 ----------
+// يحوّل حمولة المرآة (wage_piasters/company_id/...) إلى شكل JSON
+// المخزَّن (wage/cid/...) عبر mirrorRowToJson؛ ويثبّت version على
+// new_version العملية؛ ويحمل deleted_at للحذف فقط؛ ويحوّل الأساس
+// بالمحول نفسه (أو null للإدراج). يرمي للجداول غير المدعومة
+// (users) — فيعيدها createReplay مرفوضة لا مرسَلة.
+export function wireOp(op) {
+  if (!op || !op.op_id) throw new Error('sync: عملية بلا op_id');
+  if (!SYNC_DATA_KEYS[op.table_name]) throw new Error(`sync: الجدول ${op.table_name} لا يُزامَن عبر aman-sync`);
+  const payload = mirrorRowToJson(op.table_name, op.payload || {});
+  payload.version = op.new_version;
+  if (op.op === 'delete') {
+    const d = op.payload && op.payload.deleted_at;
+    if (d !== null && d !== undefined) payload.deleted_at = d;
+  }
+  let base = null;
+  if (op.base_payload) base = mirrorRowToJson(op.table_name, op.base_payload);
+  return {
+    op_id: op.op_id,
+    device_id: op.device_id,
+    op: op.op,
+    table_name: op.table_name,
+    row_id: op.row_id,
+    base_version: op.base_version,
+    new_version: op.new_version,
+    payload,
+    base,
+    created_at_ms: op.created_at_ms || 0,
+  };
+}
+
+// ---------- تطبيق الدفعة على الخادم (مرجع aman-sync) ----------
+// الدالة النقية التي تُطابقها دالة Edge Function aman-sync حرفياً
+// (نفس المدخلات = نفس المخرجات): تأخذ نسخة من workspace.data
+// وطلب {device_id, ops, log, last_seq}، وتعيد {data, publicData,
+// acked, conflicts, rejected, remote_ops, seq}.
+//   - data: البيانات بعد التطبيق (بما فيها _sync — مخزن الخادم).
+//   - publicData: نسخة بلا _sync — ما يعود للعميل في الرد.
+//   - _sync: {seq, applied:[op_id...], log:[...], versions:{key:v}}
+//     يعيش داخل الصف نفسه، فيُكتب معه في PATCH واحد محروس
+//     (ذرية التطبيق + السجل + عدم التكرار).
+//   - الإصدار يعيش على الصف نفسه (row.version؛ والغائب = 1 لصفوف
+//     ما قبل v8)؛ وversions يحفظ إصدارات الصفوف المحذوفة فقط (لأن
+//     الصف نفسه يختفي من data عند الحذف).
+//   - السجل (log) اتحاد مزال التكرار كما في v7 (§4.4 قاعدة 5) —
+//     يصل سجل العميل مع كل طلب ويعود مدمجاً في data.
+//   - التعارض يُحسم هنا بقواعد §4.4 (resolveConflict)؛ والفائز
+//     يُطبَّق فوراً، والخاسرة تعود في conflicts لتُحفظ في
+//     sync_conflicts؛ والمراجعة (review/delete-conflict) لا يُطبَّق
+//     فيها شيء ولا تُؤكَّد العملية (تبقى sent).
+function parsePositionalId(rowId, marker) {
+  const s = String(rowId ?? '');
+  const i = s.lastIndexOf(marker);
+  if (i < 0) return null;
+  const n = Number(s.slice(i + marker.length));
+  if (!Number.isInteger(n) || n < 0) return null;
+  return { parent: s.slice(0, i), index: n };
+}
+function unionLog(serverLog, clientLog) {
+  const z = new Map();
+  for (const x of [...(serverLog || []), ...(clientLog || [])]) {
+    if (!x || typeof x !== 'object') continue;
+    z.set(`${x.t}|${x.a}|${x.d}`, x);
+  }
+  return [...z.values()].sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, SYNC_LOG_CAP);
+}
+const ROW_IGNORED = new Set([...META_KEYS, 'deleted_at', 'moves', 'rows', 'docs']);
+function rowsEqualContent(a, b) {
+  if (!a || !b) return false;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const k of keys) {
+    if (ROW_IGNORED.has(k)) continue;
+    if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) return false;
+  }
+  return true;
+}
+// موضع الصف في data للكتابة: {ok, list, index, row, table, rowId}.
+// للمجموعات المتداخلة يُستدل على الأب من الحمولة (employee_id/run_id)
+// أو من row_id الموضعي (runId:r3). الأب الغائب = {ok:false}.
+function locateForWrite(data, table, rowId, payload) {
+  const m = SYNC_DATA_KEYS[table];
+  if (!m) return { ok: false, error: `جدول غير معروف (${table})` };
+  if (m.kind === 'array') {
+    const list = Array.isArray(data[m.key]) ? data[m.key] : (data[m.key] = []);
+    const index = list.findIndex((r) => r && r.id === rowId);
+    return { ok: true, list, index, row: index >= 0 ? list[index] : null, table, rowId };
+  }
+  if (m.kind === 'moves') {
+    const pos = parsePositionalId(rowId, ':m');
+    const empId = (payload && payload.employee_id) || (pos ? pos.parent : null);
+    const emp = (data.emps || []).find((e) => e && e.id === empId);
+    if (!emp) return { ok: false, error: 'الموظف الأب غير موجود على الخادم' };
+    if (!Array.isArray(emp.moves)) emp.moves = [];
+    let index = emp.moves.findIndex((x) => x && x.id === rowId);
+    if (index < 0 && pos && pos.index < emp.moves.length) index = pos.index;
+    return { ok: true, list: emp.moves, index, row: index >= 0 ? emp.moves[index] : null, table, rowId, parent: emp };
+  }
+  // payitems
+  const pos = parsePositionalId(rowId, ':r');
+  const runId = (payload && payload.run_id) || (pos ? pos.parent : null);
+  const run = (data.pay || []).find((b) => b && b.id === runId);
+  if (!run) return { ok: false, error: 'الكشف غير موجود على الخادم' };
+  if (!Array.isArray(run.rows)) run.rows = [];
+  const index = pos && pos.index < run.rows.length ? pos.index : -1;
+  return { ok: true, list: run.rows, index, row: index >= 0 ? run.rows[index] : null, table, rowId, parent: run };
+}
+function storeNested(row) {
+  // ما يُخزَّن داخل الأب بلا معرّفات التوجيه (ليست من شكل S).
+  const out = { ...row };
+  delete out.run_id;
+  delete out.employee_id;
+  return out;
+}
+function serverVersionOf(data, loc) {
+  if (loc.row) {
+    const v = loc.row.version;
+    return Number.isInteger(v) && v >= 1 ? v : 1;
+  }
+  const tv = data._sync.versions[`${loc.table}:${loc.rowId}`];
+  return Number.isInteger(tv) && tv >= 1 ? tv : 0;
+}
+export function applySyncBatch(dataIn, req, opts = {}) {
+  const data = JSON.parse(JSON.stringify(dataIn || {}));
+  const deviceId = req.device_id || '';
+  const lastSeq = Number(req.last_seq) || 0;
+  const sync = data._sync && typeof data._sync === 'object' ? data._sync : {};
+  sync.seq = Number.isInteger(sync.seq) ? sync.seq : 0;
+  sync.applied = Array.isArray(sync.applied) ? sync.applied : [];
+  sync.log = Array.isArray(sync.log) ? sync.log : [];
+  sync.versions = sync.versions && typeof sync.versions === 'object' ? sync.versions : {};
+  data._sync = sync;
+  const appliedSet = new Set(sync.applied);
+  const acked = [];
+  const conflicts = [];
+  const rejected = [];
+  let mutated = false;
+  const noteApplied = (op) => {
+    if (!appliedSet.has(op.op_id)) { appliedSet.add(op.op_id); sync.applied.push(op.op_id); }
+    if (sync.applied.length > SYNC_APPLIED_CAP) sync.applied.splice(0, sync.applied.length - SYNC_APPLIED_CAP);
+  };
+  const noteLog = (op, row) => {
+    sync.log.push({
+      op_id: op.op_id, device_id: op.device_id, op: op.op,
+      table_name: op.table_name, row_id: op.row_id,
+      base_version: op.base_version, new_version: row ? (row.version || op.new_version) : op.new_version,
+      payload: row ? JSON.parse(JSON.stringify(row)) : null,
+      seq: sync.seq + 1,
+    });
+    if (sync.log.length > SYNC_SERVER_LOG_CAP) sync.log.splice(0, sync.log.length - SYNC_SERVER_LOG_CAP);
+  };
+  const conflictRec = (op, serverVersion, serverPayload, outcome, applied) => ({
+    op_id: op.op_id, table_name: op.table_name, row_id: op.row_id,
+    base_version: op.base_version, local_version: op.new_version,
+    server_version: serverVersion, local_payload: op.payload,
+    server_payload: serverPayload, outcome, applied,
+  });
+  // السجل اتحاد مزال التكرار كما في v7 (§4.4 قاعدة 5).
+  const mergedLog = unionLog(data.log, req.log);
+  if (JSON.stringify(mergedLog) !== JSON.stringify(data.log || [])) {
+    data.log = mergedLog;
+    mutated = true;
+  }
+  const ops = Array.isArray(req.ops) ? req.ops : [];
+  for (const op of ops) {
+    if (!op || typeof op !== 'object' || !op.op_id || !op.table_name || !op.row_id || !SYNC_DATA_KEYS[op.table_name]) {
+      rejected.push({ op_id: op && op.op_id ? String(op.op_id) : '', error: 'عملية غير صالحة (جدول/معرّف)' });
+      continue;
+    }
+    if (!['insert', 'update', 'delete'].includes(op.op)) {
+      rejected.push({ op_id: op.op_id, error: `عملية ${op.op} غير مدعومة في 4-1 (المستندات في 4-2)` });
+      continue;
+    }
+    const key = `${op.table_name}:${op.row_id}`;
+    const loc = locateForWrite(data, op.table_name, op.row_id, op.payload);
+    if (!loc.ok) {
+      rejected.push({ op_id: op.op_id, error: loc.error });
+      continue;
+    }
+    // عدم التكرار: معرّف مطبَّق من قبل.
+    if (appliedSet.has(op.op_id)) { acked.push(op.op_id); continue; }
+    const serverRow = loc.row;
+    const serverVersion = serverVersionOf(data, loc);
+    // احتياطي المحتوى: نافذة applied سقط منها المعرف لكن الصف نفسه
+    // مطابق للحمولة بالإصدار نفسه — طُبّقت من قبل (لا إعادة تطبيق).
+    if (serverRow && serverVersion === op.new_version && rowsEqualContent(serverRow, op.payload)) {
+      noteApplied(op);
+      acked.push(op.op_id);
+      continue;
+    }
+    // احتياطي المحتوى للحذف: الصف غائب لكن إصدار حذفه يطابق إصدار
+    // العملية وآخر حمولة مسجلة له مطابقة — يُؤكَّد بلا إعادة تطبيق
+    // (وإلا صار كل حذف معاد إرساله بعد سقوط المعرف تعارض دمج زائفاً).
+    if (!serverRow && op.op === 'delete' && serverVersion === op.new_version) {
+      const last = [...sync.log].reverse().find((e) => e.table_name === op.table_name && e.row_id === op.row_id && e.payload);
+      if (last && rowsEqualContent(last.payload, op.payload || {})) {
+        noteApplied(op);
+        acked.push(op.op_id);
+        continue;
+      }
+    }
+    const base = op.base || null;
+    const local = op.payload || {};
+    const storeRow = (row) => {
+      const stored = SYNC_DATA_KEYS[op.table_name].kind === 'array' ? { ...row } : storeNested(row);
+      if (loc.index >= 0) loc.list[loc.index] = stored;
+      else loc.list.push(stored);
+      // الصف حي الآن — إدخال حذفه القديم في _sync.versions لا يخصه.
+      delete sync.versions[key];
+    };
+    const removeRow = () => {
+      if (loc.index >= 0) loc.list.splice(loc.index, 1);
+      sync.versions[key] = op.new_version;
+    };
+    // المسار السريع: إصدار الخادم == الأساس — بلا تعارض.
+    if (serverVersion === op.base_version) {
+      if (op.op === 'delete') {
+        if (!serverRow) { noteApplied(op); acked.push(op.op_id); continue; }
+        removeRow();
+        noteApplied(op); noteLog(op, { ...local, version: op.new_version });
+        acked.push(op.op_id); mutated = true;
+        continue;
+      }
+      if (op.op === 'insert' && serverRow) {
+        // إدراج على صف موجود بإصدار مطابق للأساس — لا يحدث (الأساس 0
+        // والموجود ≥ 1)؛ يسقط للمسار المتعارض أدناه.
+      } else {
+        // update على موجود، أو insert على غائب.
+        const next = serverRow ? { ...serverRow, ...local, version: op.new_version } : { ...local, version: op.new_version };
+        delete next.deleted_at;
+        storeRow(next);
+        noteApplied(op); noteLog(op, next);
+        acked.push(op.op_id); mutated = true;
+        continue;
+      }
+    }
+    // المسار المتعارض: الإصدار أحدث من الأساس.
+    // الصف الغائب بعد حذف: الخادم هو آخر حمولة معروفة من سجله؛
+    // وإن سقطت من السجل فلا أساس للحسم — مراجعة بلا تطبيق.
+    let serverForConflict = serverRow;
+    if (!serverRow && Number.isInteger(sync.versions[key])) {
+      const last = [...sync.log].reverse().find((e) => e.table_name === op.table_name && e.row_id === op.row_id && e.payload);
+      serverForConflict = last ? last.payload : null;
+      if (!serverForConflict) {
+        conflicts.push(conflictRec(op, serverVersion, null, 'review', false));
+        continue;
+      }
+    }
+    if (!serverRow && !Number.isInteger(sync.versions[key])) {
+      // صف لم يره الخادم أبداً: تحديث على شبح — مراجعة لا رفض
+      // صامت؛ وحذف الغائب أُكّد أعلاه (المسار السريع).
+      if (op.op === 'update') {
+        conflicts.push(conflictRec(op, 0, null, 'review', false));
+        continue;
+      }
+    }
+    const r = resolveConflict(base, local, serverForConflict);
+    if (r.outcome === 'merged' || r.outcome === 'local-wins') {
+      // دمج «حذف من الطرفين» صفه محذوف — يُطبَّق حذفاً لا إحياءً.
+      if (r.row && r.row.deleted_at !== null && r.row.deleted_at !== undefined) {
+        removeRow();
+        sync.versions[key] = r.row.version || op.new_version;
+        noteApplied(op); noteLog(op, r.row);
+        acked.push(op.op_id);
+        conflicts.push(conflictRec(op, serverVersion, serverForConflict, r.outcome, true));
+        mutated = true;
+      } else {
+        const next = { ...r.row, version: r.row.version };
+        delete next.deleted_at;
+        storeRow(next);
+        noteApplied(op); noteLog(op, next);
+        acked.push(op.op_id);
+        conflicts.push(conflictRec(op, serverVersion, serverForConflict, r.outcome, true));
+        mutated = true;
+      }
+    } else if (r.outcome === 'delete-wins') {
+      removeRow();
+      sync.versions[key] = r.row.version || op.new_version;
+      noteApplied(op); noteLog(op, r.row);
+      acked.push(op.op_id);
+      conflicts.push(conflictRec(op, serverVersion, serverForConflict, r.outcome, true));
+      mutated = true;
+    } else if (r.outcome === 'server-wins') {
+      // الفائز مطبَّق أصلاً — العملية منتهية لكن التعارض يبقى
+      // مفتوحاً للمراجعة البشرية (قد يختار الخاسرة بعملية جديدة).
+      noteApplied(op);
+      acked.push(op.op_id);
+      conflicts.push(conflictRec(op, serverVersion, serverForConflict, r.outcome, true));
+    } else {
+      // review / delete-conflict: لا يُطبَّق شيء ولا تُؤكَّد العملية.
+      conflicts.push(conflictRec(op, serverVersion, serverForConflict, r.outcome, false));
+    }
+  }
+  if (mutated) sync.seq += 1;
+  const remoteOps = sync.log
+    .filter((e) => e.seq > lastSeq && e.device_id !== deviceId)
+    .slice(-SYNC_REMOTE_CAP);
+  const publicData = JSON.parse(JSON.stringify(data));
+  delete publicData._sync;
+  return { data, publicData, acked, conflicts, rejected, remote_ops: remoteOps, seq: sync.seq };
+}
+
+// ---------- حسم التعارض من الواجهة (§4.4 قاعدة 2) ----------
+// choice: {mode:'local'|'server'|'fields', fields:{field:'local'|'server'}}
+// يعيد الصف المختار بشكل JSON (بلا مجموعات متداخلة — كما في السلك).
+// الاختيار نفسه عملية Outbox جديدة: يطبَّق الصف على S ثم save()
+// فيسجّل mergeGroup العملية تلقائياً (لا تُبنى العملية هنا).
+export function buildResolution(conflict, choice) {
+  const local = conflict.local_payload || {};
+  const server = conflict.server_payload || {};
+  if (choice.mode === 'local') return JSON.parse(JSON.stringify(local));
+  if (choice.mode === 'server') return JSON.parse(JSON.stringify(server));
+  if (choice.mode === 'fields') {
+    const out = JSON.parse(JSON.stringify(server));
+    for (const [f, side] of Object.entries(choice.fields || {})) {
+      if (side === 'local') out[f] = local[f];
+      else if (side === 'server') out[f] = server[f];
+    }
+    return out;
+  }
+  throw new Error('sync: اختيار غير معروف لحسم التعارض');
+}
+// يجد صفاً في مخزن S (شكل JSON) بجدول مرآة ومعرّف صف.
+// hint: الصف نفسه (يحمل employee_id/run_id للأب عند الحاجة).
+// يعيد {list, index, row} أو {list:null, index:-1, row:null}.
+export function findRowInStore(S, table, rowId, hint) {
+  const m = SYNC_DATA_KEYS[table];
+  if (!m || !S) return { list: null, index: -1, row: null };
+  if (m.kind === 'array') {
+    const list = S[m.key] || [];
+    const index = list.findIndex((r) => r && r.id === rowId);
+    return { list, index, row: index >= 0 ? list[index] : null };
+  }
+  if (m.kind === 'moves') {
+    const pos = parsePositionalId(rowId, ':m');
+    const empId = (hint && hint.employee_id) || (pos ? pos.parent : null);
+    const emps = S.emps || [];
+    const emp = emps.find((e) => e && e.id === empId)
+      || emps.find((e) => (e.moves || []).some((x) => x && x.id === rowId));
+    if (!emp) return { list: null, index: -1, row: null };
+    const list = emp.moves || [];
+    let index = list.findIndex((x) => x && x.id === rowId);
+    if (index < 0 && pos && pos.index < list.length) index = pos.index;
+    return { list, index, row: index >= 0 ? list[index] : null, parent: emp };
+  }
+  const pos = parsePositionalId(rowId, ':r');
+  const runId = (hint && hint.run_id) || (pos ? pos.parent : null);
+  const run = (S.pay || []).find((b) => b && b.id === runId);
+  if (!run) return { list: null, index: -1, row: null };
+  const list = run.rows || [];
+  const index = pos && pos.index < list.length ? pos.index : -1;
+  return { list, index, row: index >= 0 ? list[index] : null, parent: run };
+}
+// يطبّق الصف المحسوم على مخزن S: استبدال/إضافة، أو حذف إن حمل
+// deleted_at. يعيد true إن تغيّر شيء.
+export function applyResolvedRow(S, table, rowId, row) {
+  if (!S || !row || typeof row !== 'object') return false;
+  const stored = { ...row };
+  delete stored.run_id;
+  delete stored.employee_id;
+  if (stored.deleted_at !== null && stored.deleted_at !== undefined) {
+    const found = findRowInStore(S, table, rowId, row);
+    if (!found || !found.list || found.index < 0) return false;
+    found.list.splice(found.index, 1);
+    return true;
+  }
+  const found = findRowInStore(S, table, rowId, row);
+  if (!found || !found.list) return false;
+  // الصف المحسوم بشكل السلك (بلا مجموعات متداخلة) — الحركات وصفوف
+  // الكشوف ليست جزءاً من التعارض فتبقى كما هي في الصف الحالي؛ وإلا
+  // فاستبدال الصف يمحوها فيُسجَّل حذف وهمي لها عند الحفظة التالية.
+  if (found.row) {
+    if (!('moves' in stored) && Array.isArray(found.row.moves)) stored.moves = found.row.moves;
+    if (!('rows' in stored) && Array.isArray(found.row.rows)) stored.rows = found.row.rows;
+  }
+  if (found.index >= 0) found.list[found.index] = JSON.parse(JSON.stringify(stored));
+  else found.list.push(JSON.parse(JSON.stringify(stored)));
+  return true;
+}
+
+// هل الصف الحالي مطابق لأحد طرفي التعارض (على حقول الحمولة فقط)؟
+// يعيد 'local' أو 'server' أو null (عُدّل بعد التعارض — يُرفض الحسم
+// حتى لا يمحو الحسم تعديلاً أحدث لم يره صاحب القرار).
+export function conflictCurrentSide(conflict, currentRow) {
+  const local = conflict.local_payload || {};
+  const server = conflict.server_payload || {};
+  const isDel = (p) => !!p && p.deleted_at !== null && p.deleted_at !== undefined;
+  const fieldsMatch = (payload) => {
+    if (!currentRow) return isDel(payload);
+    if (isDel(payload)) return false;
+    const keys = Object.keys(payload).filter((k) => !META_KEYS.includes(k) && k !== 'deleted_at' && k !== 'moves' && k !== 'rows' && k !== 'docs');
+    return keys.every((k) => JSON.stringify(currentRow[k]) === JSON.stringify(payload[k]));
+  };
+  if (fieldsMatch(local)) return 'local';
+  if (fieldsMatch(server)) return 'server';
+  return null;
+}
+
 // ---------- مشغّل إعادة التشغيل (replay — §4.3) ----------
 // يأخذ العمليات المعلقة بالترتيب (rowid) ويرسلها دفعة واحدة (حتى 50)
-// إلى send(batch) — دالة غير متزامنة يمرّرها المتصل (في 4-1: دالة
-// aman-sync؛ وفي الاختبارات: خادم محاكى). الرد المتوقع:
-//   { acked: [op_id...], conflicts: [{table_name, row_id, ...}],
-//     rejected: [{op_id, error}] }
-// العمليات المؤكدة تُعلَّم acked؛ والمتعارضة تُسجَّل في sync_conflicts
-// وتُبلَّغ عبر onConflict/onEvent؛ والمرفوضة من الخادم نفسه (لا من
+// إلى send(request) — دالة غير متزامنة يمرّرها المتصل (في 4-1: مرسِل
+// aman-sync؛ وفي الاختبارات: خادم محاكى). الطلب الكامل:
+//   {device_id, ops:[عملية سلك ...], log:[سجل العميل], last_seq}
+// والرد المتوقع:
+//   { acked: [op_id...], conflicts: [{table_name, row_id, ...,
+//     outcome, applied}], rejected: [{op_id, error}],
+//     remote_ops: [...], data, updated_at, seq }
+// العمليات تُحوَّل إلى شكل السلك (mirrorRowToJson) قبل الإرسال؛
+// وعملية يفشل تحويلها تُرفَض محلياً (failed) بلا إرسال.
+// العمليات المؤكدة تُعلَّم acked؛ والمتعارضة التي حسمها الخادم
+// (applied=true: دمج/فائز) تُعلَّم acked أيضاً مع بقاء سجل التعارض
+// مفتوحاً للمراجعة البشرية؛ والمتعارضة بلا حسم (review — applied
+// false) تبقى sent بانتظار حسم بشري؛ والمرفوضة من الخادم نفسه (لا من
 // الشبكة) تُعلَّم failed وتبقى حتى تُحل أو تُلغى يدوياً؛ أما فشل
 // الإرسال نفسه (send ترمي) فالعمليات تعود pending وتُعاد (§4.3).
 // بلا send يُعاد {reason:'no-sender'} بلا أي لمس للطابور.
+// requestMeta: {log, lastSeq} (أو دالة تعيدهما) — سجل العميل وآخر
+// seq مسحوب؛ وonResponse(res): تُستدعى (وتُنتظَر) بعد معالجة الرد
+// لتطبيق البيانات المسحوبة (applyData في التطبيق).
+// pullWhenEmpty: إرسال طلب سحب بلا عمليات معلقة (كيف يتعلم الجهاز
+// تغييرات الآخر وهو ساكن) — افتراضياً false (سلوك 4-0).
 export function createReplay(opts = {}) {
   const { outbox, send } = opts;
   if (!outbox) throw new Error('createReplay: يلزم outbox (createOutbox)');
   const batchSize = opts.batchSize || SYNC_BATCH_SIZE;
+  const pullWhenEmpty = !!opts.pullWhenEmpty;
   const now = typeof opts.now === 'function' ? opts.now : () => Date.now();
   const onEvent = typeof opts.onEvent === 'function' ? opts.onEvent : () => {};
   const onConflict = typeof opts.onConflict === 'function' ? opts.onConflict : null;
+  const onResponse = typeof opts.onResponse === 'function' ? opts.onResponse : null;
+  const requestMeta = () => {
+    const m = typeof opts.requestMeta === 'function' ? opts.requestMeta() : (opts.requestMeta || {});
+    return { log: Array.isArray(m.log) ? m.log : [], lastSeq: Number(m.lastSeq) || 0 };
+  };
   async function replayOnce() {
     const pending = outbox.listPending(batchSize);
-    if (!pending.length) return { ok: true, sent: 0, acked: 0, conflicts: 0 };
+    if (!pending.length && !pullWhenEmpty) return { ok: true, sent: 0, acked: 0, conflicts: 0 };
     if (typeof send !== 'function') return { ok: false, reason: 'no-sender', pending: pending.length };
     const ids = pending.map((o) => o.op_id);
-    outbox.markSent(ids);
+    const wireOps = [];
+    const rejectedLocal = [];
+    for (const op of pending) {
+      try {
+        wireOps.push(wireOp(op));
+      } catch (e) {
+        rejectedLocal.push({ op_id: op.op_id, error: String((e && e.message) || e) });
+      }
+    }
+    // فشل التحويل يُعلَّم failed فوراً (بلا إرسال) ولا يدخل الدفعة.
+    for (const r of rejectedLocal) outbox.markFailed(r.op_id, r.error);
+    const sendIds = ids.filter((id) => !rejectedLocal.some((r) => r.op_id === id));
+    if (sendIds.length) outbox.markSent(sendIds);
+    const meta = requestMeta();
+    const request = { device_id: outbox.deviceId, ops: wireOps, log: meta.log, last_seq: meta.lastSeq };
     let res;
     try {
-      res = await send(pending);
+      res = await send(request);
     } catch (e) {
       const msg = String((e && e.message) || e);
-      outbox.markPending(ids, msg);
-      return { ok: false, error: msg, failed: pending.length, pending: pending.length };
+      if (sendIds.length) outbox.markPending(sendIds, msg);
+      return { ok: false, error: msg, failed: sendIds.length, pending: pending.length };
     }
     const acked = (res && res.acked) || [];
     if (acked.length) outbox.markAcked(acked);
     const rejected = (res && res.rejected) || [];
     for (const r of rejected) outbox.markFailed(r.op_id, r.error || 'مرفوضة من الخادم');
+    // تطبيق البيانات المسحوبة أولاً — قبل تسجيل التعارضات — لأن
+    // onResponse يستبدل المخزن بالبيانات الواردة، وحدث «تعارض مزامنة»
+    // الذي يسجّله onConflict في السجل يجب أن يقع في المخزن الجديد
+    // لا أن يمحوه الاستبدال.
+    let pulled = 0;
+    if (onResponse) {
+      try {
+        await onResponse(res || {});
+      } catch (e) {
+        // تطبيق البيانات المسحوبة فشل — العمليات المؤكدة مؤكدة،
+        // والسحب يُعاد في المزامنة التالية (لا يُسقط الدفعة).
+        onEvent({ type: 'sync-pull-failed', error: String((e && e.message) || e) });
+      }
+    }
+    if (res && Array.isArray(res.remote_ops)) pulled = res.remote_ops.length;
     const conflicts = (res && res.conflicts) || [];
     for (const c of conflicts) {
       const rec = outbox.recordConflict({ ...c, created_at_ms: c.created_at_ms || now() });
       if (onConflict) onConflict(rec, c);
       onEvent({ type: 'sync-conflict', table: rec.table_name, row: rec.row_id, id: rec.id });
     }
-    return { ok: true, sent: pending.length, acked: acked.length, conflicts: conflicts.length, rejected: rejected.length };
+    return { ok: true, sent: pending.length, acked: acked.length, conflicts: conflicts.length, rejected: rejected.length + rejectedLocal.length, pulled, serverSeq: (res && res.seq) || null };
   }
   function prune() {
     return outbox.pruneAcked(now() - SYNC_RETENTION_MS);

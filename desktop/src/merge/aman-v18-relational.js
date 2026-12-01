@@ -80,10 +80,16 @@
 
   // ---------- الخطافات (تُستدعى من index.html) ----------
   // بعد save() — المرآة وحدها (JSON كُتبت قبلها في نفس السطر).
-  G.mirrorSave = function () {
+  // opts.recordOps=false عند تطبيق بيانات مسحوبة: applyData في
+  // index.html يرفع راية window.__amanRemoteApply أثناء save() —
+  // فالصفوف الواردة من الخادم ليست تعديلات محلية ولا تُسجَّل
+  // عمليات (وإلا أعاد الجهاز إرسال تغييرات الآخر باسمه) — 4-1.
+  G.mirrorSave = function (opts) {
     if (!ds || !ready) { pendingMirror = true; return { ok: false, skipped: 'not-ready' }; }
     try {
-      var r = ds.mirrorSaveOnly();
+      var o = opts || {};
+      if (window.__amanRemoteApply) o = { recordOps: false, exactVersion: true };
+      var r = ds.mirrorSaveOnly(o);
       if (r && r.ok && r.changed && r.changed.length) markFileDirty();
       if (r && !r.ok && r.error) log('mirrorSave drift:', r.error);
       return r;
@@ -259,16 +265,40 @@
   G.syncConflicts = function () {
     try { return (ds && ds.sync) ? ds.sync.openConflicts() : 0; } catch (e) { return 0; }
   };
-  // إعادة إرسال يدوية: بلا مرسِل (4-1) تعيد no-sender — لا شبكة هنا.
-  G.syncReplay = async function () {
-    if (!ds || !ready) { toast('المرآة غير جاهزة بعد', 0); return null; }
+  G.syncListConflicts = function (status) {
+    try { return (ds && ds.sync) ? ds.sync.listConflicts(status) : []; } catch (e) { return []; }
+  };
+  G.syncV8Enabled = function () {
+    try { return !!(ds && ds.sync && ds.sync.v8Enabled && ds.sync.v8Enabled()); } catch (e) { return false; }
+  };
+  // حسم تعارض من الواجهة: يطبّق الصف المختار على S ثم save() العامة
+  // (فتسجّل mergeGroup عملية Outbox جديدة بالاختيار). يعيد نتيجة
+  // ds.sync.resolveConflictChoice — {ok} أو {ok:false, error}.
+  G.syncResolveConflict = function (id, choice) {
+    if (!ds || !ready) { toast('المرآة غير جاهزة بعد', 0); return { ok: false, error: 'المرآة غير جاهزة' }; }
     try {
-      var r = await ds.sync.replay(null);
-      if (r && r.reason === 'no-sender') toast('إعادة الإرسال جاهزة — بلا مرسِل بعد (يأتي مع aman-sync في 4-1)' + (r.pending ? ' — ' + r.pending + ' عملية معلقة' : ''), 1);
-      else if (r && r.ok) toast('أُرسلت ' + r.acked + ' عملية' + (r.conflicts ? ' — ' + r.conflicts + ' تعارض يحتاج مراجعتك' : ''), 1);
-      else toast('تعذرت إعادة الإرسال: ' + ((r && r.error) || ''), 0);
+      var r = ds.sync.resolveConflictChoice(id, choice);
+      if (r && r.ok) {
+        try { if (typeof save === 'function') save(); } catch (e) { log('syncResolveConflict save:', e && e.message); }
+      }
       return r;
-    } catch (e) { toast('تعذرت إعادة الإرسال: ' + (e && e.message), 0); return null; }
+    } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  };
+  // إعادة إرسال يدوية: بلا مرسِل (4-1) تعيد no-sender — لا شبكة هنا.
+  // sender: مرسِل aman-sync (من aman-v19)؛ وopts تُمرَّر لـ ds.sync.replay
+  // ({requestMeta, onResponse, pullWhenEmpty, quiet}).
+  G.syncReplay = async function (sender, opts) {
+    if (!ds || !ready) { toast('المرآة غير جاهزة بعد', 0); return null; }
+    var quiet = !!(opts && opts.quiet);
+    try {
+      var r = await ds.sync.replay(sender || null, opts || {});
+      if (!quiet) {
+        if (r && r.reason === 'no-sender') toast('بلا مرسِل — فعّل بروتوكول v8 أولاً (ins_sync_v8=1 في localStorage)' + (r.pending ? ' — ' + r.pending + ' عملية معلقة' : ''), 1);
+        else if (r && r.ok) toast('أُرسلت ' + r.acked + ' عملية' + (r.conflicts ? ' — ' + r.conflicts + ' تعارض يحتاج مراجعتك' : '') + (r.pulled ? ' — وصلت ' + r.pulled + ' عملية من الجهاز الآخر' : ''), 1);
+        else toast('تعذرت إعادة الإرسال: ' + ((r && r.error) || ''), 0);
+      }
+      return r;
+    } catch (e) { if (!quiet) toast('تعذرت إعادة الإرسال: ' + (e && e.message), 0); return null; }
   };
   G.compatSnapshotNow = function () {
     if (!ds || !ready) { toast('المرآة غير جاهزة بعد', 0); return null; }

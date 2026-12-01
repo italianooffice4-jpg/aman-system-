@@ -813,11 +813,11 @@ function mergeData(base,loc,rem){const out={};new Set([...Object.keys(loc),...Ob
 if(COLS.includes(k))out[k]=mergeArr((base&&base[k])||[],loc[k]||[],rem[k]||[]);
 else if(k=='log'){const z=new Map();[...(rem.log||[]),...(loc.log||[])].forEach(x=>z.set(x.t+'|'+x.a+'|'+x.d,x));out.log=[...z.values()].sort((a,b)=>b.t-a.t).slice(0,400)}
 else{const b=js(base?base[k]:undefined),l=js(loc[k]);out[k]=l===b&&k in rem?rem[k]:(k in loc?loc[k]:rem[k])}});return out}
-function applyData(d){cs.apply=1;try{const keep={};['emps','cars'].forEach(k=>{keep[k]=new Map((S[k]||[]).map(x=>[x.id,x.docs||[]]))});
-Object.keys(d).forEach(k=>{S[k]=d[k]});['emps','cars'].forEach(k=>(S[k]||[]).forEach(x=>{x.docs=keep[k].get(x.id)||x.docs||[]}));
+function applyData(d){cs.apply=1;window.__amanRemoteApply=1;try{const keep={};['emps','cars'].forEach(k=>{keep[k]=new Map((S[k]||[]).map(x=>[x.id,x.docs||[]]))});
+Object.keys(d).forEach(k=>{if(k!=='_sync')S[k]=d[k]});['emps','cars'].forEach(k=>(S[k]||[]).forEach(x=>{x.docs=keep[k].get(x.id)||x.docs||[]}));
 S.reqs=S.reqs||[];S.pay=S.pay||[];S.log=S.log||[];S.tasks=S.tasks||[];S.cars=S.cars||[];
 /* v17: السجلات المستلمة من السحابة لا تُعتبر «معدَّلة محليًا»: نحدّث بصمات stamp() بعد استعادة docs، وإلا ارتفع _u محليًا بلا تعديل فتبدو نسخة هذا الجهاز أحدث وتطغى على تعديل جهاز آخر لاحقًا */
-['emps','reqs','cars','companies','tasks'].forEach(k=>(S[k]||[]).forEach(x=>{HS[k+x.id]=JSON.stringify({...x,_u:0})}));save()}finally{cs.apply=0}}
+['emps','reqs','cars','companies','tasks'].forEach(k=>(S[k]||[]).forEach(x=>{HS[k+x.id]=JSON.stringify({...x,_u:0})}));save()}finally{cs.apply=0;window.__amanRemoteApply=0}}
 const cbase=c=>c.url.replace(/\/+$/,'');
 async function authCall(c,path,body){const r=await fetch(cbase(c)+'/auth/v1/'+path,{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.msg||j.error_description||j.message||('HTTP '+r.status));return j}
 function setSess(c,j){c.at=j.access_token;c.rt=j.refresh_token||c.rt;c.exp=Math.floor(Date.now()/1000)+(j.expires_in||3600);if(j.user){c.uid=j.user.id;c.email=j.user.email||c.email}}
@@ -827,7 +827,7 @@ if(!r.ok){let t='';try{t=(await r.json()).message||''}catch(e){}throw new Error(
 async function cpush(c,data,rev){const rep={Prefer:'return=representation'};let res;
 if(rev)res=await rest(c,'PATCH','?user_id=eq.'+c.uid+'&updated_at=eq.'+encodeURIComponent(rev),{data},rep);else res=await rest(c,'POST','',{user_id:c.uid,data},rep);
 if(!res.length)return false;c.rev=res[0].updated_at;c.at2=Date.now();CL.set(c);await putBase(data);return true}
-async function cloudSync(manual,depth){const c=CL.get();if(!c||!c.at||cs.busy)return;cs.busy=1;cs.msg='جارٍ المزامنة…';cloudUI();
+async function cloudSync(manual,depth){const c=CL.get();if(!c||!c.at||cs.busy)return;if(window.__amanSync&&__amanSync.v8Enabled&&__amanSync.v8Enabled())return __amanSync.syncV8(c,manual,depth);cs.busy=1;cs.msg='جارٍ المزامنة…';cloudUI();
 try{await ensureTok(c);const row=(await rest(c,'GET','?select=data,updated_at&user_id=eq.'+c.uid))[0],base=await getBase(),loc=clean(S);let did='';
 if(!row){await cpush(c,loc,null);did='تم رفع بياناتك لأول مرة'}
 else if(c.rev===row.updated_at){if(js(loc)!==js(base)){if(!(await cpush(c,loc,row.updated_at))){cs.busy=0;return (depth||0)<2?cloudSync(manual,(depth||0)+1):0}did='تم رفع تعديلاتك'}else did='لا توجد تغييرات'}
@@ -837,7 +837,7 @@ catch(e){cs.msg='تعذرت المزامنة: '+e.message;if(manual)toast(cs.msg
 cs.busy=0;cloudUI();if(cs.again){cs.again=0;clearTimeout(cs.tm);cs.tm=setTimeout(()=>cloudSync(),800)}}
 function cloudDirty(){if(cs.apply)return;const c=CL.get();if(!c||!c.at)return;clearTimeout(cs.tm);cs.tm=setTimeout(()=>{if(cs.busy)cs.again=1;else cloudSync()},2500)}
 function cloudUI(){const e=$('cl_stat');if(e)e.innerHTML=cloudStat()}
-function cloudStat(){const c=CL.get();let _p='';try{var _s=window.__amanSync;if(_s&&_s.pendingOps){const _n=_s.pendingOps();if(_n>0)_p=' · '+_n+' عملية معلقة'}}catch(e){}if(!c||!c.at)return `<span class='tag i'>غير متصل</span>${_p?`<span class=mut>${_p}</span>`:''}`;return `<span class='tag a'>متصل: ${esc(c.email||'')}</span> <span class=mut>${esc(cs.msg||'')}${cs.t?' — '+new Date(cs.t).toLocaleTimeString('ar-EG'):''}${_p}</span>`}
+function cloudStat(){const c=CL.get();let _p='';try{var _s=window.__amanSync;if(_s&&_s.pendingOps){const _n=_s.pendingOps();if(_n>0)_p=' · '+_n+' عملية معلقة'}if(_s&&_s.openConflicts){const _m=_s.openConflicts();if(_m>0)_p+=' · '+_m+' تعارض يحتاج مراجعتك'}}catch(e){}if(!c||!c.at)return `<span class='tag i'>غير متصل</span>${_p?`<span class=mut>${_p}</span>`:''}`;return `<span class='tag a'>متصل: ${esc(c.email||'')}</span> <span class=mut>${esc(cs.msg||'')}${cs.t?' — '+new Date(cs.t).toLocaleTimeString('ar-EG'):''}${_p}</span>`}
 async function cloudConnect(kind){const c0={url:$('cl_url').value.trim(),key:$('cl_key').value.trim()},em=$('cl_em').value.trim(),pw=$('cl_pw').value;
 if(!/^https?:\/\//.test(c0.url)||!c0.key||!em||pw.length<6)return toast('اكتب رابط المشروع والمفتاح والبريد وكلمة سر لا تقل عن 6 أحرف');
 try{toast('جارٍ الاتصال…',1);let j;if(kind=='signup'){j=await authCall(c0,'signup',{email:em,password:pw});if(!j.access_token)return toast('تم إنشاء الحساب. افتح بريدك لتأكيده ثم اضغط «دخول» (أو عطّل Confirm email في إعدادات Supabase)',1)}else j=await authCall(c0,'token?grant_type=password',{email:em,password:pw});
