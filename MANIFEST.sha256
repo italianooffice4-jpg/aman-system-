@@ -1,7 +1,7 @@
 fbf17af4116a1176cf6bb823d34ca4412406b680f33242047007ae4cba9ffa38  ./.github/dependabot.yml
-2fa5bd355bf7f439e58e02af2c85cd64e26ae8a5e5dfb57942730ebe83554b73  ./.github/workflows/build-apk.yml
+31e91cc2568f7dbaa5cf6f8d963ce4f3c153668bacefd383ac98b5845554a11e  ./.github/workflows/build-apk.yml
 9e4e288d0fe6e64d50ce28926adca4565b664f6639385a3720ae49439fef00a6  ./.github/workflows/ci.yml
-dbbef6c3972d64caa843664d98a1d2434c3d84f36b20b45da3262499575b45d9  ./.github/workflows/release.yml
+aa90d6c2737ad9e2fefead6a1edbeae9b21470879c8e9fc41f8565ddf378a0d1  ./.github/workflows/release.yml
 11561439a6ad004dc0325e5ef7586eca03351144b200b13f36b3da98a6c9020f  ./.gitignore
 72575a00cec62688ee0eb897cadaf2cb6ed3fb22b4959c2af6992074a43a9d60  ./5-recover-old-docs.bat
 649c984c1905050cbe56fa021f9edddcc50954fba19244ffecd5716cb3e4ab49  ./AmanSystem_v15_5_1_fixes/AmanSystem_v15_5_1/.github/workflows/release.yml
@@ -208,7 +208,7 @@ a04af1f0b709e2e128e804022dc930a96edf5646329520881fa4c1d206806083  ./AmanSystem_v
 8d6da28b940b01804f50b3a8f3e12ca22d0a2647d3c6eb37474fca2b8fee25d1  ./BUILD_AND_RUN.md
 87f8a32817d5304fbd40282e32136686e7006dd316e3129acda4146870e6b9e7  ./FX_NOTES.md
 ab91b8d2131e9767a369bc925f23d377f9431b5848ce8746c9e682dfd9644744  ./HANDOFF.md
-e508882421276af1237d2cea3f1dcdc181d7b66c7d7c2b41ab24493233ee3218  ./MANIFEST.sha256
+2d1f3d7f30d6de3311083285b38a1c32c8aac128a25e6b752cd382e7c2bfbf63  ./MANIFEST.sha256
 bbc5547b71c0d79ef2cb8b400bc5274569229628de9432f07e6797f10427a9d5  ./NEXT_STEPS.md
 c206f18e93eed85f4b05505b4b83f3412c1700d062d21354aef443dc150564ec  ./PHASE1_NOTES.md
 84cc1c9ad5e80f840b7ea6e8df7992fb4f9c24ca01ecc25ca8e1376710cac0ef  ./PHASE2_NOTES.md
