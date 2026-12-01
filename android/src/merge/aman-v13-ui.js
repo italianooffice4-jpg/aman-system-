@@ -132,11 +132,11 @@
    الموجة 3، PR 3-2: المساعد الشخصي (asst) بنفس العقد ومفتاحه ins_ui_asst افتراضياً '0' (الشكل القديم) — واجهة فقط؛ منطق المحادثة (chatSend → desk.ai) يبقى خارج Vue.
    الموجة 3، PR 3-3: الإعدادات كاملة (set) بنفس العقد ومفتاحها ins_ui_set افتراضياً '0' (الشكل القديم) — واجهة فقط؛ منطق المصادقة (الدخول/تغيير كلمة السر) والقفل (PIN) يبقى خارج Vue تماماً.
    الموجة 3، PR 3-4: استمارات التأمينات (frm) بنفس العقد ومفتاحها ins_ui_frm افتراضياً '0' (الشكل القديم) — عرض وطباعة فقط؛ منطق الطباعة (frmPrint/fmDoc/fmPage) يبقى خارج Vue، والتحقق من الطباعة A4 يدوي على طابعة فعلية قبل القلب. الحارس guard: لا تُركَّب Vue قبل تحميل FSPEC كسولاً (aman-v15-forms.js يغلّف R.frm قبله) فيُعرض الشكل القديم مع «جارٍ تحميل الاستمارات…» حتى تكتمل.
-   مطابقة كشوف المرتبات (rec) لم تُحوَّل بعد (تبقى القديمة).
+   الموجة 3، PR 3-5: مطابقة كشوف المرتبات (rec) بنفس العقد ومفتاحها ins_ui_rec افتراضياً '0' (الشكل القديم) — عرض فقط؛ محرك المطابقة (reconAll + TT/GOOD + TOL=1) يبقى خارج Vue، والبوابة مرور الحزمة الذهبية للمطابقة 12/12. بلا قلب قبلها.
    ====================================================================== */
 (function () {
-  window.amanVuePages = ['dash', 'emp', 'comp', 'req', 'fin', 'log', 'cars', 'asst', 'set', 'frm'];
-  const defs = { comp: ['Comp', 'mountComp', 'الشركات'], req: ['Req', 'mountReq', 'طلبات الدخول'], fin: ['Fin', 'mountFin', 'التقارير المالية'], log: ['Log', 'mountLog', 'سجل العمليات'], cars: ['Cars', 'mountCars', 'تراخيص السيارات', false], asst: ['Asst', 'mountAsst', 'المساعد الشخصي', false], set: ['Set', 'mountSet', 'الإعدادات', false], frm: ['Frm', 'mountFrm', 'استمارات التأمينات', false, () => typeof FSPEC !== 'undefined' && !!FSPEC] };
+  window.amanVuePages = ['dash', 'emp', 'comp', 'req', 'fin', 'log', 'cars', 'asst', 'set', 'frm', 'rec'];
+  const defs = { comp: ['Comp', 'mountComp', 'الشركات'], req: ['Req', 'mountReq', 'طلبات الدخول'], fin: ['Fin', 'mountFin', 'التقارير المالية'], log: ['Log', 'mountLog', 'سجل العمليات'], cars: ['Cars', 'mountCars', 'تراخيص السيارات', false], asst: ['Asst', 'mountAsst', 'المساعد الشخصي', false], set: ['Set', 'mountSet', 'الإعدادات', false], frm: ['Frm', 'mountFrm', 'استمارات التأمينات', false, () => typeof FSPEC !== 'undefined' && !!FSPEC], rec: ['Rec', 'mountRec', 'مطابقة كشوف المرتبات', false] };
   Object.keys(defs).forEach((page) => {
     const [N, mountFn, title, defOn = true, guard] = defs[page], legacy = R[page], boxId = 'vue-' + page, key = 'ins_ui_' + page;
     const on = () => { try { const v = localStorage.getItem(key); return defOn ? v !== '0' : v === '1'; } catch (e) { return defOn; } };
