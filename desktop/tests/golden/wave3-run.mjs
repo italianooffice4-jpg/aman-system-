@@ -20,6 +20,8 @@ import { getViewMode, setViewMode } from '../../ui/src/core/prefs.js';
 import * as DH from '../../ui/src/core/dash.js';
 import { createPinia, setActivePinia } from 'pinia';
 import { useUiStore, usePrefsStore, useViewsStore } from '../../ui/src/core/stores.js';
+import { nextCell, GRID_KEYS } from '../../ui/src/core/gridnav.js';
+import { parseCombo, comboKey, formatCombo, isReserved, validateBinding, sanitizeBindings, loadCustomShortcuts, saveCustomShortcuts, addBinding, removeBinding, resetCustomShortcuts, CUSTOM_ACTIONS, SHORTCUTS_KEY, MAX_CUSTOM } from '../../ui/src/core/custom-shortcuts.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -2086,6 +2088,77 @@ console.log('\n— W3-12: مربع بحث الموظفين في شاشة الا�
   check('W3-12.4e: Enter يختار أول تطابق وEsc يغلق القائمة', sfcD12.includes('@keydown.enter="onEmpEnter"') && sfcD12.includes('@keydown.esc="onEmpEsc"') && sfcD12.includes('pickEmp(m[0].id)'));
   check('W3-12.4f: onEmpQ تفتح القائمة مع الكتابة ولا تختار تلقائياً (لا pickEmp فيها)', /const onEmpQ = \(v\) => \{[\s\S]*?\n\};/.test(sfcD12) && !/pickEmp/.test(sfcD12.match(/const onEmpQ = \(v\) => \{[\s\S]*?\n\};/)[0]) && sfcD12.includes('sugOpen.value = !!'));
   check('W3-12.4g: التبديل بين الاستمارتين يغلق القائمة', (sfcD12.match(/sugOpen\.value = false/g) || []).length >= 3);
+}
+
+// ================= W3-13: التنقل بالأسهم + اختصارات مخصصة (PR-B) =================
+console.log('\n— W3-13: التنقل بالأسهم بين خلايا الجداول + اختصارات يختارها المستخدم —');
+{
+  // W3-13.1: منطق nextCell الخالص — LTR وRTL والحافات وEnter.
+  const P = { rows: 4, cols: 10, row: 1, col: 2 };
+  const eq = (a, b) => !!a && !!b && a.row === b.row && a.col === b.col;
+  check('W3-13.1a: LTR — يمين/يسار/أعلى/أسفل في نفس الصف/العمود', eq(nextCell(P, 'ArrowRight', false), { row: 1, col: 3 }) && eq(nextCell(P, 'ArrowLeft', false), { row: 1, col: 1 }) && eq(nextCell(P, 'ArrowUp', false), { row: 0, col: 2 }) && eq(nextCell(P, 'ArrowDown', false), { row: 2, col: 2 }));
+  check('W3-13.1b: RTL — اليمين للعمود السابق والأيسر للتالي (معكوس DOM)', eq(nextCell(P, 'ArrowRight', true), { row: 1, col: 1 }) && eq(nextCell(P, 'ArrowLeft', true), { row: 1, col: 3 }) && eq(nextCell(P, 'ArrowDown', true), { row: 2, col: 2 }) && eq(nextCell(P, 'ArrowUp', true), { row: 0, col: 2 }));
+  check('W3-13.1c: Enter ينزل للصف التالي في نفس العمود', eq(nextCell(P, 'Enter', true), { row: 2, col: 2 }));
+  check('W3-13.1d: الحافات — بلا التفاف (أعلى الصف 0، يمين العمود 0 في RTL، أسفل آخر صف، يسار آخر عمود في RTL)', nextCell({ rows: 4, cols: 10, row: 0, col: 2 }, 'ArrowUp', true) === null && nextCell({ rows: 4, cols: 10, row: 1, col: 0 }, 'ArrowRight', true) === null && nextCell({ rows: 4, cols: 10, row: 3, col: 2 }, 'ArrowDown', true) === null && nextCell({ rows: 4, cols: 10, row: 1, col: 9 }, 'ArrowLeft', true) === null && nextCell({ rows: 4, cols: 10, row: 3, col: 2 }, 'Enter', true) === null);
+  check('W3-13.1e: مفتاح غير مدعوم ← null، والمفاتيح المدعومة خمسة', nextCell(P, 'Tab', true) === null && nextCell(P, 'Escape', false) === null && GRID_KEYS.length === 5 && GRID_KEYS.includes('Enter'));
+
+  // W3-13.2: تحليل الاختصارات وتنسيقها والتعارضات.
+  check('W3-13.2a: parseCombo يقبل Ctrl/Alt مع حرف/رقم/F، ويرفض بلا معدِّل وMeta والمنفرد', JSON.stringify(parseCombo('Ctrl+Shift+KeyN')) === JSON.stringify({ ctrl: true, shift: true, alt: false, code: 'KeyN' }) && parseCombo('Ctrl + Shift + N').code === 'KeyN' && parseCombo('Alt+F2').code === 'F2' && parseCombo('Ctrl+Digit1').code === 'Digit1' && parseCombo('KeyN') === null && parseCombo('Ctrl+Meta+KeyN') === null && parseCombo('Ctrl+Enter') === null && parseCombo('Ctrl+F1') === null && parseCombo('Ctrl+F5') !== null);
+  check('W3-13.2b: comboKey ثابت الترتيب وformatCombo عربي العرض', comboKey(parseCombo('Shift+Ctrl+KeyN')) === 'Ctrl+Shift+KeyN' && formatCombo('Ctrl+Shift+KeyN') === 'Ctrl + Shift + N' && formatCombo('Alt+F2') === 'Alt + F2');
+  check('W3-13.2c: المحجوز — متصفح/نظام (W/T/N/R/P/F/A/C/V/X/Z) ومدمج (S/K/L وShift+Q وAlt+T/B وF5/F11)', ['Ctrl+KeyW', 'Ctrl+KeyT', 'Ctrl+KeyN', 'Ctrl+KeyR', 'Ctrl+KeyP', 'Ctrl+KeyF', 'Ctrl+KeyS', 'Ctrl+KeyK', 'Ctrl+KeyL', 'Ctrl+Shift+KeyQ', 'Alt+KeyT', 'Alt+KeyB', 'F5', 'F11'].every((k) => isReserved(k)) && !isReserved('Ctrl+Shift+KeyN') && !isReserved('Alt+KeyN'));
+  check('W3-13.2d: validateBinding — الصالح null، والمحجوز والمكرر وغير المعروف لهم رسائل', validateBinding({ combo: 'Ctrl+Shift+KeyN', action: 'new:emp' }, []) === null && /محجوز/.test(validateBinding({ combo: 'Ctrl+KeyK', action: 'new:emp' }, []) || '') && /مربوط/.test(validateBinding({ combo: 'Ctrl+Shift+KeyN', action: 'go:emp' }, [{ combo: 'Ctrl+Shift+KeyN', action: 'new:emp' }]) || '') && /غير معروف/.test(validateBinding({ combo: 'Ctrl+Shift+KeyN', action: 'nope' }, []) || ''));
+  check('W3-13.2e: sanitizeBindings — يوحّد الصيغة، ويسقط المحجوز والمكرر وغير المعروف، ويقصّ عند الحد', (() => { const s = sanitizeBindings([{ combo: 'Shift+Ctrl+KeyN', action: 'new:emp' }, { combo: 'Ctrl+KeyK', action: 'go:emp' }, { combo: 'Ctrl+Shift+KeyN', action: 'go:emp' }, { combo: 'Ctrl+Shift+KeyM', action: 'nope' }, ...Array.from({ length: 26 }, (_, i) => ({ combo: 'Ctrl+Shift+Key' + String.fromCharCode(65 + i), action: 'go:emp' })), ...Array.from({ length: 14 }, (_, i) => ({ combo: 'Alt+Key' + String.fromCharCode(65 + i), action: 'go:emp' }))]); return s.length === MAX_CUSTOM && s[0].combo === 'Ctrl+Shift+KeyN'; })());
+  check('W3-13.2f: سجل الإجراءات — تنقّل لكل الصفحات + جديد/رفع/تقرير سريع/بحث/مظهر (20 إجراءً)', CUSTOM_ACTIONS.length === 20 && ['go:dash', 'go:emp', 'go:comp', 'go:req', 'go:rec', 'go:fin', 'go:log', 'go:set', 'go:frm', 'go:cars', 'go:asst', 'new:emp', 'new:comp', 'new:req', 'new:asst', 'new:cars', 'upload:pay', 'quick:fin', 'search:quick', 'theme:toggle'].every((id) => CUSTOM_ACTIONS.some((a) => a.id === id)));
+
+  // W3-13.3: ذهاب وعودة التخزين في مفتاح مستقل ins_shortcuts (تخزين وهمي في node).
+  {
+    const mem = new Map();
+    globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => { mem.set(k, String(v)); } };
+    try {
+      check('W3-13.3a: المفتاح ins_shortcuts مستقل عن ins_ui_prefs والافتراضي فارغ', SHORTCUTS_KEY === 'ins_shortcuts' && SHORTCUTS_KEY !== 'ins_ui_prefs' && loadCustomShortcuts().length === 0);
+      const r1 = addBinding('Ctrl+Shift+KeyN', 'new:emp');
+      check('W3-13.3b: addBinding يحفظ ويعيد القائمة (والقراءة تعيدها)', r1.ok === true && loadCustomShortcuts().length === 1 && JSON.parse(mem.get(SHORTCUTS_KEY))[0].action === 'new:emp', mem.get(SHORTCUTS_KEY));
+      const r2 = addBinding('Ctrl+Shift+KeyN', 'go:emp');
+      check('W3-13.3c: تكرار الاختصار يُرفض ولا يغيّر التخزين', r2.ok === false && loadCustomShortcuts().length === 1);
+      check('W3-13.3d: removeBinding يحذف، وresetCustomShortcuts يعيد الافتراضي الفارغ', removeBinding('Ctrl+Shift+KeyN').length === 0 && resetCustomShortcuts().length === 0 && mem.get(SHORTCUTS_KEY) === '[]');
+      const r3 = saveCustomShortcuts([{ combo: 'Ctrl+KeyK', action: 'go:emp' }, { combo: 'Alt+KeyQ', action: 'go:rec' }]);
+      check('W3-13.3e: saveCustomShortcuts يعقّم عند الكتابة (المحجوز يُسقط والصالح يبقى)', r3.length === 1 && r3[0].combo === 'Alt+KeyQ');
+      resetCustomShortcuts();
+    } finally { delete globalThis.localStorage; }
+  }
+
+  // W3-13.4: التوصيل الثابت — المنصتان والتثبيت والإعدادات والجداول.
+  for (const plat of ['desktop', 'android']) {
+    const gridD = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'core', 'gridnav.js'), 'utf8');
+    const custD = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'core', 'custom-shortcuts.js'), 'utf8');
+    const inst = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'core', 'install.js'), 'utf8');
+    const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
+    const recSfc = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'RecPage.vue'), 'utf8');
+    const setSfc = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'SetPage.vue'), 'utf8');
+    const extraSfc = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'SettingsExtra.vue'), 'utf8');
+    const helpSfc = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'ShortcutsHelp.vue'), 'utf8');
+    const html = readFileSync(path.join(ROOT, plat, 'index.html'), 'utf8');
+    check(`W3-13.4a: gridnav.js (${plat}) — مستمع واحد + روفينج + RTL + Enter ينزل`, gridD.includes("document.addEventListener('keydown', onGridKey)") && gridD.includes('applyRoving') && gridD.includes('rtl') && gridD.includes("key === 'Enter'"));
+    check(`W3-13.4b: custom-shortcuts.js (${plat}) — مفتاح ins_shortcuts + التقاط قبل المدمج + بلا عمل أثناء الكتابة`, custD.includes("SHORTCUTS_KEY = 'ins_shortcuts'") && custD.includes("document.addEventListener('keydown', onCustomKey, true)") && custD.includes('typing(e.target)'));
+    check(`W3-13.4c: install.js (${plat}) يثبّت الاثنين بعد المدمج`, inst.includes("import { installGridNav } from './gridnav.js';") && inst.includes("import { installCustomShortcuts } from './custom-shortcuts.js';") && inst.includes("safe('gridnav', installGridNav)") && inst.includes("safe('custom-shortcuts', installCustomShortcuts)"));
+    check(`W3-13.4d: main.js (${plat}) يصدّر gridnav وcustomShortcuts في AmanCore`, main.includes("import * as gridnav from './core/gridnav.js';") && main.includes("import * as customShortcuts from './core/custom-shortcuts.js';") && main.includes('gridnav, customShortcuts,'));
+    check(`W3-13.4e: RecPage.vue (${plat}) — جدولا rec شبكيان (قائمة الكشوف + التفاصيل)`, (recSfc.match(/<table data-gridnav tabindex="0">/g) || []).length === 2);
+    check(`W3-13.4f: SetPage.vue وSettingsExtra.vue (${plat}) — بطاقة الاختصارات المشتركة في الاثنتين`, setSfc.includes("import ShortcutsSettings from './ShortcutsSettings.vue';") && setSfc.includes('<ShortcutsSettings />') && extraSfc.includes("import ShortcutsSettings from './ShortcutsSettings.vue';") && extraSfc.includes('<ShortcutsSettings />'));
+    check(`W3-13.4g: ShortcutsHelp.vue (${plat}) — يعرض الربطات المخصصة مع المدمجة`, helpSfc.includes('listCustomShortcuts') && helpSfc.includes('formatCombo') && helpSfc.includes('(مخصص)'));
+    check(`W3-13.4h: index.html (${plat}) — جداول rec (تفاصيل + قائمة كشوف) وemp وreq وfin وlog وcompTable شبكية`, (html.match(/<table data-gridnav tabindex=0>/g) || []).length === 7);
+  }
+  {
+    const gridD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'core', 'gridnav.js'), 'utf8');
+    const gridA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'core', 'gridnav.js'), 'utf8');
+    const custD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'core', 'custom-shortcuts.js'), 'utf8');
+    const custA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'core', 'custom-shortcuts.js'), 'utf8');
+    const ssD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'ShortcutsSettings.vue'), 'utf8');
+    const ssA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'ShortcutsSettings.vue'), 'utf8');
+    check('W3-13.4i: الملفات الجديدة متطابقة بايتاً بين المنصتين (gridnav + custom-shortcuts + ShortcutsSettings)', gridD === gridA && custD === custA && ssD === ssA);
+    const empSfc = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'EmpPage.vue'), 'utf8');
+    check('W3-13.4j: EmpPage.vue — جدول DataTable شبكي (تعميم على شاشة الموظفين)', empSfc.includes('<DataTable data-gridnav tabindex="0"'));
+    check('W3-13.4k: ShortcutsSettings.vue — التقاط + حفظ + حذف فردي + إعادة تعيين الكل', ssD.includes('startCap') && ssD.includes('addBinding') && ssD.includes('removeBinding') && ssD.includes('resetCustomShortcuts') && ssD.includes('إعادة تعيين الكل'));
+  }
 }
 
 // ================= التحديث والخلاصة =================
