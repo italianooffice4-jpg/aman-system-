@@ -329,8 +329,41 @@ node scripts/make-release.mjs --version 15.10.0 --rollout 50 --reports reports.j
 فإن تجاوزت التقارير عتبة الفشل (4 تقارير فأكثر ونسبة فشل
 > 25%) يرفض الأمر النشر تلقائياً (خروج 1) — ولا يُنشَر حينها
 إلا بـ `--rollout-paused` (إصدار موقوف) أو `--force-rollout`
-(تجاوز صريح بعد مراجعة التقارير). والتحقق من التوقيع (4-5ب)
-مقيَّد بقرار التوقيع — لم يبدأ بعد؛ والتحقق الوحيد هنا هو
-sha256 من `update.json` كما كان. التراجع بلا بناء:
+(تجاوز صريح بعد مراجعة التقارير). التراجع بلا بناء:
 `ins_sync_upd='0'` يوقف التدرج فوراً — والتراجع الآلي نفسه
 (فحص السلامة بعد التحديث) يبقى حماية أخيرة دائماً.
+
+### توقيع البيان (4-5ب — ADR-042)
+
+التحقق من التوقيع مفعَّل بالسباكة لكنه **غير مفعَّل فعلياً حتى
+يُضمَّن المفتاح العام** — وبدونه يبقى التحقق sha256 فقط (وتقول
+نافذة التحديثات ذلك صراحةً: «التحقق من التوقيع غير مفعَّل بعد»).
+الخطوات — مرة واحدة، على كمبيوتر المستخدم (أبداً في الريبو):
+
+1. **توليد زوج المفاتيح** (Node 20+، من أي مجلد — الملفان
+   يُكتبان في المجلد الحالي):
+```bash
+node -e "const c=require('node:crypto'),f=require('node:fs');const{publicKey,privateKey}=c.generateKeyPairSync('ed25519');const pub=publicKey.export({format:'der',type:'spki'}).subarray(-32);const kid=c.createHash('sha256').update(pub).digest('hex').slice(0,8);f.writeFileSync('aman-update-signing-key.json',JSON.stringify(privateKey.export({format:'jwk'})));f.writeFileSync('update-pubkey.json',JSON.stringify({alg:'ed25519',keyId:kid,publicKey:Buffer.from(pub).toString('hex'),required:true},null,2));console.log('keyId:',kid);"
+```
+2. **الحفظ:** `aman-update-signing-key.json` (الخاص) يبقى عند
+   المستخدم وحده — على الكمبيوتر **و** نسخة على الموبايل،
+   وأبداً في الريبو أو الشات؛ وفقدانه = لا توقيع لإصدارات جديدة
+   حتى يُولَّد زوج جديد ويُضمَّن عامه. `update-pubkey.json`
+   (العام) يُضمَّن في الريبو في PR صغير لاحق: نسخة في `desktop/`
+   ونسخة في `android/` (متطابقتان) + إضافته إلى `build.files`
+   في `desktop/package.json` (إدراجه قبل وجود الملف يكسر البناء)
+   — و`prepare-www` ينسخه إلى `www/` تلقائياً إن وُجد.
+3. **التوقيع عند النشر** (من مجلد `desktop` — المفتاح الخاص
+   خارج الريبو، ومساره يُمرَّر فقط):
+```bash
+node scripts/make-release.mjs --version 15.10.0 --rollout 10 --sign "D:\AmanProject\مفتاح البرنامج\aman-update-signing-key.json"
+```
+   فيضيف `signature` + `sigAlg: 'ed25519'` + `sigKeyId` إلى
+   `update.json`؛ وبدون `--sign` لا حقول توقيع (السلوك الحالي).
+4. **الوسم التالي للإصدار `v15.10.0`** لا `v15.10` (لمطابقة
+   `RELEASES/v15.10.0.md` — و`release.yml` يشترط الملف بنفس
+   الوسم).
+5. **ملفات الغلاف لا تتحدث OTA أبداً** — كود 4-5ب نفسه يصل
+   في مثبّت واحد جديد (`3-build-installer.bat`)، وبعدها تتدفق
+   تحديثات الواجهة OTA موقَّعة. ولا تستخدم مفتاح توقيع APK
+   الأندرويد (`aman`، RSA) هنا أبداً — توقيعان منفصلان تماماً.

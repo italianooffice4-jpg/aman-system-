@@ -27,6 +27,8 @@
 //   W4-7 التدرج والتراجع (§4.8 — الخطوة 4-5أ: القنوات + R10 +
 //         تقارير التشغيل بلا بيانات شخصية + فحص السلامة الموسَّع +
 //         محاكاة Updater كاملة + الغراء والإعدادات والنشر)
+//   W4-7.9 التوقيع (§4.8 — الخطوة 4-5ب: توقيع البيان Ed25519 +
+//         السلسلة القانونية + التطابق CJS/ESM + بوابة check/stage)
 //   W4-8 PWA بلا ازدواج (§2.8 + Q3 + §6 — الخطوة 4-6: البيان +
 //         Service Worker + الغراء خلف ins_sync_pwa + الكود المشترك
 //         فعلاً مشترك بلا منطق مكرر بين المنصتين).
@@ -43,7 +45,7 @@ import { gzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync, createPublicKey, sign as nodeSign, verify as nodeVerify } from 'node:crypto';
 import * as core from '../../../packages/aman-core/src/index.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -1315,7 +1317,7 @@ console.log('\n— E4: مطابقة في دقائق بتقرير فروقات (�
 }
 
 // ================= W4-7: التدرج والتراجع (§4.8 — الخطوة 4-5أ) =================
-console.log('\n— W4-7: التحديثات المتدرجة وتقوية التراجع (§4.8 — بلا توقيع) —');
+console.log('\n— W4-7: التحديثات المتدرجة وتقوية التراجع (§4.8 — 4-5أ + توقيع البيان 4-5ب) —');
 const U47 = cases.updates;
 const e7 = { stagedReached: false, outBlocked: false, autoRollback: false };
 {
@@ -1465,7 +1467,7 @@ const e7 = { stagedReached: false, outBlocked: false, autoRollback: false };
   // W4-7.8: فحوصات ثابتة — الغراء والإعدادات والنشر.
   check('W4-7.8a: ins_sync_upd محجوز في SYNC_FLIP_KEYS', core.SYNC_FLIP_KEYS.upd === 'ins_sync_upd', core.SYNC_FLIP_KEYS.upd);
   const updSrc = readFileSync(path.join(ROOT, 'desktop', 'updater.js'), 'utf8');
-  check('W4-7.8b: updater.js يحمل التدرج والتراجع والتقارير', updSrc.includes('failHealth') && updSrc.includes('rolloutPaused') && updSrc.includes('notyet') && updSrc.includes('recordRunReport') && updSrc.includes('deviceId'), 'updater.js ناقص');
+  check('W4-7.8b: updater.js يحمل التدرج والتراجع والتقارير والتوقيع', updSrc.includes('failHealth') && updSrc.includes('rolloutPaused') && updSrc.includes('notyet') && updSrc.includes('recordRunReport') && updSrc.includes('deviceId') && updSrc.includes('verifyManifestSignature') && updSrc.includes('checkManifestSignature') && updSrc.includes('sigKey'), 'updater.js ناقص');
   const mainSrc = readFileSync(path.join(ROOT, 'desktop', 'main.js'), 'utf8');
   const preloadSrc = readFileSync(path.join(ROOT, 'desktop', 'preload.js'), 'utf8');
   check('W4-7.8c: main.js + preload.js يعرّفان قناة updFail', mainSrc.includes('desk:updFail') && preloadSrc.includes('updFail'), '');
@@ -1479,21 +1481,94 @@ const e7 = { stagedReached: false, outBlocked: false, autoRollback: false };
   const setA7 = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'SetPage.vue'), 'utf8');
   check('W4-7.8f: SetPage.vue متطابق ويحمل بطاقة التدرج (المفتاح + الجهاز الرئيسي)', setD7 === setA7 && setD7.includes('ins_sync_upd') && setD7.includes('ins_upd_owner_device') && setD7.includes('التحديثات المتدرجة'), 'SetPage ناقص/غير متطابق');
   const auA = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-update-android.js'), 'utf8');
-  check('W4-7.8g: محدِّث الأندرويد: تدرج عبر update.json + معرّف جهاز + مالك', auA.includes('rolloutOf') && auA.includes('ins_upd_device_id') && auA.includes('updateEligible') && auA.includes('ins_sync_upd'), 'محدِّث الأندرويد ناقص');
+  check('W4-7.8g: محدِّث الأندرويد: تدرج عبر update.json + معرّف جهاز + مالك + تحقق توقيع WebCrypto', auA.includes('rolloutOf') && auA.includes('ins_upd_device_id') && auA.includes('updateEligible') && auA.includes('ins_sync_upd') && auA.includes('verifyManifest') && auA.includes('crypto.subtle') && auA.includes('update-pubkey.json'), 'محدِّث الأندرويد ناقص');
   const mrSrc = readFileSync(path.join(ROOT, 'desktop', 'scripts', 'make-release.mjs'), 'utf8');
-  check('W4-7.8h: make-release: خيارات التدرج + إيقاف تلقائي بالتقارير', mrSrc.includes('--rollout') && mrSrc.includes('shouldPauseRollout') && mrSrc.includes('rolloutPaused') && mrSrc.includes('--force-rollout'), 'make-release ناقص');
+  check('W4-7.8h: make-release: خيارات التدرج + إيقاف تلقائي بالتقارير + توقيع البيان', mrSrc.includes('--rollout') && mrSrc.includes('shouldPauseRollout') && mrSrc.includes('rolloutPaused') && mrSrc.includes('--force-rollout') && mrSrc.includes('--sign') && mrSrc.includes('canonicalManifestString') && mrSrc.includes('sigKeyId'), 'make-release ناقص');
   const bD = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-core.bundle.js'), 'utf8');
   const bA = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-core.bundle.js'), 'utf8');
-  check('W4-7.8i: حزمة النواة متطابقة بين المنصتين وتحمل updates.js', bD === bA && bD.includes('updateEligible') && bD.includes('runUpdateHealthCheck'), '');
+  check('W4-7.8i: حزمة النواة متطابقة بين المنصتين وتحمل updates.js والتوقيع', bD === bA && bD.includes('updateEligible') && bD.includes('runUpdateHealthCheck') && bD.includes('verifyManifestSignature') && bD.includes('canonicalManifestString'), '');
   // المتوقع الذهبي للتجميع (يُعاد توليده بـ --update بعد المراجعة).
   freshExpected.w47 = {
     buckets: Object.fromEntries(U47.devices.map((d) => [d, core.deviceBucket(d)])),
     eligible: { c10: el('dev-c', '', 10), e10: el('dev-e', '', 10), k50: el('dev-k', '', 50), owner50: el('owner-pc', 'owner-pc', 50), paused: el('dev-c', '', 10, true) },
     agg: agg47,
+    sig: { canonical: core.canonicalManifestString(U47.manifests.sig), fields: [...core.UPD_SIG_FIELDS] },
   };
   const d47 = [];
   diffs(freshExpected.w47, expected.w47, 'w47', d47);
-  check('W4-7.8j: التجميع الذهبي يطابق المتوقع (شرائح + أهلية + تقارير)', d47.length === 0, d47.join(' | '));
+  check('W4-7.8j: التجميع الذهبي يطابق المتوقع (شرائح + أهلية + تقارير + سلسلة التوقيع)', d47.length === 0, d47.join(' | '));
+
+  // W4-7.9: توقيع البيان (4-5ب — ADR-042). كل المفاتيح هنا مولَّدة
+  // داخل الاختبار فقط (اختبارية خالصة) — أبداً مفاتيح حقيقية.
+  const { publicKey: sigPub, privateKey: sigPriv } = generateKeyPairSync('ed25519');
+  const sigPubRaw = sigPub.export({ format: 'der', type: 'spki' }).subarray(-32);
+  const sigPubHex = Buffer.from(sigPubRaw).toString('hex');
+  const sigKeyId = createHash('sha256').update(sigPubRaw).digest('hex').slice(0, 8);
+  const sigVerifyNode = ({ message, signature, publicKey: pk }) => {
+    const spki = Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(pk)]);
+    const key = createPublicKey({ key: spki, format: 'der', type: 'spki' });
+    return nodeVerify(null, Buffer.from(message), key, Buffer.from(signature));
+  };
+  const sigPkReq = { ok: true, alg: 'ed25519', keyId: sigKeyId, publicKey: sigPubRaw, required: true };
+  const sigPkOpt = { ...sigPkReq, required: false };
+  const signManifest = (m) => {
+    const sig = nodeSign(null, Buffer.from(core.canonicalManifestString(m), 'utf8'), sigPriv).toString('hex');
+    return { ...m, signature: sig, sigAlg: 'ed25519', sigKeyId };
+  };
+  const sigBase = U47.manifests.sig;
+  const sigSigned = signManifest(sigBase);
+  check('W4-7.9a: السلسلة القانونية: حقولها بترتيب UPD_SIG_FIELDS الثابت', (() => { const s = core.canonicalManifestString(sigBase); const keys = Object.keys(JSON.parse(s)); return JSON.stringify(keys) === JSON.stringify(core.UPD_SIG_FIELDS.filter((f) => sigBase[f] !== undefined && sigBase[f] !== null)); })(), core.canonicalManifestString(sigBase));
+  const sigCanonReordered = core.canonicalManifestString({ notes: sigBase.notes, rolloutPaused: sigBase.rolloutPaused, rollout: sigBase.rollout, files: sigBase.files, size: sigBase.size, sha256: sigBase.sha256, asset: sigBase.asset, date: sigBase.date, shellApi: sigBase.shellApi, version: sigBase.version });
+  check('W4-7.9b: السلسلة القانونية: نفس البيان بأي ترتيب مفاتيح = نفس السلسلة', sigCanonReordered === core.canonicalManifestString(sigBase), sigCanonReordered);
+  check('W4-7.9c: السلسلة القانونية تستبعد حقول التوقيع نفسها', core.canonicalManifestString(sigSigned) === core.canonicalManifestString(sigBase) && !core.canonicalManifestString(sigSigned).includes('signature'), '');
+  check('W4-7.9d: السلسلة القانونية: بلا version صالح = null، والغائب null يُحذف', core.canonicalManifestString({}) === null && core.canonicalManifestString(null) === null && core.canonicalManifestString({ version: '9', notes: null, rollout: undefined }) === '{"version":"9"}', '');
+  check('W4-7.9e: تحقق سليم (النواة + نسخة CJS + بدائي Node) يقبل بياناً موقَّعاً', core.verifyManifestSignature(sigSigned, sigPkReq, sigSigned.signature, sigVerifyNode).ok === true && updaterMod.verifyManifestSignature(sigSigned, sigPkReq, sigSigned.signature, sigVerifyNode).ok === true && updaterMod.verifyManifestSignature(sigSigned, sigPkReq, sigSigned.signature, updaterMod.ed25519VerifyNode).ok === true, '');
+  check('W4-7.9f: بيان معدَّل بعد التوقيع (ملاحظات) يُرفض (invalid-signature)', core.verifyManifestSignature({ ...sigSigned, notes: 'معدَّلة' }, sigPkReq, sigSigned.signature, sigVerifyNode).reason === 'invalid-signature' && core.verifyManifestSignature({ ...sigSigned, rollout: 100 }, sigPkReq, sigSigned.signature, sigVerifyNode).ok === false, '');
+  check('W4-7.9g: أسباب الرفض مميزة: keyId خاطئ ومفتاح خاطئ وخوارزمية وتوقيع مشوَّه وبلا توقيع وبلا مفتاح وبلا بدائي', core.verifyManifestSignature({ ...sigSigned, sigKeyId: 'deadbeef' }, sigPkReq, sigSigned.signature, sigVerifyNode).reason === 'mismatch-key' && core.verifyManifestSignature({ ...sigSigned, sigAlg: 'rsa' }, sigPkReq, sigSigned.signature, sigVerifyNode).reason === 'bad-alg' && core.verifyManifestSignature(sigSigned, sigPkReq, 'abcd', sigVerifyNode).reason === 'bad-signature' && core.verifyManifestSignature(sigBase, sigPkReq, '', sigVerifyNode).reason === 'no-signature' && core.verifyManifestSignature(sigSigned, null, sigSigned.signature, sigVerifyNode).reason === 'no-pubkey' && core.verifyManifestSignature(sigSigned, sigPkReq, sigSigned.signature, null).reason === 'no-verifier' && core.verifyManifestSignature(sigSigned, sigPkReq, sigSigned.signature, () => { throw new Error('x'); }).reason === 'verify-error', '');
+  check('W4-7.9h: parseUpdatePubkey: صالح + keyId مشتق + required، والفاسد والغائب مرفوضان', (() => { const p = core.parseUpdatePubkey(JSON.stringify({ alg: 'ed25519', keyId: sigKeyId, publicKey: sigPubHex, required: true })); return p.ok === true && p.keyId === sigKeyId && p.required === true && p.publicKey.length === 32; })() && core.parseUpdatePubkey('{"publicKey":"zz"}').reason === 'bad-pubkey' && core.parseUpdatePubkey(null).reason === 'no-pubkey' && core.parseUpdatePubkey(JSON.stringify({ alg: 'rsa', publicKey: sigPubHex })).reason === 'bad-pubkey' && core.parseUpdatePubkey(JSON.stringify({ publicKey: sigPubHex })).required === false, '');
+  check('W4-7.9i: تطابق CJS/ESM حرفياً: السلسلة والتحليل والتحقق على 3 بيانات', [sigBase, sigSigned, { ...sigSigned, notes: 'معدَّلة' }].every((m) => updaterMod.canonicalManifestString(m) === core.canonicalManifestString(m)) && (() => { const a = updaterMod.parseUpdatePubkey(JSON.stringify({ alg: 'ed25519', keyId: sigKeyId, publicKey: sigPubHex, required: true })); const b = core.parseUpdatePubkey(JSON.stringify({ alg: 'ed25519', keyId: sigKeyId, publicKey: sigPubHex, required: true })); return a.ok === b.ok && a.alg === b.alg && a.keyId === b.keyId && a.required === b.required && Buffer.from(a.publicKey).equals(Buffer.from(b.publicKey)); })() && updaterMod.verifyManifestSignature(sigSigned, sigPkReq, sigSigned.signature, sigVerifyNode).reason === core.verifyManifestSignature(sigSigned, sigPkReq, sigSigned.signature, sigVerifyNode).reason, '');
+  // محاكاة Updater كاملة ببيان موقَّع: السلسلة الموقَّعة تحمل sha256
+  // الفعلي للـ tarball (fakeUpdaterFetch يعيد حسابه من نفس الملف
+  // فيبقى التوقيع صالحاً).
+  const sha990 = createHash('sha256').update(gz990).digest('hex');
+  const sigLiveBase = { version: '99.0.0', shellApi: 4, date: '2026-12-01T00:00:00Z', asset: 'aman-web-99.0.0.tar.gz', sha256: sha990, size: gz990.length, files: 3, rollout: 10, rolloutPaused: false, notes: 'ملاحظات موقعة' };
+  const sigLive = signManifest(sigLiveBase);
+  const writePubkey = (upd, required) => { writeFileSync(path.join(upd.root, 'update-pubkey.json'), JSON.stringify({ alg: 'ed25519', keyId: sigKeyId, publicKey: sigPubHex, required })); };
+  const uS = makeUpdater('dev-c', fakeUpdaterFetch(sigLive, gz990));
+  writePubkey(uS, true);
+  const rS = await uS.check({ upd: true });
+  check('W4-7.9j: بيان موقَّع + مفتاح إلزامي = متاح ومُتحقَّق منه (sigStatus verified)', rS.status === 'available' && rS.sigStatus === 'verified' && rS.sigKey === true && rS.sigKeyId === sigKeyId, JSON.stringify([rS.status, rS.sigStatus, rS.sigKey]));
+  check('W4-7.9k: info يكشف المفتاح المضمّن والتوقيع الإلزامي', uS.info().sigKey === true && uS.info().sigRequired === true, JSON.stringify([uS.info().sigKey, uS.info().sigRequired]));
+  check('W4-7.9l: stage ببيان موقَّع ينجح (تنزيل + تحقق)', (await uS.stage()).version === '99.0.0', '');
+  const uT = makeUpdater('dev-c', fakeUpdaterFetch({ ...sigLive, notes: 'ملاحظات معدَّلة' }, gz990));
+  writePubkey(uT, true);
+  const rT = await uT.check({ upd: true });
+  check('W4-7.9m: بيان معدَّل بعد التوقيع يُرفض عند الفحص (لا this.last ولا تنزيل)', rT.status === 'error' && /توقيع/.test(rT.message || ''), JSON.stringify([rT.status, rT.message]));
+  let stageErr = '';
+  try { await uT.stage(); } catch (e) { stageErr = e.message; }
+  check('W4-7.9n: stage بعد فحص مرفوض يرفض أيضاً (لا تنزيل بلا فحص ناجح)', /توقيع|لا يوجد تحديث/.test(stageErr), stageErr);
+  const uU = makeUpdater('dev-c', fakeUpdaterFetch(sigLiveBase, gz990));
+  writePubkey(uU, true);
+  const rU = await uU.check({ upd: true });
+  check('W4-7.9o: بلا توقيع + مفتاح إلزامي = رفض صريح (لا متاح)', rU.status === 'error' && /بلا توقيع/.test(rU.message || ''), JSON.stringify([rU.status, rU.message]));
+  const uU2 = makeUpdater('dev-c', fakeUpdaterFetch(sigLiveBase, gz990));
+  writePubkey(uU2, false);
+  const rU2 = await uU2.check({ upd: true });
+  check('W4-7.9p: بلا توقيع + مفتاح غير إلزامي = متاح بسلوك اليوم (unsigned)', rU2.status === 'available' && rU2.sigStatus === 'unsigned' && rU2.sigKey === true, JSON.stringify([rU2.status, rU2.sigStatus]));
+  const uN = makeUpdater('dev-c', fakeUpdaterFetch(sigLiveBase, gz990));
+  const rN = await uN.check({ upd: true });
+  check('W4-7.9q: بلا مفتاح مضمّن = سلوك اليوم (متاح + sigStatus none + sigKey false)', rN.status === 'available' && rN.sigStatus === 'none' && rN.sigKey === false && uN.info().sigKey === false, JSON.stringify([rN.status, rN.sigStatus, rN.sigKey]));
+  uS.last.manifest.notes = 'عُبث به بعد الفحص';
+  let stageErr2 = '';
+  try { await uS.stage(); } catch (e) { stageErr2 = e.message; }
+  check('W4-7.9r: stage يعيد التحقق من البيان المحفوظ — عبث بعد الفحص يُرفض', /توقيع/.test(stageErr2), stageErr2);
+  const auUpd = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-update.js'), 'utf8');
+  check('W4-7.9s: نافذة التحديثات تعرض حالة التوقيع (مفعَّل/غير مفعَّل + موقَّع ومُتحقَّق)', auUpd.includes('التحقق من التوقيع') && auUpd.includes('sigKey') && auUpd.includes('موقَّع ومُتحقَّق منه') && auUpd.includes('غير مفعَّل بعد'), 'نافذة التحديثات ناقصة');
+  const prepSrc = readFileSync(path.join(ROOT, 'android', 'scripts', 'prepare-www.mjs'), 'utf8');
+  check('W4-7.9t: prepare-www ينسخ update-pubkey.json إن وُجد (اختياري — لا يفشل البناء بغيابه)', prepSrc.includes("update-pubkey.json") && prepSrc.includes('existsSync'), 'prepare-www ناقص');
+  check('W4-7.9u: لا مفتاح حقيقي مضمّن بعد — update-pubkey.json غائب من المنصتين (يُضمَّن في PR لاحق بعد توليد المفتاح)', !existsSync(path.join(ROOT, 'desktop', 'update-pubkey.json')) && !existsSync(path.join(ROOT, 'android', 'update-pubkey.json')), 'مفتاح مضمّن قبل أوانه');
+  const pkgD = JSON.parse(readFileSync(path.join(ROOT, 'desktop', 'package.json'), 'utf8'));
+  check('W4-7.9v: build.files لا يدرج update-pubkey.json بعد (يُضاف مع PR تضمين المفتاح — وإلا انكسر البناء بغياب الملف)', !(pkgD.build && Array.isArray(pkgD.build.files) && pkgD.build.files.includes('update-pubkey.json')), 'build.files يدرج المفتاح قبل وجوده');
 }
 
 // ================= E7 (مكتمل): تحديث متدرج يتراجع آلياً عند فشل التشغيل =================
@@ -1502,7 +1577,7 @@ console.log('\n— E7 (مكتمل): تحديث متدرج يتراجع آليا�
   check('E7-a: التدرج 10% يصل للشريحة 0 فقط (99.0.0) ويحجب الشريحة 95', e7.stagedReached === true && e7.outBlocked === true, JSON.stringify(e7));
   check('E7-b: فشل التشغيل يرجع للإصدار السابق تلقائياً (محاكاة Updater كاملة)', e7.autoRollback === true, JSON.stringify(e7));
   const updSrc7 = readFileSync(path.join(ROOT, 'desktop', 'updater.js'), 'utf8');
-  check('E7-c: التوقيع (4-5ب) لم يبدأ — لا دالة تحقق توقيع في النواة ولا في المحدِّث، والقيد موثَّق صراحة', typeof core.verifyUpdateSignature === 'undefined' && !updSrc7.includes('verifySignature') && updSrc7.includes('4-5ب') && readFileSync(path.join(ROOT, 'packages', 'aman-core', 'src', 'updates.js'), 'utf8').includes('4-5ب'), 'انظر ADR-039: التحقق من التوقيع مقيَّد بقرار التوقيع');
+  check('E7-c: التوقيع (4-5ب) منفَّذ — verifyManifestSignature في النواة والمحدِّث، وبلا مفتاح حقيقي مضمّن بعد', typeof core.verifyManifestSignature === 'function' && updSrc7.includes('verifyManifestSignature') && updSrc7.includes('checkManifestSignature') && readFileSync(path.join(ROOT, 'packages', 'aman-core', 'src', 'updates.js'), 'utf8').includes('4-5ب') && !existsSync(path.join(ROOT, 'desktop', 'update-pubkey.json')) && !existsSync(path.join(ROOT, 'android', 'update-pubkey.json')), 'انظر ADR-042: التوقيع مفعَّل بالسباكة، والمفتاح يُولَّد على كمبيوتر المستخدم ويُضمَّن في PR لاحق');
 }
 // ================= W4-8: PWA بلا ازدواج (§2.8 + Q3 + §6 — الخطوة 4-6) =================
 console.log('\n— W4-8: PWA بلا ازدواج (الكود المشترك فعلاً مشترك) —');

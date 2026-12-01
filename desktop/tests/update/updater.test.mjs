@@ -19,25 +19,27 @@ const mkApp = (dir, ver, extra) => {
 const installed = path.join(tmp, 'installed'); mkApp(installed, '15.2.0');
 const src = path.join(tmp, 'src153'); mkApp(src, '15.3.0');
 const src2 = path.join(tmp, 'src160'); mkApp(src2, '16.0.0', { shellApi: 2 });
-const mk = (app, ver, out, notes) => { const nf = path.join(tmp, 'n-' + ver + '.md'); fs.writeFileSync(nf, notes); execFileSync('node', ['scripts/make-release.mjs', '--version', ver, '--app', app, '--out', out, '--notes', nf], { stdio: 'pipe' }); };
+const mk = (app, ver, out, notes, extra) => { const nf = path.join(tmp, 'n-' + ver + '.md'); fs.writeFileSync(nf, notes); execFileSync('node', ['scripts/make-release.mjs', '--version', ver, '--app', app, '--out', out, '--notes', nf, ...(extra || [])], { stdio: 'pipe' }); };
 const out153 = path.join(tmp, 'rel153'), out160 = path.join(tmp, 'rel160');
 mk(src, '15.3.0', out153, 'المرحلة 4: ملاحظات'); mk(src2, '16.0.0', out160, 'يحتاج غلاف جديد');
 const man = JSON.parse(fs.readFileSync(path.join(out153, 'update.json'), 'utf8'));
 chk('make-release: update.json صحيح (sha256/حجم/ملاحظات/shellApi)', man.version === '15.3.0' && /^[0-9a-f]{64}$/.test(man.sha256) && man.size > 0 && man.notes.includes('المرحلة 4') && man.shellApi === 1, man);
+chk('make-release بلا --sign: لا حقول توقيع في البيان (السلوك الحالي)', man.signature === undefined && man.sigAlg === undefined && man.sigKeyId === undefined, man);
 chk('make-release: يستبعد محرك OCR', !require('zlib').gunzipSync(fs.readFileSync(path.join(out153, man.asset))).toString('latin1').includes('big.wasm'));
 
 // ---- خادم GitHub مزيّف ----
-let mode = { rel: out153, status: 200, tamper: false, noManifest: false, down: false };
+let mode = { rel: out153, status: 200, tamper: false, noManifest: false, down: false, manifestOverride: null };
 const srv = http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x');
   if (mode.down) { q.socket.destroy(); return; }
   if (u.pathname === '/repos/o/r/releases/latest') {
     if (mode.status !== 200) { r.statusCode = mode.status; return r.end('{}'); }
-    const m = JSON.parse(fs.readFileSync(path.join(mode.rel, 'update.json'), 'utf8')); const base = 'http://localhost:' + srv.address().port + '/dl/';
+    const m = mode.manifestOverride || JSON.parse(fs.readFileSync(path.join(mode.rel, 'update.json'), 'utf8')); const base = 'http://localhost:' + srv.address().port + '/dl/';
     const assets = [{ name: m.asset, browser_download_url: base + m.asset, size: m.size }]; if (!mode.noManifest) assets.push({ name: 'update.json', browser_download_url: base + 'update.json' });
     r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify({ tag_name: 'v' + m.version, body: 'body', html_url: 'http://rel', assets }));
   }
   if (u.pathname.startsWith('/dl/')) {
+    if (mode.manifestOverride && path.basename(u.pathname) === 'update.json') { const j = JSON.stringify(mode.manifestOverride); r.setHeader('content-length', Buffer.byteLength(j)); return r.end(j); }
     let b = fs.readFileSync(path.join(mode.rel, path.basename(u.pathname)));
     if (mode.tamper && u.pathname.endsWith('.tar.gz')) { b = Buffer.from(b); b[b.length - 20] ^= 0xff; }
     r.setHeader('content-length', b.length); return r.end(b);
@@ -56,6 +58,7 @@ chk('safeRel يرفض المسارات الخطرة', ['../x', '/etc/x', 'a/../.
 let u = mkU('d1'); u.boot();
 let c = await u.check();
 chk('فحص: تحديث متاح 15.3.0 مع الملاحظات والحجم', c.status === 'available' && c.latest === '15.3.0' && c.notes.includes('المرحلة 4') && c.size > 0, c);
+chk('فحص بلا مفتاح مضمّن: sigStatus none وsigKey false (سلوك اليوم)', c.sigStatus === 'none' && c.sigKey === false, c);
 mode.status = 404; c = await mkU('d1').check(); chk('لا إصدارات بعد (404) = none', c.status === 'none', c);
 mode.status = 403; c = await mkU('d1').check(); chk('حدّ GitHub (403) = رسالة مفهومة', c.status === 'error' && /حدّ/.test(c.message), c);
 mode.status = 200; mode.noManifest = true; c = await mkU('d1').check(); chk('إصدار بلا update.json = خطأ مفهوم', c.status === 'error', c); mode.noManifest = false;
@@ -123,6 +126,57 @@ chk('tar: ملف مسموح يمر', tryX(tarOf([['src/a.js', 'x'], ['index.html
 chk('tar: أرشيف تالف مرفوض', /checksum|تالف|incorrect|unexpected/i.test(tryX(Buffer.from(zlib.gzipSync(Buffer.from('garbage'.repeat(200)))))));
 const dd = path.join(tmp, 'x-atomic'); try { extractTarGz(tarOf([['src/ok.js', 'x'], ['../bad', 'x']]), dd); } catch (e) { /* متوقع */ }
 chk('أرشيف فيه ملف سيئ = لا يُكتب أي ملف منه (ذرّي)', !fs.existsSync(dd));
+
+// ---- التوقيع (4-5ب — ADR-042): مفاتيح اختبار مولَّدة هنا فقط ----
+const { publicKey: tPub, privateKey: tPriv } = crypto.generateKeyPairSync('ed25519');
+const tPubRaw = tPub.export({ format: 'der', type: 'spki' }).subarray(-32);
+const tPubHex = Buffer.from(tPubRaw).toString('hex');
+const tKeyId = crypto.createHash('sha256').update(tPubRaw).digest('hex').slice(0, 8);
+const tKeyFile = path.join(tmp, 'test-sign-key.json');
+fs.writeFileSync(tKeyFile, JSON.stringify(tPriv.export({ format: 'jwk' })));
+const srcSig = path.join(tmp, 'src154'); mkApp(srcSig, '15.4.0');
+const outSig = path.join(tmp, 'relSig');
+mk(srcSig, '15.4.0', outSig, 'إصدار موقَّع', ['--sign', tKeyFile]);
+const manSig = JSON.parse(fs.readFileSync(path.join(outSig, 'update.json'), 'utf8'));
+const { verifyManifestSignature: tVerify, parseUpdatePubkey: tParse } = require('../../updater.js');
+const tPkReq = tParse(JSON.stringify({ alg: 'ed25519', keyId: tKeyId, publicKey: tPubHex, required: true }));
+chk('make-release --sign: حقول توقيع في البيان (signature/sigAlg/sigKeyId)', /^[0-9a-f]{128}$/.test(manSig.signature || '') && manSig.sigAlg === 'ed25519' && manSig.sigKeyId === tKeyId, manSig);
+chk('البيان الموقَّع يتحقق بالمفتاح العام (عبر updater.js)', tVerify(manSig, tPkReq, manSig.signature, require('../../updater.js').ed25519VerifyNode).ok === true, manSig.sigKeyId);
+const installedSig = path.join(tmp, 'installedSig'); mkApp(installedSig, '15.2.0');
+const writePk = (required, pubHex, keyId) => fs.writeFileSync(path.join(installedSig, 'update-pubkey.json'), JSON.stringify({ alg: 'ed25519', keyId: keyId || tKeyId, publicKey: pubHex || tPubHex, required }));
+const mkUS = (name, o) => new Updater({ root: installedSig, dataDir: path.join(tmp, name), repo: 'o/r', api: API, shellApi: 1, ...o });
+mode.rel = outSig; writePk(true);
+let uSig = mkUS('s1'); uSig.boot();
+c = await uSig.check();
+chk('بيان موقَّع + مفتاح إلزامي = متاح ومُتحقَّق منه (verified)', c.status === 'available' && c.latest === '15.4.0' && c.sigStatus === 'verified' && c.sigKey === true && c.sigKeyId === tKeyId, c);
+chk('info يكشف المفتاح المضمّن والتوقيع الإلزامي', uSig.info().sigKey === true && uSig.info().sigRequired === true, uSig.info());
+chk('stage ببيان موقَّع ينجح ثم التفعيل 15.4.0', (await uSig.stage()).version === '15.4.0' && uSig.activate() === '15.4.0' && uSig.version() === '15.4.0', uSig.version());
+mode.manifestOverride = { ...manSig, notes: 'ملاحظات معدَّلة بعد التوقيع' };
+uSig = mkUS('s2'); uSig.boot();
+c = await uSig.check();
+chk('بيان معدَّل بعد التوقيع يُرفض عند الفحص (رسالة توقيع)', c.status === 'error' && /توقيع/.test(c.message || ''), c);
+err = ''; try { await uSig.stage(); } catch (e) { err = e.message; }
+chk('stage بعد فحص مرفوض يرفض أيضاً', /توقيع|لا يوجد تحديث/.test(err), err);
+mode.manifestOverride = null; mode.rel = out153;
+uSig = mkUS('s3'); uSig.boot();
+c = await uSig.check();
+chk('بيان بلا توقيع + مفتاح إلزامي = رفض صريح', c.status === 'error' && /بلا توقيع/.test(c.message || ''), c);
+writePk(false);
+uSig = mkUS('s4'); uSig.boot();
+c = await uSig.check();
+chk('بيان بلا توقيع + مفتاح غير إلزامي = متاح (unsigned) بسلوك اليوم', c.status === 'available' && c.sigStatus === 'unsigned' && c.sigKey === true, c);
+const { publicKey: tPub2 } = crypto.generateKeyPairSync('ed25519');
+const tPubHex2 = Buffer.from(tPub2.export({ format: 'der', type: 'spki' }).subarray(-32)).toString('hex');
+writePk(true, tPubHex2, crypto.createHash('sha256').update(Buffer.from(tPubHex2, 'hex')).digest('hex').slice(0, 8));
+mode.rel = outSig;
+uSig = mkUS('s5'); uSig.boot();
+c = await uSig.check();
+chk('بيان موقَّع بمفتاح آخر غير المضمّن = رفض (مفتاح لا يطابق)', c.status === 'error' && /توقيع/.test(c.message || ''), c);
+fs.writeFileSync(path.join(installedSig, 'update-pubkey.json'), 'ليس JSON صالحاً {{{');
+uSig = mkUS('s6'); uSig.boot();
+c = await uSig.check();
+chk('ملف مفتاح عام فاسد = رفض مغلق (لا تحديث حتى يُصلَح)', c.status === 'error' && /المفتاح العام/.test(c.message || ''), c);
+mode.rel = out153;
 
 srv.close(); rm(tmp);
 console.log(`\n${ok} نجح • ${bad} فشل`); process.exit(bad ? 1 : 0);
