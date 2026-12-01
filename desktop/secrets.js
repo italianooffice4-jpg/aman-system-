@@ -30,7 +30,7 @@ class Vault {
     fs.renameSync(tmp, this.file);
   }
   _serial(fn) { const r = this.q.then(fn, fn); this.q = r.catch(() => {}); return r; }       // طابور: لا كتابتان متزامنتان
-  async status() { return { available: await this.b.available(), count: Object.keys(this._load().items).length }; }
+  async status() { const items = this._load().items; return { available: await this.b.available(), count: Object.keys(items).length, names: Object.keys(items) }; }
   has(name) { return NAME_RE.test(String(name)) && !!this._load().items[name]; }
   async set(name, value) {
     if (!NAME_RE.test(String(name))) return { ok: false, err: 'اسم غير صالح' };

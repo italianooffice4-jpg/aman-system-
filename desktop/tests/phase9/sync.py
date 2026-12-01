@@ -133,10 +133,11 @@ with sync_playwright() as p:
     chk('تعديل أثناء مزامنة جارية يُرفع تلقائيًا بعد انتهائها (بدون انتظار 45 ث)', any(e['id'] == 'e1' and e['job'] == 'أثناء-المزامنة' for e in DB['row']['data']['emps']), [(e['id'], e['job']) for e in DB['row']['data']['emps']])
     chk('ولم يضع التعديل محليًا', ev(A_, "S.emps.find(e=>e.id=='e1').job") == 'أثناء-المزامنة')
     # 9) شريط الحالة السريع + الفحص
-    chk('زر حالة المزامنة يظهر ويعرض «متزامن»', not ev(A_, "document.querySelectorAll('#aman-chips button')[1].hidden") and 'متزامن' in A_.inner_text('#aman-chips'), A_.inner_text('#aman-chips'))
-    A_.click('#aman-chips button >> nth=1'); A_.wait_for_timeout(400); A_.click('#sy_t'); A_.wait_for_timeout(1500)
+    A_.wait_for_selector('.fxb-it[data-k="sync"] button', state='attached')
+    chk('زر حالة المزامنة يظهر ويعرض «متزامن»', not ev(A_, "document.querySelector('.fxb-it[data-k=\"sync\"] button').hidden") and 'متزامن' in ev(A_, "document.querySelector('.fxb-it[data-k=\"sync\"] .fxb-lb').textContent"), ev(A_, "document.querySelector('.fxb-it[data-k=\"sync\"]').textContent"))
+    A_.click('.fxb-it[data-k="sync"] button'); A_.wait_for_timeout(400); A_.click('#sy_t'); A_.wait_for_timeout(1500)
     chk('فحص الإعداد: الاتصال سليم', 'سليمة' in A_.inner_text('#sy_diag'), A_.inner_text('#sy_diag'))
-    ev(A_, "closeM()"); ev(A_, "const c=CL.get();c.at='bad';CL.set(c)"); A_.click('#aman-chips button >> nth=1'); A_.wait_for_timeout(400); A_.click('#sy_t'); A_.wait_for_timeout(1500)
+    ev(A_, "closeM()"); ev(A_, "const c=CL.get();c.at='bad';CL.set(c)"); A_.click('.fxb-it[data-k="sync"] button'); A_.wait_for_timeout(400); A_.click('#sy_t'); A_.wait_for_timeout(1500)
     chk('فحص الإعداد: جلسة/مفتاح غير صالح ⇒ تلميح عربي', 'غير صالحة' in A_.inner_text('#sy_diag'), A_.inner_text('#sy_diag'))
     # 10) حساب بكلمة سر خاطئة
     C_ = dev([]); ev(C_, "go('set')"); C_.wait_for_timeout(1200); C_.fill('#cl_url', f'http://localhost:{API}'); C_.fill('#cl_key', 'k'); C_.fill('#cl_em', 'x@y.z'); C_.fill('#cl_pw', 'wrongpw'); C_.click('#view button:text-is("دخول")'); C_.wait_for_timeout(1200)

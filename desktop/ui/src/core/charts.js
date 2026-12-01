@@ -11,6 +11,7 @@ Chart.defaults.font.family = "Cairo,'IBM Plex Sans Arabic',Tahoma,sans-serif";
 Chart.defaults.font.size = 12;
 Chart.defaults.animation.duration = 650;
 Chart.defaults.locale = 'ar-EG';
+window.Chart = Chart; // إتاحة Chart.js العام للاختبارات والتشخيص
 
 export { Chart };
 

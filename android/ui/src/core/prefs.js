@@ -7,7 +7,7 @@ export const PREFS_KEY = 'ins_ui_prefs';
 export const NAV_PROTECTED = ['dash', 'set'];          // لا يمكن إخفاؤهما حتى لا يُقفل المستخدم خارج الإعدادات
 
 export const THEMES = {
-  plum:    { name: 'الافتراضي (بنفسجي)', pri: '#7c3aed', pri2: '#0d9488' },
+  plum:    { name: 'الافتراضي (بنفسجي)', pri: '#714b67', pri2: '#017e84' },
   royal:   { name: 'أزرق ملكي',       pri: '#2b4fc4', pri2: '#0b8aa6' },
   emerald: { name: 'أخضر زمردي',      pri: '#0b8a63', pri2: '#0e7490' }
 };
@@ -26,7 +26,7 @@ export const SIZES = [{ k: 90, l: 'صغير' }, { k: 100, l: 'عادي' }, { k: 
 export const VIEW_MODES = { req: ['kanban', 'list'], cars: ['cards', 'table'] };
 
 const DEFAULTS = {
-  v: 1, theme: 'plum', primary: '#7c3aed', secondary: '#0d9488', bg: 'default', font: 'cairo', size: 100,
+  v: 1, theme: 'plum', primary: '#714b67', secondary: '#017e84', bg: 'default', font: 'cairo', size: 100,
   hideNav: [], start: 'dash', last: 'dash', view: {}, views: [], search: [],
   // المرحلة 2 — لوحة التحكم: co الشركة (فارغ = الكل) • per الفترة بالأشهر • auto تحديث تلقائي • summary ملخص يومي عند الفتح • sumDay آخر يوم عُرض فيه الملخص
   dash: { co: '', per: 12, auto: true, summary: true, sumDay: '' },
@@ -44,6 +44,13 @@ function sanitize(o) {
   if (THEMES[o.theme] || o.theme === 'custom') p.theme = o.theme;
   if (isHex(o.primary)) p.primary = o.primary.toLowerCase();
   if (isHex(o.secondary)) p.secondary = o.secondary.toLowerCase();
+  // ترحيل 3-0: القيم البنفسجية القديمة للثيم plum (#7c3aed/#0d9488) إلى
+  // القانونية (#714b67/#017e84) — فقط عندما يكون الثيم plum (الثيم
+  // custom لا يُمس — قد يكون اختياراً مقصوداً).
+  if (p.theme === 'plum') {
+    if (p.primary === '#7c3aed') p.primary = '#714b67';
+    if (p.secondary === '#0d9488') p.secondary = '#017e84';
+  }
   if (BGS[o.bg]) p.bg = o.bg;
   if (FONTS[o.font]) p.font = o.font;
   if (SIZES.some(s => s.k === +o.size)) p.size = +o.size;

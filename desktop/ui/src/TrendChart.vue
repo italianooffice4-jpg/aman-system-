@@ -83,6 +83,7 @@ const sig = computed(() => JSON.stringify([M.value, st.kind, props.per, D.value.
 watch(sig, () => nextTick(render));
 onMounted(() => { render(); offTheme = onTheme(() => nextTick(render)); });
 onBeforeUnmount(() => { if (offTheme) offTheme(); if (chart) { chart.destroy(); chart = null; } });
+const setM = (v) => { if (v) st.m = v; };
 </script>
 
 <template>
@@ -90,7 +91,7 @@ onBeforeUnmount(() => { if (offTheme) offTheme(); if (chart) { chart.destroy(); 
   <div v-else>
     <h4><span v-html="ico('trend')"></span> {{ title }} <small class="mut">· آخر {{ num(per) }} شهر</small></h4>
     <div class="ctabs2">
-      <SelectButton :modelValue="M" @update:modelValue="v => v && (st.m = v)" :options="tabs" optionLabel="l" optionValue="v" :allowEmpty="false" size="small" />
+      <SelectButton :modelValue="M" @update:modelValue="setM" :options="tabs" optionLabel="l" optionValue="v" :allowEmpty="false" size="small" />
       <span class="sp1"></span>
       <SelectButton v-model="st.kind" :options="kinds" optionLabel="l" optionValue="v" :allowEmpty="false" size="small" aria-label="نوع الرسم" />
     </div>

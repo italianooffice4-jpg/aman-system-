@@ -24,12 +24,24 @@ await newP.page.waitForFunction(() => !!FSPEC && !/جارٍ تحميل/.test(doc
 const snap = await newP.page.evaluate(() => JSON.stringify(S));
 await oldP.page.evaluate((j) => { S = JSON.parse(j); }, snap);
 await newP.page.evaluate((j) => { S = JSON.parse(j); }, snap);
-const grab = (p) => p.evaluate(async () => {
-  const out = {};
-  const forms = Object.keys(FSPEC);
-  for (const f of forms) { FS.form = f; FS.emp = (S.emps[0] || {}).id; go('frm'); await new Promise(r => setTimeout(r, 30)); out[f] = document.getElementById('view').innerHTML.replace(/\s+/g, ' '); }
+// مربع بحث الموظف (PR 33) إضافة مقصودة في الصفحة الجديدة — يُستثنى من المقارنة بايتاً
+// (حقل الإدخال + قائمة المطابقة الظاهرة #empSug + رسالة «لا يوجد موظف مطابق» + معرّف القائمة id=empSel)،
+// فيبقى الاختبار حارساً لباقي HTML الصفحة.
+const stripEmpSearch = h => h
+  .replace(/<input[^>]*oninput="fempQ\(this\.value\)"[^>]*>/, '')
+  .replace(/<div id="empSug"[^>]*>.*?<\/div>/, '')
+  .replace(/<div id="empNoRes"[^>]*>[^<]*<\/div>/, '')
+  .replace(' id="empSel"', '');
+const grab = async (p) => {
+  const out = await p.evaluate(async () => {
+    const out = {};
+    const forms = Object.keys(FSPEC);
+    for (const f of forms) { FS.form = f; FS.emp = (S.emps[0] || {}).id; go('frm'); await new Promise(r => setTimeout(r, 30)); out[f] = document.getElementById('view').innerHTML.replace(/\s+/g, ' '); }
+    return out;
+  });
+  for (const f of Object.keys(out)) out[f] = stripEmpSearch(out[f]);
   return out;
-});
+};
 await oldP.page.evaluate(() => nv('frm')); await oldP.page.waitForTimeout(300);
 const [h1, h2] = [await grab(newP.page), await grab(oldP.page)];
 const keys = Object.keys(h2);
@@ -45,7 +57,12 @@ ok('frmFor() من ملف الموظف يفتح صفحة الاستمارة بع�
 const p4 = await open(browser, { core: false });
 await p4.page.route('**/forms-data.js', r => r.abort());
 await p4.page.evaluate(() => nv('frm')); await p4.page.waitForTimeout(600);
-ok('فشل تحميل الملف ⇒ رسالة خطأ وتبقى الصفحة حيّة', await p4.page.evaluate(() => /تعذر تحميل ملف الاستمارات/.test(document.getElementById('toast').textContent) && typeof go === 'function'));
+ok('فشل تحميل الملف ⇒ رسالة خطأ وتبقى الصفحة حيّة', await p4.page.evaluate(() => {
+  const m = /تعذر تحميل ملف الاستمارات/;
+  const viaToast = m.test(document.getElementById('toast').textContent);
+  const viaNotify = !!(window.AmanCore && AmanCore.notify.getHistory().length && m.test(AmanCore.notify.getHistory()[0].msg));
+  return (viaToast || viaNotify) && typeof go === 'function';
+}));
 await p4.page.unroute('**/forms-data.js');
 await p4.page.evaluate(() => { nv('dash'); nv('frm'); }); await p4.page.waitForTimeout(600);
 ok('إعادة المحاولة بعد الفشل تنجح', await p4.page.evaluate(() => !!FSPEC));
