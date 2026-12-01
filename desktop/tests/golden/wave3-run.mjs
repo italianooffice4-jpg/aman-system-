@@ -1219,9 +1219,9 @@ console.log('\n— W3-9: شاشة استمارات التأمينات —');
     const html = plat === 'desktop' ? deskHtml9 : andrHtml9;
     const lines = html.split('\n');
     const goIdx = lines.map((l, i) => (l.includes("go('frm')") ? i : -1)).filter((i) => i >= 0);
-    const allowedFrm = ['frmFor', 'fmode', 'fcal', 'fopt', 'nudge', 'fshift', 'fcalc', 'fcopyCal', 'nudge0', 'fcv', 'clrVals', 'newPanel', 'saveNewEmp', 'frmPrint', 'fsel', 'selF', 'fcmp', 'fsel2', 'fin'];
+    const allowedFrm = ['frmFor', 'fmode', 'fcal', 'fopt', 'nudge', 'fshift', 'fcalc', 'fcopyCal', 'nudge0', 'fcv', 'clrVals', 'newPanel', 'saveNewEmp', 'frmPrint', 'fsel', 'selF', 'fcmp', 'fsel2', 'fin', 'fempPick'];
     const strayFrm = goIdx.filter((i) => !allowedFrm.includes(enclosingFn9(lines, i)));
-    check(`W3-9.8a: نقاط دخول frm في index.html (${plat}) — go('frm') في 17 موضعاً كلها من دوال معروفة (أسهم const تُنسب لنفسها)`, goIdx.length === 17 && strayFrm.length === 0, strayFrm.map((i) => `${i + 1}:${enclosingFn9(lines, i)}`).join(' | '));
+    check(`W3-9.8a: نقاط دخول frm في index.html (${plat}) — go('frm') في 18 موضعاً كلها من دوال معروفة (أسهم const تُنسب لنفسها)`, goIdx.length === 18 && strayFrm.length === 0, strayFrm.map((i) => `${i + 1}:${enclosingFn9(lines, i)}`).join(' | '));
     check(`W3-9.8b: frmFor (${plat}) يفتح frm عبر nv('frm') (مرة واحدة)`, (html.match(/nv\('frm'\)/g) || []).length === 1 && html.includes('function frmFor(id)'));
     check(`W3-9.8c: القائمة (${plat}) تضم frm في «التأمينات والمالية»`, html.includes("['frm','form','استمارات التأمينات']"));
     check(`W3-9.8d: جدول الموظفين (${plat}) يفتح frm بزر «طباعة استمارة التأمينات»`, html.includes('طباعة استمارة التأمينات') && html.includes("frmFor('${e.id}')"));
@@ -2039,6 +2039,53 @@ console.log('\n— W3-12: مربع بحث الموظفين في شاشة الا�
   check('W3-12.2h: الإدخال يحدّث FS.empQ ويعيد الرسم (onEmpQ)', sfcD12.includes('@input="onEmpQ($event.target.value)"') && sfcD12.includes('FS.empQ = v'));
   check('W3-12.2i: التبديل بين الاستمارتين يصفّر FS.empQ قبل fsel (switchForm)', sfcD12.includes('@click="switchForm(k)"') && sfcD12.includes("FS.empQ = ''") && sfcD12.includes("A.fsel('form', k)"));
   check('W3-12.2j: الصفحة توثّق مربع البحث (PR 33) بنفس سلوك القديم', sfcD12.includes('PR 33') && sfcD12.includes('FS.empQ'));
+
+  // W3-12.3: قائمة المطابقة الظاهرة في الشاشة القديمة — بلا اختيار تلقائي.
+  const fempMaxSrcD = mustFind12(deskHtml12, /const FEMP_MAX=\d+;/, 'FEMP_MAX');
+  const fempMaxSrcA = mustFind12(andrHtml12, /const FEMP_MAX=\d+;/, 'FEMP_MAX');
+  const fempListSrcD = mustFind12(deskHtml12, /function fempList\(\)\{[^\n]*\n/, 'fempList');
+  const fempListSrcA = mustFind12(andrHtml12, /function fempList\(\)\{[^\n]*\n/, 'fempList');
+  const fempSugSrcD = mustFind12(deskHtml12, /function fempSugHtml\(\)\{[^\n]*\n/, 'fempSugHtml');
+  const fempSugSrcA = mustFind12(andrHtml12, /function fempSugHtml\(\)\{[^\n]*\n/, 'fempSugHtml');
+  const fempQSrcD = mustFind12(deskHtml12, /function fempQ\(q\)\{[^\n]*\n/, 'fempQ');
+  const fempQSrcA = mustFind12(andrHtml12, /function fempQ\(q\)\{[^\n]*\n/, 'fempQ');
+  check('W3-12.3a: FEMP_MAX وfempList وfempSugHtml وfempQ مستخرجة متطابقة بين المنصتين', fempMaxSrcD === fempMaxSrcA && fempListSrcD === fempListSrcA && fempSugSrcD === fempSugSrcA && fempQSrcD === fempQSrcA);
+  // سياق تشغيل fempList/fempSugHtml حرفياً: 12 موظفاً كلهم يطابقون «اختبار».
+  const sugCtx = { cn: (id) => (frmCases12.companies.find((c) => c.id === id) || {}).name || '', esc: (x) => String(x ?? '') };
+  vm.createContext(sugCtx);
+  vm.runInContext([nzSrcD, hskSrcD, dmySrcD, haySrcD, fempMaxSrcD, fempListSrcD, fempSugSrcD].join('\n'), sugCtx);
+  const manyEmps = Array.from({ length: 12 }, (_, i) => ({ id: 't' + (i + 1), name: 'موظف اختبار ' + (i + 1), cid: 'c1', code: 'C' + (i + 1), insno: '', nid: '', job: '', status: 'active' }));
+  sugCtx.FS = { empQ: '', form: 'entry', empSug: 0 };
+  sugCtx.S = { emps: [...frmCases12.emps, ...manyEmps] };
+  const fempList12 = vm.runInContext('fempList', sugCtx);
+  const fempSugHtml12 = vm.runInContext('fempSugHtml', sugCtx);
+  const sugIds = (q) => { sugCtx.FS.empQ = q; return fempList12().map((e) => e.id).join(','); };
+  check('W3-12.3b: بلا نص — القائمة فارغة (لا تظهر قبل الكتابة)', sugIds('') === '' && fempSugHtml12() === '');
+  check('W3-12.3c: «محمد» — تطابق واحد فقط (الأول)', sugIds('محمد') === 'e1');
+  check('W3-12.3d: «اختبار» — القائمة تُقصّ عند 8 رغم 12 مطابِقاً', sugIds('اختبار').split(',').length === 8);
+  check('W3-12.3e: «zzz» — بلا مطابقين', sugIds('zzz') === '');
+  const sugHtml = (q, form) => { sugCtx.FS.empQ = q; sugCtx.FS.form = form; return fempSugHtml12(); };
+  const hMoh = sugHtml('محمد', 'entry');
+  check('W3-12.3f: عنصر الاقتراح يعرض الاسم + الشركة + الكود', hMoh.includes('محمد أحمد علي حسن') && hMoh.includes('شركة النيل للمقاولات'));
+  check('W3-12.3g: «موظف جديد» أول القائمة في استمارة الدخول فقط', hMoh.includes('موظف جديد') && !sugHtml('محمد', 'exit').includes('موظف جديد'));
+  check('W3-12.3h: بلا مطابقين في الدخول — القائمة «موظف جديد» فقط', (sugHtml('zzz', 'entry').match(/class=gi/g) || []).length === 1);
+  check('W3-12.3i: الضغط يستدعي fempPick بالمعرّف (بلا اختيار تلقائي في fempQ)', hMoh.includes("onclick=fempPick('e1')") && !/FS\.emp\s*=/.test(fempQSrcD));
+  check('W3-12.3j: القالب: المربع id=empQ مع onkeydown، والقائمة #empSug بينه وبين القائمة', deskHtml12.includes("id=empQ placeholder='ابحث بالاسم أو الكود أو الشركة…'") && deskHtml12.includes('onkeydown=fempKey(event)') && deskHtml12.indexOf('<div id=empSug') > deskHtml12.indexOf('id=empQ') && deskHtml12.indexOf('<div id=empSug') < deskHtml12.indexOf('<select id=empSel'));
+  const fempPickSrcD = mustFind12(deskHtml12, /function fempPick\(id\)\{[^\n]*\n/, 'fempPick');
+  const fempKeySrcD = mustFind12(deskHtml12, /function fempKey\(e\)\{[^\n]*\n/, 'fempKey');
+  check('W3-12.3k: fempPick يحدّث FS.emp ويعيد العرض ويعيد التركيز ومكان المؤشر للمربع', fempPickSrcD.includes('FS.emp=id') && fempPickSrcD.includes("go('frm')") && fempPickSrcD.includes("getElementById('empQ')") && fempPickSrcD.includes('setSelectionRange'));
+  check('W3-12.3l: Enter يختار أول تطابق، وEsc يغلق القائمة بلا مسح النص', fempKeySrcD.includes("fempList()") && fempKeySrcD.includes('fempPick(m[0].id)') && fempKeySrcD.includes('FS.empSug=0') && fempKeySrcD.includes('fempSugShow()'));
+  check('W3-12.3m: FS.empSug يبدأ 0 ويُصفَّر عند التبديل بين الاستمارتين وعند اختيار موظف', deskHtml12.includes("empQ:'',empSug:0") && deskHtml12.includes("FS.empSug=0;nv('frm')") && deskHtml12.includes("if(k=='emp')FS.empSug=0"));
+  check('W3-12.3n: fempQ يعيد بناء خيارات القائمة من S.emps عبر fempMatch (بلا خيارات قديمة بعد المسح)', fempQSrcD.includes('s.innerHTML') && fempQSrcD.includes('fempMatch(e,E.id)') && fempQSrcD.includes('s.value=cur||E.id') && !/for\(const o of s\.options\)/.test(fempQSrcD));
+
+  // W3-12.4: قائمة المطابقة الظاهرة في FrmPage.vue — نفس السلوك.
+  check('W3-12.4a: empMatches بنفس مطابقة القديم (nz/hay) ومقصوصة عند 8', sfcD12.includes('nz(empQ.value') && sfcD12.includes('hay(e).includes(q)') && sfcD12.includes('.slice(0, 8)'));
+  check('W3-12.4b: القائمة تحت المربع (class=gr) وتظهر عند الكتابة (sugOpen)', sfcD12.indexOf('class="gr"') > sfcD12.indexOf('placeholder="ابحث بالاسم أو الكود أو الشركة…"') && sfcD12.includes("v-if=\"sugOpen && (empMatches.length || fk === 'entry')\""));
+  check('W3-12.4c: «موظف جديد» أول القائمة في الدخول، والمطابقون من empMatches (الاسم + الشركة + الكود)', sfcD12.includes("<button v-if=\"fk === 'entry'\" type=\"button\" class=\"gi\" @click=\"pickEmp('new')\">") && sfcD12.includes('v-for="e in empMatches"') && sfcD12.includes('@click="pickEmp(e.id)"') && sfcD12.includes("{{ e.name }}") && sfcD12.includes("{{ compName(e.cid) }}"));
+  check('W3-12.4d: pickEmp يحدّث FS.emp ويغلق القائمة ويعيد التركيز للمربع', sfcD12.includes('FS.emp = id') && sfcD12.includes('sugOpen.value = false') && sfcD12.includes('nextTick') && sfcD12.includes('empSearchInput.value'));
+  check('W3-12.4e: Enter يختار أول تطابق وEsc يغلق القائمة', sfcD12.includes('@keydown.enter="onEmpEnter"') && sfcD12.includes('@keydown.esc="onEmpEsc"') && sfcD12.includes('pickEmp(m[0].id)'));
+  check('W3-12.4f: onEmpQ تفتح القائمة مع الكتابة ولا تختار تلقائياً (لا pickEmp فيها)', /const onEmpQ = \(v\) => \{[\s\S]*?\n\};/.test(sfcD12) && !/pickEmp/.test(sfcD12.match(/const onEmpQ = \(v\) => \{[\s\S]*?\n\};/)[0]) && sfcD12.includes('sugOpen.value = !!'));
+  check('W3-12.4g: التبديل بين الاستمارتين يغلق القائمة', (sfcD12.match(/sugOpen\.value = false/g) || []).length >= 3);
 }
 
 // ================= التحديث والخلاصة =================

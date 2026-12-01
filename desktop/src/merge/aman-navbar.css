@@ -2,6 +2,8 @@
    2) شريط الإجراءات السريعة (Navbar) أعلى الشاشة — مطوي ويتوسع بالماوس
    =================================================================== */
 .dv-quick, .hq, .dq-grid { display: none !important; }
+/* الشريط مركّب ⇒ أخفِ الـ dock السفلي (يعود لو أوقف المستخدم الشريط ins_nav=0) */
+body.fxn-on .fxdock-wrap, body.fxn-on .fxd-hint { display: none !important; }
 .gsb.fxn-hide { display: none !important; }
 .fxnav-slot { position: relative; flex: 1; min-width: 0; height: 44px; margin-inline: auto 6px; z-index: 30; }
 .fxnav {
