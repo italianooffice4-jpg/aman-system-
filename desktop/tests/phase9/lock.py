@@ -31,7 +31,8 @@ with sync_playwright() as p:
     V = lambda js: pg.evaluate(js)
     load()
     chk('الوحدة محمّلة وبطاقة «الأمان والقفل» تظهر في الإعدادات', V("!!window.amanLock") and (V("go('set')") or True) and (pg.wait_for_timeout(1500) or True) and 'الأمان والقفل' in pg.inner_text('#view') and 'Kiosk' in pg.inner_text('#view'))
-    chk('قبل تفعيل القفل: لا زر قفل', V("document.querySelector('#aman-chips button').hidden"))
+    pg.wait_for_selector('.fxb-it[data-k="lock"] button', state='attached')
+    chk('قبل تفعيل القفل: لا زر قفل', V("document.querySelector('.fxb-it[data-k=\"lock\"] button').hidden"))
     # ---- إعداد PIN ----
     V("amanLock.setupPin()"); pg.wait_for_timeout(300)
     def setpin(new, conf, old=None):
@@ -42,7 +43,7 @@ with sync_playwright() as p:
     setpin('٢٤٦٨', '2468'); pg.wait_for_timeout(500)
     c = V("amanLock.cfg()")
     chk('PIN يُحفظ مجزّأً (PBKDF2) لا نصًّا، بملح عشوائي، وبأرقام عربية يُقبل', c['on'] and len(c['hash']) == 64 and '2468' not in json.dumps(c) and len(c['salt']) == 32 and c['len'] == 4, c)
-    chk('بعد التفعيل زر القفل يظهر', not V("document.querySelector('#aman-chips button').hidden"))
+    chk('بعد التفعيل زر القفل يظهر', not V("document.querySelector('.fxb-it[data-k=\"lock\"] button').hidden"))
     # ---- القفل والفتح ----
     V("void amanLock.lock('manual')"); pg.wait_for_timeout(500)
     chk('القفل: النافذة ظاهرة والمحتوى مخفي ومعطّل (inert)', V("!!document.getElementById('aman-lock')") and V("document.documentElement.dataset.locked")=='1' and V("document.getElementById('view').closest('.app').inert===true || document.querySelector('.app').inert===true") and V("amanLock.isLocked()"))

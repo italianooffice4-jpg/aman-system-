@@ -1,0 +1,85 @@
+/* ===================================================================
+   مربع الأيقونات الست في الشريط العلوي — نفس فكرة النافبار (.fxnav)
+   منطوٍ (أيقونات فقط) ويتوسع بالماوس/التركيز، وعلى اللمس أول نقرة تفتح
+   والثانية تفعّل. ينقل العقد الست نفسها (لا يعيد رسمها).
+   للإيقاف: localStorage.setItem('ins_iconbox','0') ثم إعادة التحميل.
+   =================================================================== */
+.fxb-slot { position: relative; flex: 0 0 auto; width: 252px; height: 44px; z-index: 30; }
+.fxb {
+  --D: 38px;
+  position: absolute; top: 0; left: 0;
+  display: inline-flex; align-items: flex-start; gap: 2px; direction: rtl; box-sizing: border-box;
+  padding: 3px 6px; border-radius: 22px; user-select: none; -webkit-user-select: none; white-space: nowrap;
+  background: linear-gradient(180deg, rgba(40,44,62,.92), rgba(18,20,32,.96));
+  border: 1px solid rgba(255,255,255,.09);
+  box-shadow: 0 6px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);
+  transition: box-shadow .3s ease .12s, padding .3s ease .12s, border-radius .3s ease .12s;
+}
+:root[data-theme="light"] .fxb {
+  background: linear-gradient(180deg, #ffffff, #eef1f8); border-color: #dbe0ee;
+  box-shadow: 0 6px 16px rgba(30,40,80,.12), inset 0 1px 0 #fff;
+}
+.fxb:hover, .fxb:focus-within, .fxb.open {
+  padding: 8px 8px 9px; border-radius: 26px; box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08);
+  transition-delay: 0s;
+}
+:root[data-theme="light"] .fxb:hover, :root[data-theme="light"] .fxb:focus-within, :root[data-theme="light"] .fxb.open { box-shadow: 0 16px 34px rgba(30,40,80,.2); }
+
+.fxb-it {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0;
+  min-width: 38px; padding: 0 2px; border: 0; background: none; font: inherit; color: #9aa3b8;
+  -webkit-tap-highlight-color: transparent; transition: color .25s, gap .3s ease .12s;
+}
+:root[data-theme="light"] .fxb-it { color: #64708a; }
+.fxb:hover .fxb-it, .fxb:focus-within .fxb-it, .fxb.open .fxb-it { gap: 5px; padding: 0 4px; transition-delay: 0s; }
+.fxb-it[hidden] { display: none !important; }
+
+/* لون إضاءة كل عنصر (على نمط النافبار) */
+.fxb-it[data-k="bell"] { --acc: #fbbf24; }
+.fxb-it[data-k="mkb"] { --acc: #a78bfa; }
+.fxb-it[data-k="thb"] { --acc: #6ee7ff; }
+.fxb-it[data-k="lock"] { --acc: #f472b6; }
+.fxb-it[data-k="sync"] { --acc: #34d399; }
+.fxb-it[data-k="ver"] { --acc: #9aa3b8; }
+
+/* الأزرار المنقولة (.ib) وزرا القفل/المزامنة وأيقونة الإصدار — دوائر 38px */
+.fxb-it .ib, .fxb-it[data-k="lock"] button, .fxb-it[data-k="sync"] button, .fxb-ic {
+  width: var(--D); height: var(--D); box-sizing: border-box; display: grid; place-items: center; border-radius: 999px;
+  border: 2px solid transparent; color: inherit; background: none; cursor: pointer; font: inherit; font-size: 19px;
+  transition: color .25s, border-color .25s, box-shadow .25s, background .25s, transform .25s, filter .25s;
+  flex-shrink: 0; padding: 0; margin: 0;
+}
+.fxb-it .ib svg { width: 21px; height: 21px; }
+.fxb-ic { font-size: 11px; font-weight: 800; letter-spacing: .2px; cursor: default; }
+/* حالة المزامنة (تكتبها paintChips على الزر نفسه): متزامن/تعذّر */
+.fxb-it[data-k="sync"] button.ok { color: var(--tx, #eee); }
+.fxb-it[data-k="sync"] button.bad { color: #ef4444; }
+/* إضاءة الأيقونة عند مرور الماوس (أو التركيز بلوحة المفاتيح) */
+.fxb-it:hover, .fxb-it:focus-visible { color: var(--acc, #6ee7ff); }
+.fxb-it:hover .ib, .fxb-it:hover button, .fxb-it:hover .fxb-ic,
+.fxb-it:focus-visible .ib, .fxb-it:focus-visible button, .fxb-it:focus-visible .fxb-ic {
+  border-color: var(--acc, #6ee7ff); transform: translateY(-1px);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--acc, #6ee7ff) 55%, transparent), inset 0 0 12px color-mix(in srgb, var(--acc, #6ee7ff) 35%, transparent);
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--acc, #6ee7ff) 16%, transparent), transparent 70%);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--acc, #6ee7ff) 65%, transparent));
+}
+.fxb-it:focus-visible { outline: none; }
+
+/* التسميات — مخفية وهي منطوية، وتظهر عند التوسع (نفس آلية النافبار) */
+.fxb-lb {
+  display: block; max-width: 0; max-height: 0; opacity: 0; overflow: hidden; font-size: 12px; font-weight: 600; letter-spacing: .1px;
+  transition: max-width .3s ease .12s, max-height .3s ease .12s, opacity .2s ease .08s;
+  white-space: nowrap; color: inherit;
+}
+.fxb:hover .fxb-lb, .fxb:focus-within .fxb-lb, .fxb.open .fxb-lb { max-width: 170px; max-height: 20px; opacity: 1; transition-delay: 0s, 0s, .08s; }
+/* عقدة الإصدار المنقولة (.sf) تصير التسمية نفسها — تُلغى أنماط التذييل */
+.fxb .sf { padding: 0; border: 0; font-size: 12px; font-weight: 600; color: inherit; }
+
+@media (max-width: 700px) {   /* الشاشات الضيقة: صف كامل العرض في أعلى الهيدر دائماً */
+  .fxb-slot { flex: 1 1 100%; order: -1; height: auto; width: auto !important; margin: 0; }
+  .fxb { position: static; display: flex; width: 100%; justify-content: space-around; padding: 6px 4px; }
+  .fxb-it { padding: 0 2px; gap: 4px; flex: 1 1 0; min-width: 0; }
+  .fxb-lb { max-width: 100%; max-height: 32px; opacity: 1; font-size: 10.5px; white-space: normal; text-align: center; line-height: 1.25; }
+}
+
+@media print { .fxb-slot { display: none !important; } }
