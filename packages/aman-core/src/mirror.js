@@ -20,6 +20,7 @@ import { toRows, verify, verifyLive as convertVerifyLive, convertLog, empFromRow
 import { verifyAuditChain } from './audit.js';
 import { ruleFromCfg } from './rules.js';
 import { hayText, SEARCHABLE_TABLES } from './normalize.js';
+import { createOutbox, validateDocMeta } from './sync.js';
 
 // مجموعات الصفوف في toRows — أسماؤها = أسماء الجداول.
 export const MIRROR_GROUPS = [
@@ -31,7 +32,7 @@ const INSERT_ORDER = [
   'companies', 'employees', 'employee_moves', 'entry_requests',
   'payroll_runs', 'payroll_items', 'tasks', 'vehicles', 'insurance_rules', 'users',
 ];
-export const LATEST_MIGRATION_TAG = '0005';
+export const LATEST_MIGRATION_TAG = '0007';
 // 3 انحرافات متتالية في نفس المجموعة توقف الخطاف تلقائيًا (§4.4).
 export const DRIFT_LIMIT = 3;
 // علامة اكتمال بناء search_text (تُضبط بعد أول rebuildSearchText).
@@ -82,6 +83,32 @@ export function createMirror(opts = {}) {
   const stamp = typeof now === 'function' ? now : () => Date.now();
   const emit = typeof onEvent === 'function' ? onEvent : () => {};
   const device = opts.device || '';
+  // الموجة 4 — الخطوة 4-0: تسجيل Outbox.
+  // sync.enabled دالة (لا قيمة) لتُقرأ مفاتيح القلب حياً عند كل حفظة؛
+  // والافتراضي مغلق (لا عمليات إطلاقاً — سلوك v7 كما هو). deviceId
+  // ثابت لكل جهاز ويُحفظ في app_meta عند أول فتح إن لم يُمرَّر.
+  const syncCfg = opts.sync || {};
+  const syncEnabled = typeof syncCfg.enabled === 'function' ? syncCfg.enabled : () => false;
+  const syncDeviceIdOpt = syncCfg.deviceId || '';
+  const syncOpIdFn = typeof syncCfg.opIdFn === 'function' ? syncCfg.opIdFn : null;
+  let outbox = null;
+  function ensureOutbox() {
+    if (!db) return null;
+    if (!outbox) {
+      let deviceId = getMeta('sync_device_id');
+      if (!deviceId) {
+        deviceId = syncDeviceIdOpt || `sync-${stamp().toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`;
+        try { setMeta('sync_device_id', deviceId); } catch { /* لا يُسقط الفتح */ }
+      }
+      outbox = createOutbox(db, {
+        deviceId,
+        now: stamp,
+        idFn: syncOpIdFn,
+        onEvent: (ev) => emit(ev),
+      });
+    }
+    return outbox;
+  }
 
   let db = null;
   let meta = new Map();
@@ -89,6 +116,7 @@ export function createMirror(opts = {}) {
   let opened = false;
   let lastAuditHash = 'GENESIS';
   let staged = []; // مدخلات تدقيق مجمَّعة (من lg) بانتظار معاملة الحفظ التالية
+  let stagedDocOps = []; // عمليات مستندات مرحَّلة (من addDocs/dd) بانتظار معاملة الحفظ التالية
   let drift = { count: 0, lastAt: null, lastReason: '', lastGroup: '', consecutive: {} };
 
   // ---------- أدوات SQL ----------
@@ -211,6 +239,7 @@ export function createMirror(opts = {}) {
   }
   function open(bytes) {
     db = bytes && bytes.length ? new SQL.Database(new Uint8Array(bytes)) : new SQL.Database();
+    outbox = null; // قاعدة جديدة — يُعاد بناء الطابور عند أول استخدام
     db.exec('PRAGMA foreign_keys = ON');
     readMeta();
     const current = getMeta('schema_version');
@@ -272,13 +301,30 @@ export function createMirror(opts = {}) {
     const { id, version, deleted_at, created_at_ms, ...rest } = row;
     return JSON.stringify(sortDeep(rest));
   }
-  function upsertRow(table, row) {
+  function upsertRow(table, row, exactVersion = false) {
     const cols = Object.keys(row);
     const sets = cols
       .filter((c) => c !== 'id' && c !== 'version' && c !== 'deleted_at')
       .map((c) => `"${c}"=excluded."${c}"`)
       .join(', ');
-    const sql = `INSERT INTO "${table}" (${cols.map((c) => `"${c}"`).join(', ')}) VALUES (${cols.map(() => '?').join(', ')}) ON CONFLICT(id) DO UPDATE SET ${sets}, deleted_at=NULL, version=version+1`;
+    // الموجة 4 — الخطوة 4-1: الإصدار لا يرجع أبداً — MAX(القديم+1،
+    // الوارد). الوارد = 1 أو إصدار S قديم (تعديل محلي) فيعطي القديم+1
+    // كما قبل؛ و= إصدار الخادم (صف مسحوب) فيقفز إليه المرآة بدل
+    // القديم+1، فتبقى base_version للعملية التالية صحيحة.
+    // COALESCE لأن صفوفاً بلا مفتاح version (الحركات في toRows) تُدخل
+    // NULL في excluded — وMAX مع NULL يعيد NULL فيكسر قيد NOT NULL.
+    // exactVersion (تطبيق بيانات مسحوبة فقط): الإصدار الوارد هو
+    // إصدار الخادم نفسه فيُضبط حرفياً — فإصدار مساوٍ للمرآة (صف
+    // مسحوب بمحتوى مختلف) لا يرفع المرآة إلى +1 زوراً فتتعارض
+    // العملية التالية بلا سبب. وMAX مع الإصدار الحالي تحفظ الثابت
+    // الأعم (الإصدار لا يرجع أبداً): صف قديم بلا إصدار لا يخفض مرآة
+    // أحدث. بلا مفتاح version (الحركات) يبقى +1.
+    // (ملاحظة: MAX متعدد الوسائط هو دالة SQLite القياسية؛ أما
+    // GREATEST فليست دالة فيها.)
+    const versionExpr = exactVersion
+      ? 'version=MAX(COALESCE(excluded.version, version+1), version)'
+      : 'version=MAX(version+1, COALESCE(excluded.version, 0))';
+    const sql = `INSERT INTO "${table}" (${cols.map((c) => `"${c}"`).join(', ')}) VALUES (${cols.map(() => '?').join(', ')}) ON CONFLICT(id) DO UPDATE SET ${sets}, deleted_at=NULL, ${versionExpr}`;
     db.run(sql, cols.map((c) => {
       const v = row[c];
       if (v === null || v === undefined) return null;
@@ -286,24 +332,97 @@ export function createMirror(opts = {}) {
       return v;
     }));
   }
-  function mergeGroup(table, newRows, nowMs) {
+  // الموجة 4 — الخطوة 4-1: تسجيل عملية Outbox لكل صف متغير، داخل
+  // معاملة mirrorSave نفسها (البيانات + العملية معاً أو لا شيء —
+  // §4.1). recordOps=false لإعادة بناء search_text (تغيير داخلي
+  // للمرآة لا تعديل مستخدم — بلا عمليات) ولتطبيق بيانات مسحوبة من
+  // الخادم (applyData — الصفوف الواردة ليست تعديلات محلية، فتسجيلها
+  // يعيد إرسال تغييرات الجهاز الآخر باسمنا). عند إغلاق المفتاح
+  // (ins_sync_outbox) لا يُسجَّل شيء إطلاقاً — سلوك 2ب كما هو.
+  // base_version من الصف السابق *بما فيه المحذوف ناعماً* (الإحياء
+  // update بـ version+1 لا insert — يطابق upsertRow)؛ وnew_version
+  // = MAX(السابق+1، version الوارد) ليطابق upsertRow تماماً (صف
+  // مسحوب بإصدار أعلى يقفز إليه بدل السابق+1). الحذف الناعم يختم
+  // updated_at_ms أيضاً (تثبيت §3.2: كل مسار كتابة يرفع version
+  // وupdated_at_ms).
+  // الحمولة بلا search_text (عمود مشتق لا يسافر)؛ وbase_payload هي
+  // الصف السابق كاملاً (أساس حسم التعارض على الخادم — بدونه يتعذر
+  // الدمج الحقلي للصفوف القديمة قبل v8 فيحال للمراجعة).
+  // users لا تُسجَّل لها عمليات إطلاقاً (بيانات دخول محلية ليست في
+  // workspace.data — لا يمكن لـ aman-sync تطبيقها).
+  function mergeGroup(table, newRows, nowMs, recordOps = true, opts = {}) {
     const existing = readRows(table);
     const live = existing.filter((r) => r.deleted_at === null || r.deleted_at === undefined);
     const newById = new Map(newRows.map((r) => [r.id, r]));
     const liveById = new Map(live.map((r) => [r.id, r]));
+    const existingById = new Map(existing.map((r) => [r.id, r]));
+    const record = recordOps && syncEnabled() && table !== 'users';
+    const ob = record ? ensureOutbox() : null;
+    const cleanPayload = (r) => {
+      const p = { ...r };
+      delete p.search_text;
+      return p;
+    };
     let upserted = 0;
     let softDeleted = 0;
     for (const row of newRows) {
       const old = liveById.get(row.id);
-      if (!old || rowContentKey(old) !== rowContentKey(row)) {
-        upsertRow(table, row);
+      const contentChanged = !old || rowContentKey(old) !== rowContentKey(row);
+      // تقارب الإصدار عند السحب: الصف المسحوب قد يطابق المحتوى المحلي
+      // بإصدار أعلى (دمج حقلي أنتج القيم نفسها) — يُحدَّث إصدار المرآة
+      // بلا عملية Outbox (تغيير إصدار فقط لا يولّد عملية أبداً).
+      const versionAhead = !!old && (row.version || 0) > (old.version || 0);
+      if (contentChanged || versionAhead) {
+        upsertRow(table, row, !!opts.exactVersion);
         upserted += 1;
+        if (ob && contentChanged) {
+          const prior = existingById.get(row.id);
+          const newVersion = Math.max((prior ? prior.version || 0 : 0) + 1, row.version || 0);
+          ob.enqueue({
+            op: old || prior ? 'update' : 'insert',
+            table_name: table,
+            row_id: row.id,
+            base_version: prior ? prior.version || 0 : 0,
+            new_version: newVersion,
+            // الحمولة هي الصف المخزَّن نفسه: updated_at_ms فيها إن كان
+            // للجدول هذا العمود (من toRows) — ولا يُختلق لجدول بلا عمود.
+            payload: { ...cleanPayload(row), version: newVersion },
+            base_payload: old || prior ? cleanPayload(old || prior) : null,
+            device_id: ob.deviceId,
+            created_at_ms: nowMs,
+          });
+        }
       }
     }
     for (const row of live) {
       if (!newById.has(row.id)) {
-        db.run(`UPDATE "${table}" SET deleted_at = ?, version = version + 1 WHERE id = ?`, [nowMs, row.id]);
+        // تثبيت §3.2: الحذف الناعم يختم updated_at_ms — لكن فقط في
+        // الجداول التي تملك العمود أصلاً (employee_moves مثلاً بلا
+        // updated_at_ms — فـ UPDATE غير مشروط يسقط المعاملة كلها
+        // بـ no such column؛ كشفه wave2b W-2.3). وجود العمود يُعرف
+        // من الصف المقروء نفسه (SELECT * يعيد مفاتيح الأعمدة فقط).
+        const hasUpdated = Object.prototype.hasOwnProperty.call(row, 'updated_at_ms');
+        if (hasUpdated) {
+          db.run(`UPDATE "${table}" SET deleted_at = ?, updated_at_ms = ?, version = version + 1 WHERE id = ?`, [nowMs, nowMs, row.id]);
+        } else {
+          db.run(`UPDATE "${table}" SET deleted_at = ?, version = version + 1 WHERE id = ?`, [nowMs, row.id]);
+        }
         softDeleted += 1;
+        if (ob) {
+          const payload = { ...cleanPayload(row), deleted_at: nowMs, version: (row.version || 0) + 1 };
+          if (hasUpdated) payload.updated_at_ms = nowMs;
+          ob.enqueue({
+            op: 'delete',
+            table_name: table,
+            row_id: row.id,
+            base_version: row.version || 0,
+            new_version: (row.version || 0) + 1,
+            payload,
+            base_payload: cleanPayload(row),
+            device_id: ob.deviceId,
+            created_at_ms: nowMs,
+          });
+        }
       }
     }
     return { upserted, softDeleted };
@@ -339,7 +458,28 @@ export function createMirror(opts = {}) {
     return full;
   }
 
-  function mirrorSave(getStore, getUsers) {
+  // الموجة 4 — الخطوة 4-2: ترحيل عملية مستند (من addDocs/dd في
+  // index.html عبر الغراء) لتُفرَّغ داخل معاملة mirrorSave التالية —
+  // فالبيانات الوصفية (في S، كُتبت قبلها) والعملية معاً أو لا شيء
+  // (§4.1)، وعلى نمط stageAudit تماماً. يُتحقق من الشكل هنا (قبل
+  // المعاملة) فيرمي الفاسد بلا إسقاط الحفظة؛ والبوابة (ins_sync_docs)
+  // في DataService لا هنا.
+  // العملية: {kind:'add', ownerTable, ownerId, doc:{id,name,kind,type,size,sha256}}
+  // أو {kind:'delete', ownerTable, ownerId, docId, sha256}.
+  function stageDocOp(op) {
+    if (!op || typeof op !== 'object') throw new Error('stageDocOp: عملية غير صالحة');
+    if (op.kind !== 'add' && op.kind !== 'delete') throw new Error(`stageDocOp: نوع غير معروف (${op.kind})`);
+    if (op.ownerTable !== 'employees' && op.ownerTable !== 'vehicles') throw new Error(`stageDocOp: جدول مالك غير صالح (${op.ownerTable})`);
+    if (!op.ownerId) throw new Error('stageDocOp: يلزم معرّف المالك');
+    if (op.kind === 'add') {
+      if (!op.doc || typeof op.doc !== 'object') throw new Error('stageDocOp: يلزم doc للإضافة');
+      validateDocMeta(op.doc); // بصمة/حجم صالحان — وإلا يرمي هنا لا داخل المعاملة
+    } else if (!op.docId) throw new Error('stageDocOp: يلزم docId للحذف');
+    stagedDocOps.push({ ...op });
+    return stagedDocOps.length;
+  }
+
+  function mirrorSave(getStore, getUsers, opts = {}) {
     if (!enabled) return { ok: false, skipped: 'disabled' };
     if (!opened || !db) return { ok: false, skipped: 'not-open' };
     const S = typeof getStore === 'function' ? getStore() : getStore;
@@ -389,18 +529,25 @@ export function createMirror(opts = {}) {
       const same = open && open.min_piasters === ruleSeed.min_piasters && open.max_piasters === ruleSeed.max_piasters && open.emp_bp === ruleSeed.emp_bp && open.er_bp === ruleSeed.er_bp;
       if (!same) changed.push('insurance_rules');
     }
-    if (!changed.length && !auditToWrite.length) {
+    // الموجة 4 — الخطوة 4-2: عمليات مستندات مرحَّلة (من stageDocOp)
+    // + عمليات مباشرة في opts.docOps (للاختبارات) — تُفرَّغ داخل
+    // معاملة الحفظ نفسها أدناه.
+    const docOps = [...stagedDocOps, ...((opts && opts.docOps) || [])];
+    if (!changed.length && !auditToWrite.length && !docOps.length) {
       return { ok: true, changed: [], ms: stamp() - t0 };
     }
     const today = new Date(stamp()).toISOString().slice(0, 10);
     const nowMs = stamp();
+    // لا تفريغ عند تطبيق بيانات مسحوبة (recordOps=false — الوارد ليس
+    // تعديلاً محلياً)؛ فيبقى المرحَّل للحفظة التالية.
+    const flushDocs = docOps.length > 0 && opts.recordOps !== false;
     try {
       tx(() => {
         // FK مفعّلة دائمًا (PRAGMA داخل المعاملة بلا أثر)؛ والدمج
         // بترتيب التبعية (MIRROR_GROUPS: الآباء قبل الأبناء).
         for (const g of changed) {
           if (g === 'insurance_rules') continue; // تُدار كصفوف مؤرخة أدناه
-          mergeGroup(g, rows[g], nowMs);
+          mergeGroup(g, rows[g], nowMs, opts.recordOps !== false, { exactVersion: !!opts.exactVersion });
           setMeta(`hash:${g}`, newHashes[g]);
         }
         // القواعد المؤرخة: إغلاق + فتح، لا إعادة كتابة.
@@ -420,6 +567,19 @@ export function createMirror(opts = {}) {
           insertRows('audit_log', auditToWrite);
           lastAuditHash = auditToWrite[auditToWrite.length - 1].hash;
         }
+        // الموجة 4 — الخطوة 4-2: تفريغ عمليات المستندات المرحَّلة داخل
+        // المعاملة نفسها (البيانات + العملية معاً أو لا شيء — §4.1)؛
+        // والمفتاح المغلق (ins_sync_outbox) يسقط المرحَّل (تستعيده
+        // المصالحة reconcileDocs عند التفعيل لاحقاً).
+        if (flushDocs && syncEnabled()) {
+          const ob = ensureOutbox();
+          if (ob) {
+            for (const d of docOps) {
+              if (d.kind === 'add') ob.enqueueDoc({ ownerTable: d.ownerTable, ownerId: d.ownerId, doc: d.doc, created_at_ms: nowMs });
+              else ob.enqueueDocDelete({ ownerTable: d.ownerTable, ownerId: d.ownerId, docId: d.docId, sha256: d.sha256 || null, created_at_ms: nowMs });
+            }
+          }
+        }
         setMeta('last_mirror_at', String(stamp()));
       });
     } catch (e) {
@@ -427,6 +587,7 @@ export function createMirror(opts = {}) {
       return { ok: false, error: String(e.message || e), changed };
     }
     staged = [];
+    if (flushDocs) stagedDocOps = [];
     const fks = fkViolations();
     if (fks.length) emit({ type: 'fk', violations: fks });
     return { ok: true, changed, ms: stamp() - t0, fkViolations: fks };
@@ -509,7 +670,9 @@ export function createMirror(opts = {}) {
     try {
       tx(() => {
         for (const g of SEARCHABLE_TABLES) {
-          const r = mergeGroup(g, rows[g], stamp());
+          // تغيير داخلي للمرآة (ملء search_text) لا تعديل مستخدم —
+          // بلا عمليات Outbox (recordOps=false).
+          const r = mergeGroup(g, rows[g], stamp(), false);
           counts[g] = { upserted: r.upserted, softDeleted: r.softDeleted };
           setMeta(`hash:${g}`, canonicalRowsHash(rows[g], hashFn));
         }
@@ -557,6 +720,7 @@ export function createMirror(opts = {}) {
     if (!bytes || !bytes.length) return { ok: false, error: 'بايتات فارغة' };
     try { db.close(); } catch { /* لا شيء */ }
     db = new SQL.Database(new Uint8Array(bytes));
+    outbox = null; // قاعدة جديدة — يُعاد بناء الطابور عند أول استخدام
     db.exec('PRAGMA foreign_keys = ON');
     readMeta();
     try {
@@ -590,6 +754,19 @@ export function createMirror(opts = {}) {
         } catch { counts[g] = -1; }
       }
     }
+    // الموجة 4 — الخطوة 4-0: حالة الطابور والتعارضات (قراءة مباشرة
+    // بلا إنشاء للطابور — status() لا يكتب شيئاً أبداً).
+    let sync = { enabled: false, deviceId: null, pending: 0, openConflicts: 0 };
+    if (db) {
+      try {
+        sync = {
+          enabled: syncEnabled(),
+          deviceId: getMeta('sync_device_id'),
+          pending: (() => { try { const r = db.exec("SELECT COUNT(*) FROM outbox WHERE status = 'pending'"); return r.length ? r[0].values[0][0] : 0; } catch { return 0; } })(),
+          openConflicts: (() => { try { const r = db.exec("SELECT COUNT(*) FROM sync_conflicts WHERE status = 'open'"); return r.length ? r[0].values[0][0] : 0; } catch { return 0; } })(),
+        };
+      } catch { /* جداول المزامنة غير موجودة بعد (قبل هجرة 0006) */ }
+    }
     return {
       enabled,
       opened,
@@ -599,6 +776,7 @@ export function createMirror(opts = {}) {
       drift: { ...drift, consecutive: { ...drift.consecutive } },
       stagedAudit: staged.length,
       counts,
+      sync,
     };
   }
   function disable(reason) {
@@ -619,8 +797,12 @@ export function createMirror(opts = {}) {
 
   return {
     open, mirrorSave, backfill, rebuildSearchText, verifyLive, exportBytes, importBytes,
-    needsRemirror, status, disable, enable, close, stageAudit,
+    needsRemirror, status, disable, enable, close, stageAudit, stageDocOp,
     getMeta, readRows, readAllRows,
+    // الموجة 4 — الخطوة 4-0: الطابور وحالة القلب.
+    getOutbox: () => ensureOutbox(),
+    syncEnabled: () => syncEnabled(),
+    get syncDeviceId() { return getMeta('sync_device_id'); },
     // القاعدة الخام للقارئ SQL (read-sql.js) — تُحلّ عند كل استدعاء
     // عبر getDb في DataService فلا تتيتم بعد importBytes.
     getDb: () => db,

@@ -125,7 +125,6 @@ body.sbo::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.5);z-in
 </style>
 <link rel="stylesheet" href="src/fonts/fonts.css">
 <link rel="stylesheet" href="src/merge/aman-v9.css">
-<link rel="stylesheet" href="src/merge/aman-navbar.css">
 </head>
 <body class="lo">
 <div id="splash"><div><div id="sl"></div><span class="wm" style="display:block;font-size:54px;margin-top:20px">Aman <span>System</span></span><span class="wsub" style="display:block;margin-top:10px">نظام إدارة التأمينات</span><span style="opacity:.7;display:block;margin-top:16px">جارٍ التحميل…</span></div></div>
@@ -258,7 +257,7 @@ const er=await ok(v,fl);if(er)return toast('لم يتم الحفظ: '+er);save()
 const DB=new Promise(r=>{try{const q=indexedDB.open('ins_docs',1);q.onupgradeneeded=()=>q.result.createObjectStore('f',{keyPath:'id'});q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(x){r(null)}});
 async function dbx(m,a){const d=await DB;if(!d)throw 0;return new Promise((res,rej)=>{const q=d.transaction('f',m=='get'?'readonly':'readwrite').objectStore('f')[m](a);q.onsuccess=()=>res(q.result);q.onerror=()=>rej()})}
 const rd=f=>new Promise(r=>{const x=new FileReader();x.onload=()=>r(x.result);x.readAsDataURL(f)});
-async function addDocs(e,fl,kind){e.docs=e.docs||[];for(const f of fl){if(f.size>8e6){toast('الملف '+f.name+' أكبر من 8MB وتم تجاهله');continue}try{const id=uid();await dbx('put',{id,name:f.name,type:f.type,data:await rd(f)});e.docs.push({id,name:f.name,kind,type:f.type,size:f.size})}catch(x){toast('تعذر حفظ المستند '+f.name)}}}
+async function addDocs(e,fl,kind){e.docs=e.docs||[];for(const f of fl){if(f.size>8e6){toast('الملف '+f.name+' أكبر من 8MB وتم تجاهله');continue}try{const id=uid();let sha=null;try{if(typeof f.arrayBuffer==='function'&&window.__amanSync&&__amanSync.sha256Hex)sha=await __amanSync.sha256Hex(await f.arrayBuffer())}catch(x){}await dbx('put',{id,name:f.name,type:f.type,data:await rd(f)});const meta={id,name:f.name,kind,type:f.type,size:f.size};if(sha)meta.sha256=sha;e.docs.push(meta);if(sha){try{if(window.__amanRel&&__amanRel.stageDoc)__amanRel.stageDoc({kind:'add',ownerTable:(e&&e.plate?'vehicles':'employees'),ownerId:e.id,doc:meta})}catch(x){}}}catch(x){toast('تعذر حفظ المستند '+f.name)}}}
 const rmDocs=e=>(e.docs||[]).forEach(d=>dbx('delete',d.id).catch(()=>{}));
 const R={};
 function bars(d){if(!d.length)return `<p class=mut>ارفع كشوف المرتبات لعرض اتجاه الخصومات الشهرية.</p>`;const mx=Math.max(1,...d.map(x=>x[1])),w=320/d.length;
@@ -305,8 +304,8 @@ else{const er=chk(e,1,e);if(er)return toast('لم تتم إعادة التعيي
 function delE(id){ask('حذف هذا الموظف؟',()=>{const e=S.emps.find(x=>x.id==id);rmDocs(e);lg('حذف موظف',e.name);S.emps=S.emps.filter(x=>x.id!=id);save();go(cur);toast('تم حذف الموظف',1)})}
 function docs(id){SC=[];const e=S.emps.find(x=>x.id==id);openM(`<h3>${ic('pclip',20)} مستندات ${esc(e.name)}</h3>${(e.docs||[]).map(d=>`<div style='display:flex;gap:8px;align-items:center;padding:6px 0'><span class='tag i'>${esc(d.kind)}</span><span style='flex:1;overflow:hidden;text-overflow:ellipsis'>${esc(d.name)}</span>${ab('eye','عرض',`vd('${e.id}','${d.id}')`)}${ab('trash','حذف',`dd('${e.id}','${d.id}')`,'d')}</div>`).join('')||'<p class=mut>لا توجد مستندات</p>'}<label>إضافة مستندات (صور أو PDF)</label><select id=dk><option>التحاق</option><option>استقالة</option><option>أخرى</option></select><div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px'><input type=file id=df multiple style='flex:1;min-width:200px'><button type=button class='btn s' onclick=scanDoc('flat')>${ic('scan',16)} من الزجاج</button><button type=button class='btn s' onclick=scanDoc('adf')>${ic('scan',16)} تغذية تلقائية</button><button type=button class='btn s' onclick=scanLatest()>${ic('down',16)} جلب آخر مسح</button></div><div id=scl style='margin-top:6px'></div><div class=row><button class=btn onclick=ad('${e.id}')>${ic('up',15)} رفع</button><button class='btn s' onclick=closeM()>إغلاق</button></div>`,480)}
 async function ad(id){const e=S.emps.find(x=>x.id==id),fl=[...$('df').files,...SC];if(!fl.length)return toast('اختر ملفًا أولًا');await addDocs(e,fl,$('dk').value);lg('رفع مستندات',e.name,e.id);save();go(cur);docs(id)}
-async function dd(eid,id){const e=S.emps.find(x=>x.id==eid);e.docs=e.docs.filter(d=>d.id!=id);dbx('delete',id).catch(()=>{});save();go(cur);docs(eid)}
-async function vd(eid,id){try{const d=await dbx('get',id);openM(`<h3>${esc(d.name)}</h3>${d.type.startsWith('image/')?`<img src='${d.data}' style='max-width:100%'>`:`<iframe src='${d.data}' style='width:100%;height:60vh;border:0'></iframe>`}<div class=row><button class='btn s' onclick=docs('${eid}')>رجوع</button></div>`,760)}catch(x){toast('تعذر فتح المستند')}}
+async function dd(eid,id){const e=S.emps.find(x=>x.id==eid);const d=(e.docs||[]).find(x=>x.id==id);const syncDel=d&&d.sha256&&window.__amanSync&&__amanSync.docsEnabled&&__amanSync.docsEnabled();if(syncDel){let r=null;try{if(window.__amanRel&&__amanRel.stageDoc)r=__amanRel.stageDoc({kind:'delete',ownerTable:'employees',ownerId:eid,docId:id,sha256:d.sha256})}catch(x){}if(!r||!r.ok)return toast('تعذر تسجيل حذف المستند — أعد المحاولة')}e.docs=e.docs.filter(d=>d.id!=id);if(!syncDel)dbx('delete',id).catch(()=>{});save();go(cur);docs(eid)}
+async function vd(eid,id){let d=null;try{d=await dbx('get',id)}catch(x){}if(!d){try{if(window.__amanSync&&__amanSync.fetchDoc)d=await __amanSync.fetchDoc(eid,id)}catch(y){}}if(!d)return toast('تعذر فتح المستند');openM(`<h3>${esc(d.name)}</h3>${d.type.startsWith('image/')?`<img src='${d.data}' style='max-width:100%'>`:`<iframe src='${d.data}' style='width:100%;height:60vh;border:0'></iframe>`}<div class=row><button class='btn s' onclick=docs('${eid}')>رجوع</button></div>`,760)}
 const tg=s=>s=='معتمد'?'a':s=='مرفوض'?'r':'w';
 const qc=q=>q.cname||(q.cid?cn(q.cid):'');
 function qcard(q){return `<div class=kcard draggable=true ondragstart=dg(event,'${q.id}')><div style='display:flex;gap:10px;align-items:center'><div class=av>${esc(ini(q.name))}</div><div><b>${esc(q.name)}</b><div class=mut>${esc(q.job)} · ${esc(q.code)}</div></div></div><div class=mut style='margin:8px 0'>${esc(qc(q)||'—')} · تعيين: ${fd(q.hdate)||'—'}</div><div style='display:flex;gap:6px'>${q.status=='معتمد'?`<button class='btn sm' onclick=regQ('${q.id}')>${ic('uplus',14)} تسجيل كموظف</button>`:''}${ab('edit','تعديل',`editQ('${q.id}')`)}${ab('trash','حذف',`delQ('${q.id}')`,'d')}</div></div>`}
@@ -513,13 +512,10 @@ const inner=`<div style='position:absolute;inset:0;transform-origin:0 0;transfor
 const flip=!o.preview&&cal.flip;return `<div class='pgw' style='${flip?'transform:rotate(180deg);':''}${o.preview?'':'page-break-after:always;break-after:page'}'>${bg}${inner}</div>`}
 function fmDoc(fk,ctx,pages,o){return `<!DOCTYPE html><html lang=ar dir=rtl><head><meta charset=utf-8><style>@page{size:A4;margin:0}html,body{margin:0;padding:0;background:#fff}body{font-family:'Cairo','Tahoma','Arial',sans-serif;color:#000}${FCSS}.pgw:last-child{page-break-after:auto!important;break-after:auto!important}</style></head><body>${pages.map(pi=>fmPage(fk,pi,ctx,o)).join('')}<script>document.querySelectorAll('.ln').forEach(function(e){var s=11;while(e.scrollWidth>e.clientWidth+1&&s>6){s-=0.5;e.style.fontSize=s+'pt'}})<\/script></body></html>`}
 const SAMPLE={e:{name:'محمد أحمد علي حسن',nid:'29901011234567',insno:'123456789',job:'محاسب',nat:'مصري',qual:'بكالوريوس تجارة',sector:'خاص',subcode:'101',ptype:'دائمة',wage:5000,start:'2026-10-01',end:'2026-10-24',rtype:'استقالة',phone:'01000000000',addr_b:'12',addr_s:'شارع النصر',addr_v:'سموحة',addr_d:'سيدي جابر',addr_g:'الإسكندرية'},c:{name:'شركة النيل للمقاولات',no:'123456789',addr:'الإسكندرية - سموحة - شارع النصر'},set:{office:'مكتب تأمينات',name:'اسم مقدم الطلب',cap:'مدير الموارد البشرية',insno:'987654321',phone:'0100000001',nid:'28001011234567'}};
-let FS={form:'entry',emp:'',pg:0,sel:'',empQ:''};
+let FS={form:'entry',emp:'',pg:0,sel:''};
 const fctx=()=>{if(FS.emp=='new'&&FS.form=='entry'){const vals=(FM().vals||{})['new|entry']||{},e={id:'new',status:'active'};FSPEC.entry.pages.forEach(p=>p.f.forEach(f=>{if(f.src&&f.src.startsWith('e.')&&vals[f.id]!==undefined&&vals[f.id]!=='')e[f.src.slice(2)]=vals[f.id]}));const c=S.companies.find(x=>x.id==FS.cid)||S.companies[0]||{};e.cid=c.id;return{e,c,vals}}const e=S.emps.find(x=>x.id==FS.emp)||S.emps[0]||{};return{e,c:S.companies.find(x=>x.id==e.cid)||{},vals:(FM().vals||{})[e.id+'|'+FS.form]||{}}};
-function frmFor(id){const e=S.emps.find(x=>x.id==id);FS.emp=id;FS.form=e.status=='active'?'entry':'exit';FS.pg=0;FS.sel='';FS.empQ='';nv('frm')}
-const fsel=(k,v)=>{FS[k]=v;if(k=='form'){FS.pg=0;FS.sel='';FS.empQ='';if(v!='entry'&&FS.emp=='new')FS.emp=''}go('frm')};
-/* بحث الموظف في الاستمارات: يطابق النص الكامل كما يُكتب (بلا مهلة إعادة ضبط مثل typeahead القائمة الأصلية) */
-function fempMatch(e,cur){const q=nz(FS.empQ||'');return !q||e.id==cur||e.id==FS.emp||hay(e).includes(q)}
-function fempQ(q){FS.empQ=q;const s=document.getElementById('empSel');if(!s)return;const n=nz(q),byId=new Map(S.emps.map(e=>[e.id,e]));let vis=0;for(const o of s.options){if(o.value=='new'){o.hidden=false;o.style.display='';vis++;continue}const e=byId.get(o.value),m=!n||!e||o.value==s.value||hay(e).includes(n);o.hidden=!m;o.style.display=m?'':'none';if(m)vis++}const r=document.getElementById('empNoRes');if(r)r.style.display=vis?'none':''}
+function frmFor(id){const e=S.emps.find(x=>x.id==id);FS.emp=id;FS.form=e.status=='active'?'entry':'exit';FS.pg=0;FS.sel='';nv('frm')}
+const fsel=(k,v)=>{FS[k]=v;if(k=='form'){FS.pg=0;FS.sel='';if(v!='entry'&&FS.emp=='new')FS.emp=''}go('frm')};
 const selF=id=>{FS.sel=FS.sel==id?'':id;go('frm')};
 function fmode(id,v){const m=FM().modes[FS.form]=FM().modes[FS.form]||{};m[id]=v;save();go('frm')}
 function fcal(k,v){const pg=FSPEC[FS.form].pages[FS.pg].img,c=FM().cal[pg]=FM().cal[pg]||{};c[k]=k=='flip'?!!v:(v===''?'':+v);save();go('frm')}
@@ -541,7 +537,7 @@ pg.f.forEach(f=>(sec[f.sec||'عام']=sec[f.sec||'عام']||[]).push(f));
 return `<div class='grid' style='grid-template-columns:minmax(300px,400px) 1fr;align-items:start'><div class=card>
 <h3>${ic('form',18)} طباعة الاستمارات على الورق المطبوع</h3>
 <div class=chips>${['entry','exit'].map(k=>`<button class='chip ${fk==k?'on':''}' onclick=fsel('form','${k}')>${FSPEC[k].title}</button>`).join('')}</div>
-<label class=mut>الموظف</label><input placeholder='ابحث بالاسم أو الكود أو الشركة…' value='${esc(FS.empQ||'')}' oninput=fempQ(this.value)><select id=empSel onchange=fsel('emp',this.value)>${fk=='entry'?`<option value=new ${FS.emp=='new'?'selected':''}>➕ موظف جديد (غير مسجل بعد)</option>`:''}${S.emps.filter(e=>fempMatch(e,E.id)).map(e=>`<option value='${e.id}' ${E.id==e.id?'selected':''}>${esc(e.name)} — ${esc(cn(e.cid))}${e.status=='active'?'':' (مستقيل)'}</option>`).join('')||'<option>لا يوجد موظفون</option>'}</select><div id=empNoRes class=mut style='display:none'>لا يوجد موظف مطابق للبحث</div>${FS.emp=='new'?newPanel():''}
+<label class=mut>الموظف</label><select onchange=fsel('emp',this.value)>${fk=='entry'?`<option value=new ${FS.emp=='new'?'selected':''}>➕ موظف جديد (غير مسجل بعد)</option>`:''}${S.emps.map(e=>`<option value='${e.id}' ${E.id==e.id?'selected':''}>${esc(e.name)} — ${esc(cn(e.cid))}${e.status=='active'?'':' (مستقيل)'}</option>`).join('')||'<option>لا يوجد موظفون</option>'}</select>${FS.emp=='new'?newPanel():''}
 ${w.length?`<p class='tag r' style='margin-top:10px;white-space:normal'>${ic('alert',14)} الرقم أطول من المربعات: ${w.map(esc).join('، ')}</p>`:''}
 <div style='display:flex;gap:8px;flex-wrap:wrap;margin:14px 0'><button class=btn onclick=frmPrint('both')>${ic('print',16)} طباعة (وجه وظهر)</button><button class='btn s' onclick=frmPrint('front')>الوجه فقط</button><button class='btn s' onclick=frmPrint('back')>الظهر فقط</button><button class='btn s' onclick=frmPrint('test')>${ic('file',15)} ورقة اختبار</button></div>
 <label style='display:flex;gap:8px;align-items:center;color:var(--tx);margin:6px 0 10px'><input type=checkbox style='width:auto' ${FM().autoreg!==false?'checked':''} onchange=fopt('autoreg',this.checked?'1':'0')> ${fk=='entry'?'عند الطباعة: تسجيل الموظف الجديد مؤمنًا عليه تلقائيًا':'عند الطباعة: تسجيل خروج الموظف تلقائيًا (بتاريخ الانتهاء المكتوب أو تاريخ اليوم)'}</label><p class=mut>ضع الاستمارة الأصلية في الطابعة ثم اطبع. ابدأ بـ «ورقة اختبار» لمقارنة مواضع البيانات بالخانات وضبط المعايرة. الطباعة على الوجهين تلقائيًا من نافذة الطباعة (Print on both sides).</p>
@@ -674,8 +670,8 @@ openD(`<div class=cph style='border-radius:14px;height:210px'>${c.photo?`<img sr
 ${c.hist.length?`<h3 style='margin-top:16px'>${ic('history',17)} سجل التجديدات</h3><div class=tl>${c.hist.slice().reverse().map(h=>`<div><b>${esc(h.k)} ← ${fd(h.to)}</b><div class=mut>${new Date(h.t).toLocaleDateString('ar-EG')} ${esc(h.note||'')}</div></div>`).join('')}</div>`:''}
 <div style='display:flex;gap:8px;margin-top:16px'><button class=btn onclick=closeD();editCar('${id}')>${ic('edit',15)} تعديل</button><button class='btn s' onclick=closeD()>إغلاق</button></div>`);scl()}
 async function cup(id){const c=CS().find(x=>x.id==id),fl=[...$('cf').files,...SC];if(!fl.length)return toast('اختر ملفًا أو امسحه ضوئيًا أولًا');await addDocs(c,fl,$('ck').value);lg('رفع مستند سيارة',c.plate);save();go('cars');carP(id);toast('تم حفظ المستند',1)}
-async function cdd(id,did){const c=CS().find(x=>x.id==id);c.docs=c.docs.filter(d=>d.id!=did);dbx('delete',did).catch(()=>{});save();go('cars');carP(id)}
-async function vcd(id,did){try{const d=await dbx('get',did);openM(`<h3>${esc(d.name)}</h3>${d.type.startsWith('image/')?`<img src='${d.data}' style='max-width:100%'>`:`<iframe src='${d.data}' style='width:100%;height:60vh;border:0'></iframe>`}<div class=row><button class='btn s' onclick=closeM()>إغلاق</button></div>`,760)}catch(x){toast('تعذر فتح المستند')}}
+async function cdd(id,did){const c=CS().find(x=>x.id==id);const d=(c.docs||[]).find(x=>x.id==did);const syncDel=d&&d.sha256&&window.__amanSync&&__amanSync.docsEnabled&&__amanSync.docsEnabled();if(syncDel){let r=null;try{if(window.__amanRel&&__amanRel.stageDoc)r=__amanRel.stageDoc({kind:'delete',ownerTable:'vehicles',ownerId:id,docId:did,sha256:d.sha256})}catch(x){}if(!r||!r.ok)return toast('تعذر تسجيل حذف المستند — أعد المحاولة')}c.docs=c.docs.filter(d=>d.id!=did);if(!syncDel)dbx('delete',did).catch(()=>{});save();go('cars');carP(id)}
+async function vcd(id,did){let d=null;try{d=await dbx('get',did)}catch(x){}if(!d){try{if(window.__amanSync&&__amanSync.fetchDoc)d=await __amanSync.fetchDoc(id,did)}catch(y){}}if(!d)return toast('تعذر فتح المستند');openM(`<h3>${esc(d.name)}</h3>${d.type.startsWith('image/')?`<img src='${d.data}' style='max-width:100%'>`:`<iframe src='${d.data}' style='width:100%;height:60vh;border:0'></iframe>`}<div class=row><button class='btn s' onclick=closeM()>إغلاق</button></div>`,760)}
 function renewCar(id,k){const c=CS().find(x=>x.id==id),nm={licExp:'الرخصة',insExp:'التأمين الإجباري',inspExp:'الفحص الفني'}[k],base=c[k]&&c[k]>today()?c[k]:today(),n=new Date(base+'T12:00:00');n.setFullYear(n.getFullYear()+1);
 form('تجديد '+nm+' — '+c.plate,[{k:'to',l:'تاريخ الانتهاء الجديد',t:'date',v:iso(n),r:1},{k:'note',l:'ملاحظة (اختياري)',v:'',f:1}],v=>{c[k]=v.to;(c.hist=c.hist||[]).push({t:Date.now(),k:nm,to:v.to,note:v.note});lg('تجديد '+nm,c.plate);setTimeout(()=>carP(id),60)},460)}
 function delCar(id){ask('حذف السيارة ومستنداتها؟',()=>{const c=CS().find(x=>x.id==id);rmDocs(c);S.cars=CS().filter(x=>x.id!=id);save();closeD();go('cars');toast('تم حذف السيارة',1)})}
@@ -805,11 +801,11 @@ function mergeData(base,loc,rem){const out={};new Set([...Object.keys(loc),...Ob
 if(COLS.includes(k))out[k]=mergeArr((base&&base[k])||[],loc[k]||[],rem[k]||[]);
 else if(k=='log'){const z=new Map();[...(rem.log||[]),...(loc.log||[])].forEach(x=>z.set(x.t+'|'+x.a+'|'+x.d,x));out.log=[...z.values()].sort((a,b)=>b.t-a.t).slice(0,400)}
 else{const b=js(base?base[k]:undefined),l=js(loc[k]);out[k]=l===b&&k in rem?rem[k]:(k in loc?loc[k]:rem[k])}});return out}
-function applyData(d){cs.apply=1;try{const keep={};['emps','cars'].forEach(k=>{keep[k]=new Map((S[k]||[]).map(x=>[x.id,x.docs||[]]))});
-Object.keys(d).forEach(k=>{S[k]=d[k]});['emps','cars'].forEach(k=>(S[k]||[]).forEach(x=>{x.docs=keep[k].get(x.id)||x.docs||[]}));
+function applyData(d){cs.apply=1;window.__amanRemoteApply=1;try{const keep={};['emps','cars'].forEach(k=>{keep[k]=new Map((S[k]||[]).map(x=>[x.id,x.docs||[]]))});
+Object.keys(d).forEach(k=>{if(k!=='_sync')S[k]=d[k]});['emps','cars'].forEach(k=>(S[k]||[]).forEach(x=>{x.docs=keep[k].get(x.id)||x.docs||[]}));
 S.reqs=S.reqs||[];S.pay=S.pay||[];S.log=S.log||[];S.tasks=S.tasks||[];S.cars=S.cars||[];
 /* v17: السجلات المستلمة من السحابة لا تُعتبر «معدَّلة محليًا»: نحدّث بصمات stamp() بعد استعادة docs، وإلا ارتفع _u محليًا بلا تعديل فتبدو نسخة هذا الجهاز أحدث وتطغى على تعديل جهاز آخر لاحقًا */
-['emps','reqs','cars','companies','tasks'].forEach(k=>(S[k]||[]).forEach(x=>{HS[k+x.id]=JSON.stringify({...x,_u:0})}));save()}finally{cs.apply=0}}
+['emps','reqs','cars','companies','tasks'].forEach(k=>(S[k]||[]).forEach(x=>{HS[k+x.id]=JSON.stringify({...x,_u:0})}));save()}finally{cs.apply=0;window.__amanRemoteApply=0}}
 const cbase=c=>c.url.replace(/\/+$/,'');
 async function authCall(c,path,body){const r=await fetch(cbase(c)+'/auth/v1/'+path,{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.msg||j.error_description||j.message||('HTTP '+r.status));return j}
 function setSess(c,j){c.at=j.access_token;c.rt=j.refresh_token||c.rt;c.exp=Math.floor(Date.now()/1000)+(j.expires_in||3600);if(j.user){c.uid=j.user.id;c.email=j.user.email||c.email}}
@@ -819,7 +815,7 @@ if(!r.ok){let t='';try{t=(await r.json()).message||''}catch(e){}throw new Error(
 async function cpush(c,data,rev){const rep={Prefer:'return=representation'};let res;
 if(rev)res=await rest(c,'PATCH','?user_id=eq.'+c.uid+'&updated_at=eq.'+encodeURIComponent(rev),{data},rep);else res=await rest(c,'POST','',{user_id:c.uid,data},rep);
 if(!res.length)return false;c.rev=res[0].updated_at;c.at2=Date.now();CL.set(c);await putBase(data);return true}
-async function cloudSync(manual,depth){const c=CL.get();if(!c||!c.at||cs.busy)return;cs.busy=1;cs.msg='جارٍ المزامنة…';cloudUI();
+async function cloudSync(manual,depth){const c=CL.get();if(!c||!c.at||cs.busy)return;if(window.__amanSync&&__amanSync.v8Enabled&&__amanSync.v8Enabled())return __amanSync.syncV8(c,manual,depth);cs.busy=1;cs.msg='جارٍ المزامنة…';cloudUI();
 try{await ensureTok(c);const row=(await rest(c,'GET','?select=data,updated_at&user_id=eq.'+c.uid))[0],base=await getBase(),loc=clean(S);let did='';
 if(!row){await cpush(c,loc,null);did='تم رفع بياناتك لأول مرة'}
 else if(c.rev===row.updated_at){if(js(loc)!==js(base)){if(!(await cpush(c,loc,row.updated_at))){cs.busy=0;return (depth||0)<2?cloudSync(manual,(depth||0)+1):0}did='تم رفع تعديلاتك'}else did='لا توجد تغييرات'}
@@ -829,7 +825,7 @@ catch(e){cs.msg='تعذرت المزامنة: '+e.message;if(manual)toast(cs.msg
 cs.busy=0;cloudUI();if(cs.again){cs.again=0;clearTimeout(cs.tm);cs.tm=setTimeout(()=>cloudSync(),800)}}
 function cloudDirty(){if(cs.apply)return;const c=CL.get();if(!c||!c.at)return;clearTimeout(cs.tm);cs.tm=setTimeout(()=>{if(cs.busy)cs.again=1;else cloudSync()},2500)}
 function cloudUI(){const e=$('cl_stat');if(e)e.innerHTML=cloudStat()}
-function cloudStat(){const c=CL.get();if(!c||!c.at)return `<span class='tag i'>غير متصل</span>`;return `<span class='tag a'>متصل: ${esc(c.email||'')}</span> <span class=mut>${esc(cs.msg||'')}${cs.t?' — '+new Date(cs.t).toLocaleTimeString('ar-EG'):''}</span>`}
+function cloudStat(){const c=CL.get();let _p='';try{var _s=window.__amanSync;if(_s&&_s.pendingOps){const _n=_s.pendingOps();if(_n>0)_p=' · '+_n+' عملية معلقة'}if(_s&&_s.openConflicts){const _m=_s.openConflicts();if(_m>0)_p+=' · '+_m+' تعارض يحتاج مراجعتك'}}catch(e){}if(!c||!c.at)return `<span class='tag i'>غير متصل</span>${_p?`<span class=mut>${_p}</span>`:''}`;return `<span class='tag a'>متصل: ${esc(c.email||'')}</span> <span class=mut>${esc(cs.msg||'')}${cs.t?' — '+new Date(cs.t).toLocaleTimeString('ar-EG'):''}${_p}</span>`}
 async function cloudConnect(kind){const c0={url:$('cl_url').value.trim(),key:$('cl_key').value.trim()},em=$('cl_em').value.trim(),pw=$('cl_pw').value;
 if(!/^https?:\/\//.test(c0.url)||!c0.key||!em||pw.length<6)return toast('اكتب رابط المشروع والمفتاح والبريد وكلمة سر لا تقل عن 6 أحرف');
 try{toast('جارٍ الاتصال…',1);let j;if(kind=='signup'){j=await authCall(c0,'signup',{email:em,password:pw});if(!j.access_token)return toast('تم إنشاء الحساب. افتح بريدك لتأكيده ثم اضغط «دخول» (أو عطّل Confirm email في إعدادات Supabase)',1)}else j=await authCall(c0,'token?grant_type=password',{email:em,password:pw});
@@ -881,8 +877,8 @@ async function docView(d,back){const img=String(d.type||'').startsWith('image/')
 if(!img){try{const b=await (await fetch(d.data)).blob();if(BU)URL.revokeObjectURL(BU);BU=URL.createObjectURL(b);src=BU}catch(e){}}
 openM(`<h3>${esc(d.name)}</h3>${img?`<img src='${src}' style='max-width:100%'>`:`<iframe src='${src}' style='width:100%;height:60vh;border:0;background:#fff'></iframe>`}<div class=row><button class='btn s' onclick="${back}">رجوع</button>${window.desk&&desk.openDoc?`<button class=btn id=odb>فتح بالبرنامج الافتراضي</button>`:''}</div>`,760);
 if($('odb'))$('odb').onclick=()=>desk.openDoc(d.name,d.data)}
-async function vd(eid,id){try{docView(await dbx('get',id),"docs('"+eid+"')")}catch(x){toast('تعذر فتح المستند')}}
-async function vcd(id,did){try{docView(await dbx('get',did),'closeM()')}catch(x){toast('تعذر فتح المستند')}}
+async function vd(eid,id){let d=null;try{d=await dbx('get',id)}catch(x){}if(!d){try{if(window.__amanSync&&__amanSync.fetchDoc)d=await __amanSync.fetchDoc(eid,id)}catch(y){}}if(!d)return toast('تعذر فتح المستند');docView(d,"docs('"+eid+"')")}
+async function vcd(id,did){let d=null;try{d=await dbx('get',did)}catch(x){}if(!d){try{if(window.__amanSync&&__amanSync.fetchDoc)d=await __amanSync.fetchDoc(id,did)}catch(y){}}if(!d)return toast('تعذر فتح المستند');docView(d,'closeM()')}
 
 /* ===== v11 (سطح المكتب): حالة رسالة التأكيد + أرقام ملفات الموظفين لكل شركة ===== */
 const CFS=['بانتظار التأكيد','تم التأكيد','بها مشكلة'];
@@ -940,7 +936,6 @@ document.addEventListener('mousedown',()=>{try{if(window.desk&&desk.refocus&&!do
 <script>try{if(sessionStorage.getItem("ins_locked")==="1")document.documentElement.setAttribute("data-locked","1")}catch(e){}</script>
 <script src="src/ui/aman-ui.js"></script>
 <script src="src/merge/aman-v13-ui.js"></script>
-<script src="src/merge/aman-navbar.js"></script>
 <script src="src/merge/aman-v16-fx.js"></script>
 <script src="src/merge/aman-v16-secure.js"></script>
 <script src="src/merge/aman-v15-reports.js"></script>
@@ -948,6 +943,7 @@ document.addEventListener('mousedown',()=>{try{if(window.desk&&desk.refocus&&!do
 <script src="node_modules/sql.js/dist/sql-wasm.js"></script>
 <script src="src/merge/aman-core.bundle.js"></script>
 <script src="src/merge/aman-v18-relational.js"></script>
+<script src="src/merge/aman-v19-sync.js"></script>
 <script src="src/merge/aman-update.js"></script>
 <script src="src/merge/aman-v17-lock.js"></script>
 <script>

@@ -1,4 +1,4 @@
-/* aman-core bundle — built from packages/aman-core (MIGRATIONS_SOURCE_HASH=0d8e30b9d4ec5b24, 6 migrations: 0000_nice_dormammu.sql, 0001_tricky_micromax.sql, 0002_wakeful_thanos.sql, 0003_mysterious_norrin_radd.sql, 0004_rainy_talkback.sql, 0005_fts5_trigram.sql) — DO NOT EDIT BY HAND; run: npm run build:bundle */
+/* aman-core bundle — built from packages/aman-core (MIGRATIONS_SOURCE_HASH=d86e6d59c72c082c, 8 migrations: 0000_nice_dormammu.sql, 0001_tricky_micromax.sql, 0002_wakeful_thanos.sql, 0003_mysterious_norrin_radd.sql, 0004_rainy_talkback.sql, 0005_fts5_trigram.sql, 0006_outbox.sql, 0007_outbox_base.sql) — DO NOT EDIT BY HAND; run: npm run build:bundle */
 var amanCore = (() => {
   var __defProp = Object.defineProperty;
   var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -25,6 +25,9 @@ var amanCore = (() => {
     BY_RECENT_ORDER: () => BY_RECENT_ORDER,
     CFS: () => CFS,
     DEFAULT_RULES: () => DEFAULT_RULES,
+    DOC_MAX_BYTES: () => DOC_MAX_BYTES,
+    DOC_OWNER_LISTS: () => DOC_OWNER_LISTS,
+    DOC_OWNER_TABLES: () => DOC_OWNER_TABLES,
     DRIFT_LIMIT: () => DRIFT_LIMIT,
     DX_EXPORTED: () => DX_EXPORTED,
     DX_FUNCTIONS: () => DX_FUNCTIONS,
@@ -40,6 +43,16 @@ var amanCore = (() => {
     SEARCH_TEXT_FLAG: () => SEARCH_TEXT_FLAG,
     SEED_RULE_ROW: () => SEED_RULE_ROW,
     SHADOW_SCREENS: () => SHADOW_SCREENS,
+    SYNC_APPLIED_CAP: () => SYNC_APPLIED_CAP,
+    SYNC_BATCH_SIZE: () => SYNC_BATCH_SIZE,
+    SYNC_DATA_KEYS: () => SYNC_DATA_KEYS,
+    SYNC_FLIP_KEYS: () => SYNC_FLIP_KEYS,
+    SYNC_LOG_CAP: () => SYNC_LOG_CAP,
+    SYNC_OPS: () => SYNC_OPS,
+    SYNC_REMOTE_CAP: () => SYNC_REMOTE_CAP,
+    SYNC_RETENTION_MS: () => SYNC_RETENTION_MS,
+    SYNC_SERVER_LOG_CAP: () => SYNC_SERVER_LOG_CAP,
+    SYNC_TABLES: () => SYNC_TABLES,
     S_ORDER: () => S_ORDER,
     TOL: () => TOL,
     TT: () => TT,
@@ -49,15 +62,19 @@ var amanCore = (() => {
     addTask: () => addTask,
     addVehicle: () => addVehicle,
     appendAudit: () => appendAudit,
+    applyResolvedRow: () => applyResolvedRow,
+    applySyncBatch: () => applySyncBatch,
     auditFromRow: () => auditFromRow,
     auditHash: () => auditHash,
     buildAuditEntry: () => buildAuditEntry,
+    buildResolution: () => buildResolution,
     calc: () => calc,
     calcPiasters: () => calcPiasters,
     canonicalEntry: () => canonicalEntry,
     canonicalRowsHash: () => canonicalRowsHash,
     cfOf: () => cfOf,
     cfRank: () => cfRank,
+    changedFields: () => changedFields,
     chk: () => chk,
     clampW: () => clampW,
     clearPayrollMonth: () => clearPayrollMonth,
@@ -65,10 +82,13 @@ var amanCore = (() => {
     companyName: () => companyName,
     compareOutputs: () => compareOutputs,
     compatSnapshot: () => compatSnapshot,
+    conflictCurrentSide: () => conflictCurrentSide,
     convertLog: () => convertLog,
     createDataService: () => createDataService,
     createDx: () => createDx,
     createMirror: () => createMirror,
+    createOutbox: () => createOutbox,
+    createReplay: () => createReplay,
     createShadowReport: () => createShadowReport,
     createSqlReader: () => createSqlReader,
     createUser: () => createUser,
@@ -82,6 +102,7 @@ var amanCore = (() => {
     empFromRow: () => empFromRow,
     fileNumberMap: () => fileNumberMap,
     fileNumberTotal: () => fileNumberTotal,
+    findRowInStore: () => findRowInStore,
     flipKey: () => flipKey,
     fm: () => fmDefault,
     fts5Available: () => fts5Available,
@@ -94,9 +115,11 @@ var amanCore = (() => {
     insIn: () => insIn,
     inventoryS: () => inventoryS,
     itemFromRow: () => itemFromRow,
+    makeEnvelope: () => makeEnvelope,
     mapAction: () => mapAction,
     maskNid: () => maskNid,
     maskNidInText: () => maskNidInText,
+    mirrorRowToJson: () => mirrorRowToJson,
     mny: () => mnyDefault,
     moveFromRow: () => moveFromRow,
     nm: () => nm,
@@ -107,6 +130,7 @@ var amanCore = (() => {
     reconAll: () => reconAll,
     requestFromRow: () => requestFromRow,
     resignEmployee: () => resignEmployee,
+    resolveConflict: () => resolveConflict,
     restoreRow: () => restoreRow,
     roundHalfUp: () => roundHalfUp,
     ruleAt: () => ruleAt,
@@ -129,6 +153,10 @@ var amanCore = (() => {
     softDelete: () => softDelete,
     stateOf: () => stateOf,
     stats: () => stats,
+    syncDocsEnabled: () => syncDocsEnabled,
+    syncFlipEnabled: () => syncFlipEnabled,
+    syncOutboxEnabled: () => syncOutboxEnabled,
+    syncV8Enabled: () => syncV8Enabled,
     taskFromRow: () => taskFromRow,
     toJSON: () => toJSON,
     toPiasters: () => toPiasters,
@@ -138,18 +166,20 @@ var amanCore = (() => {
     updateRules: () => updateRules,
     updateTask: () => updateTask,
     updateVehicle: () => updateVehicle,
+    validateDocMeta: () => validateDocMeta,
     validateRules: () => validateRules,
     validateWage: () => validateWage,
     vehicleFromRow: () => vehicleFromRow,
     verify: () => verify,
     verifyAuditChain: () => verifyAuditChain,
     verifyLive: () => verifyLive,
-    visibleRows: () => visibleRows
+    visibleRows: () => visibleRows,
+    wireOp: () => wireOp
   });
 
   // aman:aman:migrations
-  var MIGRATIONS = [{ "tag": "0000", "sql": "CREATE TABLE `app_meta` (\n	`key` text PRIMARY KEY NOT NULL,\n	`value` text\n);\n--> statement-breakpoint\nCREATE TABLE `audit_log` (\n	`id` text PRIMARY KEY NOT NULL,\n	`ts` integer NOT NULL,\n	`actor_u` text,\n	`actor_name` text,\n	`actor_role` text,\n	`device` text,\n	`action` text NOT NULL,\n	`entity_type` text,\n	`entity_id` text,\n	`company_id` text,\n	`before` text,\n	`after` text,\n	`meta` text,\n	`result` text,\n	`hash_prev` text NOT NULL,\n	`hash` text NOT NULL,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"audit_log_result_check\" CHECK(result IN ('ok', 'denied'))\n);\n--> statement-breakpoint\nCREATE INDEX `audit_log_ts_idx` ON `audit_log` (`ts`);--> statement-breakpoint\nCREATE INDEX `audit_log_entity_idx` ON `audit_log` (`entity_type`,`entity_id`);--> statement-breakpoint\nCREATE INDEX `audit_log_action_idx` ON `audit_log` (`action`);--> statement-breakpoint\nCREATE TABLE `companies` (\n	`id` text PRIMARY KEY NOT NULL,\n	`name` text NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `companies_name_idx` ON `companies` (`name`);--> statement-breakpoint\nCREATE TABLE `employee_moves` (\n	`id` text PRIMARY KEY NOT NULL,\n	`employee_id` text NOT NULL,\n	`from_company_id` text,\n	`to_company_id` text,\n	`from_name` text,\n	`to_name` text,\n	`move_date` text NOT NULL,\n	`note` text,\n	`by_user` text,\n	`created_at_ms` integer NOT NULL,\n	FOREIGN KEY (`employee_id`) REFERENCES `employees`(`id`) ON UPDATE no action ON DELETE no action,\n	FOREIGN KEY (`from_company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	FOREIGN KEY (`to_company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `employee_moves_employee_idx` ON `employee_moves` (`employee_id`);--> statement-breakpoint\nCREATE TABLE `employees` (\n	`id` text PRIMARY KEY NOT NULL,\n	`code` text,\n	`name` text NOT NULL,\n	`job` text,\n	`company_id` text,\n	`insno` text,\n	`nid` text,\n	`start_date` text,\n	`wage_piasters` integer DEFAULT 0 NOT NULL,\n	`status` text,\n	`end_date` text,\n	`req_in` text,\n	`req_in_date` text,\n	`req_out` text,\n	`req_out_date` text,\n	`rtype` text,\n	`phone` text,\n	`nat` text,\n	`qual` text,\n	`ptype` text,\n	`addr_b` text,\n	`addr_d` text,\n	`addr_g` text,\n	`addr_s` text,\n	`addr_v` text,\n	`sector` text,\n	`subcode` text,\n	`dep` text,\n	`in_st` text,\n	`in_dt` text,\n	`in_note` text,\n	`out_st` text,\n	`out_dt` text,\n	`out_note` text,\n	`notes` text,\n	`nid_exp` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"employees_status_check\" CHECK(status IN ('active', 'resigned'))\n);\n--> statement-breakpoint\nCREATE INDEX `employees_company_id_idx` ON `employees` (`company_id`);--> statement-breakpoint\nCREATE INDEX `employees_nid_idx` ON `employees` (`nid`);--> statement-breakpoint\nCREATE INDEX `employees_code_idx` ON `employees` (`code`);--> statement-breakpoint\nCREATE INDEX `employees_insno_idx` ON `employees` (`insno`);--> statement-breakpoint\nCREATE INDEX `employees_status_idx` ON `employees` (`status`);--> statement-breakpoint\nCREATE INDEX `employees_status_company_idx` ON `employees` (`status`,`company_id`);--> statement-breakpoint\nCREATE INDEX `employees_updated_at_idx` ON `employees` (`updated_at_ms`);--> statement-breakpoint\nCREATE TABLE `entry_requests` (\n	`id` text PRIMARY KEY NOT NULL,\n	`name` text NOT NULL,\n	`code` text,\n	`job` text,\n	`hdate` text,\n	`cname` text,\n	`company_id` text,\n	`status` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"entry_requests_status_check\" CHECK(status IN ('\u0642\u064A\u062F \u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631', '\u0645\u0639\u062A\u0645\u062F', '\u0645\u0631\u0641\u0648\u0636'))\n);\n--> statement-breakpoint\nCREATE INDEX `entry_requests_status_idx` ON `entry_requests` (`status`);--> statement-breakpoint\nCREATE TABLE `insurance_rules` (\n	`id` text PRIMARY KEY NOT NULL,\n	`effective_from` text NOT NULL,\n	`effective_to` text,\n	`min_piasters` integer NOT NULL,\n	`max_piasters` integer NOT NULL,\n	`emp_bp` integer NOT NULL,\n	`er_bp` integer NOT NULL,\n	`note` text,\n	`created_at_ms` integer\n);\n--> statement-breakpoint\nCREATE TABLE `payroll_items` (\n	`id` text PRIMARY KEY NOT NULL,\n	`run_id` text NOT NULL,\n	`nid` text,\n	`code` text,\n	`name` text,\n	`wage_piasters` integer,\n	`ded_piasters` integer NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	FOREIGN KEY (`run_id`) REFERENCES `payroll_runs`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `payroll_items_run_idx` ON `payroll_items` (`run_id`);--> statement-breakpoint\nCREATE INDEX `payroll_items_nid_idx` ON `payroll_items` (`nid`);--> statement-breakpoint\nCREATE INDEX `payroll_items_code_idx` ON `payroll_items` (`code`);--> statement-breakpoint\nCREATE TABLE `payroll_runs` (\n	`id` text PRIMARY KEY NOT NULL,\n	`month` text NOT NULL,\n	`file_name` text,\n	`label` text,\n	`company_id` text,\n	`uploaded_at_ms` integer,\n	`row_count` integer,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `payroll_runs_month_idx` ON `payroll_runs` (`month`);--> statement-breakpoint\nCREATE TABLE `tasks` (\n	`id` text PRIMARY KEY NOT NULL,\n	`title` text NOT NULL,\n	`notes` text,\n	`due_date` text,\n	`time` text,\n	`priority` text,\n	`rem` text,\n	`rep` text,\n	`done` integer DEFAULT false NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `tasks_due_done_idx` ON `tasks` (`due_date`,`done`);--> statement-breakpoint\nCREATE TABLE `users` (\n	`id` text PRIMARY KEY NOT NULL,\n	`username` text NOT NULL,\n	`name` text,\n	`salt` text NOT NULL,\n	`hash` text NOT NULL,\n	`role` text DEFAULT '\u0645\u062F\u064A\u0631' NOT NULL,\n	`status` text DEFAULT 'active' NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	CONSTRAINT \"users_status_check\" CHECK(status IN ('active', 'disabled'))\n);\n--> statement-breakpoint\nCREATE UNIQUE INDEX `users_username_unique` ON `users` (`username`);--> statement-breakpoint\nCREATE TABLE `vehicles` (\n	`id` text PRIMARY KEY NOT NULL,\n	`plate` text NOT NULL,\n	`type` text,\n	`model` text,\n	`color` text,\n	`owner` text,\n	`chassis` text,\n	`lic_no` text,\n	`lic_issue` text,\n	`licence_exp` text,\n	`insurance_exp` text,\n	`inspection_exp` text,\n	`office` text,\n	`notes` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `vehicles_licence_exp_idx` ON `vehicles` (`licence_exp`);" }, { "tag": "0001", "sql": "ALTER TABLE `companies` ADD `no` text;--> statement-breakpoint\nALTER TABLE `companies` ADD `sector` text;--> statement-breakpoint\nALTER TABLE `companies` ADD `addr` text;" }, { "tag": "0002", "sql": "ALTER TABLE `employee_moves` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `employee_moves` ADD `version` integer DEFAULT 1 NOT NULL;--> statement-breakpoint\nALTER TABLE `users` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `users` ADD `version` integer DEFAULT 1 NOT NULL;" }, { "tag": "0003", "sql": "ALTER TABLE `insurance_rules` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `insurance_rules` ADD `version` integer DEFAULT 1 NOT NULL;" }, { "tag": "0004", "sql": "ALTER TABLE `companies` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `employees` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `entry_requests` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `tasks` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `vehicles` ADD `search_text` text;" }, { "tag": "0005", "sql": "-- aman:requires-fts5\n-- \u0627\u0644\u0645\u0648\u062C\u0629 2\u062C: \u062C\u062F\u0627\u0648\u0644 FTS5 (\u0645\u062D\u062A\u0648\u0649 \u062E\u0627\u0631\u062C\u064A + trigram) \u0648\u0645\u062D\u0641\u0632\u0627\u062A \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629.\n-- \u0627\u0646\u062D\u0631\u0627\u0641 \u0645\u0648\u062B\u0642 \u0639\u0646 \u0627\u0644\u0645\u0633\u0648\u062F\u0629 \xA75.2: \u0627\u0644\u0645\u064F\u062C\u0632\u0650\u0651\u0626 trigram \u0644\u0627 unicode61 \u2014\n-- \u0623\u062B\u0628\u062A \u0627\u0644\u0640 Spike (docs/wave-2/sqlite-spike.md) \u0623\u0646 unicode61-prefix\n-- \u0644\u0627 \u064A\u0637\u0627\u0628\u0642 \u0627\u0644\u0633\u0644\u0627\u0633\u0644 \u0627\u0644\u062C\u0632\u0626\u064A\u0629 \u062F\u0627\u062E\u0644 \u0627\u0644\u0643\u0644\u0645\u0629 (\u0645\u062B\u0644 \xAB\u062D\u0645\u062F\xBB \u062F\u0627\u062E\u0644 \xAB\u0645\u062D\u0645\u062F\xBB)\u060C\n-- \u0628\u064A\u0646\u0645\u0627 trigram \u064A\u0637\u0627\u0628\u0642 \u062F\u0644\u0627\u0644\u0627\u062A hay() \u0643\u0633\u0644\u0633\u0644\u0629 \u062C\u0632\u0626\u064A\u0629 \u062A\u0645\u0627\u0645\u064B\u0627 (C4).\n-- \u0627\u0644\u0645\u062D\u0641\u0632\u0627\u062A \u062A\u064F\u0628\u0642\u064A \u0627\u0644\u0641\u0647\u0631\u0633 \u0645\u062A\u0632\u0627\u0645\u0646\u064B\u0627 \u0645\u0639 \u0643\u0644 \u0643\u062A\u0627\u0628\u0629 (\u0628\u0645\u0627 \u0641\u064A\u0647\u0627 upsert\n-- \u0627\u0644\u0645\u0631\u0622\u0629)\u061B \u0648\u0627\u0644\u062A\u0639\u0628\u0626\u0629 \u0627\u0644\u0623\u0648\u0644\u064A\u0629 \u0623\u062F\u0646\u0627\u0647 \u062A\u0641\u0647\u0631\u0633 \u0627\u0644\u0635\u0641\u0648\u0641 \u0627\u0644\u0645\u0648\u062C\u0648\u062F\u0629.\nCREATE VIRTUAL TABLE `employees_fts` USING fts5(`search_text`, content=`employees`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `employees_fts_ai` AFTER INSERT ON `employees` BEGIN\n  INSERT INTO `employees_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `employees_fts_ad` AFTER DELETE ON `employees` BEGIN\n  INSERT INTO `employees_fts`(`employees_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `employees_fts_au` AFTER UPDATE ON `employees` BEGIN\n  INSERT INTO `employees_fts`(`employees_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `employees_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `companies_fts` USING fts5(`search_text`, content=`companies`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `companies_fts_ai` AFTER INSERT ON `companies` BEGIN\n  INSERT INTO `companies_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `companies_fts_ad` AFTER DELETE ON `companies` BEGIN\n  INSERT INTO `companies_fts`(`companies_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `companies_fts_au` AFTER UPDATE ON `companies` BEGIN\n  INSERT INTO `companies_fts`(`companies_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `companies_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `entry_requests_fts` USING fts5(`search_text`, content=`entry_requests`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `entry_requests_fts_ai` AFTER INSERT ON `entry_requests` BEGIN\n  INSERT INTO `entry_requests_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `entry_requests_fts_ad` AFTER DELETE ON `entry_requests` BEGIN\n  INSERT INTO `entry_requests_fts`(`entry_requests_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `entry_requests_fts_au` AFTER UPDATE ON `entry_requests` BEGIN\n  INSERT INTO `entry_requests_fts`(`entry_requests_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `entry_requests_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `vehicles_fts` USING fts5(`search_text`, content=`vehicles`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `vehicles_fts_ai` AFTER INSERT ON `vehicles` BEGIN\n  INSERT INTO `vehicles_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `vehicles_fts_ad` AFTER DELETE ON `vehicles` BEGIN\n  INSERT INTO `vehicles_fts`(`vehicles_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `vehicles_fts_au` AFTER UPDATE ON `vehicles` BEGIN\n  INSERT INTO `vehicles_fts`(`vehicles_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `vehicles_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `tasks_fts` USING fts5(`search_text`, content=`tasks`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `tasks_fts_ai` AFTER INSERT ON `tasks` BEGIN\n  INSERT INTO `tasks_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `tasks_fts_ad` AFTER DELETE ON `tasks` BEGIN\n  INSERT INTO `tasks_fts`(`tasks_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `tasks_fts_au` AFTER UPDATE ON `tasks` BEGIN\n  INSERT INTO `tasks_fts`(`tasks_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `tasks_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nINSERT INTO `employees_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `employees` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `companies_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `companies` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `entry_requests_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `entry_requests` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `vehicles_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `vehicles` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `tasks_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `tasks` WHERE `search_text` IS NOT NULL;\n" }];
-  var MIGRATIONS_SOURCE_HASH = "0d8e30b9d4ec5b24";
+  var MIGRATIONS = [{ "tag": "0000", "sql": "CREATE TABLE `app_meta` (\n	`key` text PRIMARY KEY NOT NULL,\n	`value` text\n);\n--> statement-breakpoint\nCREATE TABLE `audit_log` (\n	`id` text PRIMARY KEY NOT NULL,\n	`ts` integer NOT NULL,\n	`actor_u` text,\n	`actor_name` text,\n	`actor_role` text,\n	`device` text,\n	`action` text NOT NULL,\n	`entity_type` text,\n	`entity_id` text,\n	`company_id` text,\n	`before` text,\n	`after` text,\n	`meta` text,\n	`result` text,\n	`hash_prev` text NOT NULL,\n	`hash` text NOT NULL,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"audit_log_result_check\" CHECK(result IN ('ok', 'denied'))\n);\n--> statement-breakpoint\nCREATE INDEX `audit_log_ts_idx` ON `audit_log` (`ts`);--> statement-breakpoint\nCREATE INDEX `audit_log_entity_idx` ON `audit_log` (`entity_type`,`entity_id`);--> statement-breakpoint\nCREATE INDEX `audit_log_action_idx` ON `audit_log` (`action`);--> statement-breakpoint\nCREATE TABLE `companies` (\n	`id` text PRIMARY KEY NOT NULL,\n	`name` text NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `companies_name_idx` ON `companies` (`name`);--> statement-breakpoint\nCREATE TABLE `employee_moves` (\n	`id` text PRIMARY KEY NOT NULL,\n	`employee_id` text NOT NULL,\n	`from_company_id` text,\n	`to_company_id` text,\n	`from_name` text,\n	`to_name` text,\n	`move_date` text NOT NULL,\n	`note` text,\n	`by_user` text,\n	`created_at_ms` integer NOT NULL,\n	FOREIGN KEY (`employee_id`) REFERENCES `employees`(`id`) ON UPDATE no action ON DELETE no action,\n	FOREIGN KEY (`from_company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	FOREIGN KEY (`to_company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `employee_moves_employee_idx` ON `employee_moves` (`employee_id`);--> statement-breakpoint\nCREATE TABLE `employees` (\n	`id` text PRIMARY KEY NOT NULL,\n	`code` text,\n	`name` text NOT NULL,\n	`job` text,\n	`company_id` text,\n	`insno` text,\n	`nid` text,\n	`start_date` text,\n	`wage_piasters` integer DEFAULT 0 NOT NULL,\n	`status` text,\n	`end_date` text,\n	`req_in` text,\n	`req_in_date` text,\n	`req_out` text,\n	`req_out_date` text,\n	`rtype` text,\n	`phone` text,\n	`nat` text,\n	`qual` text,\n	`ptype` text,\n	`addr_b` text,\n	`addr_d` text,\n	`addr_g` text,\n	`addr_s` text,\n	`addr_v` text,\n	`sector` text,\n	`subcode` text,\n	`dep` text,\n	`in_st` text,\n	`in_dt` text,\n	`in_note` text,\n	`out_st` text,\n	`out_dt` text,\n	`out_note` text,\n	`notes` text,\n	`nid_exp` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"employees_status_check\" CHECK(status IN ('active', 'resigned'))\n);\n--> statement-breakpoint\nCREATE INDEX `employees_company_id_idx` ON `employees` (`company_id`);--> statement-breakpoint\nCREATE INDEX `employees_nid_idx` ON `employees` (`nid`);--> statement-breakpoint\nCREATE INDEX `employees_code_idx` ON `employees` (`code`);--> statement-breakpoint\nCREATE INDEX `employees_insno_idx` ON `employees` (`insno`);--> statement-breakpoint\nCREATE INDEX `employees_status_idx` ON `employees` (`status`);--> statement-breakpoint\nCREATE INDEX `employees_status_company_idx` ON `employees` (`status`,`company_id`);--> statement-breakpoint\nCREATE INDEX `employees_updated_at_idx` ON `employees` (`updated_at_ms`);--> statement-breakpoint\nCREATE TABLE `entry_requests` (\n	`id` text PRIMARY KEY NOT NULL,\n	`name` text NOT NULL,\n	`code` text,\n	`job` text,\n	`hdate` text,\n	`cname` text,\n	`company_id` text,\n	`status` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action,\n	CONSTRAINT \"entry_requests_status_check\" CHECK(status IN ('\u0642\u064A\u062F \u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631', '\u0645\u0639\u062A\u0645\u062F', '\u0645\u0631\u0641\u0648\u0636'))\n);\n--> statement-breakpoint\nCREATE INDEX `entry_requests_status_idx` ON `entry_requests` (`status`);--> statement-breakpoint\nCREATE TABLE `insurance_rules` (\n	`id` text PRIMARY KEY NOT NULL,\n	`effective_from` text NOT NULL,\n	`effective_to` text,\n	`min_piasters` integer NOT NULL,\n	`max_piasters` integer NOT NULL,\n	`emp_bp` integer NOT NULL,\n	`er_bp` integer NOT NULL,\n	`note` text,\n	`created_at_ms` integer\n);\n--> statement-breakpoint\nCREATE TABLE `payroll_items` (\n	`id` text PRIMARY KEY NOT NULL,\n	`run_id` text NOT NULL,\n	`nid` text,\n	`code` text,\n	`name` text,\n	`wage_piasters` integer,\n	`ded_piasters` integer NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	FOREIGN KEY (`run_id`) REFERENCES `payroll_runs`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `payroll_items_run_idx` ON `payroll_items` (`run_id`);--> statement-breakpoint\nCREATE INDEX `payroll_items_nid_idx` ON `payroll_items` (`nid`);--> statement-breakpoint\nCREATE INDEX `payroll_items_code_idx` ON `payroll_items` (`code`);--> statement-breakpoint\nCREATE TABLE `payroll_runs` (\n	`id` text PRIMARY KEY NOT NULL,\n	`month` text NOT NULL,\n	`file_name` text,\n	`label` text,\n	`company_id` text,\n	`uploaded_at_ms` integer,\n	`row_count` integer,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `payroll_runs_month_idx` ON `payroll_runs` (`month`);--> statement-breakpoint\nCREATE TABLE `tasks` (\n	`id` text PRIMARY KEY NOT NULL,\n	`title` text NOT NULL,\n	`notes` text,\n	`due_date` text,\n	`time` text,\n	`priority` text,\n	`rem` text,\n	`rep` text,\n	`done` integer DEFAULT false NOT NULL,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `tasks_due_done_idx` ON `tasks` (`due_date`,`done`);--> statement-breakpoint\nCREATE TABLE `users` (\n	`id` text PRIMARY KEY NOT NULL,\n	`username` text NOT NULL,\n	`name` text,\n	`salt` text NOT NULL,\n	`hash` text NOT NULL,\n	`role` text DEFAULT '\u0645\u062F\u064A\u0631' NOT NULL,\n	`status` text DEFAULT 'active' NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer,\n	CONSTRAINT \"users_status_check\" CHECK(status IN ('active', 'disabled'))\n);\n--> statement-breakpoint\nCREATE UNIQUE INDEX `users_username_unique` ON `users` (`username`);--> statement-breakpoint\nCREATE TABLE `vehicles` (\n	`id` text PRIMARY KEY NOT NULL,\n	`plate` text NOT NULL,\n	`type` text,\n	`model` text,\n	`color` text,\n	`owner` text,\n	`chassis` text,\n	`lic_no` text,\n	`lic_issue` text,\n	`licence_exp` text,\n	`insurance_exp` text,\n	`inspection_exp` text,\n	`office` text,\n	`notes` text,\n	`deleted_at` integer,\n	`version` integer DEFAULT 1 NOT NULL,\n	`created_at_ms` integer,\n	`updated_at_ms` integer\n);\n--> statement-breakpoint\nCREATE INDEX `vehicles_licence_exp_idx` ON `vehicles` (`licence_exp`);" }, { "tag": "0001", "sql": "ALTER TABLE `companies` ADD `no` text;--> statement-breakpoint\nALTER TABLE `companies` ADD `sector` text;--> statement-breakpoint\nALTER TABLE `companies` ADD `addr` text;" }, { "tag": "0002", "sql": "ALTER TABLE `employee_moves` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `employee_moves` ADD `version` integer DEFAULT 1 NOT NULL;--> statement-breakpoint\nALTER TABLE `users` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `users` ADD `version` integer DEFAULT 1 NOT NULL;" }, { "tag": "0003", "sql": "ALTER TABLE `insurance_rules` ADD `deleted_at` integer;--> statement-breakpoint\nALTER TABLE `insurance_rules` ADD `version` integer DEFAULT 1 NOT NULL;" }, { "tag": "0004", "sql": "ALTER TABLE `companies` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `employees` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `entry_requests` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `tasks` ADD `search_text` text;--> statement-breakpoint\nALTER TABLE `vehicles` ADD `search_text` text;" }, { "tag": "0005", "sql": "-- aman:requires-fts5\n-- \u0627\u0644\u0645\u0648\u062C\u0629 2\u062C: \u062C\u062F\u0627\u0648\u0644 FTS5 (\u0645\u062D\u062A\u0648\u0649 \u062E\u0627\u0631\u062C\u064A + trigram) \u0648\u0645\u062D\u0641\u0632\u0627\u062A \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629.\n-- \u0627\u0646\u062D\u0631\u0627\u0641 \u0645\u0648\u062B\u0642 \u0639\u0646 \u0627\u0644\u0645\u0633\u0648\u062F\u0629 \xA75.2: \u0627\u0644\u0645\u064F\u062C\u0632\u0650\u0651\u0626 trigram \u0644\u0627 unicode61 \u2014\n-- \u0623\u062B\u0628\u062A \u0627\u0644\u0640 Spike (docs/wave-2/sqlite-spike.md) \u0623\u0646 unicode61-prefix\n-- \u0644\u0627 \u064A\u0637\u0627\u0628\u0642 \u0627\u0644\u0633\u0644\u0627\u0633\u0644 \u0627\u0644\u062C\u0632\u0626\u064A\u0629 \u062F\u0627\u062E\u0644 \u0627\u0644\u0643\u0644\u0645\u0629 (\u0645\u062B\u0644 \xAB\u062D\u0645\u062F\xBB \u062F\u0627\u062E\u0644 \xAB\u0645\u062D\u0645\u062F\xBB)\u060C\n-- \u0628\u064A\u0646\u0645\u0627 trigram \u064A\u0637\u0627\u0628\u0642 \u062F\u0644\u0627\u0644\u0627\u062A hay() \u0643\u0633\u0644\u0633\u0644\u0629 \u062C\u0632\u0626\u064A\u0629 \u062A\u0645\u0627\u0645\u064B\u0627 (C4).\n-- \u0627\u0644\u0645\u062D\u0641\u0632\u0627\u062A \u062A\u064F\u0628\u0642\u064A \u0627\u0644\u0641\u0647\u0631\u0633 \u0645\u062A\u0632\u0627\u0645\u0646\u064B\u0627 \u0645\u0639 \u0643\u0644 \u0643\u062A\u0627\u0628\u0629 (\u0628\u0645\u0627 \u0641\u064A\u0647\u0627 upsert\n-- \u0627\u0644\u0645\u0631\u0622\u0629)\u061B \u0648\u0627\u0644\u062A\u0639\u0628\u0626\u0629 \u0627\u0644\u0623\u0648\u0644\u064A\u0629 \u0623\u062F\u0646\u0627\u0647 \u062A\u0641\u0647\u0631\u0633 \u0627\u0644\u0635\u0641\u0648\u0641 \u0627\u0644\u0645\u0648\u062C\u0648\u062F\u0629.\nCREATE VIRTUAL TABLE `employees_fts` USING fts5(`search_text`, content=`employees`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `employees_fts_ai` AFTER INSERT ON `employees` BEGIN\n  INSERT INTO `employees_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `employees_fts_ad` AFTER DELETE ON `employees` BEGIN\n  INSERT INTO `employees_fts`(`employees_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `employees_fts_au` AFTER UPDATE ON `employees` BEGIN\n  INSERT INTO `employees_fts`(`employees_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `employees_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `companies_fts` USING fts5(`search_text`, content=`companies`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `companies_fts_ai` AFTER INSERT ON `companies` BEGIN\n  INSERT INTO `companies_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `companies_fts_ad` AFTER DELETE ON `companies` BEGIN\n  INSERT INTO `companies_fts`(`companies_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `companies_fts_au` AFTER UPDATE ON `companies` BEGIN\n  INSERT INTO `companies_fts`(`companies_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `companies_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `entry_requests_fts` USING fts5(`search_text`, content=`entry_requests`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `entry_requests_fts_ai` AFTER INSERT ON `entry_requests` BEGIN\n  INSERT INTO `entry_requests_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `entry_requests_fts_ad` AFTER DELETE ON `entry_requests` BEGIN\n  INSERT INTO `entry_requests_fts`(`entry_requests_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `entry_requests_fts_au` AFTER UPDATE ON `entry_requests` BEGIN\n  INSERT INTO `entry_requests_fts`(`entry_requests_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `entry_requests_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `vehicles_fts` USING fts5(`search_text`, content=`vehicles`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `vehicles_fts_ai` AFTER INSERT ON `vehicles` BEGIN\n  INSERT INTO `vehicles_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `vehicles_fts_ad` AFTER DELETE ON `vehicles` BEGIN\n  INSERT INTO `vehicles_fts`(`vehicles_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `vehicles_fts_au` AFTER UPDATE ON `vehicles` BEGIN\n  INSERT INTO `vehicles_fts`(`vehicles_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `vehicles_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE VIRTUAL TABLE `tasks_fts` USING fts5(`search_text`, content=`tasks`, content_rowid=`rowid`, tokenize='trigram');--> statement-breakpoint\nCREATE TRIGGER `tasks_fts_ai` AFTER INSERT ON `tasks` BEGIN\n  INSERT INTO `tasks_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `tasks_fts_ad` AFTER DELETE ON `tasks` BEGIN\n  INSERT INTO `tasks_fts`(`tasks_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\nEND;--> statement-breakpoint\nCREATE TRIGGER `tasks_fts_au` AFTER UPDATE ON `tasks` BEGIN\n  INSERT INTO `tasks_fts`(`tasks_fts`, rowid, `search_text`) VALUES ('delete', old.rowid, old.search_text);\n  INSERT INTO `tasks_fts`(rowid, `search_text`) VALUES (new.rowid, new.search_text);\nEND;--> statement-breakpoint\nINSERT INTO `employees_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `employees` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `companies_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `companies` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `entry_requests_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `entry_requests` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `vehicles_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `vehicles` WHERE `search_text` IS NOT NULL;--> statement-breakpoint\nINSERT INTO `tasks_fts`(rowid, `search_text`) SELECT rowid, `search_text` FROM `tasks` WHERE `search_text` IS NOT NULL;\n" }, { "tag": "0006", "sql": "-- aman:handwritten\n-- \u0627\u0644\u0645\u0648\u062C\u0629 4 \u2014 \u0627\u0644\u062E\u0637\u0648\u0629 4-0: \u0637\u0627\u0628\u0648\u0631 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A (Outbox) + \u0633\u062C\u0644 \u0627\u0644\u062A\u0639\u0627\u0631\u0636\u0627\u062A + \u062A\u062A\u0628\u0639 \u0627\u0644\u0645\u0633\u062A\u0646\u062F\u0627\u062A.\n-- \u0645\u0633\u0648\u062F\u0629 \u0627\u0644\u0645\u0648\u062C\u0629 4 \xA74.2/\xA73.2 \u2014 ADR-031/032/033/035.\n-- \u0645\u0644\u0627\u062D\u0638\u0629 \u0639\u0646 \u0627\u0644\u062A\u0648\u0644\u064A\u062F: \u0647\u0630\u0647 \u0627\u0644\u0647\u062C\u0631\u0629 \u0645\u0643\u062A\u0648\u0628\u0629 \u064A\u062F\u0648\u064A\u0627\u064B \u0639\u0644\u0649 \u0646\u0645\u0637 0005 (FTS5) \u0644\u0627\n-- \u0645\u0648\u0644\u064E\u0651\u062F\u0629 \u0645\u0646 drizzle-kit \u2014 \u062C\u062F\u0627\u0648\u0644 \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629 \u0628\u0646\u064A\u0629 \u062A\u062D\u062A\u064A\u0629 \u0645\u062D\u0644\u064A\u0629 \u0644\u0644\u0645\u0631\u0622\u0629\n-- (\u0645\u062B\u0644 \u062C\u062F\u0627\u0648\u0644 FTS5) \u0644\u0627 \u062C\u062F\u0627\u0648\u0644 \u0634\u063A\u0644 \u0641\u064A schema-core.ts\u061B \u0648\u062D\u0632\u0645\u0629 wave2a\n-- \u062A\u0633\u062A\u062B\u0646\u064A \u0627\u0644\u0647\u062C\u0631\u0627\u062A \u0627\u0644\u062D\u0627\u0645\u0644\u0629 \u0644\u0647\u0630\u0647 \u0627\u0644\u0639\u0644\u0627\u0645\u0629 \u0645\u0646 \u0641\u062D\u0635 \xAB\u0627\u0644\u0645\u062E\u0637\u0637 \u0627\u0644\u0645\u0648\u0644\u064E\u0651\u062F =\n-- \u0627\u0644\u0645\u062E\u0637\u0637 \u0627\u0644\u0645\u0624\u0644\u064E\u0651\u0641\xBB (\u0648\u062A\u064F\u062E\u062A\u0628\u064E\u0631 \u0627\u0644\u062C\u062F\u0627\u0648\u0644 \u0647\u0646\u0627 \u0641\u064A \u062D\u0632\u0645\u0629 wave4 W4-0.3).\n-- \u0643\u0644 \u0627\u0644\u062C\u062F\u0627\u0648\u0644 \u0627\u0644\u062B\u0644\u0627\u062B\u0629 \u0628\u0644\u0627 \u0645\u0641\u0627\u062A\u064A\u062D \u062E\u0627\u0631\u062C\u064A\u0629 \u0639\u0645\u062F\u0627\u064B: \u0635\u0641\u0648\u0641 Outbox \u062A\u0634\u064A\u0631 \u0625\u0644\u0649\n-- \u0633\u062C\u0644\u0627\u062A \u0642\u062F \u062A\u064F\u062D\u0630\u0641 \u0646\u0627\u0639\u0645\u0627\u064B \u0623\u0648 \u062A\u064F\u0639\u0627\u062F \u0643\u062A\u0627\u0628\u062A\u0647\u0627\u060C \u0648\u0627\u0644\u0637\u0627\u0628\u0648\u0631 \u064A\u062C\u0628 \u0623\u0646 \u064A\u0628\u0642\u0649\n-- \u0634\u0627\u0647\u062F\u0627\u064B \u0639\u0644\u064A\u0647\u0627 \u0644\u0627 \u0623\u0646 \u064A\u064F\u0633\u0642\u0637\u0647 \u0642\u064A\u062F \u0645\u0631\u062C\u0639\u064A.\nCREATE TABLE `outbox` (\n	`op_id` text PRIMARY KEY NOT NULL,\n	`device_id` text NOT NULL,\n	`op` text NOT NULL,\n	`table_name` text NOT NULL,\n	`row_id` text NOT NULL,\n	`base_version` integer NOT NULL,\n	`new_version` integer NOT NULL,\n	`payload` text NOT NULL,\n	`created_at_ms` integer NOT NULL,\n	`status` text DEFAULT 'pending' NOT NULL,\n	`attempts` integer DEFAULT 0 NOT NULL,\n	`last_error` text,\n	CONSTRAINT `outbox_op_check` CHECK(`op` IN ('insert', 'update', 'delete', 'doc', 'doc-delete')),\n	CONSTRAINT `outbox_status_check` CHECK(`status` IN ('pending', 'sent', 'acked', 'failed'))\n);--> statement-breakpoint\nCREATE INDEX `outbox_pending_idx` ON `outbox` (`status`);--> statement-breakpoint\nCREATE INDEX `outbox_row_idx` ON `outbox` (`table_name`, `row_id`);--> statement-breakpoint\nCREATE TABLE `sync_conflicts` (\n	`id` text PRIMARY KEY NOT NULL,\n	`op_id` text,\n	`table_name` text NOT NULL,\n	`row_id` text NOT NULL,\n	`device_id` text,\n	`base_version` integer NOT NULL,\n	`local_version` integer,\n	`server_version` integer,\n	`local_payload` text,\n	`server_payload` text,\n	`resolution` text,\n	`status` text DEFAULT 'open' NOT NULL,\n	`created_at_ms` integer NOT NULL,\n	`resolved_at_ms` integer,\n	`resolved_by` text,\n	CONSTRAINT `sync_conflicts_status_check` CHECK(`status` IN ('open', 'resolved')),\n	CONSTRAINT `sync_conflicts_resolution_check` CHECK(`resolution` IS NULL OR `resolution` IN ('merged', 'local-wins', 'server-wins', 'review', 'delete-wins', 'delete-conflict'))\n);--> statement-breakpoint\nCREATE INDEX `sync_conflicts_open_idx` ON `sync_conflicts` (`status`);--> statement-breakpoint\nCREATE INDEX `sync_conflicts_row_idx` ON `sync_conflicts` (`table_name`, `row_id`);--> statement-breakpoint\nCREATE TABLE `doc_sync` (\n	`sha256` text PRIMARY KEY NOT NULL,\n	`name` text,\n	`size` integer,\n	`status` text DEFAULT 'pending' NOT NULL,\n	`created_at_ms` integer NOT NULL,\n	`uploaded_at_ms` integer,\n	CONSTRAINT `doc_sync_status_check` CHECK(`status` IN ('pending', 'uploaded', 'downloaded', 'deleted'))\n);--> statement-breakpoint\nCREATE INDEX `doc_sync_status_idx` ON `doc_sync` (`status`);--> statement-breakpoint\n" }, { "tag": "0007", "sql": "-- aman:handwritten\n-- \u0627\u0644\u0645\u0648\u062C\u0629 4 \u2014 \u0627\u0644\u062E\u0637\u0648\u0629 4-1: \u0639\u0645\u0648\u062F base_payload \u0641\u064A Outbox (\u0623\u0633\u0627\u0633 \u062D\u0633\u0645 \u0627\u0644\u062A\u0639\u0627\u0631\u0636).\n-- \u0645\u0633\u0648\u062F\u0629 \u0627\u0644\u0645\u0648\u062C\u0629 4 \xA74.3/\xA74.4 \u2014 ADR-032/035.\n-- \u0645\u0644\u0627\u062D\u0638\u0629 \u0639\u0646 \u0627\u0644\u062A\u0648\u0644\u064A\u062F: \u0647\u062C\u0631\u0629 \u0645\u0643\u062A\u0648\u0628\u0629 \u064A\u062F\u0648\u064A\u0627\u064B \u0639\u0644\u0649 \u0646\u0645\u0637 0005/0006 (\u0644\u0627 \u0645\u0648\u0644\u064E\u0651\u062F\u0629\n-- \u0645\u0646 drizzle-kit) \u2014 \u0628\u0646\u064A\u0629 \u062A\u062D\u062A\u064A\u0629 \u0645\u062D\u0644\u064A\u0629 \u0644\u0644\u0645\u0631\u0622\u0629 \u0644\u0627 \u062C\u062F\u0648\u0644 \u0634\u063A\u0644 \u0641\u064A\n-- schema-core.ts\u061B \u0648\u062D\u0632\u0645\u0629 wave2a \u062A\u0633\u062A\u062B\u0646\u064A \u0627\u0644\u0647\u062C\u0631\u0627\u062A \u0627\u0644\u062D\u0627\u0645\u0644\u0629 \u0644\u0639\u0644\u0627\u0645\u0629\n-- aman:handwritten \u0645\u0646 \u0641\u062D\u0635 \xAB\u0627\u0644\u0645\u062E\u0637\u0637 \u0627\u0644\u0645\u0648\u0644\u064E\u0651\u062F = \u0627\u0644\u0645\u062E\u0637\u0637 \u0627\u0644\u0645\u0624\u0644\u064E\u0651\u0641\xBB\n-- (\u0648\u062A\u064F\u062E\u062A\u0628\u064E\u0631 \u0647\u0646\u0627 \u0641\u064A \u062D\u0632\u0645\u0629 wave4 W4-0.3).\n-- \u0644\u0645\u0627\u0630\u0627 \u0639\u0645\u0648\u062F \u0644\u0627 \u0625\u0639\u0627\u062F\u0629 \u0628\u0646\u0627\u0621\u061F \u0627\u0644\u0635\u0641 \u0627\u0644\u0633\u0627\u0628\u0642 (\u0627\u0644\u0623\u0633\u0627\u0633) \u0636\u0631\u0648\u0631\u064A \u0639\u0644\u0649 \u0627\u0644\u062E\u0627\u062F\u0645\n-- \u0644\u062D\u0633\u0645 \u0627\u0644\u062A\u0639\u0627\u0631\u0636 \u062D\u0642\u0644\u064A\u0627\u064B (\xA74.4 \u0642\u0627\u0639\u062F\u0629 1): \u0628\u0644\u0627 \u0623\u0633\u0627\u0633 \u0644\u0627 \u064A\u0639\u0631\u0641 \u0627\u0644\u062E\u0627\u062F\u0645 \u0623\u064A\n-- \u062D\u0642\u0648\u0644 \u063A\u064A\u0651\u0631\u0647\u0627 \u0627\u0644\u0637\u0631\u0641 \u0627\u0644\u0622\u062E\u0631 \u0645\u0646\u0630 base_version\u060C \u0641\u064A\u062D\u0627\u0644 \u0623\u0648\u0644 \u062A\u0639\u0627\u0631\u0636 \u0639\u0644\u0649\n-- \u0623\u064A \u0635\u0641 \u0642\u062F\u064A\u0645 (\u0642\u0628\u0644 v8) \u0644\u0644\u0645\u0631\u0627\u062C\u0639\u0629 \u0627\u0644\u0628\u0634\u0631\u064A\u0629 \u0628\u062F\u0644 \u0627\u0644\u062F\u0645\u062C \u0627\u0644\u062D\u0642\u0644\u064A. \u0627\u0644\u0639\u0645\u0648\u062F\n-- \u0646\u0635 JSON \u0644\u0644\u0635\u0641 \u0627\u0644\u0633\u0627\u0628\u0642 \u0643\u0627\u0645\u0644\u0627\u064B (\u0628\u0634\u0643\u0644 \u0627\u0644\u0645\u0631\u0622\u0629\u060C \u0628\u0644\u0627 search_text) \u0623\u0648 NULL\n-- \u0644\u0639\u0645\u0644\u064A\u0627\u062A \u0627\u0644\u0625\u062F\u0631\u0627\u062C (\u0628\u0644\u0627 \u0623\u0633\u0627\u0633).\nALTER TABLE `outbox` ADD COLUMN `base_payload` text;--> statement-breakpoint\n" }];
+  var MIGRATIONS_SOURCE_HASH = "d86e6d59c72c082c";
 
   // src/rules.js
   var TOL = 1;
@@ -477,6 +507,7 @@ ${canonicalEntry(entry)}`);
   var msOrNull = (v) => typeof v === "number" && Number.isFinite(v) ? v : null;
   var digitsOnly = (v) => String(v ?? "").replace(/\D/g, "");
   var trim = (v) => String(v ?? "").trim();
+  var verOf = (o) => o && Number.isInteger(o.version) && o.version >= 1 ? o.version : 1;
   function empToRow(e) {
     return {
       id: e.id,
@@ -516,7 +547,7 @@ ${canonicalEntry(entry)}`);
       notes: str(e.notes),
       nid_exp: str(e.nidExp),
       deleted_at: null,
-      version: 1,
+      version: verOf(e),
       created_at_ms: null,
       updated_at_ms: msOrNull(e._u)
     };
@@ -662,6 +693,38 @@ ${canonicalEntry(entry)}`);
       u: mv.by_user ?? ""
     };
   }
+  function mirrorRowToJson(table, row) {
+    if (!row || typeof row !== "object") throw new Error("sync: \u0635\u0641 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D \u0644\u0644\u062A\u062D\u0648\u064A\u0644");
+    const withVersion = (out) => {
+      if (Number.isInteger(row.version) && row.version >= 1) out.version = row.version;
+      return out;
+    };
+    switch (table) {
+      case "companies":
+        return withVersion(companyFromRow(row));
+      case "employees":
+        return withVersion(empFromRow(row));
+      case "employee_moves":
+        return withVersion({ ...moveFromRow(row), employee_id: row.employee_id ?? "" });
+      case "entry_requests":
+        return withVersion(requestFromRow(row));
+      case "payroll_runs": {
+        const out = runFromRow(row, []);
+        delete out.rows;
+        return withVersion(out);
+      }
+      case "payroll_items":
+        return withVersion({ ...itemFromRow(row), run_id: row.run_id ?? "" });
+      case "tasks":
+        return withVersion(taskFromRow(row));
+      case "vehicles":
+        return withVersion(vehicleFromRow(row));
+      case "users":
+        throw new Error("sync: \u0627\u0644\u062C\u062F\u0648\u0644 users \u0644\u0627 \u064A\u064F\u0632\u0627\u0645\u064E\u0646 (\u0628\u064A\u0627\u0646\u0627\u062A \u062F\u062E\u0648\u0644 \u0645\u062D\u0644\u064A\u0629)");
+      default:
+        throw new Error(`sync: \u062C\u062F\u0648\u0644 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641 \u0644\u0644\u062A\u062D\u0648\u064A\u0644 (${table})`);
+    }
+  }
   function auditFromRow(a) {
     let meta = a.meta;
     if (typeof meta === "string" && meta) {
@@ -689,7 +752,7 @@ ${canonicalEntry(entry)}`);
       sector: str(c.sector),
       addr: str(c.addr),
       deleted_at: null,
-      version: 1,
+      version: verOf(c),
       created_at_ms: null,
       updated_at_ms: msOrNull(c._u)
     }));
@@ -722,7 +785,7 @@ ${canonicalEntry(entry)}`);
       company_id: str(q.cid),
       status: str(q.status) ?? "",
       deleted_at: null,
-      version: 1,
+      version: verOf(q),
       created_at_ms: null,
       updated_at_ms: null
     }));
@@ -739,7 +802,7 @@ ${canonicalEntry(entry)}`);
         uploaded_at_ms: null,
         row_count: kept.length,
         deleted_at: null,
-        version: 1
+        version: verOf(b)
       });
       kept.forEach((p, i) => {
         payroll_items.push({
@@ -751,7 +814,7 @@ ${canonicalEntry(entry)}`);
           wage_piasters: p.wage === null || p.wage === void 0 || p.wage === "" ? null : toPiasters(p.wage),
           ded_piasters: toPiasters(p.ded),
           deleted_at: null,
-          version: 1
+          version: verOf(p)
         });
       });
     });
@@ -766,7 +829,7 @@ ${canonicalEntry(entry)}`);
       rep: str(x.rep),
       done: x.done ? 1 : 0,
       deleted_at: null,
-      version: 1,
+      version: verOf(x),
       created_at_ms: null,
       updated_at_ms: null
     }));
@@ -786,7 +849,7 @@ ${canonicalEntry(entry)}`);
       office: str(c.office),
       notes: str(c.notes),
       deleted_at: null,
-      version: 1,
+      version: verOf(c),
       created_at_ms: null,
       updated_at_ms: null
     }));
@@ -1250,6 +1313,896 @@ ${canonicalEntry(entry)}`);
     return words.map((w) => '"' + w.replace(/"/g, '""') + '"').join(" AND ");
   }
 
+  // src/sync.js
+  var SYNC_OPS = ["insert", "update", "delete", "doc", "doc-delete"];
+  var SYNC_TABLES = ["companies", "emps", "reqs", "pay", "tasks", "cars"];
+  var SYNC_FLIP_KEYS = {
+    outbox: "ins_sync_outbox",
+    // L2: إيقاف تسجيل عمليات جديدة (المزامنة تعود v7 خالصاً)
+    v8: "ins_sync_v8",
+    // بروتوكول v8 (4-1) — '0'/غائب = v7 كما اليوم
+    docs: "ins_sync_docs",
+    // المستندات (4-2)
+    review: "ins_sync_review",
+    // طابور مراجعة المطابقة (4-3)
+    alerts: "ins_sync_alerts",
+    // التنبيهات والتقارير الدورية (4-4)
+    upd: "ins_sync_upd"
+    // تدرج التحديثات (4-5)
+  };
+  var SYNC_RETENTION_MS = 7 * 24 * 3600 * 1e3;
+  var SYNC_BATCH_SIZE = 50;
+  var SYNC_LOG_CAP = 400;
+  var SYNC_APPLIED_CAP = 500;
+  var SYNC_SERVER_LOG_CAP = 100;
+  var SYNC_REMOTE_CAP = 100;
+  var DOC_MAX_BYTES = 8e6;
+  var DOC_OWNER_TABLES = { employees: "emps", vehicles: "cars" };
+  var DOC_OWNER_LISTS = ["employees", "vehicles"];
+  var SHA256_RE = /^[0-9a-f]{64}$/;
+  function validateDocMeta(doc) {
+    if (!doc || typeof doc !== "object") throw new Error("sync: \u0628\u064A\u0627\u0646\u0627\u062A \u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629");
+    if (typeof doc.id !== "string" || !doc.id) throw new Error("sync: \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u0628\u0644\u0627 \u0645\u0639\u0631\u0651\u0641 (id)");
+    if (typeof doc.name !== "string" || !doc.name) throw new Error("sync: \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u0628\u0644\u0627 \u0627\u0633\u0645");
+    if (typeof doc.sha256 !== "string" || !SHA256_RE.test(doc.sha256)) throw new Error("sync: \u0628\u0635\u0645\u0629 SHA-256 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629 \u0644\u0644\u0645\u0633\u062A\u0646\u062F");
+    const size = Number(doc.size);
+    if (!Number.isInteger(size) || size < 0 || size > DOC_MAX_BYTES) throw new Error(`sync: \u062D\u062C\u0645 \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (0\u2013${DOC_MAX_BYTES})`);
+    if (doc.kind !== void 0 && typeof doc.kind !== "string") throw new Error("sync: \u0646\u0648\u0639 \u0627\u0644\u0645\u0633\u062A\u0646\u062F (kind) \u063A\u064A\u0631 \u0635\u0627\u0644\u062D");
+    if (doc.type !== void 0 && typeof doc.type !== "string") throw new Error("sync: \u0646\u0648\u0639 \u0627\u0644\u0645\u0644\u0641 (type) \u063A\u064A\u0631 \u0635\u0627\u0644\u062D");
+    return { id: doc.id, name: doc.name, kind: doc.kind || "", type: doc.type || "", size, sha256: doc.sha256 };
+  }
+  var SYNC_DATA_KEYS = {
+    companies: { key: "companies", kind: "array" },
+    employees: { key: "emps", kind: "array" },
+    employee_moves: { key: "emps", kind: "moves" },
+    entry_requests: { key: "reqs", kind: "array" },
+    payroll_runs: { key: "pay", kind: "array" },
+    payroll_items: { key: "pay", kind: "payitems" },
+    tasks: { key: "tasks", kind: "array" },
+    vehicles: { key: "cars", kind: "array" }
+  };
+  var META_KEYS = ["version", "updated_at_ms", "created_at_ms", "search_text", "_u"];
+  function syncFlipEnabled(storage, key) {
+    try {
+      if (!storage || typeof storage.getItem !== "function") return false;
+      return storage.getItem(key) === "1";
+    } catch {
+      return false;
+    }
+  }
+  function syncOutboxEnabled(storage) {
+    return syncFlipEnabled(storage, SYNC_FLIP_KEYS.outbox);
+  }
+  function syncV8Enabled(storage) {
+    return syncFlipEnabled(storage, SYNC_FLIP_KEYS.v8);
+  }
+  function syncDocsEnabled(storage) {
+    return syncFlipEnabled(storage, SYNC_FLIP_KEYS.docs);
+  }
+  function makeEnvelope(o = {}) {
+    if (!SYNC_OPS.includes(o.op)) throw new Error(`sync: \u0639\u0645\u0644\u064A\u0629 \u063A\u064A\u0631 \u0642\u0627\u0646\u0648\u0646\u064A\u0629 (${o.op})`);
+    if (!o.table_name || !o.row_id) throw new Error("sync: \u064A\u0644\u0632\u0645 table_name \u0648row_id");
+    if (!o.op_id) throw new Error("sync: \u064A\u0644\u0632\u0645 op_id (\u0623\u0633\u0627\u0633 \u0639\u062F\u0645 \u0627\u0644\u062A\u0643\u0631\u0627\u0631)");
+    if (!o.device_id) throw new Error("sync: \u064A\u0644\u0632\u0645 device_id");
+    const baseVersion = Number(o.base_version) || 0;
+    const newVersion = Number(o.new_version) || baseVersion + 1;
+    if (newVersion <= baseVersion) throw new Error(`sync: new_version (${newVersion}) \u064A\u062C\u0628 \u0623\u0646 \u064A\u0641\u0648\u0642 base_version (${baseVersion})`);
+    return {
+      op_id: String(o.op_id),
+      device_id: String(o.device_id),
+      op: o.op,
+      table_name: String(o.table_name),
+      row_id: String(o.row_id),
+      base_version: baseVersion,
+      new_version: newVersion,
+      payload: typeof o.payload === "string" ? o.payload : JSON.stringify(o.payload || {}),
+      // الصف السابق كاملاً (أساس حسم التعارض — هجرة 0007)؛ وnull
+      // لعمليات الإدراج (بلا أساس). يُخزَّن نص JSON كالحمولة.
+      base_payload: o.base_payload == null ? null : typeof o.base_payload === "string" ? o.base_payload : JSON.stringify(o.base_payload),
+      created_at_ms: Number(o.created_at_ms) || 0,
+      status: "pending",
+      attempts: 0,
+      last_error: null
+    };
+  }
+  function qAll(db, sql, params = []) {
+    const stmt = db.prepare(sql);
+    try {
+      stmt.bind(params);
+      const out = [];
+      while (stmt.step()) out.push(stmt.getAsObject());
+      return out;
+    } finally {
+      stmt.free();
+    }
+  }
+  function qOne(db, sql, params = []) {
+    const rows = qAll(db, sql, params);
+    return rows.length ? rows[0] : null;
+  }
+  function parseOp(row) {
+    if (!row) return null;
+    let payload = row.payload;
+    if (typeof payload === "string" && payload) {
+      try {
+        payload = JSON.parse(payload);
+      } catch {
+      }
+    }
+    let basePayload = row.base_payload ?? null;
+    if (typeof basePayload === "string" && basePayload) {
+      try {
+        basePayload = JSON.parse(basePayload);
+      } catch {
+        basePayload = null;
+      }
+    }
+    return { ...row, payload, base_payload: basePayload };
+  }
+  function parseConflict(row) {
+    if (!row) return null;
+    const out = { ...row };
+    for (const k of ["local_payload", "server_payload"]) {
+      if (typeof out[k] === "string" && out[k]) {
+        try {
+          out[k] = JSON.parse(out[k]);
+        } catch {
+        }
+      }
+    }
+    return out;
+  }
+  function createOutbox(db, opts = {}) {
+    if (!db) throw new Error("createOutbox: \u064A\u0644\u0632\u0645 \u0642\u0627\u0639\u062F\u0629 sql.js");
+    const now = typeof opts.now === "function" ? opts.now : () => Date.now();
+    const deviceId = opts.deviceId || "";
+    let seq = 0;
+    const idFn = typeof opts.idFn === "function" ? opts.idFn : () => `op-${deviceId || "dev"}-${now()}-${++seq}`;
+    const emit = typeof opts.onEvent === "function" ? opts.onEvent : () => {
+    };
+    function enqueue(env) {
+      const e = makeEnvelope({ ...env, op_id: env.op_id || idFn() });
+      db.run(
+        "INSERT INTO outbox (op_id, device_id, op, table_name, row_id, base_version, new_version, payload, base_payload, created_at_ms, status, attempts, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [e.op_id, e.device_id, e.op, e.table_name, e.row_id, e.base_version, e.new_version, e.payload, e.base_payload, e.created_at_ms, e.status, e.attempts, e.last_error]
+      );
+      return e;
+    }
+    function listPending(limit = SYNC_BATCH_SIZE) {
+      return qAll(db, "SELECT * FROM outbox WHERE status = ? ORDER BY rowid ASC LIMIT ?", ["pending", limit]).map(parseOp);
+    }
+    function countPending() {
+      const r = qOne(db, "SELECT COUNT(*) AS n FROM outbox WHERE status = 'pending'");
+      return r ? r.n : 0;
+    }
+    function countByStatus() {
+      const out = { pending: 0, sent: 0, acked: 0, failed: 0 };
+      for (const r of qAll(db, "SELECT status, COUNT(*) AS n FROM outbox GROUP BY status")) out[r.status] = r.n;
+      return out;
+    }
+    function markSent(opIds) {
+      if (!opIds.length) return;
+      db.run(`UPDATE outbox SET status = 'sent' WHERE op_id IN (${opIds.map(() => "?").join(", ")})`, opIds);
+    }
+    function markAcked(opIds) {
+      if (!opIds.length) return;
+      db.run(`UPDATE outbox SET status = 'acked' WHERE op_id IN (${opIds.map(() => "?").join(", ")})`, opIds);
+    }
+    function markFailed(opId, error) {
+      db.run("UPDATE outbox SET status = ?, attempts = attempts + 1, last_error = ? WHERE op_id = ?", ["failed", String(error || ""), opId]);
+    }
+    function markPending(opIds, error) {
+      if (!opIds.length) return;
+      db.run(`UPDATE outbox SET status = 'pending', attempts = attempts + 1, last_error = ? WHERE op_id IN (${opIds.map(() => "?").join(", ")})`, [String(error || ""), ...opIds]);
+    }
+    function pruneAcked(cutoffMs) {
+      db.run("DELETE FROM outbox WHERE status = ? AND created_at_ms < ?", ["acked", cutoffMs]);
+      const r = qOne(db, "SELECT changes() AS n");
+      return r ? r.n : 0;
+    }
+    function enqueueDoc(d = {}) {
+      if (!DOC_OWNER_LISTS.includes(d.ownerTable)) throw new Error(`sync: \u062C\u062F\u0648\u0644 \u0645\u0627\u0644\u0643 \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (${d.ownerTable})`);
+      if (!d.ownerId) throw new Error("sync: \u064A\u0644\u0632\u0645 \u0645\u0639\u0631\u0651\u0641 \u0627\u0644\u0645\u0627\u0644\u0643 \u0644\u0644\u0645\u0633\u062A\u0646\u062F");
+      const meta = validateDocMeta(d.doc);
+      const e = makeEnvelope({
+        op: "doc",
+        table_name: d.ownerTable,
+        row_id: String(d.ownerId),
+        base_version: 0,
+        new_version: 1,
+        payload: meta,
+        device_id: deviceId,
+        created_at_ms: Number(d.created_at_ms) || now(),
+        op_id: d.op_id || idFn()
+      });
+      db.run(
+        "INSERT INTO outbox (op_id, device_id, op, table_name, row_id, base_version, new_version, payload, base_payload, created_at_ms, status, attempts, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [e.op_id, e.device_id, e.op, e.table_name, e.row_id, e.base_version, e.new_version, e.payload, null, e.created_at_ms, e.status, e.attempts, e.last_error]
+      );
+      db.run(
+        "INSERT OR IGNORE INTO doc_sync (sha256, name, size, status, created_at_ms) VALUES (?, ?, ?, 'pending', ?)",
+        [meta.sha256, meta.name, meta.size, e.created_at_ms]
+      );
+      db.run("UPDATE doc_sync SET status = 'pending' WHERE sha256 = ? AND status = 'deleted'", [meta.sha256]);
+      return e;
+    }
+    function enqueueDocDelete(d = {}) {
+      if (!DOC_OWNER_LISTS.includes(d.ownerTable)) throw new Error(`sync: \u062C\u062F\u0648\u0644 \u0645\u0627\u0644\u0643 \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (${d.ownerTable})`);
+      if (!d.ownerId || !d.docId) throw new Error("sync: \u064A\u0644\u0632\u0645 \u0645\u0639\u0631\u0651\u0641 \u0627\u0644\u0645\u0627\u0644\u0643 \u0648\u0645\u0639\u0631\u0651\u0641 \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u0644\u062D\u0630\u0641 \u0645\u0633\u062A\u0646\u062F");
+      const payload = { doc_id: String(d.docId), sha256: d.sha256 || null };
+      const e = makeEnvelope({
+        op: "doc-delete",
+        table_name: d.ownerTable,
+        row_id: String(d.ownerId),
+        base_version: 0,
+        new_version: 1,
+        payload,
+        device_id: deviceId,
+        created_at_ms: Number(d.created_at_ms) || now(),
+        op_id: d.op_id || idFn()
+      });
+      db.run(
+        "INSERT INTO outbox (op_id, device_id, op, table_name, row_id, base_version, new_version, payload, base_payload, created_at_ms, status, attempts, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [e.op_id, e.device_id, e.op, e.table_name, e.row_id, e.base_version, e.new_version, e.payload, null, e.created_at_ms, e.status, e.attempts, e.last_error]
+      );
+      return e;
+    }
+    function docGet(sha256) {
+      return qOne(db, "SELECT * FROM doc_sync WHERE sha256 = ?", [String(sha256 || "")]);
+    }
+    function docListByStatus(status) {
+      return qAll(db, "SELECT * FROM doc_sync WHERE status = ? ORDER BY created_at_ms ASC, rowid ASC", [status]);
+    }
+    function docListPending() {
+      return docListByStatus("pending");
+    }
+    function docCountPending() {
+      const r = qOne(db, "SELECT COUNT(*) AS n FROM doc_sync WHERE status = 'pending'");
+      return r ? r.n : 0;
+    }
+    function docMarkUploaded(sha256, atMs) {
+      db.run("UPDATE doc_sync SET status = ?, uploaded_at_ms = ? WHERE sha256 = ?", ["uploaded", Number(atMs) || now(), String(sha256 || "")]);
+    }
+    function docMarkDownloaded(sha256) {
+      db.run("INSERT OR IGNORE INTO doc_sync (sha256, name, size, status, created_at_ms) VALUES (?, '', 0, 'downloaded', ?)", [String(sha256 || ""), now()]);
+      db.run("UPDATE doc_sync SET status = 'downloaded' WHERE sha256 = ? AND status = 'uploaded'", [String(sha256 || "")]);
+    }
+    function docMarkDeleted(sha256) {
+      db.run("UPDATE doc_sync SET status = 'deleted' WHERE sha256 = ?", [String(sha256 || "")]);
+    }
+    function listOps(filter = {}) {
+      const conds = [];
+      const params = [];
+      if (filter.op) {
+        conds.push("op = ?");
+        params.push(filter.op);
+      }
+      if (filter.status) {
+        conds.push("status = ?");
+        params.push(filter.status);
+      }
+      const where = conds.length ? `WHERE ${conds.join(" AND ")}` : "";
+      return qAll(db, `SELECT * FROM outbox ${where} ORDER BY rowid ASC`, params).map(parseOp);
+    }
+    function recordConflict(c = {}) {
+      if (!c.table_name || !c.row_id) throw new Error("sync: \u064A\u0644\u0632\u0645 table_name \u0648row_id \u0644\u0644\u062A\u0639\u0627\u0631\u0636");
+      const row = {
+        id: c.id || idFn(),
+        op_id: c.op_id || null,
+        table_name: String(c.table_name),
+        row_id: String(c.row_id),
+        device_id: c.device_id || deviceId || null,
+        base_version: Number(c.base_version) || 0,
+        local_version: c.local_version == null ? null : Number(c.local_version),
+        server_version: c.server_version == null ? null : Number(c.server_version),
+        local_payload: typeof c.local_payload === "string" ? c.local_payload : JSON.stringify(c.local_payload ?? null),
+        server_payload: typeof c.server_payload === "string" ? c.server_payload : JSON.stringify(c.server_payload ?? null),
+        // نتيجة الخادم التلقائية (merged/local-wins/...) تُحفظ في
+        // resolution مع بقاء status=open: أي أن «الخادم طبّق كذا» معلومة
+        // لا حسم بشري — والحسم البشري (resolveConflict) يكتب فوقها
+        // مع resolved_by/resolved_at_ms. مفرداتها هي نفس مفردات قيد
+        // CHECK في الهجرة 0006، فلا يلزم عمود جديد.
+        resolution: c.resolution || c.outcome || null,
+        status: c.status || "open",
+        created_at_ms: Number(c.created_at_ms) || now(),
+        resolved_at_ms: c.resolved_at_ms == null ? null : Number(c.resolved_at_ms),
+        resolved_by: c.resolved_by || null
+      };
+      db.exec("BEGIN");
+      try {
+        db.run(
+          "INSERT INTO sync_conflicts (id, op_id, table_name, row_id, device_id, base_version, local_version, server_version, local_payload, server_payload, resolution, status, created_at_ms, resolved_at_ms, resolved_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          [row.id, row.op_id, row.table_name, row.row_id, row.device_id, row.base_version, row.local_version, row.server_version, row.local_payload, row.server_payload, row.resolution, row.status, row.created_at_ms, row.resolved_at_ms, row.resolved_by]
+        );
+        db.exec("COMMIT");
+      } catch (e) {
+        try {
+          db.exec("ROLLBACK");
+        } catch {
+        }
+        throw e;
+      }
+      emit({ type: "sync-conflict", table: row.table_name, row: row.row_id, id: row.id });
+      return parseConflict(row);
+    }
+    function listConflicts(status = "open") {
+      const rows = status ? qAll(db, "SELECT * FROM sync_conflicts WHERE status = ? ORDER BY created_at_ms ASC, rowid ASC", [status]) : qAll(db, "SELECT * FROM sync_conflicts ORDER BY created_at_ms ASC, rowid ASC");
+      return rows.map(parseConflict);
+    }
+    function countOpenConflicts() {
+      const r = qOne(db, "SELECT COUNT(*) AS n FROM sync_conflicts WHERE status = 'open'");
+      return r ? r.n : 0;
+    }
+    function resolveConflict2(id, resolution, by) {
+      db.run("UPDATE sync_conflicts SET status = ?, resolution = ?, resolved_at_ms = ?, resolved_by = ? WHERE id = ?", ["resolved", resolution, now(), by || null, id]);
+    }
+    return {
+      enqueue,
+      listPending,
+      countPending,
+      countByStatus,
+      markSent,
+      markAcked,
+      markFailed,
+      markPending,
+      pruneAcked,
+      enqueueDoc,
+      enqueueDocDelete,
+      docGet,
+      docListByStatus,
+      docListPending,
+      docCountPending,
+      docMarkUploaded,
+      docMarkDownloaded,
+      docMarkDeleted,
+      listOps,
+      recordConflict,
+      listConflicts,
+      countOpenConflicts,
+      resolveConflict: resolveConflict2,
+      get deviceId() {
+        return deviceId;
+      }
+    };
+  }
+  function changedFields(base, row) {
+    const out = [];
+    if (!row) return out;
+    const keys = /* @__PURE__ */ new Set([...Object.keys(base || {}), ...Object.keys(row)]);
+    for (const k of keys) {
+      if (META_KEYS.includes(k) || k === "deleted_at") continue;
+      if (JSON.stringify((base || {})[k]) !== JSON.stringify(row[k])) out.push(k);
+    }
+    return out.sort();
+  }
+  var isDeleted = (r) => !!r && r.deleted_at !== null && r.deleted_at !== void 0;
+  function resolveConflict(base, local, server) {
+    const localDeleted = isDeleted(local);
+    const serverDeleted = isDeleted(server);
+    if (localDeleted || serverDeleted) {
+      const lv2 = local ? local.version || 0 : 0;
+      const sv2 = server ? server.version || 0 : 0;
+      if (localDeleted && serverDeleted) {
+        const row = lv2 >= sv2 ? local : server;
+        return { outcome: "merged", row, loser: null, changedLocal: [], changedServer: [] };
+      }
+      if (localDeleted && lv2 > sv2) return { outcome: "delete-wins", row: local, loser: server, changedLocal: ["deleted_at"], changedServer: changedFields(base, server) };
+      if (serverDeleted && sv2 > lv2) return { outcome: "delete-wins", row: server, loser: local, changedLocal: changedFields(base, local), changedServer: ["deleted_at"] };
+      return { outcome: "delete-conflict", row: null, loser: localDeleted ? local : server, changedLocal: changedFields(base, local), changedServer: changedFields(base, server) };
+    }
+    const cl = changedFields(base, local);
+    const cs = changedFields(base, server);
+    const overlap = cl.filter((k) => cs.includes(k) && JSON.stringify(local[k]) !== JSON.stringify(server[k]));
+    if (!overlap.length) {
+      const merged = { ...server || {}, ...local || {} };
+      for (const k of cs) merged[k] = (server || {})[k];
+      for (const k of cl) merged[k] = (local || {})[k];
+      delete merged.search_text;
+      merged.version = Math.max(local ? local.version || 0 : 0, server ? server.version || 0 : 0) + 1;
+      if ("_u" in (local || {}) || "_u" in (server || {})) {
+        merged._u = Math.max(local ? local._u || 0 : 0, server ? server._u || 0 : 0);
+      } else {
+        merged.updated_at_ms = Math.max(local ? local.updated_at_ms || 0 : 0, server ? server.updated_at_ms || 0 : 0);
+      }
+      return { outcome: "merged", row: merged, loser: null, changedLocal: cl, changedServer: cs };
+    }
+    const lv = local ? local.version || 0 : 0;
+    const sv = server ? server.version || 0 : 0;
+    if (lv > sv) return { outcome: "local-wins", row: local, loser: server, changedLocal: cl, changedServer: cs };
+    if (sv > lv) return { outcome: "server-wins", row: server, loser: local, changedLocal: cl, changedServer: cs };
+    return { outcome: "review", row: null, loser: local, changedLocal: cl, changedServer: cs };
+  }
+  function wireOp(op) {
+    if (!op || !op.op_id) throw new Error("sync: \u0639\u0645\u0644\u064A\u0629 \u0628\u0644\u0627 op_id");
+    if (op.op === "doc" || op.op === "doc-delete") {
+      if (!DOC_OWNER_LISTS.includes(op.table_name)) throw new Error(`sync: \u062C\u062F\u0648\u0644 \u0645\u0627\u0644\u0643 \u0627\u0644\u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (${op.table_name})`);
+      const payload2 = op.op === "doc" ? validateDocMeta(op.payload || {}) : { doc_id: String((op.payload || {}).doc_id || ""), sha256: (op.payload || {}).sha256 || null };
+      if (op.op === "doc-delete" && !payload2.doc_id) throw new Error("sync: \u062D\u0630\u0641 \u0645\u0633\u062A\u0646\u062F \u0628\u0644\u0627 doc_id");
+      return {
+        op_id: op.op_id,
+        device_id: op.device_id,
+        op: op.op,
+        table_name: op.table_name,
+        row_id: op.row_id,
+        base_version: 0,
+        new_version: 1,
+        payload: payload2,
+        base: null,
+        created_at_ms: op.created_at_ms || 0
+      };
+    }
+    if (!SYNC_DATA_KEYS[op.table_name]) throw new Error(`sync: \u0627\u0644\u062C\u062F\u0648\u0644 ${op.table_name} \u0644\u0627 \u064A\u064F\u0632\u0627\u0645\u064E\u0646 \u0639\u0628\u0631 aman-sync`);
+    const payload = mirrorRowToJson(op.table_name, op.payload || {});
+    payload.version = op.new_version;
+    if (op.op === "delete") {
+      const d = op.payload && op.payload.deleted_at;
+      if (d !== null && d !== void 0) payload.deleted_at = d;
+    }
+    let base = null;
+    if (op.base_payload) base = mirrorRowToJson(op.table_name, op.base_payload);
+    return {
+      op_id: op.op_id,
+      device_id: op.device_id,
+      op: op.op,
+      table_name: op.table_name,
+      row_id: op.row_id,
+      base_version: op.base_version,
+      new_version: op.new_version,
+      payload,
+      base,
+      created_at_ms: op.created_at_ms || 0
+    };
+  }
+  function parsePositionalId(rowId, marker) {
+    const s = String(rowId ?? "");
+    const i = s.lastIndexOf(marker);
+    if (i < 0) return null;
+    const n = Number(s.slice(i + marker.length));
+    if (!Number.isInteger(n) || n < 0) return null;
+    return { parent: s.slice(0, i), index: n };
+  }
+  function unionLog(serverLog, clientLog) {
+    const z = /* @__PURE__ */ new Map();
+    for (const x of [...serverLog || [], ...clientLog || []]) {
+      if (!x || typeof x !== "object") continue;
+      z.set(`${x.t}|${x.a}|${x.d}`, x);
+    }
+    return [...z.values()].sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, SYNC_LOG_CAP);
+  }
+  var ROW_IGNORED = /* @__PURE__ */ new Set([...META_KEYS, "deleted_at", "moves", "rows", "docs"]);
+  function rowsEqualContent(a, b) {
+    if (!a || !b) return false;
+    const keys = /* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)]);
+    for (const k of keys) {
+      if (ROW_IGNORED.has(k)) continue;
+      if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) return false;
+    }
+    return true;
+  }
+  function locateForWrite(data, table, rowId, payload) {
+    const m = SYNC_DATA_KEYS[table];
+    if (!m) return { ok: false, error: `\u062C\u062F\u0648\u0644 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641 (${table})` };
+    if (m.kind === "array") {
+      const list = Array.isArray(data[m.key]) ? data[m.key] : data[m.key] = [];
+      const index2 = list.findIndex((r) => r && r.id === rowId);
+      return { ok: true, list, index: index2, row: index2 >= 0 ? list[index2] : null, table, rowId };
+    }
+    if (m.kind === "moves") {
+      const pos2 = parsePositionalId(rowId, ":m");
+      const empId = payload && payload.employee_id || (pos2 ? pos2.parent : null);
+      const emp = (data.emps || []).find((e) => e && e.id === empId);
+      if (!emp) return { ok: false, error: "\u0627\u0644\u0645\u0648\u0638\u0641 \u0627\u0644\u0623\u0628 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F \u0639\u0644\u0649 \u0627\u0644\u062E\u0627\u062F\u0645" };
+      if (!Array.isArray(emp.moves)) emp.moves = [];
+      let index2 = emp.moves.findIndex((x) => x && x.id === rowId);
+      if (index2 < 0 && pos2 && pos2.index < emp.moves.length) index2 = pos2.index;
+      return { ok: true, list: emp.moves, index: index2, row: index2 >= 0 ? emp.moves[index2] : null, table, rowId, parent: emp };
+    }
+    const pos = parsePositionalId(rowId, ":r");
+    const runId = payload && payload.run_id || (pos ? pos.parent : null);
+    const run = (data.pay || []).find((b) => b && b.id === runId);
+    if (!run) return { ok: false, error: "\u0627\u0644\u0643\u0634\u0641 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F \u0639\u0644\u0649 \u0627\u0644\u062E\u0627\u062F\u0645" };
+    if (!Array.isArray(run.rows)) run.rows = [];
+    const index = pos && pos.index < run.rows.length ? pos.index : -1;
+    return { ok: true, list: run.rows, index, row: index >= 0 ? run.rows[index] : null, table, rowId, parent: run };
+  }
+  function storeNested(row) {
+    const out = { ...row };
+    delete out.run_id;
+    delete out.employee_id;
+    return out;
+  }
+  function serverVersionOf(data, loc) {
+    if (loc.row) {
+      const v = loc.row.version;
+      return Number.isInteger(v) && v >= 1 ? v : 1;
+    }
+    const tv = data._sync.versions[`${loc.table}:${loc.rowId}`];
+    return Number.isInteger(tv) && tv >= 1 ? tv : 0;
+  }
+  function applySyncBatch(dataIn, req, opts = {}) {
+    const data = JSON.parse(JSON.stringify(dataIn || {}));
+    const deviceId = req.device_id || "";
+    const lastSeq = Number(req.last_seq) || 0;
+    const sync = data._sync && typeof data._sync === "object" ? data._sync : {};
+    sync.seq = Number.isInteger(sync.seq) ? sync.seq : 0;
+    sync.applied = Array.isArray(sync.applied) ? sync.applied : [];
+    sync.log = Array.isArray(sync.log) ? sync.log : [];
+    sync.versions = sync.versions && typeof sync.versions === "object" ? sync.versions : {};
+    data._sync = sync;
+    const appliedSet = new Set(sync.applied);
+    const acked = [];
+    const conflicts = [];
+    const rejected = [];
+    let mutated = false;
+    const noteApplied = (op) => {
+      if (!appliedSet.has(op.op_id)) {
+        appliedSet.add(op.op_id);
+        sync.applied.push(op.op_id);
+      }
+      if (sync.applied.length > SYNC_APPLIED_CAP) sync.applied.splice(0, sync.applied.length - SYNC_APPLIED_CAP);
+    };
+    const noteLog = (op, row) => {
+      sync.log.push({
+        op_id: op.op_id,
+        device_id: op.device_id,
+        op: op.op,
+        table_name: op.table_name,
+        row_id: op.row_id,
+        base_version: op.base_version,
+        new_version: row ? row.version || op.new_version : op.new_version,
+        payload: row ? JSON.parse(JSON.stringify(row)) : null,
+        seq: sync.seq + 1
+      });
+      if (sync.log.length > SYNC_SERVER_LOG_CAP) sync.log.splice(0, sync.log.length - SYNC_SERVER_LOG_CAP);
+    };
+    const conflictRec = (op, serverVersion, serverPayload, outcome, applied) => ({
+      op_id: op.op_id,
+      table_name: op.table_name,
+      row_id: op.row_id,
+      base_version: op.base_version,
+      local_version: op.new_version,
+      server_version: serverVersion,
+      local_payload: op.payload,
+      server_payload: serverPayload,
+      outcome,
+      applied
+    });
+    const mergedLog = unionLog(data.log, req.log);
+    if (JSON.stringify(mergedLog) !== JSON.stringify(data.log || [])) {
+      data.log = mergedLog;
+      mutated = true;
+    }
+    const ops = Array.isArray(req.ops) ? req.ops : [];
+    for (const op of ops) {
+      if (!op || typeof op !== "object" || !op.op_id || !op.table_name || !op.row_id || !SYNC_DATA_KEYS[op.table_name]) {
+        rejected.push({ op_id: op && op.op_id ? String(op.op_id) : "", error: "\u0639\u0645\u0644\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629 (\u062C\u062F\u0648\u0644/\u0645\u0639\u0631\u0651\u0641)" });
+        continue;
+      }
+      if (op.op === "doc" || op.op === "doc-delete") {
+        if (appliedSet.has(op.op_id)) {
+          acked.push(op.op_id);
+          continue;
+        }
+        if (!DOC_OWNER_LISTS.includes(op.table_name)) {
+          rejected.push({ op_id: op.op_id, error: `\u062C\u062F\u0648\u0644 \u0645\u0627\u0644\u0643 \u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (${op.table_name})` });
+          continue;
+        }
+        const ownerKey = DOC_OWNER_TABLES[op.table_name];
+        const ownerList = Array.isArray(data[ownerKey]) ? data[ownerKey] : [];
+        const owner = ownerList.find((r2) => r2 && r2.id === op.row_id) || null;
+        if (op.op === "doc") {
+          let meta;
+          try {
+            meta = validateDocMeta(op.payload || {});
+          } catch (e) {
+            rejected.push({ op_id: op.op_id, error: String(e && e.message || e) });
+            continue;
+          }
+          if (!owner) {
+            conflicts.push(conflictRec(op, 0, null, "review", false));
+            continue;
+          }
+          if (!Array.isArray(owner.docs)) owner.docs = [];
+          const ix = owner.docs.findIndex((d) => d && d.id === meta.id);
+          if (ix >= 0 && owner.docs[ix].sha256 === meta.sha256) {
+            noteApplied(op);
+            acked.push(op.op_id);
+            continue;
+          }
+          if (ix >= 0) owner.docs[ix] = { ...meta };
+          else owner.docs.push({ ...meta });
+          noteApplied(op);
+          noteLog(op, { ...meta });
+          acked.push(op.op_id);
+          mutated = true;
+          continue;
+        }
+        const docId = op.payload && op.payload.doc_id ? String(op.payload.doc_id) : "";
+        if (!docId) {
+          rejected.push({ op_id: op.op_id, error: "\u062D\u0630\u0641 \u0645\u0633\u062A\u0646\u062F \u0628\u0644\u0627 doc_id" });
+          continue;
+        }
+        if (!owner || !Array.isArray(owner.docs) || !owner.docs.some((d) => d && d.id === docId)) {
+          noteApplied(op);
+          acked.push(op.op_id);
+          continue;
+        }
+        owner.docs = owner.docs.filter((d) => d && d.id !== docId);
+        noteApplied(op);
+        noteLog(op, { doc_id: docId, sha256: op.payload && op.payload.sha256 || null });
+        acked.push(op.op_id);
+        mutated = true;
+        continue;
+      }
+      if (!["insert", "update", "delete"].includes(op.op)) {
+        rejected.push({ op_id: op.op_id, error: `\u0639\u0645\u0644\u064A\u0629 ${op.op} \u063A\u064A\u0631 \u0645\u062F\u0639\u0648\u0645\u0629` });
+        continue;
+      }
+      const key = `${op.table_name}:${op.row_id}`;
+      const loc = locateForWrite(data, op.table_name, op.row_id, op.payload);
+      if (!loc.ok) {
+        rejected.push({ op_id: op.op_id, error: loc.error });
+        continue;
+      }
+      if (appliedSet.has(op.op_id)) {
+        acked.push(op.op_id);
+        continue;
+      }
+      const serverRow = loc.row;
+      const serverVersion = serverVersionOf(data, loc);
+      if (serverRow && serverVersion === op.new_version && rowsEqualContent(serverRow, op.payload)) {
+        noteApplied(op);
+        acked.push(op.op_id);
+        continue;
+      }
+      if (!serverRow && op.op === "delete" && serverVersion === op.new_version) {
+        const last = [...sync.log].reverse().find((e) => e.table_name === op.table_name && e.row_id === op.row_id && e.payload);
+        if (last && rowsEqualContent(last.payload, op.payload || {})) {
+          noteApplied(op);
+          acked.push(op.op_id);
+          continue;
+        }
+      }
+      const base = op.base || null;
+      const local = op.payload || {};
+      const storeRow = (row) => {
+        const stored = SYNC_DATA_KEYS[op.table_name].kind === "array" ? { ...row } : storeNested(row);
+        if (loc.index >= 0) loc.list[loc.index] = stored;
+        else loc.list.push(stored);
+        delete sync.versions[key];
+      };
+      const removeRow = () => {
+        if (loc.index >= 0) loc.list.splice(loc.index, 1);
+        sync.versions[key] = op.new_version;
+      };
+      if (serverVersion === op.base_version) {
+        if (op.op === "delete") {
+          if (!serverRow) {
+            noteApplied(op);
+            acked.push(op.op_id);
+            continue;
+          }
+          removeRow();
+          noteApplied(op);
+          noteLog(op, { ...local, version: op.new_version });
+          acked.push(op.op_id);
+          mutated = true;
+          continue;
+        }
+        if (op.op === "insert" && serverRow) {
+        } else {
+          const next = serverRow ? { ...serverRow, ...local, version: op.new_version } : { ...local, version: op.new_version };
+          delete next.deleted_at;
+          storeRow(next);
+          noteApplied(op);
+          noteLog(op, next);
+          acked.push(op.op_id);
+          mutated = true;
+          continue;
+        }
+      }
+      let serverForConflict = serverRow;
+      if (!serverRow && Number.isInteger(sync.versions[key])) {
+        const last = [...sync.log].reverse().find((e) => e.table_name === op.table_name && e.row_id === op.row_id && e.payload);
+        serverForConflict = last ? last.payload : null;
+        if (!serverForConflict) {
+          conflicts.push(conflictRec(op, serverVersion, null, "review", false));
+          continue;
+        }
+      }
+      if (!serverRow && !Number.isInteger(sync.versions[key])) {
+        if (op.op === "update") {
+          conflicts.push(conflictRec(op, 0, null, "review", false));
+          continue;
+        }
+      }
+      const r = resolveConflict(base, local, serverForConflict);
+      if (r.outcome === "merged" || r.outcome === "local-wins") {
+        if (r.row && r.row.deleted_at !== null && r.row.deleted_at !== void 0) {
+          removeRow();
+          sync.versions[key] = r.row.version || op.new_version;
+          noteApplied(op);
+          noteLog(op, r.row);
+          acked.push(op.op_id);
+          conflicts.push(conflictRec(op, serverVersion, serverForConflict, r.outcome, true));
+          mutated = true;
+        } else {
+          const next = { ...r.row, version: r.row.version };
+          delete next.deleted_at;
+          storeRow(next);
+          noteApplied(op);
+          noteLog(op, next);
+          acked.push(op.op_id);
+          conflicts.push(conflictRec(op, serverVersion, serverForConflict, r.outcome, true));
+          mutated = true;
+        }
+      } else if (r.outcome === "delete-wins") {
+        removeRow();
+        sync.versions[key] = r.row.version || op.new_version;
+        noteApplied(op);
+        noteLog(op, r.row);
+        acked.push(op.op_id);
+        conflicts.push(conflictRec(op, serverVersion, serverForConflict, r.outcome, true));
+        mutated = true;
+      } else if (r.outcome === "server-wins") {
+        noteApplied(op);
+        acked.push(op.op_id);
+        conflicts.push(conflictRec(op, serverVersion, serverForConflict, r.outcome, true));
+      } else {
+        conflicts.push(conflictRec(op, serverVersion, serverForConflict, r.outcome, false));
+      }
+    }
+    if (mutated) sync.seq += 1;
+    const remoteOps = sync.log.filter((e) => e.seq > lastSeq && e.device_id !== deviceId).slice(-SYNC_REMOTE_CAP);
+    const publicData = JSON.parse(JSON.stringify(data));
+    delete publicData._sync;
+    return { data, publicData, acked, conflicts, rejected, remote_ops: remoteOps, seq: sync.seq };
+  }
+  function buildResolution(conflict, choice) {
+    const local = conflict.local_payload || {};
+    const server = conflict.server_payload || {};
+    if (choice.mode === "local") return JSON.parse(JSON.stringify(local));
+    if (choice.mode === "server") return JSON.parse(JSON.stringify(server));
+    if (choice.mode === "fields") {
+      const out = JSON.parse(JSON.stringify(server));
+      for (const [f, side] of Object.entries(choice.fields || {})) {
+        if (side === "local") out[f] = local[f];
+        else if (side === "server") out[f] = server[f];
+      }
+      return out;
+    }
+    throw new Error("sync: \u0627\u062E\u062A\u064A\u0627\u0631 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641 \u0644\u062D\u0633\u0645 \u0627\u0644\u062A\u0639\u0627\u0631\u0636");
+  }
+  function findRowInStore(S, table, rowId, hint) {
+    const m = SYNC_DATA_KEYS[table];
+    if (!m || !S) return { list: null, index: -1, row: null };
+    if (m.kind === "array") {
+      const list2 = S[m.key] || [];
+      const index2 = list2.findIndex((r) => r && r.id === rowId);
+      return { list: list2, index: index2, row: index2 >= 0 ? list2[index2] : null };
+    }
+    if (m.kind === "moves") {
+      const pos2 = parsePositionalId(rowId, ":m");
+      const empId = hint && hint.employee_id || (pos2 ? pos2.parent : null);
+      const emps = S.emps || [];
+      const emp = emps.find((e) => e && e.id === empId) || emps.find((e) => (e.moves || []).some((x) => x && x.id === rowId));
+      if (!emp) return { list: null, index: -1, row: null };
+      const list2 = emp.moves || [];
+      let index2 = list2.findIndex((x) => x && x.id === rowId);
+      if (index2 < 0 && pos2 && pos2.index < list2.length) index2 = pos2.index;
+      return { list: list2, index: index2, row: index2 >= 0 ? list2[index2] : null, parent: emp };
+    }
+    const pos = parsePositionalId(rowId, ":r");
+    const runId = hint && hint.run_id || (pos ? pos.parent : null);
+    const run = (S.pay || []).find((b) => b && b.id === runId);
+    if (!run) return { list: null, index: -1, row: null };
+    const list = run.rows || [];
+    const index = pos && pos.index < list.length ? pos.index : -1;
+    return { list, index, row: index >= 0 ? list[index] : null, parent: run };
+  }
+  function applyResolvedRow(S, table, rowId, row) {
+    if (!S || !row || typeof row !== "object") return false;
+    const stored = { ...row };
+    delete stored.run_id;
+    delete stored.employee_id;
+    if (stored.deleted_at !== null && stored.deleted_at !== void 0) {
+      const found2 = findRowInStore(S, table, rowId, row);
+      if (!found2 || !found2.list || found2.index < 0) return false;
+      found2.list.splice(found2.index, 1);
+      return true;
+    }
+    const found = findRowInStore(S, table, rowId, row);
+    if (!found || !found.list) return false;
+    if (found.row) {
+      if (!("moves" in stored) && Array.isArray(found.row.moves)) stored.moves = found.row.moves;
+      if (!("rows" in stored) && Array.isArray(found.row.rows)) stored.rows = found.row.rows;
+    }
+    if (found.index >= 0) found.list[found.index] = JSON.parse(JSON.stringify(stored));
+    else found.list.push(JSON.parse(JSON.stringify(stored)));
+    return true;
+  }
+  function conflictCurrentSide(conflict, currentRow) {
+    const local = conflict.local_payload || {};
+    const server = conflict.server_payload || {};
+    const isDel = (p) => !!p && p.deleted_at !== null && p.deleted_at !== void 0;
+    const fieldsMatch = (payload) => {
+      if (!currentRow) return isDel(payload);
+      if (isDel(payload)) return false;
+      const keys = Object.keys(payload).filter((k) => !META_KEYS.includes(k) && k !== "deleted_at" && k !== "moves" && k !== "rows" && k !== "docs");
+      return keys.every((k) => JSON.stringify(currentRow[k]) === JSON.stringify(payload[k]));
+    };
+    if (fieldsMatch(local)) return "local";
+    if (fieldsMatch(server)) return "server";
+    return null;
+  }
+  function createReplay(opts = {}) {
+    const { outbox, send } = opts;
+    if (!outbox) throw new Error("createReplay: \u064A\u0644\u0632\u0645 outbox (createOutbox)");
+    const batchSize = opts.batchSize || SYNC_BATCH_SIZE;
+    const pullWhenEmpty = !!opts.pullWhenEmpty;
+    const now = typeof opts.now === "function" ? opts.now : () => Date.now();
+    const onEvent = typeof opts.onEvent === "function" ? opts.onEvent : () => {
+    };
+    const onConflict = typeof opts.onConflict === "function" ? opts.onConflict : null;
+    const onResponse = typeof opts.onResponse === "function" ? opts.onResponse : null;
+    const requestMeta = () => {
+      const m = typeof opts.requestMeta === "function" ? opts.requestMeta() : opts.requestMeta || {};
+      return { log: Array.isArray(m.log) ? m.log : [], lastSeq: Number(m.lastSeq) || 0 };
+    };
+    async function replayOnce() {
+      const pending = outbox.listPending(batchSize);
+      if (!pending.length && !pullWhenEmpty) return { ok: true, sent: 0, acked: 0, conflicts: 0 };
+      if (typeof send !== "function") return { ok: false, reason: "no-sender", pending: pending.length };
+      const ids = pending.map((o) => o.op_id);
+      const wireOps = [];
+      const rejectedLocal = [];
+      for (const op of pending) {
+        try {
+          wireOps.push(wireOp(op));
+        } catch (e) {
+          rejectedLocal.push({ op_id: op.op_id, error: String(e && e.message || e) });
+        }
+      }
+      for (const r of rejectedLocal) outbox.markFailed(r.op_id, r.error);
+      const sendIds = ids.filter((id) => !rejectedLocal.some((r) => r.op_id === id));
+      if (sendIds.length) outbox.markSent(sendIds);
+      const meta = requestMeta();
+      const request = { device_id: outbox.deviceId, ops: wireOps, log: meta.log, last_seq: meta.lastSeq };
+      let res;
+      try {
+        res = await send(request);
+      } catch (e) {
+        const msg = String(e && e.message || e);
+        if (sendIds.length) outbox.markPending(sendIds, msg);
+        return { ok: false, error: msg, failed: sendIds.length, pending: pending.length };
+      }
+      const acked = res && res.acked || [];
+      if (acked.length) outbox.markAcked(acked);
+      const rejected = res && res.rejected || [];
+      for (const r of rejected) outbox.markFailed(r.op_id, r.error || "\u0645\u0631\u0641\u0648\u0636\u0629 \u0645\u0646 \u0627\u0644\u062E\u0627\u062F\u0645");
+      let pulled = 0;
+      if (onResponse) {
+        try {
+          await onResponse(res || {});
+        } catch (e) {
+          onEvent({ type: "sync-pull-failed", error: String(e && e.message || e) });
+        }
+      }
+      if (res && Array.isArray(res.remote_ops)) pulled = res.remote_ops.length;
+      const conflicts = res && res.conflicts || [];
+      for (const c of conflicts) {
+        const rec = outbox.recordConflict({ ...c, created_at_ms: c.created_at_ms || now() });
+        if (onConflict) onConflict(rec, c);
+        onEvent({ type: "sync-conflict", table: rec.table_name, row: rec.row_id, id: rec.id });
+      }
+      return { ok: true, sent: pending.length, acked: acked.length, conflicts: conflicts.length, rejected: rejected.length + rejectedLocal.length, pulled, serverSeq: res && res.seq || null };
+    }
+    function prune() {
+      return outbox.pruneAcked(now() - SYNC_RETENTION_MS);
+    }
+    return { replayOnce, prune };
+  }
+
   // src/mirror.js
   var MIRROR_GROUPS = [
     "companies",
@@ -1275,7 +2228,7 @@ ${canonicalEntry(entry)}`);
     "insurance_rules",
     "users"
   ];
-  var LATEST_MIGRATION_TAG = "0005";
+  var LATEST_MIGRATION_TAG = "0007";
   var DRIFT_LIMIT = 3;
   var SEARCH_TEXT_FLAG = "search_text_v1";
   function enrichSearchText(rows) {
@@ -1310,12 +2263,38 @@ ${canonicalEntry(entry)}`);
     const emit = typeof onEvent === "function" ? onEvent : () => {
     };
     const device = opts.device || "";
+    const syncCfg = opts.sync || {};
+    const syncEnabled = typeof syncCfg.enabled === "function" ? syncCfg.enabled : () => false;
+    const syncDeviceIdOpt = syncCfg.deviceId || "";
+    const syncOpIdFn = typeof syncCfg.opIdFn === "function" ? syncCfg.opIdFn : null;
+    let outbox = null;
+    function ensureOutbox() {
+      if (!db) return null;
+      if (!outbox) {
+        let deviceId = getMeta("sync_device_id");
+        if (!deviceId) {
+          deviceId = syncDeviceIdOpt || `sync-${stamp().toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`;
+          try {
+            setMeta("sync_device_id", deviceId);
+          } catch {
+          }
+        }
+        outbox = createOutbox(db, {
+          deviceId,
+          now: stamp,
+          idFn: syncOpIdFn,
+          onEvent: (ev) => emit(ev)
+        });
+      }
+      return outbox;
+    }
     let db = null;
     let meta = /* @__PURE__ */ new Map();
     let enabled = true;
     let opened = false;
     let lastAuditHash = "GENESIS";
     let staged = [];
+    let stagedDocOps = [];
     let drift = { count: 0, lastAt: null, lastReason: "", lastGroup: "", consecutive: {} };
     function execStatements(sqlText) {
       for (const st of splitStatements(sqlText)) db.exec(st);
@@ -1440,6 +2419,7 @@ ${canonicalEntry(entry)}`);
     }
     function open(bytes) {
       db = bytes && bytes.length ? new SQL.Database(new Uint8Array(bytes)) : new SQL.Database();
+      outbox = null;
       db.exec("PRAGMA foreign_keys = ON");
       readMeta();
       const current = getMeta("schema_version");
@@ -1481,10 +2461,11 @@ ${canonicalEntry(entry)}`);
       const { id, version, deleted_at, created_at_ms, ...rest } = row;
       return JSON.stringify(sortDeep(rest));
     }
-    function upsertRow(table, row) {
+    function upsertRow(table, row, exactVersion = false) {
       const cols = Object.keys(row);
       const sets = cols.filter((c) => c !== "id" && c !== "version" && c !== "deleted_at").map((c) => `"${c}"=excluded."${c}"`).join(", ");
-      const sql = `INSERT INTO "${table}" (${cols.map((c) => `"${c}"`).join(", ")}) VALUES (${cols.map(() => "?").join(", ")}) ON CONFLICT(id) DO UPDATE SET ${sets}, deleted_at=NULL, version=version+1`;
+      const versionExpr = exactVersion ? "version=MAX(COALESCE(excluded.version, version+1), version)" : "version=MAX(version+1, COALESCE(excluded.version, 0))";
+      const sql = `INSERT INTO "${table}" (${cols.map((c) => `"${c}"`).join(", ")}) VALUES (${cols.map(() => "?").join(", ")}) ON CONFLICT(id) DO UPDATE SET ${sets}, deleted_at=NULL, ${versionExpr}`;
       db.run(sql, cols.map((c) => {
         const v = row[c];
         if (v === null || v === void 0) return null;
@@ -1492,24 +2473,71 @@ ${canonicalEntry(entry)}`);
         return v;
       }));
     }
-    function mergeGroup(table, newRows, nowMs) {
+    function mergeGroup(table, newRows, nowMs, recordOps = true, opts2 = {}) {
       const existing = readRows(table);
       const live = existing.filter((r) => r.deleted_at === null || r.deleted_at === void 0);
       const newById = new Map(newRows.map((r) => [r.id, r]));
       const liveById = new Map(live.map((r) => [r.id, r]));
+      const existingById = new Map(existing.map((r) => [r.id, r]));
+      const record = recordOps && syncEnabled() && table !== "users";
+      const ob = record ? ensureOutbox() : null;
+      const cleanPayload = (r) => {
+        const p = { ...r };
+        delete p.search_text;
+        return p;
+      };
       let upserted = 0;
       let softDeleted = 0;
       for (const row of newRows) {
         const old = liveById.get(row.id);
-        if (!old || rowContentKey(old) !== rowContentKey(row)) {
-          upsertRow(table, row);
+        const contentChanged = !old || rowContentKey(old) !== rowContentKey(row);
+        const versionAhead = !!old && (row.version || 0) > (old.version || 0);
+        if (contentChanged || versionAhead) {
+          upsertRow(table, row, !!opts2.exactVersion);
           upserted += 1;
+          if (ob && contentChanged) {
+            const prior = existingById.get(row.id);
+            const newVersion = Math.max((prior ? prior.version || 0 : 0) + 1, row.version || 0);
+            ob.enqueue({
+              op: old || prior ? "update" : "insert",
+              table_name: table,
+              row_id: row.id,
+              base_version: prior ? prior.version || 0 : 0,
+              new_version: newVersion,
+              // الحمولة هي الصف المخزَّن نفسه: updated_at_ms فيها إن كان
+              // للجدول هذا العمود (من toRows) — ولا يُختلق لجدول بلا عمود.
+              payload: { ...cleanPayload(row), version: newVersion },
+              base_payload: old || prior ? cleanPayload(old || prior) : null,
+              device_id: ob.deviceId,
+              created_at_ms: nowMs
+            });
+          }
         }
       }
       for (const row of live) {
         if (!newById.has(row.id)) {
-          db.run(`UPDATE "${table}" SET deleted_at = ?, version = version + 1 WHERE id = ?`, [nowMs, row.id]);
+          const hasUpdated = Object.prototype.hasOwnProperty.call(row, "updated_at_ms");
+          if (hasUpdated) {
+            db.run(`UPDATE "${table}" SET deleted_at = ?, updated_at_ms = ?, version = version + 1 WHERE id = ?`, [nowMs, nowMs, row.id]);
+          } else {
+            db.run(`UPDATE "${table}" SET deleted_at = ?, version = version + 1 WHERE id = ?`, [nowMs, row.id]);
+          }
           softDeleted += 1;
+          if (ob) {
+            const payload = { ...cleanPayload(row), deleted_at: nowMs, version: (row.version || 0) + 1 };
+            if (hasUpdated) payload.updated_at_ms = nowMs;
+            ob.enqueue({
+              op: "delete",
+              table_name: table,
+              row_id: row.id,
+              base_version: row.version || 0,
+              new_version: (row.version || 0) + 1,
+              payload,
+              base_payload: cleanPayload(row),
+              device_id: ob.deviceId,
+              created_at_ms: nowMs
+            });
+          }
         }
       }
       return { upserted, softDeleted };
@@ -1539,7 +2567,19 @@ ${canonicalEntry(entry)}`);
       staged.push(full);
       return full;
     }
-    function mirrorSave(getStore, getUsers) {
+    function stageDocOp(op) {
+      if (!op || typeof op !== "object") throw new Error("stageDocOp: \u0639\u0645\u0644\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629");
+      if (op.kind !== "add" && op.kind !== "delete") throw new Error(`stageDocOp: \u0646\u0648\u0639 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641 (${op.kind})`);
+      if (op.ownerTable !== "employees" && op.ownerTable !== "vehicles") throw new Error(`stageDocOp: \u062C\u062F\u0648\u0644 \u0645\u0627\u0644\u0643 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (${op.ownerTable})`);
+      if (!op.ownerId) throw new Error("stageDocOp: \u064A\u0644\u0632\u0645 \u0645\u0639\u0631\u0651\u0641 \u0627\u0644\u0645\u0627\u0644\u0643");
+      if (op.kind === "add") {
+        if (!op.doc || typeof op.doc !== "object") throw new Error("stageDocOp: \u064A\u0644\u0632\u0645 doc \u0644\u0644\u0625\u0636\u0627\u0641\u0629");
+        validateDocMeta(op.doc);
+      } else if (!op.docId) throw new Error("stageDocOp: \u064A\u0644\u0632\u0645 docId \u0644\u0644\u062D\u0630\u0641");
+      stagedDocOps.push({ ...op });
+      return stagedDocOps.length;
+    }
+    function mirrorSave(getStore, getUsers, opts2 = {}) {
       if (!enabled) return { ok: false, skipped: "disabled" };
       if (!opened || !db) return { ok: false, skipped: "not-open" };
       const S = typeof getStore === "function" ? getStore() : getStore;
@@ -1583,16 +2623,18 @@ ${JSON.stringify(sortDeep(rest))}`);
         const same = open2 && open2.min_piasters === ruleSeed.min_piasters && open2.max_piasters === ruleSeed.max_piasters && open2.emp_bp === ruleSeed.emp_bp && open2.er_bp === ruleSeed.er_bp;
         if (!same) changed.push("insurance_rules");
       }
-      if (!changed.length && !auditToWrite.length) {
+      const docOps = [...stagedDocOps, ...opts2 && opts2.docOps || []];
+      if (!changed.length && !auditToWrite.length && !docOps.length) {
         return { ok: true, changed: [], ms: stamp() - t0 };
       }
       const today = new Date(stamp()).toISOString().slice(0, 10);
       const nowMs = stamp();
+      const flushDocs = docOps.length > 0 && opts2.recordOps !== false;
       try {
         tx(() => {
           for (const g of changed) {
             if (g === "insurance_rules") continue;
-            mergeGroup(g, rows[g], nowMs);
+            mergeGroup(g, rows[g], nowMs, opts2.recordOps !== false, { exactVersion: !!opts2.exactVersion });
             setMeta(`hash:${g}`, newHashes[g]);
           }
           const seedRow = rows.insurance_rules[0];
@@ -1611,6 +2653,15 @@ ${JSON.stringify(sortDeep(rest))}`);
             insertRows("audit_log", auditToWrite);
             lastAuditHash = auditToWrite[auditToWrite.length - 1].hash;
           }
+          if (flushDocs && syncEnabled()) {
+            const ob = ensureOutbox();
+            if (ob) {
+              for (const d of docOps) {
+                if (d.kind === "add") ob.enqueueDoc({ ownerTable: d.ownerTable, ownerId: d.ownerId, doc: d.doc, created_at_ms: nowMs });
+                else ob.enqueueDocDelete({ ownerTable: d.ownerTable, ownerId: d.ownerId, docId: d.docId, sha256: d.sha256 || null, created_at_ms: nowMs });
+              }
+            }
+          }
           setMeta("last_mirror_at", String(stamp()));
         });
       } catch (e) {
@@ -1618,6 +2669,7 @@ ${JSON.stringify(sortDeep(rest))}`);
         return { ok: false, error: String(e.message || e), changed };
       }
       staged = [];
+      if (flushDocs) stagedDocOps = [];
       const fks = fkViolations();
       if (fks.length) emit({ type: "fk", violations: fks });
       return { ok: true, changed, ms: stamp() - t0, fkViolations: fks };
@@ -1688,7 +2740,7 @@ ${JSON.stringify(sortDeep(rest))}`);
       try {
         tx(() => {
           for (const g of SEARCHABLE_TABLES) {
-            const r = mergeGroup(g, rows[g], stamp());
+            const r = mergeGroup(g, rows[g], stamp(), false);
             counts[g] = { upserted: r.upserted, softDeleted: r.softDeleted };
             setMeta(`hash:${g}`, canonicalRowsHash(rows[g], hashFn));
           }
@@ -1735,6 +2787,7 @@ ${JSON.stringify(sortDeep(rest))}`);
       } catch {
       }
       db = new SQL.Database(new Uint8Array(bytes));
+      outbox = null;
       db.exec("PRAGMA foreign_keys = ON");
       readMeta();
       try {
@@ -1769,6 +2822,32 @@ ${JSON.stringify(sortDeep(rest))}`);
           }
         }
       }
+      let sync = { enabled: false, deviceId: null, pending: 0, openConflicts: 0 };
+      if (db) {
+        try {
+          sync = {
+            enabled: syncEnabled(),
+            deviceId: getMeta("sync_device_id"),
+            pending: (() => {
+              try {
+                const r = db.exec("SELECT COUNT(*) FROM outbox WHERE status = 'pending'");
+                return r.length ? r[0].values[0][0] : 0;
+              } catch {
+                return 0;
+              }
+            })(),
+            openConflicts: (() => {
+              try {
+                const r = db.exec("SELECT COUNT(*) FROM sync_conflicts WHERE status = 'open'");
+                return r.length ? r[0].values[0][0] : 0;
+              } catch {
+                return 0;
+              }
+            })()
+          };
+        } catch {
+        }
+      }
       return {
         enabled,
         opened,
@@ -1777,7 +2856,8 @@ ${JSON.stringify(sortDeep(rest))}`);
         lastMirrorAt: +(getMeta("last_mirror_at") || 0),
         drift: { ...drift, consecutive: { ...drift.consecutive } },
         stagedAudit: staged.length,
-        counts
+        counts,
+        sync
       };
     }
     function disable(reason) {
@@ -1812,9 +2892,16 @@ ${JSON.stringify(sortDeep(rest))}`);
       enable,
       close,
       stageAudit,
+      stageDocOp,
       getMeta,
       readRows,
       readAllRows,
+      // الموجة 4 — الخطوة 4-0: الطابور وحالة القلب.
+      getOutbox: () => ensureOutbox(),
+      syncEnabled: () => syncEnabled(),
+      get syncDeviceId() {
+        return getMeta("sync_device_id");
+      },
       // القاعدة الخام للقارئ SQL (read-sql.js) — تُحلّ عند كل استدعاء
       // عبر getDb في DataService فلا تتيتم بعد importBytes.
       getDb: () => db,
@@ -2898,6 +3985,8 @@ ${JSON.stringify(sortDeep(rest))}`);
     let idFn = null;
     let legacyForm = false;
     let storage = null;
+    let syncDeviceId = "";
+    let syncOpIdFn = null;
     if (storeOrOpts && typeof storeOrOpts === "object" && typeof storeOrOpts.getStore === "function") {
       const o = storeOrOpts;
       getStore = o.getStore;
@@ -2912,6 +4001,8 @@ ${JSON.stringify(sortDeep(rest))}`);
       if (typeof o.onEvent === "function") emit = o.onEvent;
       if (typeof o.idFn === "function") idFn = o.idFn;
       if (o.storage && typeof o.storage.getItem === "function") storage = o.storage;
+      if (typeof o.syncDeviceId === "string") syncDeviceId = o.syncDeviceId;
+      if (typeof o.syncOpIdFn === "function") syncOpIdFn = o.syncOpIdFn;
     } else if (storeOrOpts && typeof storeOrOpts === "object") {
       if ("getStore" in storeOrOpts) {
         throw new Error("createDataService: getStore \u064A\u062C\u0628 \u0623\u0646 \u062A\u0643\u0648\u0646 \u062F\u0627\u0644\u0629 () => S \u2014 \u0645\u0631\u0651\u0631\u062A \u0642\u064A\u0645\u0629 \u0644\u064A\u0633\u062A \u062F\u0627\u0644\u0629 (\u0641\u062E \u0627\u0644\u0645\u0631\u062C\u0639\u064A\u0629 \xA72.5)");
@@ -2923,6 +4014,15 @@ ${JSON.stringify(sortDeep(rest))}`);
       throw new Error("createDataService: \u064A\u0644\u0632\u0645 getStore: () => S \u0623\u0648 \u0643\u0627\u0626\u0646 S \u2014 \u0644\u0627 \u062A\u0645\u0631\u0651\u0631 \u0634\u064A\u0626\u064B\u0627 \u0622\u062E\u0631 (\u0641\u062E \u0627\u0644\u0645\u0631\u062C\u0639\u064A\u0629 \xA72.5)");
     }
     if (!idFn) idFn = () => `audit-${now()}-${++n}`;
+    if (!storage) {
+      const mem = /* @__PURE__ */ new Map();
+      storage = {
+        getItem: (k) => mem.has(k) ? mem.get(k) : null,
+        setItem: (k, v) => {
+          mem.set(k, String(v));
+        }
+      };
+    }
     let mirror = null;
     if (SQL && typeof hashFn === "function") {
       mirror = createMirror({
@@ -2931,6 +4031,29 @@ ${JSON.stringify(sortDeep(rest))}`);
         hashFn,
         now,
         device,
+        // الموجة 4 — الخطوة 4-0: تسجيل Outbox خلف ins_sync_outbox
+        // (افتراضياً مغلق — لا عمليات إطلاقاً). deviceId ثابت لكل جهاز
+        // ويُحفظ في app_meta عند أول فتح إن لم يُمرَّر صراحةً.
+        // الخطوة 4-2: مفتاح المستندات ins_sync_docs (افتراضياً مغلق)
+        // يُقرأ حياً عند كل ترحيل عملية مستند.
+        sync: {
+          enabled: () => {
+            try {
+              return syncOutboxEnabled(storage);
+            } catch {
+              return false;
+            }
+          },
+          docsEnabled: () => {
+            try {
+              return syncDocsEnabled(storage);
+            } catch {
+              return false;
+            }
+          },
+          deviceId: syncDeviceId,
+          opIdFn: syncOpIdFn
+        },
         onEvent: (ev) => {
           if (ev.type === "drift" || ev.type === "auto-disabled") {
             try {
@@ -2949,15 +4072,6 @@ ${JSON.stringify(sortDeep(rest))}`);
       return mirror;
     };
     const sqlReader = mirror ? createSqlReader(() => mirror.getDb()) : null;
-    if (!storage) {
-      const mem = /* @__PURE__ */ new Map();
-      storage = {
-        getItem: (k) => mem.has(k) ? mem.get(k) : null,
-        setItem: (k, v) => {
-          mem.set(k, String(v));
-        }
-      };
-    }
     const shadowReport = createShadowReport();
     function shadowCompare(screen, queryLabel, oldOut, newOut) {
       const r = compareOutputs(oldOut, newOut, screen);
@@ -2973,7 +4087,7 @@ ${JSON.stringify(sortDeep(rest))}`);
       } catch (e) {
       }
     }
-    function save() {
+    function save(opts) {
       if (typeof hooks.save === "function") hooks.save();
       if (!mirror) {
         if (legacyForm) {
@@ -2982,7 +4096,7 @@ ${JSON.stringify(sortDeep(rest))}`);
         }
         throw new Error("DataService.save: \u0627\u0644\u0645\u0631\u0622\u0629 \u063A\u064A\u0631 \u0645\u0647\u064A\u0623\u0629");
       }
-      const m = mirror.mirrorSave(getStore, getUsers);
+      const m = mirror.mirrorSave(getStore, getUsers, opts);
       emitSaved();
       return { json: true, mirror: m };
     }
@@ -3016,12 +4130,12 @@ ${JSON.stringify(sortDeep(rest))}`);
       emitSaved();
       return r;
     }
-    function mirrorSaveOnly() {
+    function mirrorSaveOnly(opts) {
       if (!mirror) {
         emitSaved();
         return { ok: false, skipped: "no-mirror" };
       }
-      const r = mirror.mirrorSave(getStore, getUsers);
+      const r = mirror.mirrorSave(getStore, getUsers, opts);
       emitSaved();
       return r;
     }
@@ -3209,6 +4323,208 @@ ${JSON.stringify(sortDeep(rest))}`);
         setFlip: (screen, value) => setFlip(storage, screen, value)
       },
       status: () => needMirror().status(),
+      // المزامنة (الموجة 4 — الخطوة 4-0): الطابور والتعارضات وإعادة التشغيل.
+      // replay(send, opts): بلا مرسِل يعيد {reason:'no-sender'} بلا لمس
+      // الطابور؛ والمرسِل في 4-1 هو aman-sync (يمرّره الغراء).
+      // opts: {requestMeta:{log,lastSeq}, onResponse(res), pullWhenEmpty}.
+      // التعارض يُسجَّل في sync_conflicts ويظهر في S.log كحدث
+      // «تعارض مزامنة» (لا فقد صامت).
+      sync: {
+        enabled: () => {
+          try {
+            return syncOutboxEnabled(storage);
+          } catch {
+            return false;
+          }
+        },
+        v8Enabled: () => {
+          try {
+            return syncV8Enabled(storage);
+          } catch {
+            return false;
+          }
+        },
+        deviceId: () => mirror ? mirror.syncDeviceId : null,
+        pendingCount: () => {
+          try {
+            return mirror ? mirror.status().sync.pending : 0;
+          } catch {
+            return 0;
+          }
+        },
+        openConflicts: () => {
+          try {
+            return mirror ? mirror.status().sync.openConflicts : 0;
+          } catch {
+            return 0;
+          }
+        },
+        listPending: (limit) => needMirror().getOutbox().listPending(limit),
+        listConflicts: (status) => needMirror().getOutbox().listConflicts(status),
+        recordConflict: (c) => {
+          const rec = needMirror().getOutbox().recordConflict(c);
+          log("\u062A\u0639\u0627\u0631\u0636 \u0645\u0632\u0627\u0645\u0646\u0629", `${rec.table_name} ${rec.row_id} \u2014 \u064A\u062D\u062A\u0627\u062C \u0645\u0631\u0627\u062C\u0639\u062A\u0643`, rec.row_id);
+          return rec;
+        },
+        replay: (send, opts) => createReplay({
+          outbox: needMirror().getOutbox(),
+          send,
+          now,
+          onEvent: emit,
+          onConflict: (rec) => {
+            log("\u062A\u0639\u0627\u0631\u0636 \u0645\u0632\u0627\u0645\u0646\u0629", `${rec.table_name} ${rec.row_id} \u2014 \u064A\u062D\u062A\u0627\u062C \u0645\u0631\u0627\u062C\u0639\u062A\u0643`, rec.row_id);
+          },
+          requestMeta: opts && opts.requestMeta,
+          onResponse: opts && opts.onResponse,
+          pullWhenEmpty: !!(opts && opts.pullWhenEmpty)
+        }).replayOnce(),
+        // حسم تعارض من الواجهة (§4.4 قاعدة 2): الاختيار نفسه عملية
+        // Outbox جديدة — يُطبَّق الصف المختار على S هنا، ويستدعي
+        // المتصل save() بعده فيسجّل mergeGroup العملية تلقائياً
+        // (قابلة للتراجع: الخاسرة محفوظة في سجل التعارضات).
+        // يُرفض الحسم إن تغيّر السجل بعد التعارض (زامِن أولاً).
+        resolveConflictChoice: (id, choice) => {
+          const outbox = needMirror().getOutbox();
+          const rec = outbox.listConflicts(null).find((c) => c.id === id);
+          if (!rec) return { ok: false, error: "\u062A\u0639\u0627\u0631\u0636 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" };
+          if (rec.status !== "open") return { ok: false, error: "\u0627\u0644\u062A\u0639\u0627\u0631\u0636 \u0645\u062D\u0633\u0648\u0645 \u0628\u0627\u0644\u0641\u0639\u0644" };
+          if (!choice || !["local", "server", "fields"].includes(choice.mode)) return { ok: false, error: "\u0627\u062E\u062A\u064A\u0627\u0631 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641" };
+          const S2 = getStore();
+          const found = findRowInStore(S2, rec.table_name, rec.row_id, rec.local_payload || rec.server_payload);
+          const currentRow = found && found.row ? found.row : null;
+          if (!conflictCurrentSide(rec, currentRow)) {
+            return { ok: false, error: "\u0627\u0644\u0633\u062C\u0644 \u062A\u063A\u064A\u0651\u0631 \u0628\u0639\u062F \u0627\u0644\u062A\u0639\u0627\u0631\u0636 \u2014 \u0632\u0627\u0645\u0650\u0646 \u0623\u0648\u0644\u0627\u064B \u062B\u0645 \u0623\u0639\u062F \u0627\u0644\u062D\u0633\u0645" };
+          }
+          const row = buildResolution(rec, choice);
+          applyResolvedRow(S2, rec.table_name, rec.row_id, row);
+          const resolution = choice.mode === "fields" ? "merged" : choice.mode === "local" ? "local-wins" : "server-wins";
+          outbox.resolveConflict(id, resolution, getActor().name || "");
+          log("\u062D\u0633\u0645 \u062A\u0639\u0627\u0631\u0636", `${rec.table_name} ${rec.row_id} \u2014 ${resolution === "merged" ? "\u062F\u0645\u062C \u064A\u062F\u0648\u064A" : resolution === "local-wins" ? "\u0646\u0633\u062E\u062A\u064A" : "\u0646\u0633\u062E\u0629 \u0627\u0644\u062C\u0647\u0627\u0632 \u0627\u0644\u0622\u062E\u0631"}`, rec.row_id);
+          return { ok: true, table: rec.table_name, row_id: rec.row_id, row };
+        },
+        pruneAcked: () => needMirror().getOutbox().pruneAcked(now() - SYNC_RETENTION_MS),
+        // ---- المستندات (§4.5 — الخطوة 4-2) ----
+        // stageDocOp: ترحيل عملية مستند (من addDocs/dd) لتُفرَّغ داخل
+        // معاملة mirrorSave التالية (البيانات + العملية معاً أو لا شيء).
+        // البوابة هنا: ins_sync_docs مغلق → {skipped:'docs-off'} بلا
+        // تسجيل وبلا رمي (سلوك v7: المستندات محلية فقط)؛ والمفتاح
+        // ins_sync_outbox مغلق يسقطها أيضاً عند التفريغ (تستعيدها
+        // المصالحة عند التفعيل).
+        docsEnabled: () => {
+          try {
+            return syncDocsEnabled(storage);
+          } catch {
+            return false;
+          }
+        },
+        stageDocOp: (op) => {
+          if (!syncDocsEnabled(storage)) return { ok: false, skipped: "docs-off" };
+          if (!op || typeof op !== "object") return { ok: false, error: "\u0639\u0645\u0644\u064A\u0629 \u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629" };
+          try {
+            if (op.kind === "add") validateDocMeta(op.doc);
+            else if (op.kind !== "delete" || !op.docId) return { ok: false, error: "\u0639\u0645\u0644\u064A\u0629 \u062D\u0630\u0641 \u0645\u0633\u062A\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629" };
+          } catch (e) {
+            return { ok: false, error: String(e && e.message || e) };
+          }
+          try {
+            needMirror().stageDocOp(op);
+          } catch (e) {
+            return { ok: false, error: String(e && e.message || e) };
+          }
+          return { ok: true };
+        },
+        // reconcileDocs: مصالحة عند البدء — أي مستند في S ببصمة صالحة
+        // بلا صف doc_sync وبلا عملية doc مسجلة (فُقد ترحيلها لأن المرآة
+        // كانت خاملة أو المفتاح مغلقاً) يُرحَّل من جديد. لا تلمس
+        // المستندات بلا بصمة (قديمة/محلية فقط).
+        reconcileDocs: (docs) => {
+          if (!syncDocsEnabled(storage)) return { ok: false, skipped: "docs-off", staged: 0 };
+          try {
+            const outbox = needMirror().getOutbox();
+            const known = new Set(outbox.listOps({ op: "doc" }).map((o) => o.payload && o.payload.id || ""));
+            let staged = 0;
+            let skipped = 0;
+            for (const d of Array.isArray(docs) ? docs : []) {
+              try {
+                if (!d || !d.doc) {
+                  skipped++;
+                  continue;
+                }
+                const meta = validateDocMeta(d.doc);
+                if (known.has(meta.id) || outbox.docGet(meta.sha256)) {
+                  skipped++;
+                  continue;
+                }
+                needMirror().stageDocOp({ kind: "add", ownerTable: d.ownerTable, ownerId: d.ownerId, doc: meta });
+                known.add(meta.id);
+                staged++;
+              } catch {
+                skipped++;
+              }
+            }
+            return { ok: true, staged, skipped };
+          } catch (e) {
+            return { ok: false, error: String(e && e.message || e), staged: 0 };
+          }
+        },
+        // تتبع الرفع/التنزيل (doc_sync) — للغراء (aman-v19-sync.js).
+        docGet: (sha256) => {
+          try {
+            return needMirror().getOutbox().docGet(sha256);
+          } catch {
+            return null;
+          }
+        },
+        docPendingCount: () => {
+          try {
+            return needMirror().getOutbox().docCountPending();
+          } catch {
+            return 0;
+          }
+        },
+        docListPending: () => {
+          try {
+            return needMirror().getOutbox().docListPending();
+          } catch {
+            return [];
+          }
+        },
+        docMarkUploaded: (sha256) => {
+          try {
+            needMirror().getOutbox().docMarkUploaded(sha256, now());
+          } catch {
+          }
+        },
+        docMarkDownloaded: (sha256) => {
+          try {
+            needMirror().getOutbox().docMarkDownloaded(sha256);
+          } catch {
+          }
+        },
+        docMarkDeleted: (sha256) => {
+          try {
+            needMirror().getOutbox().docMarkDeleted(sha256);
+          } catch {
+          }
+        },
+        // عمليات الطابور بمرشح {op, status} — للتنظيف بعد التأكيد
+        // (حذف الثنائية من المخزن) ولاستثناء المحذوف معلقاً من دمج
+        // البيانات الوصفية عند السحب.
+        listDocOps: (filter) => {
+          try {
+            return needMirror().getOutbox().listOps(filter || {});
+          } catch {
+            return [];
+          }
+        },
+        pendingDocDeleteIds: () => {
+          try {
+            return needMirror().getOutbox().listOps({ op: "doc-delete" }).filter((o) => o.status === "pending" || o.status === "sent").map((o) => ({ docId: o.payload && o.payload.doc_id || "", sha256: o.payload && o.payload.sha256 || null, ownerId: o.row_id }));
+          } catch {
+            return [];
+          }
+        }
+      },
       needsRemirror: () => needMirror().needsRemirror(getStore()),
       exportBytes: () => needMirror().exportBytes(),
       importBytes: (bytes) => needMirror().importBytes(bytes),

@@ -43,7 +43,7 @@
 | `node tests/library.test.js` | اختبار مكتبة المستندات | ✅ `ALL OK` |
 | `node tests/page-library.sim.js` | محاكاة سكربت المكتبة في الواجهة | ✅ نجح |
 | `node tests/page-settings.sim.js` | محاكاة كارت الإعدادات | ✅ نجح |
-| `1-install.bat` ≡ `npm ci` (ثم `postinstall`: تحميل OCR + `vite build`؛ وفشل بناء الواجهة يوقف التثبيت ولا يطبع Done) | تثبيت التبعيات وبناء الواجهة | ⚠️ لم يُجرَّب بنسخة v13 (يحتاج إنترنت) |
+| `1-install.bat` ≡ `npm install` (ثم `postinstall`: تحميل OCR + `vite build`) | تثبيت التبعيات وبناء الواجهة | ⚠️ لم يُجرَّب بنسخة v13 (يحتاج إنترنت) |
 | `npm run setup-ocr` (`node scripts/setup-ocr.mjs`) | تنزيل محرك/لغة OCR العربي إلى `src/vendor/` | ⚠️ لم يُجرَّب (إنترنت) |
 | `npm run ui:build` (`node ../packages/aman-ui/scripts/gen-theme.mjs && node scripts/lint-vue.mjs && vite build --config ui/vite.config.js`) | توليد `ui/src/core/theme.js` من `theme-tokens.css` ثم بناء واجهة Vue إلى `src/ui/aman-ui.js` و`.css` | ⚠️ لم يُجرَّب — **لم يُترجَم الـ SFC من قبل** |
 | `2-run.bat` ≡ `npm run ui:build` ثم `npm start` (`electron .`) | تشغيل البرنامج للتجربة | ⚠️ لم يُجرَّب |
@@ -117,3 +117,125 @@ APK الحالي موقّع بمفتاح **debug** (يُثبَّت عاديًا 
 * فشل `vite build`: انسخ نص الخطأ كاملًا (غالبًا صياغة في `ui/src/EmpPage.vue`)؛ البرنامج يعمل بالشكل القديم بدون الحزمة.
 * خطأ في المسح: شغّل أمر `scan.ps1 -Mode list` اليدوي أعلاه؛ تأكد أن الماسح معرَّف في Windows. لو تعريف HP لا يدعم WIA المباشر يرجع البرنامج للشاشة القديمة، أو استخدم «جلب آخر ملف» من مجلد HP Scan.
 * خطأ «Missing closing '}'» في PowerShell = مشكلة ترميز: الملف يجب أن يبقى ASCII فقط + BOM (لا تضع نصًا عربيًا في `scan.ps1`).
+
+---
+
+## د) نشر دالة `aman-sync` (الموجة 4، الخطوة 4-1) 👤
+
+الدالة في الريبو فقط (`supabase/functions/aman-sync/index.ts`) — **غير منشورة**. النشر خطوة مستخدم منفصلة (كما نُشرت `aman-read`)؛ والعقد الكامل في `supabase/functions/aman-sync/README.md`. بلا نشر، التطبيق يبقى على بروتوكول v7 كما هو (المفاتيح افتراضياً مغلقة).
+
+### بالـ CLI
+
+```bash
+supabase login
+supabase link --project-ref wchtdoveinffnzmeygsf
+supabase secrets set AMAN_MUSE_KEY=<المفتاح المشترك نفسه المستخدم في aman-read>
+supabase functions deploy aman-sync --project-ref wchtdoveinffnzmeygsf --no-verify-jwt
+```
+
+`--no-verify-jwt` ضروري: الدالة تتحقق بنفسها من توكن المستخدم أو من `x-aman-key` (كما في `aman-read`)، وبوابة Supabase لا تملك توكن Muse.
+
+### أو من Dashboard
+
+1. افتح المشروع `wchtdoveinffnzmeygsf` في Supabase Dashboard.
+2. Edge Functions ← Create a new function ← الاسم `aman-sync` ← الصق محتوى `index.ts` ← Deploy.
+3. Edge Functions ← Secrets ← أضف `AMAN_MUSE_KEY` (نفس قيمة `aman-read`؛ اختياري — لمسار Muse فقط).
+4. في إعدادات الدالة: عطّل **Verify JWT** (الدالة تتحقق بنفسها).
+
+لا جداول جديدة ولا سياسات RLS جديدة: الدالة تستخدم `service_role` داخلياً على صف `workspace` نفسه.
+
+### التفعيل بعد النشر
+
+من وحدة تحكم المتصفح في التطبيق (لا واجهة إعدادات لها بعد):
+
+```js
+localStorage.setItem('ins_sync_outbox', '1'); // تسجيل العمليات
+localStorage.setItem('ins_sync_v8', '1');     // بروتوكول v8
+```
+
+ثم «مزامنة الآن» من بطاقة السحابة. التراجع الفوري بلا بناء: `ins_sync_v8='0'` يعيد v7 (الطابور يبقى محلياً ولا يُرسل).
+
+---
+
+## هـ) إنشاء مخزن `aman-docs` + سياساته (الموجة 4، الخطوة 4-2) 👤
+
+المخزن **غير منشأ** — إنشاؤه وسياساته خطوة مستخدم منفصلة (لا يمكن
+إنشاؤه من كود الريبو؛ والدالة `aman-sync` لا تنشئ مخزناً ولا تتحقق
+من وجوده). بلا مخزن: البيانات الوصفية للمستندات تُزامَن عادياً،
+لكن الرفع/التنزيل يفشل بهدوء وتبقى الثنائيات محلية (وتُعاد
+المحاولة عند كل مزامنة ناجحة). لا أسرار هنا — كل شيء بمفاتيح
+المشروع نفسه.
+
+### 1. إنشاء المخزن (Dashboard ← Storage ← Create bucket)
+
+- الاسم: `aman-docs` — **خاص (Public: off)**.
+- حد حجم الملف: 8MB (يطابق حد التطبيق في `addDocs`).
+- أنواع الملفات المسموحة: `image/*` و`application/pdf` (اختياري —
+  التطبيق يرفع الصور وPDF فقط عملياً).
+
+أو بـ SQL (محرر SQL في Dashboard):
+
+```sql
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('aman-docs', 'aman-docs', false, 8388608,
+        array['image/jpeg','image/png','image/webp','application/pdf'])
+on conflict (id) do nothing;
+```
+
+### 2. سياسات RLS (المستخدم يرى ملفاته فقط)
+
+المسار في المخزن = بصمة SHA-256 نفسها (بلا مجلد مستخدم — عنونة
+بالمحتوى)، فالعزل بعمود المالك `storage.objects.owner` (يُملأ
+تلقائياً بمعرّف المستخدم السحابي عند الرفع بتوكنه). نفّذ في محرر
+SQL:
+
+```sql
+-- القراءة: ملفاتي فقط
+create policy "aman-docs: قراءة ملفاتي"
+on storage.objects for select
+using (bucket_id = 'aman-docs' and auth.uid() = owner);
+
+-- الرفع: ملفاتي فقط (والمسار بصمة 64 خانة ست عشرية)
+create policy "aman-docs: رفع ملفاتي"
+on storage.objects for insert
+with check (bucket_id = 'aman-docs' and auth.uid() = owner);
+
+-- التحديث: ملفاتي فقط (لا يُستخدم عملياً — x-upsert: false)
+create policy "aman-docs: تحديث ملفاتي"
+on storage.objects for update
+using (bucket_id = 'aman-docs' and auth.uid() = owner)
+with check (bucket_id = 'aman-docs' and auth.uid() = owner);
+
+-- الحذف: ملفاتي فقط (تنظيف ما بعد تأكيد doc-delete)
+create policy "aman-docs: حذف ملفاتي"
+on storage.objects for delete
+using (bucket_id = 'aman-docs' and auth.uid() = owner);
+```
+
+ملاحظة: RLS مفعّلة افتراضياً على `storage.objects` في Supabase؛
+وبلا هذه السياسات يرفض المخزن كل طلب (خطأ `403`) — فالرفع
+والتنزيل يفشلان بهدوء في التطبيق حتى تُنشأ.
+
+### 3. التفعيل في التطبيق (بعد إنشاء المخزن)
+
+من وحدة تحكم المتصفح في التطبيق (لا واجهة إعدادات لها بعد):
+
+```js
+localStorage.setItem('ins_sync_outbox', '1'); // تسجيل العمليات (إن لم تكن)
+localStorage.setItem('ins_sync_v8', '1');     // بروتوكول v8 (إن لم يكن)
+localStorage.setItem('ins_sync_docs', '1');   // مزامنة المستندات
+```
+
+ثم «مزامنة الآن» من بطاقة السحابة. التراجع الفوري بلا بناء:
+`ins_sync_docs='0'` يوقف مزامنة المستندات (العمليات المرحَّلة
+تُسقط، وتستعيدها المصالحة عند التفعيل) — والبيانات الوصفية المحلية
+والثنائيات لا تُمس.
+
+### 4. التحقق السريع (بعد التفعيل)
+
+1. ارفع مستنداً من موظف على جهاز — سطر الحالة في بطاقة السحابة
+   يذكر «مستندات: 1 رُفعت» (أو «1 موجودة أصلاً» عند إعادة الرفع).
+2. افتح التطبيق على الجهاز الثاني وزامِن — اسم المستند يظهر،
+   وفتحه ينزّل محتواه (مطابق بايتاً).
+3. احذف المستند من الجهاز الأول وزامِن الجهازين — يختفي الاسم من
+   الثاني، ويُحذف كائن المخزن بعد زوال آخر إشارة للبصمة نفسها.

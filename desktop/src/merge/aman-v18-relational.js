@@ -80,10 +80,16 @@
 
   // ---------- الخطافات (تُستدعى من index.html) ----------
   // بعد save() — المرآة وحدها (JSON كُتبت قبلها في نفس السطر).
-  G.mirrorSave = function () {
+  // opts.recordOps=false عند تطبيق بيانات مسحوبة: applyData في
+  // index.html يرفع راية window.__amanRemoteApply أثناء save() —
+  // فالصفوف الواردة من الخادم ليست تعديلات محلية ولا تُسجَّل
+  // عمليات (وإلا أعاد الجهاز إرسال تغييرات الآخر باسمه) — 4-1.
+  G.mirrorSave = function (opts) {
     if (!ds || !ready) { pendingMirror = true; return { ok: false, skipped: 'not-ready' }; }
     try {
-      var r = ds.mirrorSaveOnly();
+      var o = opts || {};
+      if (window.__amanRemoteApply) o = { recordOps: false, exactVersion: true };
+      var r = ds.mirrorSaveOnly(o);
       if (r && r.ok && r.changed && r.changed.length) markFileDirty();
       if (r && !r.ok && r.error) log('mirrorSave drift:', r.error);
       return r;
@@ -247,6 +253,102 @@
     if (!ds || !ds.sql) return { engine: G.sqlEngine || '—', fts5: false };
     try { return ds.sqlEngine(); } catch (e) { return { engine: G.sqlEngine || '—', fts5: false }; }
   };
+  // ---------- المزامنة (الموجة 4 — الخطوة 4-0) ----------
+  // واجهة رفيعة فوق ds.sync لملف aman-v19-sync.js وشريط الحالة.
+  // كلها آمنة قبل الجاهزية (تعيد 0/false بلا رمي).
+  G.syncEnabled = function () {
+    try { return !!(ds && ds.sync && ds.sync.enabled()); } catch (e) { return false; }
+  };
+  G.syncPending = function () {
+    try { return (ds && ds.sync) ? ds.sync.pendingCount() : 0; } catch (e) { return 0; }
+  };
+  G.syncConflicts = function () {
+    try { return (ds && ds.sync) ? ds.sync.openConflicts() : 0; } catch (e) { return 0; }
+  };
+  G.syncListConflicts = function (status) {
+    try { return (ds && ds.sync) ? ds.sync.listConflicts(status) : []; } catch (e) { return []; }
+  };
+  G.syncV8Enabled = function () {
+    try { return !!(ds && ds.sync && ds.sync.v8Enabled && ds.sync.v8Enabled()); } catch (e) { return false; }
+  };
+  // حسم تعارض من الواجهة: يطبّق الصف المختار على S ثم save() العامة
+  // (فتسجّل mergeGroup عملية Outbox جديدة بالاختيار). يعيد نتيجة
+  // ds.sync.resolveConflictChoice — {ok} أو {ok:false, error}.
+  G.syncResolveConflict = function (id, choice) {
+    if (!ds || !ready) { toast('المرآة غير جاهزة بعد', 0); return { ok: false, error: 'المرآة غير جاهزة' }; }
+    try {
+      var r = ds.sync.resolveConflictChoice(id, choice);
+      if (r && r.ok) {
+        try { if (typeof save === 'function') save(); } catch (e) { log('syncResolveConflict save:', e && e.message); }
+      }
+      return r;
+    } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  };
+  // إعادة إرسال يدوية: بلا مرسِل (4-1) تعيد no-sender — لا شبكة هنا.
+  // sender: مرسِل aman-sync (من aman-v19)؛ وopts تُمرَّر لـ ds.sync.replay
+  // ({requestMeta, onResponse, pullWhenEmpty, quiet}).
+  G.syncReplay = async function (sender, opts) {
+    if (!ds || !ready) { toast('المرآة غير جاهزة بعد', 0); return null; }
+    var quiet = !!(opts && opts.quiet);
+    try {
+      var r = await ds.sync.replay(sender || null, opts || {});
+      if (!quiet) {
+        if (r && r.reason === 'no-sender') toast('بلا مرسِل — فعّل بروتوكول v8 أولاً (ins_sync_v8=1 في localStorage)' + (r.pending ? ' — ' + r.pending + ' عملية معلقة' : ''), 1);
+        else if (r && r.ok) toast('أُرسلت ' + r.acked + ' عملية' + (r.conflicts ? ' — ' + r.conflicts + ' تعارض يحتاج مراجعتك' : '') + (r.pulled ? ' — وصلت ' + r.pulled + ' عملية من الجهاز الآخر' : ''), 1);
+        else toast('تعذرت إعادة الإرسال: ' + ((r && r.error) || ''), 0);
+      }
+      return r;
+    } catch (e) { if (!quiet) toast('تعذرت إعادة الإرسال: ' + (e && e.message), 0); return null; }
+  };
+  // ---------- المستندات (الموجة 4 — الخطوة 4-2) ----------
+  // جسر رفيع فوق ds.sync لملف aman-v19-sync.js وaddDocs/dd في
+  // index.html. كلها آمنة قبل الجاهزية (تعيد قيماً فارغة بلا رمي).
+  // stageDoc: ترحيل عملية مستند (تُفرَّغ داخل معاملة mirrorSave
+  // التالية) — تُستدعى من addDocs/dd بعد تعديل e.docs؛ والحفظة
+  // نفسها (save) هي التي تُفرّغها، فلا تسجيل بلا بيانات.
+  G.stageDoc = function (op) {
+    if (!ds || !ready) return { ok: false, skipped: 'not-ready' };
+    try { return ds.sync.stageDocOp(op); } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  };
+  G.docGet = function (sha256) {
+    try { return (ds && ds.sync) ? ds.sync.docGet(sha256) : null; } catch (e) { return null; }
+  };
+  G.docPendingCount = function () {
+    try { return (ds && ds.sync) ? ds.sync.docPendingCount() : 0; } catch (e) { return 0; }
+  };
+  G.docListPending = function () {
+    try { return (ds && ds.sync) ? ds.sync.docListPending() : []; } catch (e) { return []; }
+  };
+  G.docMarkUploaded = function (sha256) {
+    try { if (ds && ds.sync) ds.sync.docMarkUploaded(sha256); } catch (e) {}
+  };
+  G.docMarkDownloaded = function (sha256) {
+    try { if (ds && ds.sync) ds.sync.docMarkDownloaded(sha256); } catch (e) {}
+  };
+  G.docMarkDeleted = function (sha256) {
+    try { if (ds && ds.sync) ds.sync.docMarkDeleted(sha256); } catch (e) {}
+  };
+  G.ackedDocDeletes = function () {
+    try { return (ds && ds.sync) ? ds.sync.listDocOps({ op: 'doc-delete', status: 'acked' }) : []; } catch (e) { return []; }
+  };
+  G.pendingDocDeleteIds = function () {
+    try { return (ds && ds.sync) ? ds.sync.pendingDocDeleteIds() : []; } catch (e) { return []; }
+  };
+  // مصالحة المستندات عند البدء (مرة واحدة): أي مستند في S ببصمة
+  // صالحة بلا عملية مسجلة يُرحَّل من جديد (تعويض ترحيل فائت).
+  G.reconcileDocsOnce = function () {
+    if (!ds || !ready) return { ok: false, skipped: 'not-ready', staged: 0 };
+    try {
+      var all = [];
+      if (typeof S !== 'undefined' && S) {
+        (S.emps || []).forEach(function (e) { (e.docs || []).forEach(function (d) { all.push({ ownerTable: 'employees', ownerId: e.id, doc: d }); }); });
+        (S.cars || []).forEach(function (c) { (c.docs || []).forEach(function (d) { all.push({ ownerTable: 'vehicles', ownerId: c.id, doc: d }); }); });
+      }
+      var r = ds.sync.reconcileDocs(all);
+      try { if (r && r.staged) { if (typeof save === 'function') save(); } } catch (e) {}
+      return r;
+    } catch (e) { return { ok: false, error: String(e && e.message || e), staged: 0 }; }
+  };
   G.compatSnapshotNow = function () {
     if (!ds || !ready) { toast('المرآة غير جاهزة بعد', 0); return null; }
     try {
@@ -271,13 +373,16 @@
     try {
       flips = '<div class=mut>القراءة: ' + ['dash', 'comp', 'emp', 'req', 'rec', 'fin', 'cars', 'tasks', 'log'].map(function (s) { return s + ':' + (G.readFrom(s) === 'sql' ? 'SQL' : 'JSON'); }).join(' · ') + '</div>';
     } catch (e) {}
+    // الموجة 4 — الخطوة 4-0: سطر حالة الطابور (من aman-v19-sync.js إن حُمّل).
+    var syncLine = '';
+    try { if (window.__amanSync && window.__amanSync.statusLine) syncLine = window.__amanSync.statusLine(); } catch (e) {}
     return '<div class=card><h3>🗄️ المرآة العلائقية (الموجة 2ب)</h3>'
       + '<p class=mut>الحالة: <b>' + state + '</b> · المخطط: ' + (st.schemaVersion || '—') + ' · آخر مرآة: ' + last + '</p>'
       + drift + vline
       + '<p class=mut>المرآة نسخة علائقية (SQLite) من JSON — للقراءة والتحقق فقط في 2ب. JSON يبقى مصدر الحقيقة، وأي فشل فيها لا يمنع الحفظ.</p>'
       + '<div class=card style="margin-top:8px"><h3>🔍 القراءة من الجديد — وضع الظل (الموجة 2ج)</h3>'
       + '<p class=mut>محرك البحث: <b>' + (eng.searchEngine === 'fts5' ? 'FTS5 (trigram)' : eng.searchEngine === 'like' ? 'LIKE (بلا FTS5)' : (eng.engine || '—')) + '</b> · SQLite ' + (eng.sqliteVersion || '—') + '</p>'
-      + shline + flips
+      + shline + flips + syncLine
       + '<div class=row style="display:flex;gap:8px;flex-wrap:wrap">'
       + '<button class="btn s" onclick="__amanRel.shadow()">فحص الظل الآن</button>'
       + '<button class="btn s" onclick="__amanRel.compatSnapshotNow()">لقطة توافق (ما قبل العقد)</button>'
@@ -349,6 +454,9 @@
       }
       ready = true;
       if (pendingMirror) { pendingMirror = false; G.mirrorSave(); }
+      // الموجة 4 — الخطوة 4-2: مصالحة المستندات مرة واحدة عند البدء
+      // (ترحيل أي مستند ببصمة فاته التسجيل — لا شيء إن كان المفتاح مغلقاً).
+      try { var rc = G.reconcileDocsOnce(); if (rc && rc.staged) log('reconcileDocs:', rc.staged, 'عملية مستند رُحّلت'); } catch (e) { log('reconcileDocs error:', e && e.message); }
       document.addEventListener('visibilitychange', function () { if (document.hidden) writeFileNow(); });
       // 2ج: بناء search_text مرة واحدة بعد الترقية (إن غابت العلامة).
       try {

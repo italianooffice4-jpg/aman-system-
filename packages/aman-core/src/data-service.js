@@ -32,6 +32,7 @@ import {
 import { toRows, toJSON, verify as verifyConversion, buildAuditEntry, inventoryS } from './convert.js';
 import { verifyAuditChain } from './audit.js';
 import { createMirror } from './mirror.js';
+import { createReplay, syncOutboxEnabled, syncV8Enabled, syncDocsEnabled, SYNC_FLIP_KEYS, SYNC_RETENTION_MS, buildResolution, findRowInStore, applyResolvedRow, conflictCurrentSide, validateDocMeta } from './sync.js';
 import { createSqlReader } from './read-sql.js';
 import { compareOutputs, createShadowReport, compatSnapshot, readFlip, setFlip, SHADOW_SCREENS } from './shadow.js';
 import * as repos from './repositories.js';
@@ -55,6 +56,9 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
   let legacyForm = false;
   // تخزين مفاتيح القلب (localStorage في المتصفح؛ بديل ذاكرة في Node).
   let storage = null;
+  // الموجة 4 — الخطوة 4-0: معرّف الجهاز ومولّد معرّفات العمليات.
+  let syncDeviceId = '';
+  let syncOpIdFn = null;
 
   if (storeOrOpts && typeof storeOrOpts === 'object' && typeof storeOrOpts.getStore === 'function') {
     // صيغة 2ب الكاملة.
@@ -71,6 +75,8 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
     if (typeof o.onEvent === 'function') emit = o.onEvent;
     if (typeof o.idFn === 'function') idFn = o.idFn;
     if (o.storage && typeof o.storage.getItem === 'function') storage = o.storage;
+    if (typeof o.syncDeviceId === 'string') syncDeviceId = o.syncDeviceId;
+    if (typeof o.syncOpIdFn === 'function') syncOpIdFn = o.syncOpIdFn;
   } else if (storeOrOpts && typeof storeOrOpts === 'object') {
     // صيغة 2أ (كائن S مباشرة) — للتوافق مع اختبارات wave2a الذهبية.
     // لكن من مرّر getStore كقيمة (لا دالة) قصد صيغة 2ب وأخطأ — يُرفض
@@ -85,6 +91,15 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
     throw new Error('createDataService: يلزم getStore: () => S أو كائن S — لا تمرّر شيئًا آخر (فخ المرجعية §2.5)');
   }
   if (!idFn) idFn = () => `audit-${now()}-${++n}`;
+  // التخزين يُهيَّأ هنا (قبل المرآة) لأن مفتاح قلب Outbox يُقرأ منه
+  // حياً عند كل حفظة (الموجة 4 — الخطوة 4-0).
+  if (!storage) {
+    const mem = new Map();
+    storage = {
+      getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+      setItem: (k, v) => { mem.set(k, String(v)); },
+    };
+  }
 
   // ---- المرآة (2ب فقط؛ تُبنى عند وجود SQL + hashFn) ----
   let mirror = null;
@@ -95,6 +110,17 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
       hashFn,
       now,
       device,
+      // الموجة 4 — الخطوة 4-0: تسجيل Outbox خلف ins_sync_outbox
+      // (افتراضياً مغلق — لا عمليات إطلاقاً). deviceId ثابت لكل جهاز
+      // ويُحفظ في app_meta عند أول فتح إن لم يُمرَّر صراحةً.
+      // الخطوة 4-2: مفتاح المستندات ins_sync_docs (افتراضياً مغلق)
+      // يُقرأ حياً عند كل ترحيل عملية مستند.
+      sync: {
+        enabled: () => { try { return syncOutboxEnabled(storage); } catch { return false; } },
+        docsEnabled: () => { try { return syncDocsEnabled(storage); } catch { return false; } },
+        deviceId: syncDeviceId,
+        opIdFn: syncOpIdFn,
+      },
       onEvent: (ev) => {
         // الانحراف يُسجَّل في S.log أيضًا (§4.4) — في الذاكرة فقط،
         // ويُحفظ في الحفظة التالية؛ لا استدعاء save() هنا أبدًا
@@ -119,13 +145,6 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
   // القارئ SQL يُبنى فوق المرآة نفسها (getDb دالة — لا يتيتم بعد
   // importBytes). بلا مرآة (صيغة 2أ) لا يوجد قارئ: sql = null.
   const sqlReader = mirror ? createSqlReader(() => mirror.getDb()) : null;
-  if (!storage) {
-    const mem = new Map();
-    storage = {
-      getItem: (k) => (mem.has(k) ? mem.get(k) : null),
-      setItem: (k, v) => { mem.set(k, String(v)); },
-    };
-  }
   const shadowReport = createShadowReport();
   // مقارنة مخرجات شاشة (قديم S مقابل جديد SQL) وتسجيلها في التقرير.
   function shadowCompare(screen, queryLabel, oldOut, newOut) {
@@ -148,13 +167,13 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
   function emitSaved() {
     try { emit({ type: 'saved', at: now() }); } catch (e) { /* الإعلان لا يُسقط الحفظة */ }
   }
-  function save() {
+  function save(opts) {
     if (typeof hooks.save === 'function') hooks.save();
     if (!mirror) {
       if (legacyForm) { emitSaved(); return { json: true, mirror: { ok: false, skipped: 'no-mirror' } }; }
       throw new Error('DataService.save: المرآة غير مهيأة');
     }
-    const m = mirror.mirrorSave(getStore, getUsers);
+    const m = mirror.mirrorSave(getStore, getUsers, opts);
     emitSaved();
     return { json: true, mirror: m };
   }
@@ -191,9 +210,11 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
   }
   // mirrorSaveOnly: المرآة وحدها بلا كتابة JSON — هذا ما يستدعيه خطاف
   // save() في index.html (JSON كُتبت قبله في نفس السطر).
-  function mirrorSaveOnly() {
+  // opts.recordOps=false عند تطبيق بيانات مسحوبة (applyData) — الصفوف
+  // الواردة ليست تعديلات محلية (انظر mirror.js).
+  function mirrorSaveOnly(opts) {
     if (!mirror) { emitSaved(); return { ok: false, skipped: 'no-mirror' }; }
-    const r = mirror.mirrorSave(getStore, getUsers);
+    const r = mirror.mirrorSave(getStore, getUsers, opts);
     emitSaved();
     return r;
   }
@@ -380,6 +401,125 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
       setFlip: (screen, value) => setFlip(storage, screen, value),
     },
     status: () => needMirror().status(),
+    // المزامنة (الموجة 4 — الخطوة 4-0): الطابور والتعارضات وإعادة التشغيل.
+    // replay(send, opts): بلا مرسِل يعيد {reason:'no-sender'} بلا لمس
+    // الطابور؛ والمرسِل في 4-1 هو aman-sync (يمرّره الغراء).
+    // opts: {requestMeta:{log,lastSeq}, onResponse(res), pullWhenEmpty}.
+    // التعارض يُسجَّل في sync_conflicts ويظهر في S.log كحدث
+    // «تعارض مزامنة» (لا فقد صامت).
+    sync: {
+      enabled: () => { try { return syncOutboxEnabled(storage); } catch { return false; } },
+      v8Enabled: () => { try { return syncV8Enabled(storage); } catch { return false; } },
+      deviceId: () => (mirror ? mirror.syncDeviceId : null),
+      pendingCount: () => { try { return mirror ? mirror.status().sync.pending : 0; } catch { return 0; } },
+      openConflicts: () => { try { return mirror ? mirror.status().sync.openConflicts : 0; } catch { return 0; } },
+      listPending: (limit) => needMirror().getOutbox().listPending(limit),
+      listConflicts: (status) => needMirror().getOutbox().listConflicts(status),
+      recordConflict: (c) => {
+        const rec = needMirror().getOutbox().recordConflict(c);
+        log('تعارض مزامنة', `${rec.table_name} ${rec.row_id} — يحتاج مراجعتك`, rec.row_id);
+        return rec;
+      },
+      replay: (send, opts) => createReplay({
+        outbox: needMirror().getOutbox(),
+        send,
+        now,
+        onEvent: emit,
+        onConflict: (rec) => {
+          log('تعارض مزامنة', `${rec.table_name} ${rec.row_id} — يحتاج مراجعتك`, rec.row_id);
+        },
+        requestMeta: opts && opts.requestMeta,
+        onResponse: opts && opts.onResponse,
+        pullWhenEmpty: !!(opts && opts.pullWhenEmpty),
+      }).replayOnce(),
+      // حسم تعارض من الواجهة (§4.4 قاعدة 2): الاختيار نفسه عملية
+      // Outbox جديدة — يُطبَّق الصف المختار على S هنا، ويستدعي
+      // المتصل save() بعده فيسجّل mergeGroup العملية تلقائياً
+      // (قابلة للتراجع: الخاسرة محفوظة في سجل التعارضات).
+      // يُرفض الحسم إن تغيّر السجل بعد التعارض (زامِن أولاً).
+      resolveConflictChoice: (id, choice) => {
+        const outbox = needMirror().getOutbox();
+        const rec = outbox.listConflicts(null).find((c) => c.id === id);
+        if (!rec) return { ok: false, error: 'تعارض غير موجود' };
+        if (rec.status !== 'open') return { ok: false, error: 'التعارض محسوم بالفعل' };
+        if (!choice || !['local', 'server', 'fields'].includes(choice.mode)) return { ok: false, error: 'اختيار غير معروف' };
+        const S = getStore();
+        const found = findRowInStore(S, rec.table_name, rec.row_id, rec.local_payload || rec.server_payload);
+        const currentRow = found && found.row ? found.row : null;
+        if (!conflictCurrentSide(rec, currentRow)) {
+          return { ok: false, error: 'السجل تغيّر بعد التعارض — زامِن أولاً ثم أعد الحسم' };
+        }
+        const row = buildResolution(rec, choice);
+        applyResolvedRow(S, rec.table_name, rec.row_id, row);
+        const resolution = choice.mode === 'fields' ? 'merged' : (choice.mode === 'local' ? 'local-wins' : 'server-wins');
+        outbox.resolveConflict(id, resolution, getActor().name || '');
+        log('حسم تعارض', `${rec.table_name} ${rec.row_id} — ${resolution === 'merged' ? 'دمج يدوي' : resolution === 'local-wins' ? 'نسختي' : 'نسخة الجهاز الآخر'}`, rec.row_id);
+        return { ok: true, table: rec.table_name, row_id: rec.row_id, row };
+      },
+      pruneAcked: () => needMirror().getOutbox().pruneAcked(now() - SYNC_RETENTION_MS),
+      // ---- المستندات (§4.5 — الخطوة 4-2) ----
+      // stageDocOp: ترحيل عملية مستند (من addDocs/dd) لتُفرَّغ داخل
+      // معاملة mirrorSave التالية (البيانات + العملية معاً أو لا شيء).
+      // البوابة هنا: ins_sync_docs مغلق → {skipped:'docs-off'} بلا
+      // تسجيل وبلا رمي (سلوك v7: المستندات محلية فقط)؛ والمفتاح
+      // ins_sync_outbox مغلق يسقطها أيضاً عند التفريغ (تستعيدها
+      // المصالحة عند التفعيل).
+      docsEnabled: () => { try { return syncDocsEnabled(storage); } catch { return false; } },
+      stageDocOp: (op) => {
+        if (!syncDocsEnabled(storage)) return { ok: false, skipped: 'docs-off' };
+        if (!op || typeof op !== 'object') return { ok: false, error: 'عملية مستند غير صالحة' };
+        try {
+          if (op.kind === 'add') validateDocMeta(op.doc);
+          else if (op.kind !== 'delete' || !op.docId) return { ok: false, error: 'عملية حذف مستند غير صالحة' };
+        } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+        try {
+          needMirror().stageDocOp(op);
+        } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+        return { ok: true };
+      },
+      // reconcileDocs: مصالحة عند البدء — أي مستند في S ببصمة صالحة
+      // بلا صف doc_sync وبلا عملية doc مسجلة (فُقد ترحيلها لأن المرآة
+      // كانت خاملة أو المفتاح مغلقاً) يُرحَّل من جديد. لا تلمس
+      // المستندات بلا بصمة (قديمة/محلية فقط).
+      reconcileDocs: (docs) => {
+        if (!syncDocsEnabled(storage)) return { ok: false, skipped: 'docs-off', staged: 0 };
+        try {
+          const outbox = needMirror().getOutbox();
+          const known = new Set(outbox.listOps({ op: 'doc' }).map((o) => (o.payload && o.payload.id) || ''));
+          let staged = 0;
+          let skipped = 0;
+          for (const d of Array.isArray(docs) ? docs : []) {
+            try {
+              if (!d || !d.doc) { skipped++; continue; }
+              const meta = validateDocMeta(d.doc);
+              if (known.has(meta.id) || outbox.docGet(meta.sha256)) { skipped++; continue; }
+              needMirror().stageDocOp({ kind: 'add', ownerTable: d.ownerTable, ownerId: d.ownerId, doc: meta });
+              known.add(meta.id);
+              staged++;
+            } catch { skipped++; }
+          }
+          return { ok: true, staged, skipped };
+        } catch (e) { return { ok: false, error: String((e && e.message) || e), staged: 0 }; }
+      },
+      // تتبع الرفع/التنزيل (doc_sync) — للغراء (aman-v19-sync.js).
+      docGet: (sha256) => { try { return needMirror().getOutbox().docGet(sha256); } catch { return null; } },
+      docPendingCount: () => { try { return needMirror().getOutbox().docCountPending(); } catch { return 0; } },
+      docListPending: () => { try { return needMirror().getOutbox().docListPending(); } catch { return []; } },
+      docMarkUploaded: (sha256) => { try { needMirror().getOutbox().docMarkUploaded(sha256, now()); } catch { /* لا شيء */ } },
+      docMarkDownloaded: (sha256) => { try { needMirror().getOutbox().docMarkDownloaded(sha256); } catch { /* لا شيء */ } },
+      docMarkDeleted: (sha256) => { try { needMirror().getOutbox().docMarkDeleted(sha256); } catch { /* لا شيء */ } },
+      // عمليات الطابور بمرشح {op, status} — للتنظيف بعد التأكيد
+      // (حذف الثنائية من المخزن) ولاستثناء المحذوف معلقاً من دمج
+      // البيانات الوصفية عند السحب.
+      listDocOps: (filter) => { try { return needMirror().getOutbox().listOps(filter || {}); } catch { return []; } },
+      pendingDocDeleteIds: () => {
+        try {
+          return needMirror().getOutbox().listOps({ op: 'doc-delete' })
+            .filter((o) => o.status === 'pending' || o.status === 'sent')
+            .map((o) => ({ docId: (o.payload && o.payload.doc_id) || '', sha256: (o.payload && o.payload.sha256) || null, ownerId: o.row_id }));
+        } catch { return []; }
+      },
+    },
     needsRemirror: () => needMirror().needsRemirror(getStore()),
     exportBytes: () => needMirror().exportBytes(),
     importBytes: (bytes) => needMirror().importBytes(bytes),
