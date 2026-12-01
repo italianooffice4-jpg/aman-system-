@@ -187,7 +187,7 @@
   function isUp(el) {
     if (el.classList.contains('fx-up') || el.classList.contains('fx-del')) return false;
     if (!el.matches('button,label.btn,a.btn')) return false;
-    if (el.closest('.fxdock,#login,[data-fxd]')) return false;
+    if (el.closest('.fxnav,.fxdock,#login,[data-fxd]')) return false;
     const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
     return t.length >= 3 && t.length <= 26 && el.innerHTML.indexOf(UP_SIG) >= 0;
   }
@@ -266,7 +266,7 @@
   function isDel(el) {
     if (el.classList.contains('fx-del') || el.classList.contains('fx-up')) return false;
     if (!el.matches('button,.p-button,a.btn')) return false;
-    if (el.closest('.fxdock,#login,[data-fxd]')) return false;
+    if (el.closest('.fxnav,.fxdock,#login,[data-fxd]')) return false;
     if (el.matches('.ef-lnk,.at-link,.at-chx,.at-sgx,.dp-b,.dpx')) return false;
     return looksDel(el);
   }

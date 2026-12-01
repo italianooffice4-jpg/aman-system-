@@ -25,10 +25,11 @@ const snap = await newP.page.evaluate(() => JSON.stringify(S));
 await oldP.page.evaluate((j) => { S = JSON.parse(j); }, snap);
 await newP.page.evaluate((j) => { S = JSON.parse(j); }, snap);
 // مربع بحث الموظف (PR 33) إضافة مقصودة في الصفحة الجديدة — يُستثنى من المقارنة بايتاً
-// (حقل الإدخال + رسالة «لا يوجد موظف مطابق» + معرّف القائمة id=empSel)،
+// (حقل الإدخال + قائمة المطابقة الظاهرة #empSug + رسالة «لا يوجد موظف مطابق» + معرّف القائمة id=empSel)،
 // فيبقى الاختبار حارساً لباقي HTML الصفحة.
 const stripEmpSearch = h => h
   .replace(/<input[^>]*oninput="fempQ\(this\.value\)"[^>]*>/, '')
+  .replace(/<div id="empSug"[^>]*>.*?<\/div>/, '')
   .replace(/<div id="empNoRes"[^>]*>[^<]*<\/div>/, '')
   .replace(' id="empSel"', '');
 const grab = async (p) => {
