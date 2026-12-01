@@ -154,3 +154,88 @@ localStorage.setItem('ins_sync_v8', '1');     // بروتوكول v8
 ```
 
 ثم «مزامنة الآن» من بطاقة السحابة. التراجع الفوري بلا بناء: `ins_sync_v8='0'` يعيد v7 (الطابور يبقى محلياً ولا يُرسل).
+
+---
+
+## هـ) إنشاء مخزن `aman-docs` + سياساته (الموجة 4، الخطوة 4-2) 👤
+
+المخزن **غير منشأ** — إنشاؤه وسياساته خطوة مستخدم منفصلة (لا يمكن
+إنشاؤه من كود الريبو؛ والدالة `aman-sync` لا تنشئ مخزناً ولا تتحقق
+من وجوده). بلا مخزن: البيانات الوصفية للمستندات تُزامَن عادياً،
+لكن الرفع/التنزيل يفشل بهدوء وتبقى الثنائيات محلية (وتُعاد
+المحاولة عند كل مزامنة ناجحة). لا أسرار هنا — كل شيء بمفاتيح
+المشروع نفسه.
+
+### 1. إنشاء المخزن (Dashboard ← Storage ← Create bucket)
+
+- الاسم: `aman-docs` — **خاص (Public: off)**.
+- حد حجم الملف: 8MB (يطابق حد التطبيق في `addDocs`).
+- أنواع الملفات المسموحة: `image/*` و`application/pdf` (اختياري —
+  التطبيق يرفع الصور وPDF فقط عملياً).
+
+أو بـ SQL (محرر SQL في Dashboard):
+
+```sql
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('aman-docs', 'aman-docs', false, 8388608,
+        array['image/jpeg','image/png','image/webp','application/pdf'])
+on conflict (id) do nothing;
+```
+
+### 2. سياسات RLS (المستخدم يرى ملفاته فقط)
+
+المسار في المخزن = بصمة SHA-256 نفسها (بلا مجلد مستخدم — عنونة
+بالمحتوى)، فالعزل بعمود المالك `storage.objects.owner` (يُملأ
+تلقائياً بمعرّف المستخدم السحابي عند الرفع بتوكنه). نفّذ في محرر
+SQL:
+
+```sql
+-- القراءة: ملفاتي فقط
+create policy "aman-docs: قراءة ملفاتي"
+on storage.objects for select
+using (bucket_id = 'aman-docs' and auth.uid() = owner);
+
+-- الرفع: ملفاتي فقط (والمسار بصمة 64 خانة ست عشرية)
+create policy "aman-docs: رفع ملفاتي"
+on storage.objects for insert
+with check (bucket_id = 'aman-docs' and auth.uid() = owner);
+
+-- التحديث: ملفاتي فقط (لا يُستخدم عملياً — x-upsert: false)
+create policy "aman-docs: تحديث ملفاتي"
+on storage.objects for update
+using (bucket_id = 'aman-docs' and auth.uid() = owner)
+with check (bucket_id = 'aman-docs' and auth.uid() = owner);
+
+-- الحذف: ملفاتي فقط (تنظيف ما بعد تأكيد doc-delete)
+create policy "aman-docs: حذف ملفاتي"
+on storage.objects for delete
+using (bucket_id = 'aman-docs' and auth.uid() = owner);
+```
+
+ملاحظة: RLS مفعّلة افتراضياً على `storage.objects` في Supabase؛
+وبلا هذه السياسات يرفض المخزن كل طلب (خطأ `403`) — فالرفع
+والتنزيل يفشلان بهدوء في التطبيق حتى تُنشأ.
+
+### 3. التفعيل في التطبيق (بعد إنشاء المخزن)
+
+من وحدة تحكم المتصفح في التطبيق (لا واجهة إعدادات لها بعد):
+
+```js
+localStorage.setItem('ins_sync_outbox', '1'); // تسجيل العمليات (إن لم تكن)
+localStorage.setItem('ins_sync_v8', '1');     // بروتوكول v8 (إن لم يكن)
+localStorage.setItem('ins_sync_docs', '1');   // مزامنة المستندات
+```
+
+ثم «مزامنة الآن» من بطاقة السحابة. التراجع الفوري بلا بناء:
+`ins_sync_docs='0'` يوقف مزامنة المستندات (العمليات المرحَّلة
+تُسقط، وتستعيدها المصالحة عند التفعيل) — والبيانات الوصفية المحلية
+والثنائيات لا تُمس.
+
+### 4. التحقق السريع (بعد التفعيل)
+
+1. ارفع مستنداً من موظف على جهاز — سطر الحالة في بطاقة السحابة
+   يذكر «مستندات: 1 رُفعت» (أو «1 موجودة أصلاً» عند إعادة الرفع).
+2. افتح التطبيق على الجهاز الثاني وزامِن — اسم المستند يظهر،
+   وفتحه ينزّل محتواه (مطابق بايتاً).
+3. احذف المستند من الجهاز الأول وزامِن الجهازين — يختفي الاسم من
+   الثاني، ويُحذف كائن المخزن بعد زوال آخر إشارة للبصمة نفسها.

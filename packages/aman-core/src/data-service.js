@@ -32,7 +32,7 @@ import {
 import { toRows, toJSON, verify as verifyConversion, buildAuditEntry, inventoryS } from './convert.js';
 import { verifyAuditChain } from './audit.js';
 import { createMirror } from './mirror.js';
-import { createReplay, syncOutboxEnabled, syncV8Enabled, SYNC_FLIP_KEYS, SYNC_RETENTION_MS, buildResolution, findRowInStore, applyResolvedRow, conflictCurrentSide } from './sync.js';
+import { createReplay, syncOutboxEnabled, syncV8Enabled, syncDocsEnabled, SYNC_FLIP_KEYS, SYNC_RETENTION_MS, buildResolution, findRowInStore, applyResolvedRow, conflictCurrentSide, validateDocMeta } from './sync.js';
 import { createSqlReader } from './read-sql.js';
 import { compareOutputs, createShadowReport, compatSnapshot, readFlip, setFlip, SHADOW_SCREENS } from './shadow.js';
 import * as repos from './repositories.js';
@@ -113,8 +113,11 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
       // الموجة 4 — الخطوة 4-0: تسجيل Outbox خلف ins_sync_outbox
       // (افتراضياً مغلق — لا عمليات إطلاقاً). deviceId ثابت لكل جهاز
       // ويُحفظ في app_meta عند أول فتح إن لم يُمرَّر صراحةً.
+      // الخطوة 4-2: مفتاح المستندات ins_sync_docs (افتراضياً مغلق)
+      // يُقرأ حياً عند كل ترحيل عملية مستند.
       sync: {
         enabled: () => { try { return syncOutboxEnabled(storage); } catch { return false; } },
+        docsEnabled: () => { try { return syncDocsEnabled(storage); } catch { return false; } },
         deviceId: syncDeviceId,
         opIdFn: syncOpIdFn,
       },
@@ -454,6 +457,68 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
         return { ok: true, table: rec.table_name, row_id: rec.row_id, row };
       },
       pruneAcked: () => needMirror().getOutbox().pruneAcked(now() - SYNC_RETENTION_MS),
+      // ---- المستندات (§4.5 — الخطوة 4-2) ----
+      // stageDocOp: ترحيل عملية مستند (من addDocs/dd) لتُفرَّغ داخل
+      // معاملة mirrorSave التالية (البيانات + العملية معاً أو لا شيء).
+      // البوابة هنا: ins_sync_docs مغلق → {skipped:'docs-off'} بلا
+      // تسجيل وبلا رمي (سلوك v7: المستندات محلية فقط)؛ والمفتاح
+      // ins_sync_outbox مغلق يسقطها أيضاً عند التفريغ (تستعيدها
+      // المصالحة عند التفعيل).
+      docsEnabled: () => { try { return syncDocsEnabled(storage); } catch { return false; } },
+      stageDocOp: (op) => {
+        if (!syncDocsEnabled(storage)) return { ok: false, skipped: 'docs-off' };
+        if (!op || typeof op !== 'object') return { ok: false, error: 'عملية مستند غير صالحة' };
+        try {
+          if (op.kind === 'add') validateDocMeta(op.doc);
+          else if (op.kind !== 'delete' || !op.docId) return { ok: false, error: 'عملية حذف مستند غير صالحة' };
+        } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+        try {
+          needMirror().stageDocOp(op);
+        } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+        return { ok: true };
+      },
+      // reconcileDocs: مصالحة عند البدء — أي مستند في S ببصمة صالحة
+      // بلا صف doc_sync وبلا عملية doc مسجلة (فُقد ترحيلها لأن المرآة
+      // كانت خاملة أو المفتاح مغلقاً) يُرحَّل من جديد. لا تلمس
+      // المستندات بلا بصمة (قديمة/محلية فقط).
+      reconcileDocs: (docs) => {
+        if (!syncDocsEnabled(storage)) return { ok: false, skipped: 'docs-off', staged: 0 };
+        try {
+          const outbox = needMirror().getOutbox();
+          const known = new Set(outbox.listOps({ op: 'doc' }).map((o) => (o.payload && o.payload.id) || ''));
+          let staged = 0;
+          let skipped = 0;
+          for (const d of Array.isArray(docs) ? docs : []) {
+            try {
+              if (!d || !d.doc) { skipped++; continue; }
+              const meta = validateDocMeta(d.doc);
+              if (known.has(meta.id) || outbox.docGet(meta.sha256)) { skipped++; continue; }
+              needMirror().stageDocOp({ kind: 'add', ownerTable: d.ownerTable, ownerId: d.ownerId, doc: meta });
+              known.add(meta.id);
+              staged++;
+            } catch { skipped++; }
+          }
+          return { ok: true, staged, skipped };
+        } catch (e) { return { ok: false, error: String((e && e.message) || e), staged: 0 }; }
+      },
+      // تتبع الرفع/التنزيل (doc_sync) — للغراء (aman-v19-sync.js).
+      docGet: (sha256) => { try { return needMirror().getOutbox().docGet(sha256); } catch { return null; } },
+      docPendingCount: () => { try { return needMirror().getOutbox().docCountPending(); } catch { return 0; } },
+      docListPending: () => { try { return needMirror().getOutbox().docListPending(); } catch { return []; } },
+      docMarkUploaded: (sha256) => { try { needMirror().getOutbox().docMarkUploaded(sha256, now()); } catch { /* لا شيء */ } },
+      docMarkDownloaded: (sha256) => { try { needMirror().getOutbox().docMarkDownloaded(sha256); } catch { /* لا شيء */ } },
+      docMarkDeleted: (sha256) => { try { needMirror().getOutbox().docMarkDeleted(sha256); } catch { /* لا شيء */ } },
+      // عمليات الطابور بمرشح {op, status} — للتنظيف بعد التأكيد
+      // (حذف الثنائية من المخزن) ولاستثناء المحذوف معلقاً من دمج
+      // البيانات الوصفية عند السحب.
+      listDocOps: (filter) => { try { return needMirror().getOutbox().listOps(filter || {}); } catch { return []; } },
+      pendingDocDeleteIds: () => {
+        try {
+          return needMirror().getOutbox().listOps({ op: 'doc-delete' })
+            .filter((o) => o.status === 'pending' || o.status === 'sent')
+            .map((o) => ({ docId: (o.payload && o.payload.doc_id) || '', sha256: (o.payload && o.payload.sha256) || null, ownerId: o.row_id }));
+        } catch { return []; }
+      },
     },
     needsRemirror: () => needMirror().needsRemirror(getStore()),
     exportBytes: () => needMirror().exportBytes(),

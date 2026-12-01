@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// اختبارات ذهبية لقلب المزامنة — الموجة 4، الخطوة 4-1 (بروتوكول v8).
+// اختبارات ذهبية لقلب المزامنة — الموجة 4، الخطوات 4-1 (بروتوكول v8)
+// و4-2 (المستندات بالبصمة).
 // node فقط بلا متصفح وبلا شبكة: جهازان محاكيان = نسختان من المرآة +
 // طابورين + خادم محاكى يشغّل applySyncBatch نفسه (المرجع النقي الذي
-// تنقله دالة aman-sync حرفياً). المجموعات (من مسودة الموجة 4 §6):
+// تنقله دالة aman-sync حرفياً) + مخزن مستندات محاكى (المسار = البصمة).
+// المجموعات (من مسودة الموجة 4 §6):
 //   W4-0 الأسس (هجرة 0007 + الحزمة + المفاتيح + الغراء + cloudStat +
 //         حفظ الإصدار عند السحب + تحويل السلك)
 //   W4-1 الطابور والترتيب (تسجيل داخل المعاملة + إعادة تشغيل + عدم تكرار)
@@ -10,7 +12,10 @@
 //         حسم الخادم التلقائي + حسم الواجهة + _u + احتياطي المحتوى)
 //   W4-3 بلا اتصال ثم دمج (عمل دون اتصال ثم اتصال + احتفاظ + إيقاف المفتاح)
 //   W4-4 الفحص الثابت (لا UPDATE بلا version+1 في المرآة)
+//   W4-4D المستندات بالبصمة (§4.5 — الخطوة 4-2: البصمة + الطابور +
+//         الرفع بإزالة التكرار + السحب عند الطلب + الحذف الناعم)
 //   E1/E2/E3 سيناريوهات جهازين كاملة (§6 من المسودة)
+//   E5 المستندات ببصمة — سيناريو جهازين كامل (§1.2 من المسودة)
 // الاستخدام (من مجلد desktop):  node tests/golden/wave4-run.mjs [--root <جذر المستودع>] [--update]
 // --update يعيد توليد الأجزاء المحسوبة في wave4-expected.json من الكود
 // الحالي — راجع الفروق قبل تثبيتها.
@@ -117,6 +122,7 @@ function makeService(S0, device) {
     syncSeq: 0,
     enableOutbox: () => storage.setItem('ins_sync_outbox', '1'),
     disableOutbox: () => storage.setItem('ins_sync_outbox', '0'),
+    enableDocs: () => storage.setItem('ins_sync_docs', '1'),
   };
 }
 function openFresh(svc) {
@@ -179,6 +185,77 @@ function replayOpts(svc, extra = {}) {
     },
     pullWhenEmpty: !!extra.pull,
   };
+}
+// ---------- مخزن مستندات محاكى (§4.5 — الخطوة 4-2) ----------
+// يحاكي Supabase Storage `aman-docs`: المسار = البصمة؛ وput لا يكتب
+// مرتين (إزالة تكرار)؛ وreads تُحصى لإثبات «السحب عند الطلب فقط».
+function createFakeDocStore() {
+  const blobs = new Map();
+  const store = {
+    blobs, writes: 0, reads: 0,
+    has: (sha) => blobs.has(sha),
+    put(sha, bytes) { if (blobs.has(sha)) return false; blobs.set(sha, bytes); store.writes++; return true; },
+    get(sha) { store.reads++; return blobs.get(sha); },
+    delete: (sha) => blobs.delete(sha),
+  };
+  return store;
+}
+// رفع المعلقة (محاكاة G.uploadPendingDocs): لكل صف doc_sync بحالة
+// pending — الموجود في المخزن يُعلَّم uploaded بلا رفع؛ والغائب
+// يُرفع من الثنائيات المحلية (binaries: docId ← بايتات وهمية).
+function uploadPendingSim(svc, store, binaries) {
+  const out = { uploaded: 0, skipped: 0, failed: 0 };
+  for (const row of svc.ds.sync.docListPending()) {
+    let docId = null;
+    for (const list of [svc.getS().emps || [], svc.getS().cars || []]) {
+      for (const owner of list) for (const d of owner.docs || []) if (d.sha256 === row.sha256) docId = d.id;
+    }
+    if (!docId || !binaries.has(docId)) { out.failed++; continue; }
+    if (store.has(row.sha256)) { svc.ds.sync.docMarkUploaded(row.sha256); out.skipped++; continue; }
+    store.put(row.sha256, binaries.get(docId));
+    svc.ds.sync.docMarkUploaded(row.sha256);
+    out.uploaded++;
+  }
+  return out;
+}
+// تنزيل عند الطلب (محاكاة G.fetchDoc): المحلي أولاً؛ وإن غاب نُزّل
+// من المخزن وحُفظ محلياً (localBinaries: docId ← بايتات).
+function downloadOnDemandSim(svc, store, ownerTable, ownerId, docId, localBinaries) {
+  if (localBinaries.has(docId)) return { ok: true, from: 'local' };
+  const list = ownerTable === 'employees' ? svc.getS().emps : svc.getS().cars;
+  const owner = (list || []).find((r) => r.id === ownerId);
+  const meta = owner && (owner.docs || []).find((d) => d.id === docId);
+  if (!meta || !meta.sha256) return { ok: false };
+  const bytes = store.get(meta.sha256);
+  if (bytes === undefined) return { ok: false };
+  localBinaries.set(docId, bytes);
+  svc.ds.sync.docMarkDownloaded(meta.sha256);
+  return { ok: true, from: 'store' };
+}
+// تنظيف ما بعد تأكيد الحذف (محاكاة G.cleanupDeletedDocs): الثنائية
+// المحلية للمحذوف تُحذف دائماً؛ وكائن المخزن يُحذف فقط إن لم يبقَ
+// أي مستند يشير إلى البصمة نفسها.
+function sweepDeletedSim(svc, store, localBinaries) {
+  const out = { removed: 0, kept: 0, localRemoved: 0 };
+  for (const op of svc.ds.sync.listDocOps({ op: 'doc-delete', status: 'acked' })) {
+    const sha = (op.payload && op.payload.sha256) || null;
+    const docId = (op.payload && op.payload.doc_id) || null;
+    // سبق تنظيفها (doc_sync بحالة deleted) — تُتخطى (مطابِق).
+    if (sha && (svc.ds.mirror.getOutbox().docGet(sha) || {}).status === 'deleted') continue;
+    let referenced = false;
+    if (sha) {
+      for (const list of [svc.getS().emps || [], svc.getS().cars || []]) {
+        for (const owner of list) for (const d of owner.docs || []) if (d.sha256 === sha) referenced = true;
+      }
+    }
+    if (docId && localBinaries.has(docId)) { localBinaries.delete(docId); out.localRemoved++; }
+    if (!sha) { out.removed++; continue; }
+    if (referenced) { out.kept++; continue; }
+    if (store.has(sha)) store.delete(sha);
+    svc.ds.sync.docMarkDeleted(sha);
+    out.removed++;
+  }
+  return out;
 }
 // سحب صامت (بلا عمليات معلقة) — كيف يتعلم الجهاز الساكن تغييرات الآخر.
 async function pull(svc, server) {
@@ -733,6 +810,212 @@ console.log('\n— W4-4: الفحص الثابت (لا UPDATE بلا version+1) 
   let threw = false;
   try { core.makeEnvelope({ op: 'update', table_name: 'employees', row_id: 'e1', base_version: 2, new_version: 2, payload: {}, device_id: 'd', op_id: 'x', created_at_ms: 1 }); } catch { threw = true; }
   check('W4-4.4: الغلاف يرفض new_version لا يفوق base_version', threw);
+}
+
+// ================= W4-4: المستندات بالبصمة (§4.5 — الخطوة 4-2) =================
+console.log('\n— W4-4: المستندات بالبصمة (§4.5) —');
+{
+  const docA = cases.docs.fakeA;
+  const docB = cases.docs.fakeB;
+  const shaA = sha256Hex(docA.bytes);
+  const shaB = sha256Hex(docB.bytes);
+  check('W4-4D.1a: بصمة الثنائية الوهمية A = المتوقعة', shaA === docA.sha256, shaA);
+  check('W4-4D.1b: بصمة الثنائية الوهمية B = المتوقعة', shaB === docB.sha256, shaB);
+  check('W4-4D.1c: حد 8MB ثابت (DOC_MAX_BYTES)', core.DOC_MAX_BYTES === 8000000, String(core.DOC_MAX_BYTES));
+  // التحقق من البيانات الوصفية (بلا بصمة صالحة لا عملية أبداً).
+  let threwBad = false;
+  try { core.validateDocMeta({ id: 'd1', name: 'x', sha256: 'xyz', size: 10 }); } catch { threwBad = true; }
+  check('W4-4D.2a: بصمة غير صالحة تُرفض', threwBad);
+  let threwBig = false;
+  try { core.validateDocMeta({ id: 'd1', name: 'x', sha256: docA.sha256, size: 8000001 }); } catch { threwBig = true; }
+  check('W4-4D.2b: حجم فوق 8MB يُرفض', threwBig);
+  let threwNoId = false;
+  try { core.validateDocMeta({ name: 'x', sha256: docA.sha256, size: 10 }); } catch { threwNoId = true; }
+  check('W4-4D.2c: مستند بلا معرّف يُرفض', threwNoId);
+  // ترحيل 3 عمليات وتفريغها داخل الحفظة (البيانات + العملية معاً).
+  clock = 1796000000000;
+  const svc = makeService(clone(w2bCases.small), cases.devices.A);
+  openFresh(svc);
+  const baseS = clone(svc.getS()); // بذرة الخادم — قبل إضافة أي مستند
+  svc.enableOutbox(); svc.enableDocs();
+  const metaA = { id: 'doc-a1', name: docA.name, kind: 'التحاق', type: docA.type, size: docA.size, sha256: docA.sha256 };
+  const metaA2 = { id: 'doc-a2', name: 'نسخة ثانية من البطاقة', kind: 'التحاق', type: docA.type, size: docA.size, sha256: docA.sha256 };
+  const metaB = { id: 'doc-b1', name: docB.name, kind: 'استقالة', type: docB.type, size: docB.size, sha256: docB.sha256 };
+  svc.getS().emps.find((x) => x.id === 'e1').docs = [metaA, metaA2, metaB];
+  const st1 = svc.ds.sync.stageDocOp({ kind: 'add', ownerTable: 'employees', ownerId: 'e1', doc: metaA });
+  const st2 = svc.ds.sync.stageDocOp({ kind: 'add', ownerTable: 'employees', ownerId: 'e1', doc: metaA2 });
+  const st3 = svc.ds.sync.stageDocOp({ kind: 'add', ownerTable: 'employees', ownerId: 'e1', doc: metaB });
+  check('W4-4D.3a: ترحيل 3 عمليات مستند ينجح', st1.ok && st2.ok && st3.ok, JSON.stringify([st1, st2, st3]));
+  svc.ds.save();
+  const docOps = svc.ds.sync.listDocOps({ op: 'doc' });
+  check('W4-4D.3b: الحفظة تفرّغ 3 عمليات doc في الطابور', docOps.length === 3, String(docOps.length));
+  check('W4-4D.3c: عملية doc تحمل البصمة لا الثنائية', docOps[0].payload.sha256 === docA.sha256 && !('bytes' in docOps[0].payload) && !('data' in docOps[0].payload), JSON.stringify(docOps[0].payload));
+  const pendingDocs = svc.ds.sync.docListPending();
+  check('W4-4D.3d: نفس المحتوى مرتين = صف doc_sync واحد (بصمتان معلقتان لا ثلاث)', pendingDocs.length === 2, JSON.stringify(pendingDocs.map((r) => r.sha256)));
+  const saveR = svc.ds.save();
+  check('W4-4D.3e: save() تبقى متزامنة مع عمليات المستندات', !(saveR && typeof saveR.then === 'function'));
+  // السلك يمرّر البيانات الوصفية كما هي (بلا تحويل مرآة).
+  const wDoc = core.wireOp(docOps[0]);
+  check('W4-4D.4a: wireOp للـ doc يمرّر الحمولة بلا تحويل مرآة', wDoc.payload.sha256 === docA.sha256 && wDoc.payload.name === docA.name && wDoc.base === null, JSON.stringify(wDoc.payload));
+  let threwWireDoc = false;
+  try { core.wireOp({ op_id: 'x', table_name: 'employees', op: 'doc', row_id: 'e1', base_version: 0, new_version: 1, payload: { id: 'd', name: 'x', sha256: 'bad', size: 1 }, device_id: 'd' }); } catch { threwWireDoc = true; }
+  check('W4-4D.4b: wireOp لبصمة فاسدة يرمي (تُرفَض محلياً بلا إرسال)', threwWireDoc);
+  // الإرسال + الرفع بإزالة التكرار (نفس المحتوى = رفع واحد).
+  const store = createFakeDocStore();
+  const binaries = new Map([['doc-a1', docA.bytes], ['doc-a2', docA.bytes], ['doc-b1', docB.bytes]]);
+  const server = createSimServer(baseS);
+  const sent = await svc.ds.sync.replay(server.send, replayOpts(svc));
+  check('W4-4D.5a: إرسال عمليات المستندات الثلاث يؤكد', sent.ok && sent.acked === 3 && sent.conflicts === 0, JSON.stringify(sent));
+  const srvE1 = server.getData().emps.find((e) => e.id === 'e1');
+  check('W4-4D.5b: الخادم يحمل البيانات الوصفية الثلاث (بالبصمات)', srvE1 && srvE1.docs && srvE1.docs.length === 3 && srvE1.docs.every((d) => d.sha256), JSON.stringify(srvE1 && srvE1.docs));
+  const up1 = uploadPendingSim(svc, store, binaries);
+  check('W4-4D.5c: الرفع الأول يكتب بصمتين فقط (A مرة واحدة + B)', up1.uploaded === 2 && store.writes === 2, JSON.stringify(up1));
+  check('W4-4D.5d: بعد الرفع لا معلقة في doc_sync', svc.ds.sync.docPendingCount() === 0, String(svc.ds.sync.docPendingCount()));
+  const up2 = uploadPendingSim(svc, store, binaries);
+  check('W4-4D.5e: إعادة الرفع بلا كتابة جديدة (الموجود يُعلَّم بلا رفع)', up2.uploaded === 0 && up2.skipped === 0 && store.writes === 2, JSON.stringify(up2));
+  // الجهاز الثاني: سحب البيانات الوصفية فقط، والثنائية عند الطلب.
+  const b = makeService(clone(w2bCases.small), cases.devices.B);
+  openFresh(b); b.enableOutbox(); b.enableDocs();
+  const bBinaries = new Map();
+  await pull(b, server);
+  const bE1 = b.getS().emps.find((e) => e.id === 'e1');
+  check('W4-4D.6a: B سحب البيانات الوصفية (3 مستندات)', bE1.docs && bE1.docs.length === 3, JSON.stringify(bE1.docs && bE1.docs.length));
+  check('W4-4D.6b: السحب metadata فقط — لا ثنائيات على B قبل الفتح', bBinaries.size === 0 && store.reads === 0, `binaries=${bBinaries.size} reads=${store.reads}`);
+  const dl = downloadOnDemandSim(b, store, 'employees', 'e1', 'doc-a1', bBinaries);
+  check('W4-4D.6c: التنزيل عند الطلب يعيد الثنائية مطابقة بايتاً', dl.ok && dl.from === 'store' && bBinaries.get('doc-a1') === docA.bytes, JSON.stringify(dl));
+  check('W4-4D.6d: بصمة المنزَّل = البصمة المتوقعة', sha256Hex(bBinaries.get('doc-a1')) === docA.sha256, sha256Hex(bBinaries.get('doc-a1') || ''));
+  check('W4-4D.6e: التنزيل يُسجَّل في doc_sync على B (downloaded)', (b.ds.mirror.getOutbox().docGet(docA.sha256) || {}).status === 'downloaded', JSON.stringify(b.ds.mirror.getOutbox().docGet(docA.sha256)));
+  const readsAfterFirst = store.reads;
+  const dlAgain = downloadOnDemandSim(b, store, 'employees', 'e1', 'doc-a1', bBinaries);
+  check('W4-4D.6f: فتح ثانٍ يقرأ محلياً بلا تنزيل جديد', dlAgain.from === 'local' && store.reads === readsAfterFirst, `reads=${store.reads}/${readsAfterFirst}`);
+  // حذف مستند: حذف ناعم أولاً، والكائن يبقى ما دامت إشارة إليه.
+  svc.getS().emps.find((x) => x.id === 'e1').docs = svc.getS().emps.find((x) => x.id === 'e1').docs.filter((d) => d.id !== 'doc-a2');
+  const stDel = svc.ds.sync.stageDocOp({ kind: 'delete', ownerTable: 'employees', ownerId: 'e1', docId: 'doc-a2', sha256: docA.sha256 });
+  svc.ds.save();
+  const delOps = svc.ds.sync.listDocOps({ op: 'doc-delete' });
+  check('W4-4D.7a: حذف مستند يسجَّل عملية doc-delete', stDel.ok && delOps.length === 1, JSON.stringify([stDel, delOps.length]));
+  const rDel = await svc.ds.sync.replay(server.send, replayOpts(svc));
+  check('W4-4D.7b: إرسال الحذف يؤكد', rDel.ok && rDel.acked === 1, JSON.stringify(rDel));
+  const sweep1 = sweepDeletedSim(svc, store, binaries);
+  check('W4-4D.7c: كائن المخزن يبقى ما دام مستند آخر يشير للبصمة نفسها', sweep1.kept === 1 && sweep1.removed === 0 && store.has(docA.sha256), JSON.stringify(sweep1));
+  check('W4-4D.7d: الثنائية المحلية للمحذوف تُحذف بعد التأكيد', !binaries.has('doc-a2') && sweep1.localRemoved === 1, JSON.stringify(sweep1));
+  // حذف آخر إشارة للبصمة نفسها: الكائن يُحذف فعلياً بعد التأكيد.
+  svc.getS().emps.find((x) => x.id === 'e1').docs = svc.getS().emps.find((x) => x.id === 'e1').docs.filter((d) => d.id !== 'doc-a1');
+  svc.ds.sync.stageDocOp({ kind: 'delete', ownerTable: 'employees', ownerId: 'e1', docId: 'doc-a1', sha256: docA.sha256 });
+  svc.ds.save();
+  const rDel2 = await svc.ds.sync.replay(server.send, replayOpts(svc));
+  check('W4-4D.7e: إرسال حذف آخر إشارة يؤكد', rDel2.ok && rDel2.acked === 1, JSON.stringify(rDel2));
+  const sweep2 = sweepDeletedSim(svc, store, binaries);
+  check('W4-4D.7f: بعد زوال آخر إشارة يُحذف كائن المخزن ويُعلَّم deleted', sweep2.removed === 1 && !store.has(docA.sha256) && (svc.ds.mirror.getOutbox().docGet(docA.sha256) || {}).status === 'deleted', JSON.stringify(sweep2));
+  await pull(b, server);
+  const bE1After = b.getS().emps.find((e) => e.id === 'e1');
+  check('W4-4D.7g: B سحب الحذفين (بقي مستند B وحده)', bE1After.docs && bE1After.docs.length === 1 && bE1After.docs[0].id === 'doc-b1', JSON.stringify(bE1After.docs));
+  // doc لمالك غائب: مراجعة بلا تطبيق ولا فقد صامت.
+  {
+    const sX = makeService(clone(w2bCases.small), cases.devices.C);
+    openFresh(sX); sX.enableOutbox(); sX.enableDocs();
+    const serverX = createSimServer(clone(sX.getS()));
+    sX.ds.sync.stageDocOp({ kind: 'add', ownerTable: 'employees', ownerId: 'e-ghost', doc: { id: 'doc-g1', name: 'شبح', kind: 'التحاق', type: 'image/jpeg', size: 10, sha256: docA.sha256 } });
+    sX.ds.save();
+    const rX = await sX.ds.sync.replay(serverX.send, replayOpts(sX));
+    check('W4-4D.8a: doc لمالك غائب يتعارض بلا تطبيق (review)', rX.conflicts === 1 && rX.acked === 0, JSON.stringify(rX));
+    check('W4-4D.8b: التعارض مسجَّل مفتوحاً للمراجعة', sX.ds.sync.openConflicts() === 1, String(sX.ds.sync.openConflicts()));
+    check('W4-4D.8c: العملية المتعارضة بلا حسم تبقى sent (انحراف 4-0)', sX.ds.mirror.getOutbox().countByStatus().sent === 1, JSON.stringify(sX.ds.mirror.getOutbox().countByStatus()));
+    sX.ds.sync.stageDocOp({ kind: 'delete', ownerTable: 'employees', ownerId: 'e-ghost', docId: 'doc-g1', sha256: docA.sha256 });
+    sX.ds.save();
+    const rX2 = await sX.ds.sync.replay(serverX.send, replayOpts(sX));
+    check('W4-4D.8d: doc-delete لمالك غائب تُؤكَّد بلا عمل (حذف مطابِق)', rX2.acked === 1, JSON.stringify(rX2));
+  }
+  // المفتاح مغلق: لا ترحيل ولا تسجيل — سلوك v7 كما هو.
+  {
+    const sOff = makeService(clone(w2bCases.small), cases.devices.A);
+    openFresh(sOff);
+    sOff.enableOutbox(); // docs off
+    const r = sOff.ds.sync.stageDocOp({ kind: 'add', ownerTable: 'employees', ownerId: 'e1', doc: { id: 'doc-o1', name: 'x', kind: 'التحاق', type: 'image/jpeg', size: 10, sha256: docA.sha256 } });
+    check('W4-4D.9a: المفتاح مغلق → الترحيل مرفوض بلا تسجيل', r.ok === false && r.skipped === 'docs-off', JSON.stringify(r));
+    sOff.ds.save();
+    check('W4-4D.9b: بلا عملية doc وبلا صف doc_sync', sOff.ds.sync.listDocOps({ op: 'doc' }).length === 0 && sOff.ds.sync.docPendingCount() === 0, `${sOff.ds.sync.listDocOps({ op: 'doc' }).length}/${sOff.ds.sync.docPendingCount()}`);
+    check('W4-4D.9c: docsEnabled() false افتراضياً', !sOff.ds.sync.docsEnabled(), String(sOff.ds.sync.docsEnabled()));
+  }
+  // المصالحة عند البدء: مستند ببصمة فاته الترحيل يُرحَّل من جديد.
+  {
+    const sR = makeService(clone(w2bCases.small), cases.devices.B);
+    openFresh(sR); sR.enableOutbox(); sR.enableDocs();
+    const e1r = sR.getS().emps.find((x) => x.id === 'e1');
+    e1r.docs = [{ id: 'doc-r1', name: docA.name, kind: 'التحاق', type: docA.type, size: docA.size, sha256: docA.sha256 }];
+    const rc = sR.ds.sync.reconcileDocs([{ ownerTable: 'employees', ownerId: 'e1', doc: e1r.docs[0] }]);
+    check('W4-4D.10a: المصالحة ترحّل المستند الفائت', rc.ok && rc.staged === 1, JSON.stringify(rc));
+    sR.ds.save();
+    check('W4-4D.10b: العملية ظهرت بعد الحفظة', sR.ds.sync.listDocOps({ op: 'doc' }).length === 1, String(sR.ds.sync.listDocOps({ op: 'doc' }).length));
+    const rc2 = sR.ds.sync.reconcileDocs([{ ownerTable: 'employees', ownerId: 'e1', doc: e1r.docs[0] }]);
+    check('W4-4D.10c: المصالحة الثانية لا تكرر (المعرّف معروف)', rc2.staged === 0, JSON.stringify(rc2));
+  }
+  // الغراء والتطبيق: دوال المستندات موجودة ومتطابقة؛ وaddDocs تحسب البصمة.
+  {
+    const v19D = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v19-sync.js'), 'utf8');
+    const v19A = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-v19-sync.js'), 'utf8');
+    check('W4-4D.11a: aman-v19-sync.js متطابق بايتاً بين المنصتين', v19D === v19A);
+    check('W4-4D.11b: الغراء يحمل دوال المستندات', ['sha256Hex', 'uploadPendingDocs', 'fetchDoc', 'downloadAllDocs', 'cleanupDeletedDocs', 'mergeDocsIntoStore', 'docsEnabled'].every((f) => v19D.includes(f)), 'دالة ناقصة');
+    check('W4-4D.11c: الغراء يشير لمخزن aman-docs والمسار = البصمة', v19D.includes('aman-docs') && v19D.includes('encodeURIComponent(sha256)'), 'لا مخزن/لا مسار بالبصمة');
+    for (const plat of ['desktop', 'android']) {
+      const html = readFileSync(path.join(ROOT, plat, 'index.html'), 'utf8');
+      check(`W4-4D.11d: addDocs تحسب SHA-256 وترحّل العملية (${plat})`, html.includes('sha256Hex') && html.includes("stageDoc({kind:'add'"));
+      check(`W4-4D.11e: vd/vcd تنزّلان عند الطلب (${plat})`, html.includes('fetchDoc'));
+      check(`W4-4D.11f: dd/cdd يرحّلان الحذف (${plat})`, html.includes("stageDoc({kind:'delete'"));
+    }
+    const syncFn = readFileSync(path.join(ROOT, 'supabase', 'functions', 'aman-sync', 'index.ts'), 'utf8');
+    check('W4-4D.11g: دالة aman-sync تقبل doc/doc-delete (لا رفض 4-1)', syncFn.includes('op.op === "doc"') && !syncFn.includes('غير مدعومة في 4-1'), 'الدالة ما زالت ترفض المستندات');
+    const v18D = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v18-relational.js'), 'utf8');
+    const v18A = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-v18-relational.js'), 'utf8');
+    check('W4-4D.11h: aman-v18-relational.js متطابق بايتاً ويحمل جسر المستندات', v18D === v18A && v18D.includes('stageDoc') && v18D.includes('reconcileDocsOnce'), 'الجسر ناقص/غير متطابق');
+  }
+}
+
+// ================= E5: المستندات ببصمة — سيناريو جهازين كامل (§1.2) =================
+console.log('\n— E5: المستندات ببصمة (جهازان) —');
+{
+  clock = 1796000000000;
+  const docA = cases.docs.fakeA;
+  const docB = cases.docs.fakeB;
+  const a = makeService(clone(w2bCases.small), cases.devices.A);
+  const b = makeService(clone(w2bCases.small), cases.devices.B);
+  openFresh(a); openFresh(b);
+  a.enableOutbox(); a.enableDocs(); b.enableOutbox(); b.enableDocs();
+  const server = createSimServer(clone(a.getS()));
+  const storeE5 = createFakeDocStore();
+  const aBin = new Map();
+  const bBin = new Map();
+  // A يرفع المستند نفسه مرتين (مستندان ببصمة واحدة).
+  const e1a = a.getS().emps.find((x) => x.id === 'e1');
+  const m1 = { id: 'doc-e5-1', name: docA.name, kind: 'التحاق', type: docA.type, size: docA.size, sha256: docA.sha256 };
+  const m2 = { id: 'doc-e5-2', name: 'نسخة ثانية', kind: 'التحاق', type: docA.type, size: docA.size, sha256: docA.sha256 };
+  e1a.docs = [m1, m2];
+  aBin.set('doc-e5-1', docA.bytes); aBin.set('doc-e5-2', docA.bytes);
+  a.ds.sync.stageDocOp({ kind: 'add', ownerTable: 'employees', ownerId: 'e1', doc: m1 });
+  a.ds.sync.stageDocOp({ kind: 'add', ownerTable: 'employees', ownerId: 'e1', doc: m2 });
+  a.ds.save();
+  const ra = await a.ds.sync.replay(server.send, replayOpts(a));
+  const up = uploadPendingSim(a, storeE5, aBin);
+  check('E5-a: إرسال البيانات الوصفية يؤكد العمليتين', ra.ok && ra.acked === 2, JSON.stringify(ra));
+  check('E5-b: نفس المحتوى مرتين = رفع واحد في المخزن', up.uploaded === 1 && storeE5.writes === 1, JSON.stringify(up));
+  await pull(b, server);
+  const bE1 = b.getS().emps.find((e) => e.id === 'e1');
+  check('E5-c: B سحب البيانات الوصفية بلا ثنائيات (سحب عند الطلب فقط)', bE1.docs && bE1.docs.length === 2 && bBin.size === 0 && storeE5.reads === 0, JSON.stringify(bE1.docs && bE1.docs.length));
+  const dl = downloadOnDemandSim(b, storeE5, 'employees', 'e1', 'doc-e5-2', bBin);
+  check('E5-d: فتح المستند على B ينزّله بمحتوى متطابق بايتاً', dl.ok && bBin.get('doc-e5-2') === docA.bytes && sha256Hex(bBin.get('doc-e5-2')) === docA.sha256, JSON.stringify(dl));
+  // بصمة مختلفة = رفع ثانٍ (لا خلط بين المحتويات).
+  const e1b = b.getS().emps.find((x) => x.id === 'e1');
+  const mB = { id: 'doc-e5-b', name: docB.name, kind: 'استقالة', type: docB.type, size: docB.size, sha256: docB.sha256 };
+  e1b.docs = [...(e1b.docs || []), mB];
+  bBin.set('doc-e5-b', docB.bytes);
+  b.ds.sync.stageDocOp({ kind: 'add', ownerTable: 'employees', ownerId: 'e1', doc: mB });
+  b.ds.save();
+  const rb = await b.ds.sync.replay(server.send, replayOpts(b));
+  const upB = uploadPendingSim(b, storeE5, bBin);
+  check('E5-e: بصمة مختلفة = رفع ثانٍ مستقل', rb.ok && rb.acked === 1 && upB.uploaded === 1 && storeE5.writes === 2, JSON.stringify({ rb, upB, writes: storeE5.writes }));
+  await pull(a, server);
+  const aE1After = a.getS().emps.find((e) => e.id === 'e1');
+  check('E5-f: A سحب مستند B الوصفي (3 مستندات) بلا تنزيل ثنائياته', aE1After.docs && aE1After.docs.length === 3 && !aBin.has('doc-e5-b'), JSON.stringify(aE1After.docs && aE1After.docs.length));
 }
 
 // ================= التحديث والخلاصة =================
