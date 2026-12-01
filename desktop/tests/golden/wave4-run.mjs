@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // اختبارات ذهبية لقلب المزامنة — الموجة 4، الخطوات 4-1 (بروتوكول v8)
-// و4-2 (المستندات بالبصمة) و4-3 (ثقة المطابقة وطابور المراجعة).
+// و4-2 (المستندات بالبصمة) و4-3 (ثقة المطابقة وطابور المراجعة)
+// و4-4 (التنبيهات المجدولة والتقارير الدورية).
 // node فقط بلا متصفح وبلا شبكة: جهازان محاكيان = نسختان من المرآة +
 // طابورين + خادم محاكى يشغّل applySyncBatch نفسه (المرجع النقي الذي
 // تنقله دالة aman-sync حرفياً) + مخزن مستندات محاكى (المسار = البصمة).
@@ -19,6 +20,11 @@
 //   W4-5 ثقة المطابقة (§4.6 — الخطوة 4-3: الدرجات والعتبات والطابور
 //         والقرارات وتقرير الفروقات والمفتاح والغراء والواجهة)
 //   E4 مطابقة في دقائق بتقرير فروقات (§1.2 — البذرة الذهبية نفسها)
+//   W4-6 التنبيهات والتقارير (§4.7 — الخطوة 4-4: الرخصة ≤ 30 يوماً
+//         والتأكيد > N يوماً والكشف غير المطابق بعد M يوماً
+//         واستحقاق التقارير والمفتاح والغراء والإعدادات)
+//   E7 (جزئياً) الأتمتة تعمل (§1.2 — تنبيه يظهر في موعده بتقديم
+//         الساعة الوهمية؛ وتقرير دوري يستحق ثم يختفي بعد التوليد)
 // الاستخدام (من مجلد desktop):  node tests/golden/wave4-run.mjs [--root <جذر المستودع>] [--update]
 // --update يعيد توليد الأجزاء المحسوبة في wave4-expected.json من الكود
 // الحالي — راجع الفروق قبل تثبيتها.
@@ -1153,6 +1159,120 @@ console.log('\n— W4-5: ثقة المطابقة (§4.6) —');
   const setD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'SetPage.vue'), 'utf8');
   const setA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'SetPage.vue'), 'utf8');
   check('W4-5.7c: SetPage.vue متطابق ويحمل عتبة ins_match_conf ومفتاح ins_sync_review', setD === setA && setD.includes('ins_match_conf') && setD.includes('ins_sync_review') && setD.includes('مطابقة المرتبات'), 'SetPage ناقص/غير متطابق');
+}
+
+// ================= W4-6: التنبيهات والتقارير (§4.7 — الخطوة 4-4) =================
+// النواة alerts.js نقية: الساعة محقونة (NOW46 = 2026-11-30 12:00Z)
+// والبيانات اصطناعية من wave4-cases.json (alerts). الحدود حصراً:
+// «أكثر من N يوماً» تعني waitedDays > N، و«خلال 30 يوماً» تعني
+// daysLeft <= 30 (اليوم 30 نفسه يُنبّه).
+console.log('\n— W4-6: التنبيهات المجدولة والتقارير الدورية (§4.7) —');
+{
+  const A46 = cases.alerts;
+  const NOW46 = Date.parse('2026-11-30T12:00:00Z');
+  const TODAY46 = core.isoDay(NOW46);
+  check('W4-6.0a: اليوم الوهمي 2026-11-30', TODAY46 === '2026-11-30', TODAY46);
+  check('W4-6.0b: فاصل المجدول 15 دقيقة', core.ALERT_CHECK_MS === 15 * 60 * 1000, String(core.ALERT_CHECK_MS));
+  check('W4-6.0c: daysBetween يحسب فرق الأيام التقويمية', core.daysBetween('2026-11-20', '2026-11-30') === 10 && core.daysBetween('2026-11-30', '2026-11-30') === 0 && core.daysBetween('2026-12-15', '2026-11-30') === -15 && Number.isNaN(core.daysBetween('', '2026-11-30')), '');
+
+  // W4-6.1: الإعدادات — الافتراضيات والتسامح.
+  const stDef = core.parseAlertSettings({});
+  check('W4-6.1a: الافتراضي: مغلق · 7/7/30 · شهري · بلا توليد مسجل', stDef.enabled === false && stDef.confirmDays === 7 && stDef.payDays === 7 && stDef.licenseDays === 30 && stDef.reportFreq === 'monthly' && stDef.reportLastWeekly === 0 && stDef.reportLastMonthly === 0, JSON.stringify(stDef));
+  const stBad = core.parseAlertSettings({ ins_sync_alerts: '1', ins_alert_confirm_days: 'x', ins_alert_pay_days: '-3', ins_alert_license_days: '99999', ins_report_freq: 'daily' });
+  check('W4-6.1b: الفاسد يعود للافتراضي (نص/سالب/خارج النطاق/تردد مجهول)', stBad.enabled === true && stBad.confirmDays === 7 && stBad.payDays === 7 && stBad.licenseDays === 30 && stBad.reportFreq === 'monthly', JSON.stringify(stBad));
+  check('W4-6.1c: parseAlertDays يقبل النص والعدد ويرفض الصفر السالب', core.parseAlertDays('14', 7) === 14 && core.parseAlertDays(0, 7) === 0 && core.parseAlertDays(' 21 ', 7) === 21, '');
+  check('W4-6.1d: parseReportFreq يحفظ off/weekly/monthly فقط', core.parseReportFreq('off') === 'off' && core.parseReportFreq('weekly') === 'weekly' && core.parseReportFreq('MONTHLY') === 'monthly' && core.parseReportFreq('') === 'monthly', '');
+  check('W4-6.1e: alertsEnabled يقبل 1 فقط', core.alertsEnabled('1') === true && core.alertsEnabled('0') === false && core.alertsEnabled(null) === false && core.alertsEnabled('yes') === false, '');
+
+  // W4-6.2: الرخصة — النافذة والحدود والترتيب.
+  const lic = core.licenseAlerts(A46.cars, 30, TODAY46);
+  check('W4-6.2a: 4 رخص في النافذة مرتبة بالأقرب انتهاءً (منتهية أولاً)', lic.length === 4 && lic[0].carId === 'car-2' && lic[1].carId === 'car-3' && lic[2].carId === 'car-1' && lic[3].carId === 'car-4', JSON.stringify(lic.map((x) => [x.carId, x.daysLeft])));
+  check('W4-6.2b: الأيام المتبقية: -5 · 0 · 15 · 30 (اليوم 30 نفسه يُنبّه)', lic[0].daysLeft === -5 && lic[1].daysLeft === 0 && lic[2].daysLeft === 15 && lic[3].daysLeft === 30, JSON.stringify(lic.map((x) => x.daysLeft)));
+  check('W4-6.2c: الشدة r للمنتهية فقط وw للقريبة', lic[0].severity === 'r' && lic.slice(1).every((x) => x.severity === 'w'), JSON.stringify(lic.map((x) => x.severity)));
+  check('W4-6.2d: 31 يوماً خارج النافذة وبلا تاريخ مستبعد', lic.every((x) => x.carId !== 'car-5' && x.carId !== 'car-6'), JSON.stringify(lic.map((x) => x.carId)));
+  const lic10 = core.licenseAlerts(A46.cars, 10, TODAY46);
+  check('W4-6.2e: نافذة 10 أيام من الإعدادات تضيّق النتيجة لمنتهية واليوم', lic10.length === 2 && lic10[0].carId === 'car-2' && lic10[1].carId === 'car-3', JSON.stringify(lic10.map((x) => x.carId)));
+
+  // W4-6.3: التأكيد — العمر والحد والأساس الاحتياطي.
+  const cf = core.confirmAlerts(A46.emps, 7, TODAY46);
+  check('W4-6.3a: 3 بانتظار التأكيد أكثر من 7 أيام مرتبة بالأقدم انتظاراً', cf.length === 3 && cf[0].empId === 'e-f' && cf[1].empId === 'e-d' && cf[2].empId === 'e-a', JSON.stringify(cf.map((x) => [x.empId, x.waitedDays])));
+  check('W4-6.3b: الأيام: 20 · 15 · 10 (7 أيام بالظبط لا تُنبّه)', cf[0].waitedDays === 20 && cf[1].waitedDays === 15 && cf[2].waitedDays === 10, JSON.stringify(cf.map((x) => x.waitedDays)));
+  check('W4-6.3c: النوع out للخروج (e-d) وin للدخول', cf[1].kind === 'out' && cf[0].kind === 'in' && cf[2].kind === 'in', JSON.stringify(cf.map((x) => x.kind)));
+  check('W4-6.3d: المؤكَّد وبلا تاريخ مستبعدان', cf.every((x) => x.empId !== 'e-c' && x.empId !== 'e-e'), JSON.stringify(cf.map((x) => x.empId)));
+  check('W4-6.3e: e-f بلا reqInDate يستخدم start احتياطياً (20 يوماً)', cf[0].empId === 'e-f' && cf[0].baseDate === '2026-11-10', JSON.stringify(cf[0]));
+  const cf14 = core.confirmAlerts(A46.emps, 14, TODAY46);
+  check('W4-6.3f: N=14 من الإعدادات يُبقي 20 و15 فقط', cf14.length === 2 && cf14[0].empId === 'e-f' && cf14[1].empId === 'e-d', JSON.stringify(cf14.map((x) => x.empId)));
+
+  // W4-6.4: الكشوف — العمر وأقدم رفع والربط مع reconAll.
+  const pay = core.payAlerts(A46.pay, A46.unmatchedByMonth, 7, TODAY46);
+  check('W4-6.4a: شهر واحد منبّه: 2026-09 بـ 3 غير مطابق منذ 10 أيام (أقدم رفع)', pay.length === 1 && pay[0].month === '2026-09' && pay[0].unmatched === 3 && pay[0].waitedDays === 10 && pay[0].oldestAt === '2026-11-20', JSON.stringify(pay));
+  check('W4-6.4b: 2026-10 (يومان) دون المهلة و2026-08 (صفر غير مطابق) مستبعدان', pay.every((x) => x.month !== '2026-10' && x.month !== '2026-08'), JSON.stringify(pay.map((x) => x.month)));
+  const pay1 = core.payAlerts(A46.pay, A46.unmatchedByMonth, 1, TODAY46);
+  check('W4-6.4c: M=1 من الإعدادات يُنبّه 2026-09 و2026-10 معاً', pay1.length === 2 && pay1[0].month === '2026-09' && pay1[1].month === '2026-10', JSON.stringify(pay1.map((x) => x.month)));
+  // الربط: غير المطابق يُحسب من reconAll الحقيقي على البذرة الذهبية.
+  const S46 = buildMatchingState();
+  const eng46 = mDesk.factory(clone(S46));
+  const r46 = eng46.reconAll(mCases.month);
+  const bad46 = r46.it.filter((i) => !eng46.GOOD.includes(i.t)).length;
+  const payReal = core.payAlerts([{ month: mCases.month, at: '2026-11-20' }], { [mCases.month]: bad46 }, 7, TODAY46);
+  check('W4-6.4d: reconAll على البذرة يعطي غير مطابق > 0 فينبّه الكشف بعد 10 أيام', bad46 > 0 && payReal.length === 1 && payReal[0].unmatched === bad46, JSON.stringify([bad46, payReal]));
+
+  // W4-6.5: التقارير — الاستحقاق التقويمي.
+  check('W4-6.5a: أسبوعي بعد 8 أيام مستحق', core.reportDue('weekly', A46.reportLastWeekly, NOW46).due === true, '');
+  check('W4-6.5b: أسبوعي بعد 6 أيام غير مستحق', core.reportDue('weekly', NOW46 - 6 * 86400000, NOW46).due === false, '');
+  check('W4-6.5c: شهري بعد 40 يوماً (تغيّر الشهر) مستحق', core.reportDue('monthly', A46.reportLastMonthly, NOW46).due === true, '');
+  check('W4-6.5d: شهري في الشهر نفسه غير مستحق', core.reportDue('monthly', NOW46 - 2 * 86400000, NOW46).due === false, '');
+  check('W4-6.5e: بلا توليد مسجل أبداً = مستحق (تقرير الأساس الأول)', core.reportDue('weekly', 0, NOW46).due === true && core.reportDue('monthly', 0, NOW46).due === true, '');
+  check('W4-6.5f: مفاتيح الفترات: أسبوع ISO وشهر تقويمي', core.reportDue('weekly', 0, NOW46).periodKey === '2026-W49' && core.reportDue('monthly', 0, NOW46).periodKey === '2026-11', JSON.stringify([core.reportDue('weekly', 0, NOW46).periodKey, core.reportDue('monthly', 0, NOW46).periodKey]));
+
+  // W4-6.6: التجميع — الكل دفعة واحدة والمفتاح.
+  const stOn = core.parseAlertSettings({ ins_sync_alerts: '1', ins_alert_confirm_days: '7', ins_alert_pay_days: '7', ins_alert_license_days: '30', ins_report_freq: 'monthly', ins_report_last_weekly: String(A46.reportLastWeekly), ins_report_last_monthly: String(A46.reportLastMonthly) });
+  const agg = core.computeScheduledAlerts({ cars: A46.cars, emps: A46.emps, pay: A46.pay, unmatchedByMonth: A46.unmatchedByMonth }, stOn, NOW46);
+  check('W4-6.6a: التجميع: 4 رخص · 3 تأكيد · 1 كشف · تقرير شهري واحد', agg.license.length === 4 && agg.confirm.length === 3 && agg.pay.length === 1 && agg.reports.length === 1 && agg.reports[0].kind === 'monthly', JSON.stringify({ l: agg.license.length, c: agg.confirm.length, p: agg.pay.length, r: agg.reports }));
+  check('W4-6.6b: عدد الشارة الكلي 9', core.scheduledAlertCount(agg) === 9, String(core.scheduledAlertCount(agg)));
+  const stWeekly = { ...stOn, reportFreq: 'weekly' };
+  const aggW = core.computeScheduledAlerts({ cars: A46.cars, emps: A46.emps, pay: A46.pay, unmatchedByMonth: A46.unmatchedByMonth }, stWeekly, NOW46);
+  check('W4-6.6c: التردد الأسبوعي يستبدل التذكير الشهري بالأسبوعي', aggW.reports.length === 1 && aggW.reports[0].kind === 'weekly' && aggW.reports[0].periodKey === '2026-W49', JSON.stringify(aggW.reports));
+  const stOff = { ...stOn, reportFreq: 'off' };
+  const aggOff = core.computeScheduledAlerts({ cars: A46.cars, emps: A46.emps, pay: A46.pay, unmatchedByMonth: A46.unmatchedByMonth }, stOff, NOW46);
+  check('W4-6.6d: التردد off يلغي تذكير التقارير ويُبقي التنبيهات', aggOff.reports.length === 0 && aggOff.license.length === 4, JSON.stringify(aggOff.reports));
+  const aggClosed = core.computeScheduledAlerts({ cars: A46.cars, emps: A46.emps, pay: A46.pay, unmatchedByMonth: A46.unmatchedByMonth }, stDef, NOW46);
+  check('W4-6.6e: المفتاح المغلق يعيد الكل فارغاً', aggClosed.license.length === 0 && aggClosed.confirm.length === 0 && aggClosed.pay.length === 0 && aggClosed.reports.length === 0, JSON.stringify(aggClosed));
+  // المتوقع الذهبي للتجميع (يُعاد توليده بـ --update بعد المراجعة).
+  freshExpected.w46 = agg;
+  const d46 = [];
+  diffs(agg, expected.w46, 'w46', d46);
+  check('W4-6.6f: التجميع الكامل يطابق المتوقع الذهبي', d46.length === 0, d46.join(' | '));
+
+  // W4-6.7: E7 (جزئياً) — التنبيه يظهر في موعده بتقديم الساعة الوهمية.
+  const at27 = core.computeScheduledAlerts({ cars: A46.cars, emps: A46.emps, pay: A46.pay, unmatchedByMonth: A46.unmatchedByMonth }, stOn, Date.parse('2026-11-27T12:00:00Z'));
+  check('W4-6.7a: في 2026-11-27: أحمد (7 أيام بالظبط) لم يظهر بعد', at27.confirm.length === 2 && at27.confirm.every((x) => x.empId !== 'e-a'), JSON.stringify(at27.confirm.map((x) => x.empId)));
+  const at28 = core.computeScheduledAlerts({ cars: A46.cars, emps: A46.emps, pay: A46.pay, unmatchedByMonth: A46.unmatchedByMonth }, stOn, Date.parse('2026-11-28T12:00:00Z'));
+  check('W4-6.7b: في 2026-11-28: أحمد (8 أيام) يظهر في موعده', at28.confirm.length === 3 && at28.confirm.some((x) => x.empId === 'e-a'), JSON.stringify(at28.confirm.map((x) => x.empId)));
+  const licNov1 = core.licenseAlerts(A46.cars, 30, '2026-11-01');
+  check('W4-6.7c: في 2026-11-01: رخصة 2026-12-15 (44 يوماً) لم تدخل النافذة بعد', licNov1.every((x) => x.carId !== 'car-1'), JSON.stringify(licNov1.map((x) => x.carId)));
+  const licNov15 = core.licenseAlerts(A46.cars, 30, '2026-11-15');
+  check('W4-6.7d: في 2026-11-15: الرخصة نفسها (30 يوماً) تدخل النافذة في موعدها', licNov15.some((x) => x.carId === 'car-1' && x.daysLeft === 30), JSON.stringify(licNov15.map((x) => [x.carId, x.daysLeft])));
+  // التقرير الدوري: يستحق أول نوفمبر ثم يختفي بعد التوليد.
+  const oct31 = core.reportDue('monthly', Date.parse('2026-10-15T09:00:00Z'), Date.parse('2026-10-31T12:00:00Z'));
+  const nov1 = core.reportDue('monthly', Date.parse('2026-10-15T09:00:00Z'), Date.parse('2026-11-01T12:00:00Z'));
+  const nov1AfterGen = core.reportDue('monthly', Date.parse('2026-11-01T09:00:00Z'), Date.parse('2026-11-01T10:00:00Z'));
+  check('W4-6.7e: التقرير الشهري: غير مستحق 31 أكتوبر · مستحق 1 نوفمبر · يختفي بعد التوليد', oct31.due === false && nov1.due === true && nov1AfterGen.due === false, JSON.stringify([oct31.due, nov1.due, nov1AfterGen.due]));
+
+  // W4-6.8: فحوصات ثابتة — الغراء والإعدادات والواجهة.
+  check('W4-6.8a: ins_sync_alerts محجوز في SYNC_FLIP_KEYS', core.SYNC_FLIP_KEYS.alerts === 'ins_sync_alerts', core.SYNC_FLIP_KEYS.alerts);
+  const v20D = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v20-alerts.js'), 'utf8');
+  const v20A = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-v20-alerts.js'), 'utf8');
+  check('W4-6.8b: aman-v20-alerts.js متطابق بايتاً بين المنصتين', v20D === v20A, '');
+  check('W4-6.8c: الغراء يعرّف pushScheduled والفحص والمجدول والتوليد', v20D.includes('pushScheduled') && v20D.includes('startScheduler') && v20D.includes('setInterval') && v20D.includes('markReportGenerated') && v20D.includes('ins_sync_alerts'), 'الغراء ناقص');
+  for (const plat of ['desktop', 'android']) {
+    const html = readFileSync(path.join(ROOT, plat, 'index.html'), 'utf8');
+    check(`W4-6.8d: وسم aman-v20-alerts.js في index.html (${plat})`, html.includes('<script src="src/merge/aman-v20-alerts.js"></script>'));
+    check(`W4-6.8e: alerts() تدفع المجدولة عبر __amanAlerts (${plat})`, html.includes('__amanAlerts.pushScheduled(a)'));
+  }
+  const setD6 = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'SetPage.vue'), 'utf8');
+  const setA6 = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'SetPage.vue'), 'utf8');
+  check('W4-6.8f: SetPage.vue متطابق ويحمل مفاتيح 4-4 الخمسة', setD6 === setA6 && setD6.includes('ins_sync_alerts') && setD6.includes('ins_alert_confirm_days') && setD6.includes('ins_alert_pay_days') && setD6.includes('ins_alert_license_days') && setD6.includes('ins_report_freq'), 'SetPage ناقص/غير متطابق');
 }
 
 // ================= E4: مطابقة في دقائق بتقرير فروقات (§1.2) =================

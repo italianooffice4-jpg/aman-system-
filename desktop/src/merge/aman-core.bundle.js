@@ -22,6 +22,14 @@ var amanCore = (() => {
   var bundle_entry_exports = {};
   __export(bundle_entry_exports, {
     ACTION_MAP: () => ACTION_MAP,
+    ALERT_CHECK_MS: () => ALERT_CHECK_MS,
+    ALERT_CONFIRM_DAYS_DEFAULT: () => ALERT_CONFIRM_DAYS_DEFAULT,
+    ALERT_CONFIRM_PENDING: () => ALERT_CONFIRM_PENDING,
+    ALERT_KEYS: () => ALERT_KEYS,
+    ALERT_LICENSE_DAYS_DEFAULT: () => ALERT_LICENSE_DAYS_DEFAULT,
+    ALERT_PAY_DAYS_DEFAULT: () => ALERT_PAY_DAYS_DEFAULT,
+    ALERT_REPORT_FREQS: () => ALERT_REPORT_FREQS,
+    ALERT_REPORT_FREQ_DEFAULT: () => ALERT_REPORT_FREQ_DEFAULT,
     BY_RECENT_ORDER: () => BY_RECENT_ORDER,
     CFS: () => CFS,
     DEFAULT_RULES: () => DEFAULT_RULES,
@@ -66,6 +74,7 @@ var amanCore = (() => {
     addRequest: () => addRequest,
     addTask: () => addTask,
     addVehicle: () => addVehicle,
+    alertsEnabled: () => alertsEnabled,
     annotateRecon: () => annotateRecon,
     appendAudit: () => appendAudit,
     applyResolvedRow: () => applyResolvedRow,
@@ -91,6 +100,8 @@ var amanCore = (() => {
     companyNameFor: () => companyNameFor,
     compareOutputs: () => compareOutputs,
     compatSnapshot: () => compatSnapshot,
+    computeScheduledAlerts: () => computeScheduledAlerts,
+    confirmAlerts: () => confirmAlerts,
     conflictCurrentSide: () => conflictCurrentSide,
     convertLog: () => convertLog,
     createDataService: () => createDataService,
@@ -102,6 +113,7 @@ var amanCore = (() => {
     createShadowReport: () => createShadowReport,
     createSqlReader: () => createSqlReader,
     createUser: () => createUser,
+    daysBetween: () => daysBetween3,
     defaultAccept: () => defaultAccept,
     deleteCompany: () => deleteCompany,
     deleteEmployee: () => deleteEmployee,
@@ -125,8 +137,11 @@ var amanCore = (() => {
     inferEntityType: () => inferEntityType,
     insIn: () => insIn,
     inventoryS: () => inventoryS,
+    isoDay: () => isoDay,
+    isoWeekKey: () => isoWeekKey,
     itemFromRow: () => itemFromRow,
     itemMatchConfidence: () => itemMatchConfidence,
+    licenseAlerts: () => licenseAlerts,
     makeEnvelope: () => makeEnvelope,
     mapAction: () => mapAction,
     maskNid: () => maskNid,
@@ -138,11 +153,16 @@ var amanCore = (() => {
     normalizeMatchName: () => normalizeMatchName,
     normalizeS: () => normalizeS,
     normalizeSearchText: () => normalizeSearchText,
+    parseAlertDays: () => parseAlertDays,
+    parseAlertSettings: () => parseAlertSettings,
     parseFileQuery: () => parseFileQuery,
     parseMatchConf: () => parseMatchConf,
+    parseReportFreq: () => parseReportFreq,
     parseReviewLog: () => parseReviewLog,
+    payAlerts: () => payAlerts,
     readFlip: () => readFlip,
     reconAll: () => reconAll,
+    reportDue: () => reportDue,
     requestFromRow: () => requestFromRow,
     resignEmployee: () => resignEmployee,
     resolveConflict: () => resolveConflict,
@@ -157,6 +177,7 @@ var amanCore = (() => {
     ruleFromRow: () => ruleFromRow,
     ruleRowToCalc: () => ruleRowToCalc,
     runFromRow: () => runFromRow,
+    scheduledAlertCount: () => scheduledAlertCount,
     searchCondition: () => searchCondition,
     searchTextForCompanyRow: () => searchTextForCompanyRow,
     searchTextForEmployeeRow: () => searchTextForEmployeeRow,
@@ -4804,6 +4825,181 @@ ${JSON.stringify(sortDeep(rest))}`);
       return decisions;
     }
     return { decisions, decide, mergeDecisions };
+  }
+
+  // src/alerts.js
+  var ALERT_CONFIRM_PENDING = "\u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0627\u0644\u062A\u0623\u0643\u064A\u062F";
+  var ALERT_LICENSE_DAYS_DEFAULT = 30;
+  var ALERT_CONFIRM_DAYS_DEFAULT = 7;
+  var ALERT_PAY_DAYS_DEFAULT = 7;
+  var ALERT_REPORT_FREQ_DEFAULT = "monthly";
+  var ALERT_CHECK_MS = 15 * 60 * 1e3;
+  var ALERT_KEYS = {
+    alerts: "ins_sync_alerts",
+    // مفتاح القلب (4-4) — افتراضياً مغلق
+    confirmDays: "ins_alert_confirm_days",
+    // N — افتراضي 7
+    payDays: "ins_alert_pay_days",
+    // M — افتراضي 7
+    licenseDays: "ins_alert_license_days",
+    // نافذة الرخصة — افتراضي 30
+    reportFreq: "ins_report_freq",
+    // off | weekly | monthly — افتراضي monthly
+    reportLastWeekly: "ins_report_last_weekly",
+    // ميلي ثانية — آخر توليد أسبوعي
+    reportLastMonthly: "ins_report_last_monthly",
+    // ميلي ثانية — آخر توليد شهري
+    lastCheck: "ins_alerts_last_check"
+    // ميلي ثانية — آخر فحص مجدول
+  };
+  var ALERT_REPORT_FREQS = ["off", "weekly", "monthly"];
+  function parseAlertDays(raw, fallback) {
+    const v = typeof raw === "string" ? Number(raw.trim()) : Number(raw);
+    if (!Number.isFinite(v)) return fallback;
+    const n = Math.floor(v);
+    if (n < 0 || n > 3650) return fallback;
+    return n;
+  }
+  function parseReportFreq(raw, fallback = ALERT_REPORT_FREQ_DEFAULT) {
+    const v = typeof raw === "string" ? raw.trim().toLowerCase() : raw;
+    if (ALERT_REPORT_FREQS.includes(v)) return v;
+    return fallback;
+  }
+  function alertsEnabled(raw) {
+    return raw === "1" || raw === 1 || raw === true;
+  }
+  function parseAlertSettings(raw) {
+    const r = raw && typeof raw === "object" ? raw : {};
+    return {
+      enabled: alertsEnabled(r[ALERT_KEYS.alerts]),
+      confirmDays: parseAlertDays(r[ALERT_KEYS.confirmDays], ALERT_CONFIRM_DAYS_DEFAULT),
+      payDays: parseAlertDays(r[ALERT_KEYS.payDays], ALERT_PAY_DAYS_DEFAULT),
+      licenseDays: parseAlertDays(r[ALERT_KEYS.licenseDays], ALERT_LICENSE_DAYS_DEFAULT),
+      reportFreq: parseReportFreq(r[ALERT_KEYS.reportFreq]),
+      reportLastWeekly: Number(r[ALERT_KEYS.reportLastWeekly]) || 0,
+      reportLastMonthly: Number(r[ALERT_KEYS.reportLastMonthly]) || 0
+    };
+  }
+  function daysBetween3(aISO, bISO) {
+    const a = Date.parse(String(aISO || "") + "T00:00:00Z");
+    const b = Date.parse(String(bISO || "") + "T00:00:00Z");
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return NaN;
+    return Math.round((b - a) / 864e5);
+  }
+  function isoDay(ms) {
+    const d = new Date(ms);
+    return d.toISOString().slice(0, 10);
+  }
+  function licenseAlerts(cars, licenseDays, todayISO) {
+    const out = [];
+    for (const c of cars || []) {
+      if (!c || !c.licExp) continue;
+      const daysLeft = daysBetween3(todayISO, c.licExp);
+      if (!Number.isFinite(daysLeft)) continue;
+      if (daysLeft > licenseDays) continue;
+      out.push({
+        carId: c.id || "",
+        plate: c.plate || "",
+        licExp: c.licExp,
+        daysLeft,
+        severity: daysLeft < 0 ? "r" : "w"
+      });
+    }
+    out.sort((a, b) => a.daysLeft - b.daysLeft);
+    return out;
+  }
+  function confirmState(e) {
+    const out = e.status === "resigned";
+    return {
+      kind: out ? "out" : "in",
+      st: out ? e.outSt || "" : e.inSt || "",
+      reqDate: out ? e.reqOutDate || "" : e.reqInDate || "",
+      fallDate: out ? e.end || "" : e.start || ""
+    };
+  }
+  function confirmAlerts(emps, confirmDays, todayISO) {
+    const out = [];
+    for (const e of emps || []) {
+      if (!e) continue;
+      const s = confirmState(e);
+      if (s.st !== ALERT_CONFIRM_PENDING) continue;
+      const base = s.reqDate || s.fallDate;
+      if (!base) continue;
+      const waited = daysBetween3(base, todayISO);
+      if (!Number.isFinite(waited)) continue;
+      if (waited <= confirmDays) continue;
+      out.push({
+        empId: e.id || "",
+        name: e.name || "",
+        kind: s.kind,
+        waitedDays: waited,
+        baseDate: base
+      });
+    }
+    out.sort((a, b) => b.waitedDays - a.waitedDays);
+    return out;
+  }
+  function payAlerts(batches, unmatchedByMonth, payDays, todayISO) {
+    const byMonth = {};
+    for (const b of batches || []) {
+      if (!b || !b.month || !b.at) continue;
+      const cur = byMonth[b.month];
+      if (!cur || String(b.at) < String(cur)) byMonth[b.month] = String(b.at);
+    }
+    const out = [];
+    for (const month of Object.keys(byMonth).sort()) {
+      const unmatched = Number((unmatchedByMonth || {})[month]) || 0;
+      if (unmatched <= 0) continue;
+      const waited = daysBetween3(byMonth[month], todayISO);
+      if (!Number.isFinite(waited)) continue;
+      if (waited <= payDays) continue;
+      out.push({ month, unmatched, waitedDays: waited, oldestAt: byMonth[month] });
+    }
+    return out;
+  }
+  function reportDue(kind, lastRunMs, nowMs) {
+    const now = new Date(nowMs);
+    if (kind === "weekly") {
+      const periodKey2 = isoWeekKey(now);
+      if (!lastRunMs) return { due: true, periodKey: periodKey2 };
+      const due = nowMs - lastRunMs >= 7 * 864e5;
+      return { due, periodKey: periodKey2 };
+    }
+    const periodKey = now.toISOString().slice(0, 7);
+    if (!lastRunMs) return { due: true, periodKey };
+    const last = new Date(lastRunMs).toISOString().slice(0, 7);
+    return { due: last !== periodKey, periodKey };
+  }
+  function isoWeekKey(d) {
+    const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+    const day = t.getUTCDay() || 7;
+    t.setUTCDate(t.getUTCDate() + 4 - day);
+    const yearStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+    const week = Math.ceil(((t - yearStart) / 864e5 + 1) / 7);
+    return t.getUTCFullYear() + "-W" + String(week).padStart(2, "0");
+  }
+  function computeScheduledAlerts(input, settings, nowMs) {
+    const empty = { license: [], confirm: [], pay: [], reports: [] };
+    if (!settings || !settings.enabled) return empty;
+    const now = Number(nowMs) || Date.now();
+    const today = isoDay(now);
+    const inp = input || {};
+    const license = licenseAlerts(inp.cars, settings.licenseDays, today);
+    const confirm = confirmAlerts(inp.emps, settings.confirmDays, today);
+    const pay = payAlerts(inp.pay, inp.unmatchedByMonth, settings.payDays, today);
+    const reports = [];
+    if (settings.reportFreq === "weekly") {
+      const r = reportDue("weekly", settings.reportLastWeekly, now);
+      if (r.due) reports.push({ kind: "weekly", periodKey: r.periodKey });
+    } else if (settings.reportFreq === "monthly") {
+      const r = reportDue("monthly", settings.reportLastMonthly, now);
+      if (r.due) reports.push({ kind: "monthly", periodKey: r.periodKey });
+    }
+    return { license, confirm, pay, reports };
+  }
+  function scheduledAlertCount(computed) {
+    if (!computed) return 0;
+    return (computed.license || []).length + (computed.confirm || []).length + (computed.pay || []).length + (computed.reports || []).length;
   }
   return __toCommonJS(bundle_entry_exports);
 })();

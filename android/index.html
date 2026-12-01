@@ -222,7 +222,7 @@ function alerts(){const a=[],pend=Q().filter(q=>q.status==QS[0]).length;
 if(pend)a.push({s:'w',i:'clip',t:pend+' طلب دخول بانتظار الاعتماد',g:'req'});
 const f=(k,i,s,t)=>{const n=S.emps.filter(XF2[k]).length;if(n)a.push({s,i,t:n+' '+t,g:'emp',x:k})};
 f('noins','alert','r','موظف مؤمن عليه بدون رقم تأميني');f('low','alert','w','موظف أجره أقل من الحد الأدنى للأجر التأميني');f('noout','file','i','موظف مستقيل بدون طلب استقالة مسجل');
-xal(a);xal2(a);return a}
+xal(a);xal2(a);try{if(window.__amanAlerts)__amanAlerts.pushScheduled(a)}catch(e){}return a}
 let AL=[];
 const alH=()=>{AL=alerts();return AL.map((a,i)=>`<button class='al ${a.s}' onclick=aGo(${i})><i>${ic(a.i,18)}</i><span>${a.t}</span></button>`).join('')||`<p class=mut>${ic('check',16)} لا توجد تنبيهات، كل شيء سليم.</p>`};
 function aGo(i){closeM();const a=AL[i];if(a.g=='emp'){flt={c:'',s:'',q:'',x:a.x||''};ep=0}nv(a.g)}
@@ -962,6 +962,7 @@ document.addEventListener('mousedown',()=>{try{if(window.desk&&desk.refocus&&!do
 <script src="src/merge/aman-core.bundle.js"></script>
 <script src="src/merge/aman-v18-relational.js"></script>
 <script src="src/merge/aman-v19-sync.js"></script>
+<script src="src/merge/aman-v20-alerts.js"></script>
 <script src="src/merge/aman-v17-lock.js"></script>
 <script src="src/merge/aman-v16-secure.js"></script>
 <script>
