@@ -371,7 +371,7 @@ console.log('\n— W3-6: شاشة السيارات —');
   // W3-6.4: main.js يصدّر mountCars (المنصتان).
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-6.4: main.js (${plat}) يستورد CarsPage ويصدّر mountCars`, main.includes("import CarsPage from './CarsPage.vue';") && main.includes("const mountCars = (el) => mount(CarsPage, el, 'amanCarsFail');") && main.includes('mountCars, mountAsst, mountSet, mountFrm, mountGlobal'));
+    check(`W3-6.4: main.js (${plat}) يستورد CarsPage ويصدّر mountCars`, main.includes("import CarsPage from './CarsPage.vue';") && main.includes("const mountCars = (el) => mount(CarsPage, el, 'amanCarsFail');") && main.includes('mountCars, mountAsst, mountSet, mountFrm, mountRec, mountGlobal'));
   }
 
   // W3-6.5: CarsPage.vue — الوجود والتطابق والمحتوى.
@@ -466,7 +466,7 @@ console.log('\n— W3-7: شاشة المساعد الشخصي —');
   // W3-7.4: main.js يصدّر mountAsst (المنصتان).
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-7.4: main.js (${plat}) يستورد AsstPage ويصدّر mountAsst`, main.includes("import AsstPage from './AsstPage.vue';") && main.includes("const mountAsst = (el) => mount(AsstPage, el, 'amanAsstFail');") && main.includes('mountAsst, mountSet, mountFrm, mountGlobal'));
+    check(`W3-7.4: main.js (${plat}) يستورد AsstPage ويصدّر mountAsst`, main.includes("import AsstPage from './AsstPage.vue';") && main.includes("const mountAsst = (el) => mount(AsstPage, el, 'amanAsstFail');") && main.includes('mountAsst, mountSet, mountFrm, mountRec, mountGlobal'));
   }
 
   // W3-7.5: AsstPage.vue — الوجود والتطابق والمحتوى.
@@ -677,7 +677,7 @@ console.log('\n— W3-8: شاشة الإعدادات —');
   // W3-8.3: main.js يصدّر mountSet (المنصتان).
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-8.3a: main.js (${plat}) يستورد SetPage ويصدّر mountSet`, main.includes("import SetPage from './SetPage.vue';") && main.includes("const mountSet = (el) => mount(SetPage, el, 'amanSetFail');") && main.includes('mountAsst, mountSet, mountFrm, mountGlobal'));
+    check(`W3-8.3a: main.js (${plat}) يستورد SetPage ويصدّر mountSet`, main.includes("import SetPage from './SetPage.vue';") && main.includes("const mountSet = (el) => mount(SetPage, el, 'amanSetFail');") && main.includes('mountAsst, mountSet, mountFrm, mountRec, mountGlobal'));
     check(`W3-8.3b: main.js (${plat}) يفصل معالج بطاقات القديم (amanSetCardsFail) عن معالج الصفحة`, main.includes("const mountSettings = (el) => mount(SettingsExtra, el, 'amanSetCardsFail');") && main.includes('window.amanSetCardsFail = () =>'));
   }
 
@@ -1167,7 +1167,7 @@ console.log('\n— W3-9: شاشة استمارات التأمينات —');
   // W3-9.6: main.js يصدّر mountFrm (المنصتان).
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-9.6: main.js (${plat}) يستورد FrmPage ويصدّر mountFrm`, main.includes("import FrmPage from './FrmPage.vue';") && main.includes("const mountFrm = (el) => mount(FrmPage, el, 'amanFrmFail');") && main.includes('mountSet, mountFrm, mountGlobal'));
+    check(`W3-9.6: main.js (${plat}) يستورد FrmPage ويصدّر mountFrm`, main.includes("import FrmPage from './FrmPage.vue';") && main.includes("const mountFrm = (el) => mount(FrmPage, el, 'amanFrmFail');") && main.includes('mountSet, mountFrm, mountRec, mountGlobal'));
   }
 
   // W3-9.7: FrmPage.vue — الوجود والتطابق والمحتوى.
@@ -1218,6 +1218,323 @@ console.log('\n— W3-9: شاشة استمارات التأمينات —');
     check(`W3-9.9a: التغليف (${plat}) يوثّق أن التحقق من الطباعة A4 يدوي قبل القلب`, v13.includes('A4') && v13.includes('يدوي'));
   }
   check('W3-9.9b: FrmPage.vue توثّق أن المفتاح يبقى مغلقاً حتى تحقق A4 اليدوي', sfcD.includes('A4') && sfcD.includes('يدوي') && sfcD.includes('مغلق'));
+}
+
+// ================= W3-10: شاشة مطابقة كشوف المرتبات (PR 3-5) =================
+console.log('\n— W3-10: شاشة مطابقة كشوف المرتبات —');
+{
+  // W3-10.1: بوابة المطابقة — محرك reconAll نفسه من index.html المنصتين
+  // على حالات cases.json نفسها من حزمة المطابقة الذهبية (12/12)، لا على
+  // نسخة منقولة: أي انحراف في العرض يعني فروقات مطابقة خاطئة. والصفحة
+  // نفسها تعرض فقط وتستدعيه (W3-10.5g).
+  const mCases = JSON.parse(readFileSync(path.join(HERE, 'cases.json'), 'utf8'));
+  const mExpected = JSON.parse(readFileSync(path.join(HERE, 'expected.json'), 'utf8'));
+  const EPS = 0.005;
+  const numEq = (a, b) => Math.abs(a - b) <= EPS;
+  const mDiffs = (actual, expected, where, out) => {
+    if (Array.isArray(expected)) {
+      if (!Array.isArray(actual) || actual.length !== expected.length) {
+        out.push(`${where}: الطول ${Array.isArray(actual) ? actual.length : typeof actual} بدل ${expected.length}`);
+        return;
+      }
+      expected.forEach((e, i) => mDiffs(actual[i], e, `${where}[${i}]`, out));
+      return;
+    }
+    if (expected !== null && typeof expected === 'object') {
+      for (const k of Object.keys(expected)) mDiffs(actual ? actual[k] : undefined, expected[k], `${where}.${k}`, out);
+      return;
+    }
+    if (typeof expected === 'number') {
+      if (typeof actual !== 'number' || !numEq(actual, expected)) out.push(`${where}: ${actual} بدل ${expected}`);
+      return;
+    }
+    if (actual !== expected) out.push(`${where}: ${JSON.stringify(actual)} بدل ${JSON.stringify(expected)}`);
+  };
+  const mustFindRec = (src, re, what) => {
+    const m = src.match(re);
+    if (!m) throw new Error(`تعذّر استخراج ${what} من index.html — تغيّر شكل الكود؟`);
+    return m[0];
+  };
+  const extractMatching = (html) => ({
+    qpy: mustFindRec(html, /const Q=\(\)=>[^\n]*,TOL=[0-9.]+;/, 'Q/PY/TOL'),
+    cn: mustFindRec(html, /const cn=id=>[^\n]*\n/, 'cn'),
+    bl: mustFindRec(html, /function bl\(b\)\{[^\n]*\n/, 'bl'),
+    calc: mustFindRec(html, /function calc\(e\)\{[^\n]*\n/, 'calc'),
+    insIn: mustFindRec(html, /const insIn=\(e,mo\)=>[^\n]*\n/, 'insIn'),
+    reconAll: mustFindRec(html, /function reconAll\(mo\)\{[\s\S]*?return\{it,bs,s:\{n,exp:ex,ded:rows\.reduce\(\(a,p\)=>a\+p\.ded,0\)\}\}\}\n/, 'reconAll'),
+    tt: mustFindRec(html, /const TT=\{[^\n]*?,GOOD=\['ok'\];\n/, 'TT/GOOD'),
+  });
+  const matchingFactory = (parts) => new Function('S', [parts.qpy, parts.cn, parts.bl, parts.calc, parts.insIn, parts.reconAll, parts.tt].join('\n') + '\n;return { reconAll, calc, insIn, TT, GOOD, TOL };');
+  const buildMState = (fx) => ({
+    cfg: { ...fx.cfg },
+    companies: fx.companies.map((c) => ({ ...c })),
+    emps: fx.employees.map((e) => ({ ...e })),
+    reqs: (fx.reqs || []).map((r) => ({ ...r })),
+    pay: fx.sheets.map((s) => ({ ...s, rows: s.rows.map((r) => ({ ...r })) })),
+    log: [],
+  });
+  const project = (r) => r.it.map((i) => {
+    const o = i.e || i.ps[0] || {};
+    return { code: o.code || '', name: o.name || '', t: i.t, exp: i.exp, ded: i.ded, pw: i.pw, pcs: i.pcs, m: i.m };
+  });
+  const deskHtml10 = readFileSync(path.join(ROOT, 'desktop', 'index.html'), 'utf8');
+  const andrHtml10 = readFileSync(path.join(ROOT, 'android', 'index.html'), 'utf8');
+  const dMatch = extractMatching(deskHtml10);
+  const aMatch = extractMatching(andrHtml10);
+  const dMatchSrc = Object.values(dMatch).join('\n');
+  const aMatchSrc = Object.values(aMatch).join('\n');
+  check('W3-10.1a: مصدر محرك المطابقة متطابق بين المنصتين', dMatchSrc === aMatchSrc);
+  const engD = matchingFactory(dMatch)(buildMState(mCases));
+  const engA = matchingFactory(aMatch)(buildMState(mCases));
+  const runRecon = (eng) => { const r = eng.reconAll(mCases.month); return { items: project(r), summary: r.s }; };
+  const gotD = runRecon(engD);
+  const gotA = runRecon(engA);
+  {
+    const out = [];
+    mDiffs(gotD.items, mExpected.items, 'items', out);
+    mDiffs(gotD.summary, mExpected.summary, 'summary', out);
+    check(`W3-10.1b: [desktop] reconAll ${mCases.month} على حالات المطابقة نفسها: ${mExpected.items.length} بندًا + الإجماليات`, out.length === 0, out.slice(0, 3).join(' | '));
+  }
+  {
+    const out = [];
+    mDiffs(gotA.items, mExpected.items, 'items', out);
+    mDiffs(gotA.summary, mExpected.summary, 'summary', out);
+    check(`W3-10.1c: [android] reconAll ${mCases.month} على حالات المطابقة نفسها: ${mExpected.items.length} بندًا + الإجماليات`, out.length === 0, out.slice(0, 3).join(' | '));
+  }
+  {
+    const out = [];
+    mDiffs(gotA.items, gotD.items, 'items', out);
+    mDiffs(gotA.summary, gotD.summary, 'summary', out);
+    check('W3-10.1d: مخرجات المطابقة متطابقة بين المنصتين', out.length === 0, out.slice(0, 3).join(' | '));
+  }
+  check(`W3-10.1e: TOL = ${mExpected.meta.tol} (G7 — فرق 1.00 بالضبط مطابق)`, engD.TOL === mExpected.meta.tol);
+  {
+    const out = [];
+    mDiffs(engD.TT, mExpected.tt, 'TT', out);
+    check('W3-10.1f: جدول تصنيفات TT كما في الكود', out.length === 0, out.slice(0, 3).join(' | '));
+  }
+  {
+    const out = [];
+    mExpected.calc.forEach((c, i) => {
+      const got = engD.calc({ wage: c.wage });
+      mDiffs(got, { w: c.w, a: c.a, b: c.b }, `calc[${i}] wage=${c.wage}`, out);
+    });
+    check('W3-10.1g: calc — التقنين والحصتان كما قبل', out.length === 0, out.slice(0, 3).join(' | '));
+  }
+  {
+    const out = [];
+    mExpected.insIn.forEach((c, i) => {
+      const got = !!engD.insIn(c.e, mCases.month);
+      if (got !== c.expected) out.push(`insIn[${i}]: ${got} بدل ${c.expected}`);
+    });
+    check('W3-10.1h: insIn — الاستحقاق بلا تنسيب كما قبل', out.length === 0, out.slice(0, 3).join(' | '));
+  }
+  {
+    const staticOk = !dMatchSrc.includes('insno');
+    const mutated = buildMState(mCases);
+    mutated.emps.forEach((e, i) => { e.insno = `X${1000 + i}`; });
+    const rM = matchingFactory(dMatch)(mutated).reconAll(mCases.month);
+    const out = [];
+    mDiffs(project(rM), gotD.items, 'items', out);
+    mDiffs(rM.s, gotD.summary, 'summary', out);
+    check('W3-10.1i: الرقم التأميني (insno) لا يؤثر في المطابقة إطلاقاً', staticOk && out.length === 0, !staticOk ? 'insno يظهر في مصدر المطابقة' : out.slice(0, 3).join(' | '));
+  }
+  {
+    const staticOk = !dMatchSrc.includes('QS') && !dMatchSrc.includes('CFS');
+    const mutated = buildMState(mCases);
+    const cfsVals = ['بانتظار التأكيد', 'تم التأكيد', 'بها مشكلة', ''];
+    mutated.emps.forEach((e, i) => {
+      e.inSt = cfsVals[i % cfsVals.length];
+      e.outSt = cfsVals[(i + 1) % cfsVals.length];
+    });
+    mutated.reqs = [
+      { id: 'q1', status: 'قيد الانتظار' },
+      { id: 'q2', status: 'معتمد' },
+      { id: 'q3', status: 'مرفوض' },
+    ];
+    const rM = matchingFactory(dMatch)(mutated).reconAll(mCases.month);
+    const out = [];
+    mDiffs(project(rM), gotD.items, 'items', out);
+    mDiffs(rM.s, gotD.summary, 'summary', out);
+    check('W3-10.1j: حالتا QS وCFS لا تؤثران في المطابقة إطلاقاً (G8)', staticOk && out.length === 0, !staticOk ? 'QS/CFS يظهران في مصدر المطابقة' : out.slice(0, 3).join(' | '));
+  }
+
+  // W3-10.2: تطابق العرض — R.rec الفعّال (الموزّع + recList) يُستخرج
+  // حرفياً من index.html المنصتين ويُعرض في node على حالات المطابقة نفسها.
+  const sliceRec = (src, from, to, what) => {
+    const a = src.indexOf(from);
+    if (a < 0) throw new Error(`تعذّر استخراج ${what} — غابت بدايته`);
+    const b = to ? src.indexOf(to, a) : src.length;
+    if (b < 0) throw new Error(`تعذّر استخراج ${what} — غابت نهايته`);
+    return src.slice(a, b);
+  };
+  const extractRec = (html) => ({
+    fm: mustFindRec(html, /const fm=n=>[^;]+,mny=n=>[^;]+,m2=n=>[^;]+;/, 'fm/mny/m2'),
+    esc: mustFindRec(html, /const esc=s=>[^\n]*\n/, 'esc'),
+    kpi: mustFindRec(html, /const kpi=[^\n]*\n/, 'kpi'),
+    rrec: sliceRec(html, 'R.rec=()=>{', '\nfunction rpt(){', 'R.rec'),
+    recList: sliceRec(html, 'function recList(){', '\nconst _rec=R.rec;', 'recList'),
+    disp: 'const _rec=R.rec;R.rec=()=>RC?_rec():recList();',
+    acts: sliceRec(html, "let LM='';", '\nfunction delP(id){', 'openRec/recBack/sf/sc'),
+    delP: mustFindRec(html, /function delP\(id\)\{[^\n]*\n/, 'delP'),
+    clrP: mustFindRec(html, /function clrP\(m\)\{[^\n]*\n/, 'clrP'),
+  });
+  const dRec = extractRec(deskHtml10);
+  const aRec = extractRec(andrHtml10);
+  const dRecSrc = Object.values(dRec).join('\n');
+  const aRecSrc = Object.values(aRec).join('\n');
+  check('W3-10.2a: منطق عرض المطابقة المستخرج (R.rec/recList/الموزّع/الإجراءات/fm/kpi) متطابق بين المنصتين', dRecSrc === aRecSrc);
+  const recPieces = [dMatch.qpy, dMatch.cn, dMatch.bl, dMatch.calc, dMatch.insIn, dMatch.reconAll, dMatch.tt, dRec.fm, dRec.esc, dRec.kpi, dRec.rrec, dRec.recList, dRec.disp, dRec.acts, dRec.delP, dRec.clrP].join('\n');
+  const mkRecCtx = () => {
+    const goCalls = [];
+    const ctx = {
+      S: buildMState(mCases), R: {}, RC: null, RF: 'bad', rcf: '',
+      ic: () => '',
+      go: (v) => goCalls.push(v),
+      save: () => {}, toast: () => {}, closeM: () => {},
+      ask: (m, fn) => fn(),
+      ab: (i, t, f, c) => `<button class='btn s ibt ${c || ''}' title='${t}' onclick=${f}>${t}</button>`,
+      goCalls,
+    };
+    const F = new Function('ctx', 'with(ctx){\n' + recPieces + '\nreturn { R, openRec, recBack, sf, sc, delP, clrP, reconAll, fm, mny, m2, TT, GOOD, TOL };\n}')(ctx);
+    return { ctx, F };
+  };
+  const typeCounts = { bad: 0 };
+  for (const i of mExpected.items) { typeCounts[i.t] = (typeCounts[i.t] || 0) + 1; if (i.t !== 'ok') typeCounts.bad++; }
+  {
+    const { F } = mkRecCtx();
+    const html = F.R.rec();
+    const need = ['الخطوة 1: رفع كشوف المرتبات (ذاكرة مؤقتة)', 'ارفع كشوف كل الشركات واحدًا تلو الآخر', 'رفع كشف / كشوف جديدة', 'شهر 2026-09', 'كشف سبتمبر — الأولى', 'sheet-a.xlsx', 'كشف سبتمبر — الثانية', 'sheet-b.xlsx', F.fm(2) + ' كشف · ' + F.fm(16) + ' سطر', 'بدء المطابقة الشاملة', 'مسح كشوف الشهر', 'اسم الكشف', 'عدد الأسطر', 'تاريخ الرفع'];
+    const missing = need.filter((t) => !html.includes(t));
+    check('W3-10.2b: قائمة الكشوف تحمل نصوص القديم نفسها (العنوان/الشهر/الكشفان/العدد/الأزرار/الأعمدة) وبلا تفاصيل', missing.length === 0 && !html.includes('تفاصيل المطابقة'), missing.join('، '));
+  }
+  {
+    const { ctx, F } = mkRecCtx();
+    ctx.S.pay = [];
+    check('W3-10.2c: بلا كشوف — «لم يتم رفع أي كشف بعد. اضغط «رفع كشف / كشوف جديدة».»', F.R.rec().includes('لم يتم رفع أي كشف بعد. اضغط «رفع كشف / كشوف جديدة».'));
+  }
+  {
+    const { ctx, F } = mkRecCtx();
+    ctx.RC = mCases.month;
+    const html = F.R.rec();
+    const ok = html.includes('المطابقة الشاملة — شهر 2026-09')
+      && html.includes('كل الكشوف كأنها شركة واحدة · ' + F.fm(15) + ' موظف مسجل')
+      && html.includes('كشف سبتمبر — الأولى · كشف سبتمبر — الثانية')
+      && html.includes("data-n='" + mExpected.summary.n + "'")
+      && html.includes("data-n='" + typeCounts.bad + "'")
+      && html.includes(F.mny(mExpected.summary.exp))
+      && html.includes(F.mny(mExpected.summary.ded))
+      && html.includes('المستحق حسب السجلات') && html.includes('المخصوم فعليًا بالكشوف')
+      && html.includes('عدد الملاحظات')
+      && html.includes('الفرق الإجمالي: ' + F.m2(mExpected.summary.ded - mExpected.summary.exp));
+    check('W3-10.2d: تفاصيل الشهر — الترويسة والمؤشرات الأربعة والفرق الإجمالي كما قبل', ok);
+  }
+  {
+    const { ctx, F } = mkRecCtx();
+    ctx.RC = mCases.month;
+    const html = F.R.rec();
+    const chips = [['bad', 'كل الملاحظات'], ...Object.keys(F.TT).map((t) => [t, F.TT[t][0]])].map(([k, label]) => `${label} (${F.fm(typeCounts[k] || 0)})`);
+    const missing = chips.filter((t) => !html.includes(t));
+    check('W3-10.2e: شرائح التصنيفات الثمانية + «كل الملاحظات» بعددها من الحالات نفسها (bad ‏8/ok ‏7/…)', missing.length === 0, missing.join('، '));
+  }
+  {
+    const { ctx, F } = mkRecCtx();
+    ctx.RC = mCases.month;
+    const badRows = [];
+    for (const rf of ['bad', 'ok', 'missing', 'nod', 'dup', 'diff', 'extra', 'unk', 'wage']) {
+      ctx.RF = rf;
+      const trs = (F.R.rec().match(/<tr>/g) || []).length - 1;
+      if (trs !== typeCounts[rf]) badRows.push(`${rf}: ${trs} بدل ${typeCounts[rf]}`);
+    }
+    check('W3-10.2f: صفوف الجدول لكل مرشح (bad ‏8/ok ‏7/missing ‏1/nod ‏1/dup ‏1/diff ‏2/extra ‏1/unk ‏1/wage ‏1)', badRows.length === 0, badRows.join(' | '));
+  }
+  {
+    const { ctx, F } = mkRecCtx();
+    ctx.RC = mCases.month;
+    ctx.RF = 'bad';
+    const html = F.R.rec();
+    const wage = mExpected.items.find((i) => i.t === 'wage');
+    const unk = mExpected.items.find((i) => i.t === 'unk');
+    const ok = html.includes(wage.name) && html.includes('اختلاف الأجر')
+      && html.includes(F.m2(wage.exp)) && html.includes(F.m2(wage.ded))
+      && html.includes(unk.name) && html.includes('غير مسجل بالسجلات')
+      && html.includes('خصم تأميني على اسم غير مسجل في سجلات الموظفين')
+      && html.includes('color:var(--bad)');
+    check('W3-10.2g: صف G4 (منى حسن إبراهيم — خصم مطابق 1837 رغم اختلاف الأجر) وصف الغريب ولون الفرق', ok, `wage=${wage.name} unk=${unk.name}`);
+  }
+  {
+    const { ctx, F } = mkRecCtx();
+    F.openRec(mCases.month);
+    const a = ctx.RC === mCases.month && ctx.RF === 'bad' && ctx.rcf === '' && ctx.goCalls[ctx.goCalls.length - 1] === 'rec';
+    F.sf('ok');
+    const b = ctx.RF === 'ok' && ctx.goCalls[ctx.goCalls.length - 1] === 'rec';
+    F.sc('c1');
+    const c = ctx.rcf === 'c1' && ctx.goCalls[ctx.goCalls.length - 1] === 'rec';
+    F.recBack();
+    const d = ctx.RC === null && ctx.goCalls[ctx.goCalls.length - 1] === 'rec';
+    const id2 = ctx.S.pay[1].id;
+    F.delP(id2);
+    const e = ctx.S.pay.length === 1 && ctx.S.pay[0].id !== id2 && ctx.goCalls[ctx.goCalls.length - 1] === 'rec';
+    F.clrP(mCases.month);
+    const f = ctx.S.pay.length === 0 && ctx.goCalls[ctx.goCalls.length - 1] === 'rec';
+    check("W3-10.2h: الإجراءات (openRec/recBack/sf/sc/delP/clrP) تغيّر الحالة وتعيد go('rec')", a && b && c && d && e && f, `openRec=${a} sf=${b} sc=${c} recBack=${d} delP=${e} clrP=${f}`);
+  }
+
+  // W3-10.3: عقد الخنق في aman-v13-ui.js (المنصتان).
+  for (const plat of ['desktop', 'android']) {
+    const v13 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
+    check(`W3-10.3a: التغليف (${plat}) يضم rec في amanVuePages`, /amanVuePages = \[[^\]]*'rec'[^\]]*\]/.test(v13));
+    check(`W3-10.3b: التغليف (${plat}) يعرّف rec بمفتاح افتراضي مغلق (false)`, /rec: \['Rec', 'mountRec', 'مطابقة كشوف المرتبات', false\]/.test(v13));
+    check(`W3-10.3c: التغليف (${plat}) يعرّف معالج الفشل وزر التبديل لكل صفحة`, /window\['aman' \+ N \+ 'Fail'\]/.test(v13) && /window\['amanSwitch' \+ N\]/.test(v13));
+    check(`W3-10.3d: التغليف (${plat}) بلا أثر لـ «لم تُحوَّل بعد» على rec`, !v13.includes('لم تُحوَّل بعد'));
+  }
+
+  // W3-10.4: main.js يصدّر mountRec (المنصتان).
+  for (const plat of ['desktop', 'android']) {
+    const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
+    check(`W3-10.4: main.js (${plat}) يستورد RecPage ويصدّر mountRec`, main.includes("import RecPage from './RecPage.vue';") && main.includes("const mountRec = (el) => mount(RecPage, el, 'amanRecFail');") && main.includes('mountFrm, mountRec, mountGlobal'));
+  }
+
+  // W3-10.5: RecPage.vue — الوجود والتطابق والمحتوى.
+  const sfcD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'RecPage.vue'), 'utf8');
+  const sfcA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'RecPage.vue'), 'utf8');
+  check('W3-10.5a: RecPage.vue متطابق بايتاً بين المنصتين', sfcD === sfcA);
+  check('W3-10.5b: السكربت <script setup lang="ts">', /<script setup lang="ts">/.test(sfcD));
+  const needRec = ['الخطوة 1: رفع كشوف المرتبات (ذاكرة مؤقتة)', 'ارفع كشوف كل الشركات واحدًا تلو الآخر', 'رفع كشف / كشوف جديدة', 'بدء المطابقة الشاملة', 'مسح كشوف الشهر', 'اسم الكشف', 'الملف', 'عدد الأسطر', 'تاريخ الرفع', 'لم يتم رفع أي كشف بعد. اضغط «رفع كشف / كشوف جديدة».', 'المطابقة الشاملة — شهر', 'كل الكشوف كأنها شركة واحدة', 'موظف مسجل', 'رجوع', 'مؤمن عليهم مستحق لهم خصم', 'المستحق حسب السجلات', 'المخصوم فعليًا بالكشوف', 'عدد الملاحظات', 'تفاصيل المطابقة (الفرق الإجمالي:', 'كل الملاحظات', 'النوع', 'الكود', 'الاسم', 'الشركة بالنظام', 'اسم الكشف (للتوضيح)', 'الأجر (سجل / كشف)', 'المستحق', 'المخصوم', 'الفرق', 'الملاحظة', 'لا توجد بنود في هذا التصنيف', 'الشكل القديم'];
+  const missingRec = needRec.filter((t) => !sfcD.includes(t));
+  check('W3-10.5c: الصفحة تحمل نصوص القديم نفسها (قائمة/تفاصيل/مؤشرات/شرائح/جدول/فراغ/تبديل)', missingRec.length === 0, missingRec.join('، '));
+  const needActionsRec = ['impP()', 'openRec(m)', 'recBack()', 'sf(k)', 'delP(id)', 'clrP(m)', 'amanSwitchRec(false)'];
+  const missingActRec = needActionsRec.filter((t) => !sfcD.includes(t));
+  check('W3-10.5d: الصفحة تستدعي إجراءات القديم نفسها (رفع/فتح/رجوع/مرشح/حذف/مسح/تبديل)', missingActRec.length === 0, missingActRec.join('، '));
+  check('W3-10.5e: الصفحة تعرّف refresh للواجهة', sfcD.includes('defineExpose({ refresh })'));
+  check('W3-10.5f: لا لون حرفي سداسي في RecPage.vue إطلاقاً', !/#[0-9a-fA-F]{6}/.test(sfcD));
+  check('W3-10.5g: الصفحة عرض فقط — تستدعي reconAll وتستخدم TT/GOOD/TOL بلا إعادة كتابة للمحرك (لا insIn ولا calc ولا wiz ولا desk)', sfcD.includes('reconAll(') && sfcD.includes('TT[') && sfcD.includes('GOOD') && sfcD.includes('TOL') && !sfcD.includes('function reconAll') && !sfcD.includes('insIn(') && !sfcD.includes('calc(') && !sfcD.includes('wiz(') && !sfcD.includes('desk.'));
+  check('W3-10.5h: الصفحة توثّق البوابة (مطابقة 12/12) وG4/G7/G8 في تعليقها', sfcD.includes('12/12') && sfcD.includes('G4') && sfcD.includes('G7') && sfcD.includes('G8'));
+
+  // W3-10.6: جرد نقاط دخول rec — كلها تمر عبر go() (أي عبر تغليف R.rec).
+  for (const plat of ['desktop', 'android']) {
+    const html = plat === 'desktop' ? deskHtml10 : andrHtml10;
+    const lines = html.split('\n');
+    const owners = [];
+    const mark = (pre) => {
+      const cands = [['openRec', pre.lastIndexOf('const openRec=')], ['recBack', pre.lastIndexOf('recBack=()=>')], ['sf', pre.lastIndexOf('sf=k=>')], ['sc', pre.lastIndexOf('sc=v=>')], ['delP', pre.lastIndexOf('function delP(')], ['clrP', pre.lastIndexOf('function clrP(')], ['impP', pre.lastIndexOf("done:()=>{save();RC=null")]];
+      cands.sort((a, b) => b[1] - a[1]);
+      return cands[0][1] >= 0 ? cands[0][0] : '?';
+    };
+    lines.forEach((l) => {
+      let rest = l;
+      let idx;
+      while ((idx = rest.indexOf("go('rec')")) >= 0) {
+        owners.push(mark(rest.slice(0, idx)));
+        rest = rest.slice(idx + 9);
+      }
+    });
+    const want = ['impP', 'openRec', 'recBack', 'sf', 'sc', 'delP', 'clrP'].sort();
+    check(`W3-10.6a: نقاط دخول rec في index.html (${plat}) — go('rec') في 7 مواضع كلها من دوال معروفة`, JSON.stringify(owners.sort()) === JSON.stringify(want), owners.join(', '));
+    check(`W3-10.6b: القائمة (${plat}) تضم rec في «التأمينات والمالية»`, html.includes("['rec','layers','مطابقة كشوف المرتبات']"));
+    check(`W3-10.6c: الموزّع (${plat}) يبدّل بين recList والتفاصيل حسب RC`, html.includes('const _rec=R.rec;R.rec=()=>RC?_rec():recList();'));
+    check(`W3-10.6d: لا استدعاء مباشر لـ R.rec() (${plat})`, !html.includes('R.rec('));
+  }
 }
 
 // ================= التحديث والخلاصة =================
