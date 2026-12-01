@@ -2264,6 +2264,50 @@ console.log('\n— W3-14: Gemini المجاني على الديسكتوب —');
   const big14 = sb14.aiCtx();
   check('W3-14.4i: السياق الطويل يُقصّ عند 150 ألف حرف مع علامة الاختصار', big14.length <= 150000 + 60 && big14.endsWith('[تم اختصار باقي البيانات لطولها]'), String(big14.length));}
 
+// ================= W3-15: مربع الأيقونات الست القابل للطي (النافبار) =================
+console.log('\n— W3-15: مربع الأيقونات الست في الشريط العلوي (إشعارات/أرقام/سمة/قفل/مزامنة/إصدار) —');
+{
+  // W3-15.1: الملفان الجديدان متطابقان بايتاً بين المنصتين.
+  const ibJsD = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-iconbox.js'), 'utf8');
+  const ibJsA = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-iconbox.js'), 'utf8');
+  const ibCssD = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-iconbox.css'), 'utf8');
+  const ibCssA = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-iconbox.css'), 'utf8');
+  check('W3-15.1a: aman-iconbox.js متطابق بايتاً بين المنصتين', ibJsD === ibJsA && ibJsD.length > 1000);
+  check('W3-15.1b: aman-iconbox.css متطابق بايتاً بين المنصتين', ibCssD === ibCssA && ibCssD.length > 1000);
+
+  // W3-15.2: التوصيل في index.html — CSS بعد النافبار وJS بعد القفل (المنصتان).
+  for (const plat of ['desktop', 'android']) {
+    const html = readFileSync(path.join(ROOT, plat, 'index.html'), 'utf8');
+    const cssNav = html.indexOf('src/merge/aman-navbar.css');
+    const cssBox = html.indexOf('src/merge/aman-iconbox.css');
+    const jsLock = html.indexOf('src/merge/aman-v17-lock.js');
+    const jsBox = html.indexOf('src/merge/aman-iconbox.js');
+    check(`W3-15.2a: index.html (${plat}) — CSS المربع بعد CSS النافبار`, cssNav >= 0 && cssBox > cssNav);
+    check(`W3-15.2b: index.html (${plat}) — JS المربع بعد JS القفل (الـ chips تُنشأ عنده)`, jsLock >= 0 && jsBox > jsLock);
+    check(`W3-15.2c: index.html (${plat}) — الهيدر ما زال فيه الجرس والسمة والحساب والتذييل فيه الإصدار 9.0`, html.includes('id="bell"') && html.includes('id="thb"') && html.includes('id="ub"') && html.includes('الإصدار 9.0'));
+  }
+
+  // W3-15.3: منطق الوحدة — مفتاح إيقاف + نقل العقد الست + بلا إعادة رسم.
+  check('W3-15.3a: مفتاح الإيقاف ins_iconbox=0 يعيد الوضع القديم (خروج مبكر قبل أي تغيير)', ibJsD.includes("localStorage.getItem('ins_iconbox') === '0'") && ibJsD.indexOf("ins_iconbox") < ibJsD.indexOf('function mount'));
+  const orderOk = ['bell', 'mkb', 'thb', 'lock', 'sync'].every((k, i, a) => ibJsD.indexOf("wrap('" + k + "'") >= 0 && (i === 0 || ibJsD.indexOf("wrap('" + k + "'") > ibJsD.indexOf("wrap('" + a[i - 1] + "'")));
+  check('W3-15.3b: العناصر الخمسة الأولى تُغلَّف بالترتيب (جرس، عين، سمة، قفل، مزامنة)', orderOk && ibJsD.includes("verWrap.dataset.k = 'ver'") && ibJsD.indexOf("verWrap.dataset.k = 'ver'") > ibJsD.indexOf("wrap('sync'"));
+  check('W3-15.3c: العقد تُنقَل لا تُعاد كتابتها — الجرس والعين والسمة بالمعرّف، والقفل/المزامنة من #aman-chips، والإصدار من aside .sf', ibJsD.includes("getElementById('bell')") && ibJsD.includes("getElementById('mkb')") && ibJsD.includes("getElementById('thb')") && ibJsD.includes("getElementById('aman-chips')") && ibJsD.includes("querySelector('aside .sf')") && ibJsD.includes('appendChild(node)'));
+  check('W3-15.3d: لا إعادة تعريف لمنطق قائم — الوحدة لا تعرّف bellM/th/toggleMask/syncModal/lock ولا تكتب innerHTML للجرس', !/function (bellM|th|toggleMask|syncModal|lock)\(/.test(ibJsD) && !ibJsD.includes("bell.innerHTML") && !ibJsD.includes("thb.innerHTML"));
+  check('W3-15.3e: الحاوية القديمة #aman-chips تُخفى بعد النقل (بلا تكرار)', ibJsD.includes("chips.style.display = 'none'"));
+  check('W3-15.3f: الإصدار يُنقَل كما هو — العقدة نفسها تسمية (صنف fxb-lb) بلا إعادة كتابة نصها', ibJsD.includes("sf.classList.add('fxb-lb')") && !/sf\.textContent\s*=/.test(ibJsD));
+
+  // W3-15.4: سلوك الانطواء/التوسع واللمس والإخفاء والمزامنة الحية.
+  check('W3-15.4a: التوسع عند hover وfocus-within وصنف open (CSS)', ibCssD.includes('.fxb:hover, .fxb:focus-within, .fxb.open'));
+  check('W3-15.4b: التسميات مخفية منطوية (max-width:0 وopacity:0) وتظهر موسَّعة (170px)', ibCssD.includes('max-width: 0; max-height: 0; opacity: 0') && ibCssD.includes('max-width: 170px; max-height: 20px; opacity: 1'));
+  check('W3-15.4c: اللمس — النقرة الأولى تمنع الفعل وتفتح، والثانية تنفّذ؛ ونقرة خارج المربع تغلقه', ibJsD.includes("matchMedia('(hover: none)')") && ibJsD.includes("e.preventDefault(); e.stopPropagation(); box.classList.add('open')") && ibJsD.includes("if (!slot.contains(e.target)) box.classList.remove('open')"));
+  check('W3-15.4d: العنصر المخفي (قفل معطّل/غير متصل) لا يترك فراغاً — الغلاف يُخفى مع الزر', ibJsD.includes('lockWrap.hidden = !!bLock.hidden') && ibJsD.includes('syncWrap.hidden = !!bSync.hidden') && ibCssD.includes('.fxb-it[hidden] { display: none !important; }'));
+  check('W3-15.4e: نص المزامنة الحيّ يُقسَّم (☁ أيقونة + النص تسمية) بمراقب طفرات بلا حلقة', ibJsD.includes('new MutationObserver') && ibJsD.includes("raw.replace(/^☁\\s*/, '')") && ibJsD.includes("bSync.textContent = '☁'"));
+  check('W3-15.4f: عرض الفتحة يُقاس منطوياً فقط (بلا إزاحة عند التوسع) ويُعاد قياسه عند تغيّر الحجم', ibJsD.includes("box.classList.contains('open') || box.matches(':hover')") && ibJsD.includes('new ResizeObserver') && ibJsD.includes("if (slot.style.width !== wpx) slot.style.width = wpx"));
+  check('W3-15.4g: الشاشات الضيقة ≤700px — صف كامل العرض والتسميات ظاهرة دائماً (على نمط النافبار)', ibCssD.includes('@media (max-width: 700px)') && ibCssD.includes('.fxb { position: static; display: flex; width: 100%; justify-content: space-around;') && ibCssD.includes('max-width: 100%; max-height: 32px; opacity: 1;'));
+  check('W3-15.4h: الطباعة تخفي المربع', ibCssD.includes('@media print { .fxb-slot { display: none !important; } }'));
+  check('W3-15.4i: syncHidden تكتب hidden فقط عند اختلاف القيمة — كتابة بلا شرط داخل مراقب الطفرات تولّد طفرة جديدة فتجمّد الصفحة', ibJsD.includes('lockWrap.hidden !== !!bLock.hidden') && ibJsD.includes('syncWrap.hidden !== !!bSync.hidden'));
+}
+
 // ================= التحديث والخلاصة =================
 if (updateMode) {
   const merged = { ...expected, ...freshExpected };
