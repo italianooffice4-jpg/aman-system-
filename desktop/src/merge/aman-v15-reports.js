@@ -321,7 +321,7 @@
     if (!core || typeof core.form2Build !== 'function') return null;
     const f = ST.f2;
     if (!f.co || !f.issued) return null;
-    const d = core.form2Build({ emps: S.emps || [], companies: S.companies || [], app: appData(), coId: f.co, month: f.mo, issued: f.issued, today: todayStr() });
+    const d = core.form2Build({ emps: S.emps || [], companies: S.companies || [], app: AP(), coId: f.co, month: f.mo, issued: f.issued, today: today() });
     return d && d.ok ? d : null;
   }
   function tabForm2() {

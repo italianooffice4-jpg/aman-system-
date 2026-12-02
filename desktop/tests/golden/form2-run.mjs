@@ -114,6 +114,86 @@ check('form2Xlsx يرفض بلا ExcelJS وبلا بيانات صالحة', (() 
   check('ExcelJS 4.4.0 في package.json والقفل في المنصتين', pkgD.dependencies.exceljs === '4.4.0' && pkgA.dependencies.exceljs === '4.4.0' && lockD.packages['node_modules/exceljs'].version === '4.4.0' && lockA.packages['node_modules/exceljs'].version === '4.4.0');
 }
 
+// ---------- حارس مراجع نموذج 2: لا معرّف غير معرّف ----------
+// درس PR #80: سطر واحد في f2Data استدعى `appData()` غير المعرّفة أصلاً
+// (ومعه `todayStr()` المحصورة داخل IIFE في ملف آخر) فكسر نموذج 2 كاملاً
+// منذ شحنه — أي إدخال للشركة + التاريخ كان يرمي ReferenceError ويكسر
+// إعادة رسم الشاشة وتركيبها. الحارس: كل معرّف يُستدعى داخل f2Data
+// وtabForm2 يجب أن يكون معرّفاً في ملف التقارير نفسه أو في index.html
+// الخاص بالمنصة (أو من عموميات JS)، وإلا فشل الاختبار قبل أن يتسرب
+// المرجع غير المعرّف إلى التطبيق. التحليل نصي (بلا مفسّر كامل) ويكفي
+// لهاتين الدالتين: بلا قوالب حرفية وبلا تعابير نمطية فيها أقواس.
+const F2_GLOBALS = new Set(['String', 'Number', 'Boolean', 'Array', 'Object', 'JSON', 'Math', 'Date', 'RegExp', 'Error', 'TypeError', 'ReferenceError', 'RangeError', 'Promise', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'console', 'window', 'document', 'localStorage', 'sessionStorage', 'navigator', 'location', 'fetch', 'parseInt', 'parseFloat', 'isNaN', 'isFinite', 'encodeURIComponent', 'decodeURIComponent', 'URL', 'Blob', 'Intl', 'Map', 'Set', 'Symbol', 'BigInt', 'structuredClone', 'requestAnimationFrame', 'btoa', 'atob', 'Proxy', 'Reflect', 'ArrayBuffer', 'Uint8Array', 'TextEncoder', 'TextDecoder', 'queueMicrotask', 'alert', 'confirm', 'prompt']);
+const F2_KEYWORDS = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'typeof', 'function', 'new', 'else', 'do', 'case', 'delete', 'void', 'in', 'of', 'instanceof', 'throw', 'try', 'finally', 'with', 'yield', 'await', 'class', 'extends', 'super', 'this']);
+function f2FnBody(src, name) {
+  const start = src.indexOf(`function ${name}(`);
+  if (start < 0) return null;
+  let i = src.indexOf('{', start);
+  let depth = 0, quote = null, line = false, block = false;
+  for (; i < src.length; i++) {
+    const ch = src[i], nx = src[i + 1];
+    if (line) { if (ch === '\n') line = false; continue; }
+    if (block) { if (ch === '*' && nx === '/') { block = false; i++; } continue; }
+    if (quote) { if (ch === '\\') { i++; continue; } if (ch === quote) quote = null; continue; }
+    if (ch === '/' && nx === '/') { line = true; continue; }
+    if (ch === '/' && nx === '*') { block = true; continue; }
+    if (ch === "'" || ch === '"' || ch === '`') { quote = ch; continue; }
+    if (ch === '{') depth++;
+    else if (ch === '}') { depth--; if (depth === 0) return src.slice(start, i + 1); }
+  }
+  return null;
+}
+function f2Strip(body) {
+  // يستبدل السلاسل والتعليقات بمسافات (يحافظ على مواضع الرموز).
+  let out = '', quote = null, line = false, block = false;
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i], nx = body[i + 1];
+    if (line) { out += ch === '\n' ? '\n' : ' '; if (ch === '\n') line = false; continue; }
+    if (block) { if (ch === '*' && nx === '/') { out += '  '; block = false; i++; } else out += ' '; continue; }
+    if (quote) { if (ch === '\\') { out += '  '; i++; continue; } if (ch === quote) { quote = null; out += ch; } else out += ' '; continue; }
+    if (ch === '/' && nx === '/') { line = true; out += '  '; i++; continue; }
+    if (ch === '/' && nx === '*') { block = true; out += '  '; i++; continue; }
+    if (ch === "'" || ch === '"' || ch === '`') { quote = ch; out += ch; continue; }
+    out += ch;
+  }
+  return out;
+}
+function f2DefinedNames(src) {
+  const defs = new Set();
+  for (const m of src.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\(/g)) defs.add(m[1]);
+  for (const m of src.matchAll(/(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g)) defs.add(m[1]);
+  // معلِنات متتابعة في سلسلة const واحدة (مثل AP وtoday في index.html).
+  for (const m of src.matchAll(/,\s*([A-Za-z_$][\w$]*)\s*=/g)) defs.add(m[1]);
+  return defs;
+}
+function f2MissingRefs(repSrc, idxSrc) {
+  const defs = new Set([...f2DefinedNames(repSrc), ...f2DefinedNames(idxSrc)]);
+  const missing = new Set();
+  for (const fn of ['f2Data', 'tabForm2']) {
+    const body = f2FnBody(repSrc, fn);
+    if (!body) { missing.add(`(الدالة ${fn} غير موجودة)`); continue; }
+    for (const d of f2DefinedNames(body)) defs.add(d);
+    const clean = f2Strip(body);
+    for (const m of clean.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(/g)) {
+      const name = m[1];
+      if (F2_KEYWORDS.has(name) || F2_GLOBALS.has(name) || defs.has(name)) continue;
+      missing.add(name);
+    }
+  }
+  return [...missing].sort();
+}
+{
+  const repD2 = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v15-reports.js'), 'utf8');
+  const repA2 = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-v15-reports.js'), 'utf8');
+  const idxD = readFileSync(path.join(ROOT, 'desktop', 'index.html'), 'utf8');
+  const idxA = readFileSync(path.join(ROOT, 'android', 'index.html'), 'utf8');
+  const missD = f2MissingRefs(repD2, idxD);
+  const missA = f2MissingRefs(repA2, idxA);
+  check('نموذج 2: كل معرّف يُستدعى في f2Data/tabForm2 معرّف (ديسكتوب)', missD.length === 0, missD.join(', '));
+  check('نموذج 2: كل معرّف يُستدعى في f2Data/tabForm2 معرّف (أندرويد)', missA.length === 0, missA.join(', '));
+  check('نموذج 2: f2Data يمرّر AP() وtoday() المعرّفتين عالمياً لا appData()/todayStr()', repD2.includes('app: AP()') && repD2.includes('today: today()') && !repD2.includes('appData(') && !repD2.includes('todayStr('));
+}
+
 // ---------- حراس البيانات الاصطناعية ----------
 check('بيانات الاختبار اصطناعية: لا رقم شغل ولا تليفونات حقيقية', JSON.stringify(EMPS).indexOf('01201087984') === -1 && !/01[0125]\d{8}/.test(JSON.stringify(EMPS).replace(/\d{14}/g, '#')));
 
