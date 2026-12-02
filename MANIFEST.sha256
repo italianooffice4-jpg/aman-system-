@@ -208,7 +208,7 @@ a04af1f0b709e2e128e804022dc930a96edf5646329520881fa4c1d206806083  ./AmanSystem_v
 d28d02ecbde6329e8fcd6fea7dee338a8bc39e01b617fe69fcb687aecf95bea7  ./BUILD_AND_RUN.md
 87f8a32817d5304fbd40282e32136686e7006dd316e3129acda4146870e6b9e7  ./FX_NOTES.md
 ab91b8d2131e9767a369bc925f23d377f9431b5848ce8746c9e682dfd9644744  ./HANDOFF.md
-c729ca222b96bf267bf9348f5bf21c607ac0b7e516ef25c05b212138958371eb  ./MANIFEST.sha256
+acd5b7465c4bc0f59d593380ad7ee777cca433dbfb5f34c91c6094b3188b7aae  ./MANIFEST.sha256
 bbc5547b71c0d79ef2cb8b400bc5274569229628de9432f07e6797f10427a9d5  ./NEXT_STEPS.md
 c206f18e93eed85f4b05505b4b83f3412c1700d062d21354aef443dc150564ec  ./PHASE1_NOTES.md
 84cc1c9ad5e80f840b7ea6e8df7992fb4f9c24ca01ecc25ca8e1376710cac0ef  ./PHASE2_NOTES.md
@@ -379,6 +379,7 @@ b218113d856766f6c2944bd1f58ae3ad28d844f58b1a3bde8e01771c43d3e977  ./android/ui/s
 c835f804cd3d17331228ce1201ae05ff663bdc72ed2994e535dfc0552a301e68  ./android/ui/src/main.js
 20e3559ada5a97ccfee6fb370263ff95b75f3dc61e9516585729ba9d3a1e4159  ./android/ui/src/style.css
 c0140da5518e62b98439e325121860515092b36f1475021747935e276b5f0ae3  ./android/ui/vite.config.js
+616df4dec404d3d56b5933466cf13bd605ee9b86a30f4e2b8c65a38f4fc2b818  ./android/update-pubkey.json
 b91e4c06e28a0d598e7c0f9815cb77f5b6fd4aa78115a43f89a8aee605e51355  ./build-apk.yml
 b49c4434e2ceda104cd7c5ac03ee1cb1b9de6cba87a5225bf3d2529993169ec1  ./config-samples/README.md
 5b5bbe243887e9279c393778bc00bd22fc98b01e59752c25abb3af4f6c3146eb  ./config-samples/aman-config.sample.json
@@ -421,7 +422,7 @@ b7c02fa0762c9575f7b904b3b865daad0f2d5785ffb0848df744fc01809522dc  ./desktop/inde
 3804883d8cdf7ac29847b9d8b8535816b75f3b6261a99782795931f2aeec9d45  ./desktop/main.js
 11e2cad5c2c4ede1e84800958c2389ba175b8a25b6cdce010b2798b2c723eb51  ./desktop/new-logo-mark-transparent.png
 cbd5d9aaeb275578ba1f09c3d38923ae09fd548852c12f31673e2692c6b07a3b  ./desktop/package-lock.json
-6e81afe6358ac8eb552790f1422014c42e1061b679cd08fcf8c15e50cc181646  ./desktop/package.json
+bd41f12eec995c9f3852612393814331ef5b3b804b1d20afe9723b8c29ff3d80  ./desktop/package.json
 66512b2471b5fdd557817aad1c39b2a5b93107b504fe1e16258656c87db7af43  ./desktop/preload.js
 31514039f395d107677bee015c32fdb3846fe0619a8f7cd43f0a29bc7816525f  ./desktop/recover-old-docs.zip
 72575a00cec62688ee0eb897cadaf2cb6ed3fb22b4959c2af6992074a43a9d60  ./desktop/recover-old-docs/5-recover-old-docs.bat
@@ -508,7 +509,7 @@ ef0f3f039de087a82a654527e0eb7dbdaf0db5bca4e4172aee769bdc8b0dda92  ./desktop/test
 4c3e344e5aecb0d90ee272df75bd95c448c47a530271d0d90dcca89372b2f9d3  ./desktop/tests/golden/wave3-run.mjs
 477441e7da9f5b779edffb94edd4916d51fead44379cbd875f927123ba9785a4  ./desktop/tests/golden/wave4-cases.json
 aa4482796edef1af848c069c894cda54bccf71ab42cc83af8d5c4fc9f3b64c7a  ./desktop/tests/golden/wave4-expected.json
-250f7b4b0326817f41e33c394e3e6f7d45c3b197444afe64968b6087e2a8222e  ./desktop/tests/golden/wave4-run.mjs
+33cea69752638e125b3cd89474d062217dc613d1b2b9d137906e7fae7b7ffb10  ./desktop/tests/golden/wave4-run.mjs
 3d1c2f530ff1d6e8755872a78a380d3a7f575aa90c94a1dbb068d05a54a93570  ./desktop/tests/golden/wave5-cases.json
 6418027d93a3fdbe004d9a16867590e2ef159a035c64a7b2aec2c2b0a738704f  ./desktop/tests/golden/wave5-docs-cases.json
 28f7dce8336605525cf09b4261100350ad37fc5b7aff3ee0f7abcc3d2e14f03d  ./desktop/tests/golden/wave5-docs-expected.json
@@ -628,6 +629,7 @@ c835f804cd3d17331228ce1201ae05ff663bdc72ed2994e535dfc0552a301e68  ./desktop/ui/s
 20e3559ada5a97ccfee6fb370263ff95b75f3dc61e9516585729ba9d3a1e4159  ./desktop/ui/src/style.css
 c0140da5518e62b98439e325121860515092b36f1475021747935e276b5f0ae3  ./desktop/ui/vite.config.js
 4a06f1b378d34d7fa0a36b894ff0825762f4e87001b97802beadaf35278d3fee  ./desktop/update-config.json
+616df4dec404d3d56b5933466cf13bd605ee9b86a30f4e2b8c65a38f4fc2b818  ./desktop/update-pubkey.json
 9bb2cbaf66b3b2852a88e185b7cfae59f37d783e18f3921dce42d65c73b1d02d  ./desktop/updater.js
 d32474041538a0af284368d90d8ebfa6b992e3b5970af059a6e66b019639b0fa  ./desktop/v15.5.0.md
 3cab047cabcb30634c595031e5e0732ddd50acd1df27f41bae1864397b67f294  ./desktop/v15.5.1.md
