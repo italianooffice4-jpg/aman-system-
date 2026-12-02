@@ -29,9 +29,9 @@ jobs:
       - name: Accept Android SDK licenses (الـSDK جاهز على السيرفر)
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - run: npm install
-            - name: Build UI (PrimeUI license)
-            env:
-            PRIMEUI_LICENSE_KEY: ${{ secrets.PRIMEUI_LICENSE_KEY }}
+      - name: Build UI (PrimeUI license)
+        env:
+          PRIMEUI_LICENSE_KEY: ${{ secrets.PRIMEUI_LICENSE_KEY }}
         run: npm run ui:build
       - run: npm run android:init
       - name: Build + sign
