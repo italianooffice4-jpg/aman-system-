@@ -205,10 +205,10 @@ bb9bf17560292b3cacb29717f0ca5daad06c728ac16b15730933352df9bcd419  ./AmanSystem_v
 bdd618cd3ca4f057e6def33526395be7464ce7cabea3a5050a674b237d8483ac  ./AmanSystem_v15_5_1_fixes/AmanSystem_v15_5_1/desktop/version.json
 904443b30d5ff191045c661ad20431298a2541fd1284625437aa23ebf1e4d529  ./AmanSystem_v15_5_1_fixes/AmanSystem_v15_5_1/original-upload/AmanSystem_v11.zip
 a04af1f0b709e2e128e804022dc930a96edf5646329520881fa4c1d206806083  ./AmanSystem_v15_5_1_fixes/AmanSystem_v15_5_1/reference/scan-error-screenshot.png
-8d6da28b940b01804f50b3a8f3e12ca22d0a2647d3c6eb37474fca2b8fee25d1  ./BUILD_AND_RUN.md
+cdfe3ddf5c8f364f4c3be956791ef3daf5cc8706d634f69a21e0dad11a05b26a  ./BUILD_AND_RUN.md
 87f8a32817d5304fbd40282e32136686e7006dd316e3129acda4146870e6b9e7  ./FX_NOTES.md
 ab91b8d2131e9767a369bc925f23d377f9431b5848ce8746c9e682dfd9644744  ./HANDOFF.md
-2d1f3d7f30d6de3311083285b38a1c32c8aac128a25e6b752cd382e7c2bfbf63  ./MANIFEST.sha256
+36b321420cb17ce588f0aaf726b62943b1e76a1e0b9aada6ef8a0b7c823dcf06  ./MANIFEST.sha256
 bbc5547b71c0d79ef2cb8b400bc5274569229628de9432f07e6797f10427a9d5  ./NEXT_STEPS.md
 c206f18e93eed85f4b05505b4b83f3412c1700d062d21354aef443dc150564ec  ./PHASE1_NOTES.md
 84cc1c9ad5e80f840b7ea6e8df7992fb4f9c24ca01ecc25ca8e1376710cac0ef  ./PHASE2_NOTES.md
@@ -258,7 +258,7 @@ e09e158103f90a37bb7a7a097c143e5e80867a90f8d375fda3a1bf13953f69a2  ./android/capa
 5456abe4574252fbe51e045d26bef734226b303c7e1dce4367fa43f4321a721f  ./android/favicon-64.png
 d569c1de8c33019c65f891ad58aba7c73a6ac38ccd44e8589885394720621c8f  ./android/icon-192.png
 93aeb4abf048dc53fad329ab9c0205fd5b266fb581e6556998b0e4cf2263cccb  ./android/icon-512.png
-89f1fe1c60f95440461d787b50909033b5321bbb3c48101d4997b11b87d4a73b  ./android/index.html
+988999235836fe5f4b9217d9d355f1752a30b6b302a1ebc8faf58908cc52dc17  ./android/index.html
 18e7c6cc1ca1a3ee00926c8a823db32c850b758e48d014fce3d81f45a96074eb  ./android/index.legacy.html
 261c0566e368f3ee82e6f174e1434a8474aa425db0369b750a629408f175ae7b  ./android/manifest.webmanifest
 11e2cad5c2c4ede1e84800958c2389ba175b8a25b6cdce010b2798b2c723eb51  ./android/new-logo-mark-transparent.png
@@ -266,7 +266,7 @@ f8c6e76aa5ca44f1ad6e663d8d16225120d41695418e3f026a29a432b86c0837  ./android/pack
 2a238091c833a4d5c761282e9b7d0aa20950ce5984fffb3296f08e57c9d1f2eb  ./android/package.json
 a40da14914b39f3414c1eb638f93d08195abb47069223e120a9f687eef1a1977  ./android/scripts/android-init.mjs
 537010b07cd9315cc081fde8a9bfebbe79f43a97abe0c0329273ccea85e7491c  ./android/scripts/lint-vue.mjs
-0c6bc1f18227d12a160332c9739c60e6459d439e84ab5017114cfa0b27c5e018  ./android/scripts/prepare-www.mjs
+fd417ac48280e75f1650beebadce89b5ec29c161e92fffdd3309317bb857504f  ./android/scripts/prepare-www.mjs
 0f745bcd634989291972bde9d0a473e9c5402dbb2c6e2a8b2b62223eacd2991a  ./android/scripts/setup-ocr.mjs
 1b36945f5f6a3d1fed3783999b887d0c56cfd66a41a04212a28aa79abbdff0e1  ./android/src/fonts/cairo-arabic-400-normal.woff2
 621909d2e4c8720d3af3a74028556956d343baaa5be48c47a0ad406607fc6515  ./android/src/fonts/cairo-arabic-600-normal.woff2
@@ -279,8 +279,9 @@ c174069a5fe05b9a60a058a4d35553fbba7c5207ae979e8fcde5ebc4dacce5a0  ./android/src/
 90aef64fea9794f232332e907d45810ab268d1a11721340025eba2a2cdb36d5c  ./android/src/fonts/ibm-plex-sans-arabic-arabic-500-normal.woff2
 16734a5adb27b0f363e566cbbeacec480da0dc0baa19c8f0053251c2e2bc0eac  ./android/src/fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2
 a6000dd955d4744b945870dcb793457fc3c5e0603256c86c0fe557875255e747  ./android/src/forms/forms-data.js
+bcc58b44da5f483d0b7d2e0a1cc656cef024ab163e65559ce9914b765822856b  ./android/src/merge/aman-ai-hard.js
 80c8c2bd499ccd7ef53e9b8c08cfafe3f19d0a6630da1f00cdbbc679c89c5655  ./android/src/merge/aman-android-back.js
-5d51fa7ea6ea75e4e1ac93b65d294b85d29000897473609ed968679d68ab7235  ./android/src/merge/aman-core.bundle.js
+1916d06bc43adc676fd73c8e6b106cbed8893c8a7b967d07bcdab999f02d5c56  ./android/src/merge/aman-core.bundle.js
 37498b7587898e44c96a9d5fe4c8339408ff889f3049002e260334604eb1dcbf  ./android/src/merge/aman-iconbox.css
 39ae3de21582bf2f18cc1380786726b69c9d5fab8605199b858257fcfd8d8ae1  ./android/src/merge/aman-iconbox.js
 edff4322759ffa2d90fa63af6704e94a02173a9268c054d86b2e56caab2dad51  ./android/src/merge/aman-navbar.css
@@ -299,7 +300,7 @@ e2c6e7eee8244c7507191b758f6b248b2fb6b8755a7fe78422d1e98ab581f15e  ./android/src/
 28c340916ac5b69055b56332a2783a79f04079b66d896faa1b93fdeffa69efc3  ./android/src/merge/aman-v15-reports.js
 e6dd8e7eee7ed39380b8b9e033e15571233ec71e4bd99cbf044e52cbba0a14fc  ./android/src/merge/aman-v16-fx.css
 62f05730bbe0554815d1f23526ebdb08a1f5cfbe5c75426932ed740f79c0b212  ./android/src/merge/aman-v16-fx.js
-d581bdb6a3518f3e3e41f9edb3b70442ee8685157e1003ae62497fc7cf7dbb11  ./android/src/merge/aman-v16-secure.js
+3f9411be0ae41632050a6d975df28a33f7da21d48750a3273be3bb3448fed0fb  ./android/src/merge/aman-v16-secure.js
 f01dd00c3e50b0ca8682a8fdf9783024687a71844d5bd7f24687b0915d5c1c41  ./android/src/merge/aman-v17-lock.css
 50d1662087c22e73589551ff851c65316a5e1f1ceff3be54f255b0c149c560b7  ./android/src/merge/aman-v17-lock.js
 d262d8308f487480521513e5f91049f6d482fd986f389b600195d384c620108a  ./android/src/merge/aman-v18-relational.js
@@ -410,7 +411,7 @@ d29f66abb2147062163180ca09a57fa0c4cd91a00ea16263a118c0dbd95336d3  ./desktop/3-bu
 ff8a3d691b80e9d09d4ad32a7178c662fca93fa3026bd4bb20598fc478be95c7  ./desktop/gemini.js
 d569c1de8c33019c65f891ad58aba7c73a6ac38ccd44e8589885394720621c8f  ./desktop/icon-192.png
 93aeb4abf048dc53fad329ab9c0205fd5b266fb581e6556998b0e4cf2263cccb  ./desktop/icon-512.png
-2d4f24ec29064ae520cd344f18aa87ad63167c457fbca8679b49a347a66727c9  ./desktop/index.html
+7f4ee1443700d3b94d1ca8ff10f9c46e0545e5dbac3934f29299e3dd5f0d9a12  ./desktop/index.html
 18e7c6cc1ca1a3ee00926c8a823db32c850b758e48d014fce3d81f45a96074eb  ./desktop/index.legacy.html
 9fb6379602b0c56c1520bb0ab5b66bfbfc81dab6a76a15c50de80417abc1ee05  ./desktop/index.modular.html
 937cc3acd7a087fe29254db1dcb2b87d4681c60d009c77f043670f28d785f903  ./desktop/library.js
@@ -448,7 +449,8 @@ c174069a5fe05b9a60a058a4d35553fbba7c5207ae979e8fcde5ebc4dacce5a0  ./desktop/src/
 90aef64fea9794f232332e907d45810ab268d1a11721340025eba2a2cdb36d5c  ./desktop/src/fonts/ibm-plex-sans-arabic-arabic-500-normal.woff2
 16734a5adb27b0f363e566cbbeacec480da0dc0baa19c8f0053251c2e2bc0eac  ./desktop/src/fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2
 a6000dd955d4744b945870dcb793457fc3c5e0603256c86c0fe557875255e747  ./desktop/src/forms/forms-data.js
-5d51fa7ea6ea75e4e1ac93b65d294b85d29000897473609ed968679d68ab7235  ./desktop/src/merge/aman-core.bundle.js
+bcc58b44da5f483d0b7d2e0a1cc656cef024ab163e65559ce9914b765822856b  ./desktop/src/merge/aman-ai-hard.js
+1916d06bc43adc676fd73c8e6b106cbed8893c8a7b967d07bcdab999f02d5c56  ./desktop/src/merge/aman-core.bundle.js
 37498b7587898e44c96a9d5fe4c8339408ff889f3049002e260334604eb1dcbf  ./desktop/src/merge/aman-iconbox.css
 39ae3de21582bf2f18cc1380786726b69c9d5fab8605199b858257fcfd8d8ae1  ./desktop/src/merge/aman-iconbox.js
 edff4322759ffa2d90fa63af6704e94a02173a9268c054d86b2e56caab2dad51  ./desktop/src/merge/aman-navbar.css
@@ -465,7 +467,7 @@ e2c6e7eee8244c7507191b758f6b248b2fb6b8755a7fe78422d1e98ab581f15e  ./desktop/src/
 28c340916ac5b69055b56332a2783a79f04079b66d896faa1b93fdeffa69efc3  ./desktop/src/merge/aman-v15-reports.js
 e6dd8e7eee7ed39380b8b9e033e15571233ec71e4bd99cbf044e52cbba0a14fc  ./desktop/src/merge/aman-v16-fx.css
 62f05730bbe0554815d1f23526ebdb08a1f5cfbe5c75426932ed740f79c0b212  ./desktop/src/merge/aman-v16-fx.js
-f079b336035a2c5240e1e684d1fec83f0bba115e970b48f4206ab612294eb014  ./desktop/src/merge/aman-v16-secure.js
+7bf862c1c2396c26e50d4a3f3d54755d824e77ba5cc66eae5c43337ad64abc2c  ./desktop/src/merge/aman-v16-secure.js
 f01dd00c3e50b0ca8682a8fdf9783024687a71844d5bd7f24687b0915d5c1c41  ./desktop/src/merge/aman-v17-lock.css
 f705fb467b7e1fb750d17a3d1360550aa609d93ab5cb105c670e3401a44b89ba  ./desktop/src/merge/aman-v17-lock.js
 d262d8308f487480521513e5f91049f6d482fd986f389b600195d384c620108a  ./desktop/src/merge/aman-v18-relational.js
@@ -479,7 +481,7 @@ d26b17f1266d521231ea28b3ad865f95b0502a32cfd62acea8066d28e57591ac  ./desktop/src/
 9225b4c686f7e20ed82392d9928f0ddef0e3e95b90d2a2318666fa438bd001e7  ./desktop/src/vendor/sqljs-fts5/README.md
 18f2087e78c5d6fd6f9f7246a4575039acecde61f5fff29025adfe82312304a3  ./desktop/src/vendor/sqljs-fts5/sql-wasm.js
 94dfdb2a0657bdf88f8a32cd4438e35c3bd75c7944edda9426500da47b4b56f1  ./desktop/src/vendor/sqljs-fts5/sql-wasm.wasm
-a89514695020a5fc09b51ac4dfebba5f561973fb2d680be1e503789253d636f9  ./desktop/tests/golden/README.md
+3e2bcf4f70445572fdf3bc66f09afd9bebddb37d4fcc497fe85b299f760d9c84  ./desktop/tests/golden/README.md
 c3756e4836a2728d1bdb94f9039a476a9f363397ed8beec39940bd8443effeae  ./desktop/tests/golden/cases.json
 5355b3291c8320ae60102993f65444f2b87de2eaf5d484a74b66b2c959465a4c  ./desktop/tests/golden/expected.json
 9635a28c91032ee9a016df1b0c790818123161df3690d85bd9f768a7c779bcea  ./desktop/tests/golden/packaging-run.mjs
@@ -498,13 +500,17 @@ e7e9214bc37a170077ee331c592ee33b4f15c6f7bbd178655e9073ac14197a87  ./desktop/test
 e900e81cd5a8d8d93fe71e93331d1d814c8aa836bfbfa98c29e654bab40481ca  ./desktop/tests/golden/wave2c-run.mjs
 b3de0b79f11a03ba91eeafcbdf4b054a8ae69c661e882ae0e1e32697a85553f9  ./desktop/tests/golden/wave3-cases.json
 a7b98f06656cb6c76ff910a236876bbabf2ad793de1ccc200aa018b40405eb34  ./desktop/tests/golden/wave3-expected.json
-53fd9e87c1e6a88adb71437a87dd85a25adc675b407f0331736844df499cce10  ./desktop/tests/golden/wave3-run.mjs
+fae0e5000dc18dbfbb42624fb5f464a9f0c33d15f2d8494b0630dfdc1bf14f2b  ./desktop/tests/golden/wave3-run.mjs
 477441e7da9f5b779edffb94edd4916d51fead44379cbd875f927123ba9785a4  ./desktop/tests/golden/wave4-cases.json
 aa4482796edef1af848c069c894cda54bccf71ab42cc83af8d5c4fc9f3b64c7a  ./desktop/tests/golden/wave4-expected.json
 250f7b4b0326817f41e33c394e3e6f7d45c3b197444afe64968b6087e2a8222e  ./desktop/tests/golden/wave4-run.mjs
 7a653778b632d8fea36c31b108f6f8800231d63e280035a1d0cc09e125492996  ./desktop/tests/golden/wave5-cases.json
 96f8947332aa8e199e8897a7fd21ea975fd7947b9c3b46cec4dc69f49b7a816e  ./desktop/tests/golden/wave5-expected.json
-24139b99d713c75b85b8c0656fa0734c6eb90a80dbd385f369c5b0dac30f5895  ./desktop/tests/golden/wave5-run.mjs
+a618b5de454d36820ffc75d7130e5c51b995cb824c5773987ea02ff990681f8e  ./desktop/tests/golden/wave5-run.mjs
+d9761a266a789150b6d5ba7952b003176ffcd196cdb30aca9165292897f3cbd3  ./desktop/tests/golden/wave5-sanitize-cases.json
+9714d69020cc2be460f99d8d4dcbf3e2ebd0c128ed347b4a0d79fc5be337e9d9  ./desktop/tests/golden/wave5-sanitize-expected.json
+2c01e309e42c750f0a5fefecf353f57766a9bdf5c493832c42766e546f721e7f  ./desktop/tests/golden/wave5-tools-cases.json
+4e3772be6587b425d088652ae7e6e6fc7bdd2f3904c170951c21d64b8f35c6fd  ./desktop/tests/golden/wave5-tools-expected.json
 188f7638faea732e7d06e6f3c41729e07886e161c98078f88916ecc1e4350609  ./desktop/tests/library.test.js
 40e3b3b6149a5a894d009bf6fad24399f9665769df51dd2bf8e9b579ac6e89bd  ./desktop/tests/page-library.sim.js
 b28bd1e993c070f2db21d9831a8bd35d3872749b8f7c7029bef9905ea3a76f41  ./desktop/tests/page-settings.sim.js
@@ -513,7 +519,7 @@ d6f7b37a3807e4347e99e04b16e04186a78de91bdb7793ff383cd8c5c0f50a7f  ./desktop/test
 c77123453beed491218900b3032cb372a043d550e0ecf1c053ce7bfd1517376b  ./desktop/tests/phase1/fixtures/index.v14.html
 9274a2719a37bd4bf7e83ddb4eb6858fcde07c9a8f0b3a6777372ae792192f73  ./desktop/tests/phase1/forms-search.mjs
 3d830f479f6b3194bff7345c7e75f5e13b75ea1ba2c463cbe22aa862dc52972d  ./desktop/tests/phase1/forms.mjs
-4ae92c9edce38e064fe5f8e8630e7f5586757c9e43f1da7b42f35fd6fe3fc788  ./desktop/tests/phase1/gemini.mjs
+257d6ecc0c3662e540dd2e1b5a95b1add9dc756d0ad29a7c09877c1253e3bff4  ./desktop/tests/phase1/gemini.mjs
 27d5bc0f5ff8732529cb2e7b49575353493887d58d8003f9eb42d8523269b363  ./desktop/tests/phase1/iconbox.mjs
 debbdc517f0eb9bd8967ef71c579c190b5c5b23cf192d25ee049f5f68fffb61f  ./desktop/tests/phase1/keyboard.mjs
 ed0ebb128bf8cf05065f10168edab719111d65bd2f86c3a332b3d7ad6fa88998  ./desktop/tests/phase1/lib.mjs
@@ -621,10 +627,10 @@ d32474041538a0af284368d90d8ebfa6b992e3b5970af059a6e66b019639b0fa  ./desktop/v15.
 b4eaa6108fb4b7c1e13053233a06df477e4128c1bcca55b10b02b8e6ecc46135  ./desktop/version.json
 04c65305d6a73822da9d4429873ad5eeb20538144a4fa2582d5297b04938f657  ./desktop/zip.js
 ea7782d86882c1a908a8fc4ad3c62b16845dcf67ae42be3bd7f074e1b10ca35a  ./docs/wave-0/README.md
-e730eaa9fba13009df8e2bbe0aefa15c5ed7c56991e658f34b51e25823bac019  ./docs/wave-0/adrs.md
-497f1b807621071fc85a1d67b0923d4b4f23bb5042dd2c54133dd927d1e39f76  ./docs/wave-0/business-rules.md
+5590640cf485bd9795fb8701604d6816671c40ebf6102ff4161fec4532cd144a  ./docs/wave-0/adrs.md
+4aef94772ef89af0adf706bd4d67f204fc7345f26b39d07d802eb12dac256966  ./docs/wave-0/business-rules.md
 2045d5a2778c57fd6adb3b42d3b1f3b3da1e12da274bc85834d0a3f8e7e11773  ./docs/wave-0/key-management.md
-273939499357004618d1d0031ee16582ad277bb10cf9a57895b76ee37157b8f6  ./docs/wave-0/observability.md
+07e8242e87bfd3e1c6dbda0012b90e8b233d8040f5994df17501ff48105bcbc9  ./docs/wave-0/observability.md
 e42864d8d7008987a254e62e480f5bd5ae8abfc4516cb335a47c731389fc6bbe  ./docs/wave-0/runbook.md
 9234cda3b5845b57d2c3229433d01d1b13a5fd87fdd803d5c79bb3701bc74212  ./docs/wave-0/status-check-2026-11-30.md
 d2e94188c6b2c7ea2f58039cee10856c31d08fe88a2eb542cb1ac797985abec9  ./docs/wave-0/threat-model.md
@@ -666,6 +672,7 @@ ec26684bfa724bacc4f5bf58fde0e3c03a2024caceb1c41a83c1a43cbb4731e9  ./packages/ama
 4865617dd26e473af7ed0b7111a3eae4b628eef4bc58dfc3707900ff64255071  ./packages/aman-core/package.json
 8d67d9d4b28233bc64453c222c9a35e88c40707db622e7136f0ed85d0be9dde1  ./packages/aman-core/scripts/build-bundle.mjs
 5891cfc4c585ed7dea6af233b8e3e48e911860ed67325b42cc88db6bacf4b577  ./packages/aman-core/scripts/extract-dx.mjs
+c3468f617a0df9ffe53e2c348be88a943d77f740c8108e426e5fa9bf4f0168b3  ./packages/aman-core/src/ai-hard.js
 189f141923bc97f5ba7254c0e8e97ec9965c7707bf9e455269afea5881e67386  ./packages/aman-core/src/alerts.js
 b6f846d9f733fbd541d510aaa1aee5012abf01f7871458418b909b13b084ae0b  ./packages/aman-core/src/audit.js
 7f94bee7d94750d390e7c4171cb00736083276099736325463b8f931320940ec  ./packages/aman-core/src/bundle-entry.js
@@ -673,7 +680,7 @@ b6f846d9f733fbd541d510aaa1aee5012abf01f7871458418b909b13b084ae0b  ./packages/ama
 22cddc1dd4997c2700e43f402955cd263a45de86330c2d9eff46e6269e2c80a4  ./packages/aman-core/src/data-service.js
 53fc0e0f6c2fc5d3a98d0a0837a778fe0784baaa3e6e35ca7cb1a9e308c5d6b4  ./packages/aman-core/src/dx.js
 e61ddb589dce25640a8189af45abff8445c59094a3da58eab6dcdd97d191293b  ./packages/aman-core/src/fileno.js
-f48a934fca2243a70e305bef25228d25cb8fb7bb48d59fc15fb9a24a1593370f  ./packages/aman-core/src/index.js
+02d4538735413fd646167435e4f2907cf5e58f52ddded8fe36aac4f21bb023df  ./packages/aman-core/src/index.js
 e11819a9030997639fc9947e46f3a2c370814bbe636a93e9a185c4b44136e27d  ./packages/aman-core/src/matching.js
 c25e0be6d4b8cf3e60f82a0f3f2b377a2964a6e302f36edf41b8fd59c7da48a0  ./packages/aman-core/src/mirror.js
 2b0db7daa98c87f8f3f6b862130c74fb61f66058d28b86b9e02ee4cef7de9bc2  ./packages/aman-core/src/normalize.js
