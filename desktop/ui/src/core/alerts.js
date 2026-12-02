@@ -2,6 +2,7 @@
 // الإعدادات (مهلة التقديم، نافذة سن المعاش، الأنواع الموقوفة) في ins_ui_prefs.alerts فقط.
 // كل تنبيه: { s: خطورة r/w/i, i: أيقونة, t: نص, g: الصفحة, k: نوع (للإيقاف), x?: مرشح صفحة الموظفين, id?+rec?: سجل بعينه, cf?: مرشح السيارات, month?: شهر المطابقة }
 import { getAlertPrefs } from './prefs.js';
+import { dataVersion } from './store.js';
 import { expiries } from './dash.js';
 
 export const KINDS = [
@@ -125,13 +126,32 @@ export function build(a) {
 
 const RANK = { r: 0, w: 1, i: 2 };
 /* يغلّف alerts() القديمة: يحذف تنبيهات السيارات/المهام المجمَّعة القديمة (أُعيد بناؤها أدق) ثم يضيف الجديد ويرتّب بالخطورة (مستقر) */
+/* الأداء (التنقل): النتيجة تُخزَّن مؤقتاً بمفتاح (نسخة البيانات +
+   اليوم + تفضيلات التنبيهات + مخزن القواعد) — فكل تنقل go(v) وكل
+   تحديث للجرس يعيد استخدامها بدل إعادة تشغيل محرك المطابقة كاملاً
+   (reconAll §57) و~12 مسحاً للموظفين. أي حفظ يرفع نسخة البيانات
+   فوراً (store.touch) فيُعاد الحساب في الاستدعاء التالي؛ وتغيّر اليوم
+   أو التفضيلات أو القواعد يبطلها أيضاً. تُرجع نسخة سطحية من المصفوفة
+   المحفوظة حتى لا يفسد مستدعٍ التخزين بتعديله. */
+let _alertsCache = { key: '', val: null };
+function alertsCacheKey() {
+  let dv = 0; try { dv = dataVersion(); } catch (e) { /* بلا مخزن */ }
+  let day = ''; try { day = today(); } catch (e) { /* بلا today */ }
+  let prefs = ''; try { prefs = JSON.stringify(getAlertPrefs()); } catch (e) { /* بلا تفضيلات */ }
+  let rules = ''; try { rules = (localStorage.getItem('ins_ai_rules') || '') + '|' + (localStorage.getItem('ins_alert_rules') || ''); } catch (e) { /* بلا تخزين محلي */ }
+  return dv + '|' + day + '|' + prefs + '|' + rules;
+}
 export function install() {
   installFilters();
   const _alerts = window.alerts;
   window.alerts = function () {
+    const k = alertsCacheKey();
+    if (_alertsCache.val && _alertsCache.key === k) return _alertsCache.val.slice();
     const base = _alerts.apply(this, arguments).filter((x) => x.g !== 'cars' && x.g !== 'asst');
     build(base);
-    return base.map((x, i) => [x, i]).sort((p, q) => (RANK[p[0].s] ?? 3) - (RANK[q[0].s] ?? 3) || p[1] - q[1]).map((p) => p[0]);
+    const out = base.map((x, i) => [x, i]).sort((p, q) => (RANK[p[0].s] ?? 3) - (RANK[q[0].s] ?? 3) || p[1] - q[1]).map((p) => p[0]);
+    _alertsCache = { key: k, val: out };
+    return out.slice();
   };
   const _aGo = window.aGo;
   window.aGo = function (i) {

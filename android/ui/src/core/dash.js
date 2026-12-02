@@ -1,6 +1,7 @@
 // منطق لوحة التحكم (المرحلة 2) — بدون Vue، ويقرأ نفس بيانات وحسابات البرنامج القديم (S, stats, calc, Q, TS, CS, alerts ...).
 // لا يكتب أي شيء في ins_sys_v1. الإعدادات (الشركة/الفترة/التحديث التلقائي/الملخص اليومي) في مفتاح الواجهة ins_ui_prefs فقط.
 import { getPrefs, setPrefs } from './prefs.js';
+import { dataVersion } from './store.js';
 import { openAlertTarget } from './alerts.js';
 
 export const PERIODS = [{ v: 3, l: '٣ أشهر' }, { v: 6, l: '٦ أشهر' }, { v: 12, l: '١٢ شهر' }];
@@ -49,14 +50,33 @@ export function installScopeHooks(getCo) {
 }
 
 /* ---------------- بيانات الأشهر ---------------- */
-export const monthly = (co, n) => scoped(co, () => window.a9.dx.moData(window.a9.dx.monN(n)));
+/* الأداء (التنقل): نتائج dx.moData/series تُخزَّن مؤقتاً بمفتاح
+   (النطاق + الأشهر + نسخة البيانات + اليوم) مشتركة بين kpis وbars
+   والمخططين (monthly/compare) — فتحديث اللوحة الواحد كان يستدعي
+   moData(12) أربع مرات (kpis وbars والمخططان). أي حفظ يرفع نسخة
+   البيانات فوراً (store.touch) فيُعاد الحساب؛ والنطاق (co) جزء من
+   المفتاح لأن scoped() يضيّق S أثناء الحساب. حد 8 مدخلات (الأحدث
+   يُبقي الأقدم يُطرد) حتى لا ينمو التخزين بلا حد. */
+const _dxCache = new Map();
+function dxCached(co, months) {
+  const key = (co || '') + '|' + months.join(',') + '|' + dataVersion() + '|' + today();
+  let hit = _dxCache.get(key);
+  if (!hit) {
+    const dx = window.a9.dx;
+    hit = { mo: dx.moData(months), sr: dx.series() };
+    _dxCache.set(key, hit);
+    if (_dxCache.size > 8) _dxCache.delete(_dxCache.keys().next().value);
+  }
+  return hit;
+}
+export const monthly = (co, n) => scoped(co, () => dxCached(co, window.a9.dx.monN(n)).mo);
 export const empsOf = (co) => (validCo(co) ? S.emps.filter(e => e.cid == co) : S.emps);
 
 /* ---------------- 23/25: المؤشرات ---------------- */
 export function kpis(co, per) {
   co = validCo(co);
   return scoped(co, () => {
-    const dx = window.a9.dx, t = stats(), sr = dx.series(), D = dx.moData(dx.monN(per));
+    const dx = window.a9.dx, t = stats(), { mo: D, sr } = dxCached(co, dx.monN(per));
     const cp = (+S.cfg.emp || 0) + (+S.cfg.er || 0);
     const pend = Q().filter(q => q.status == QS[0]);
     const d0 = new Date(), cm = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0');
@@ -113,7 +133,7 @@ export function bars(co) {
     out.push({ g: 'الاشتراكات', k: 'emp', label: 'حصة العاملين (' + S.cfg.emp + '%)', pct: tt ? st.a / tt * 100 : 0, val: mny(st.a), tone: 'i', hint: 'من إجمالي ' + mny(tt) });
     out.push({ g: 'الاشتراكات', k: 'er', label: 'حصة أصحاب العمل (' + S.cfg.er + '%)', pct: tt ? st.b / tt * 100 : 0, val: mny(st.b), tone: 'i', hint: 'من إجمالي ' + mny(tt) });
     // المخصوم فعليًا بالكشوف مقابل المتوقع لآخر شهر له كشف
-    const D = dx.moData(dx.monN(12)).filter(x => x.hasPay), last = D[D.length - 1];
+    const D = dxCached(co, dx.monN(12)).mo.filter(x => x.hasPay), last = D[D.length - 1];
     if (last && last.exp > 0) {
       const p = last.act / last.exp * 100;
       out.push({ g: 'الاشتراكات', k: 'pay', label: 'المخصوم فعليًا بالكشوف مقابل المتوقع — ' + dx.mlabL(last.mo), pct: Math.min(100, p), val: mny(last.act) + ' من ' + mny(last.exp), tone: Math.abs(p - 100) <= 0.5 ? 'a' : p < 100 ? 'w' : 'r', hint: p > 100.5 ? 'المخصوم أكبر من المتوقع (' + Math.round(p) + '٪)' : p < 99.5 ? 'نقص عن المتوقع (' + Math.round(p) + '٪)' : 'مطابق للمتوقع' });

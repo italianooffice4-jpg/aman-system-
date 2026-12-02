@@ -11,8 +11,14 @@ let ver = 0, timer = 0, hooked = false;
 export const dataVersion = () => ver;
 export const onData = (fn) => bus.on(fn);
 export function touch() {
+  // الأداء (التنقل): الرقم يرتفع فوراً في نفس الدورة، لا بعد مهلة
+  // 30ms — حتى ترى التخزينات المؤقتة المفتاحية بنسخة البيانات
+  // (alerts/dash/EL) النسخة الجديدة مباشرة (مثلاً save() ثم go(cur)
+  // في نفس الدورة)، وإلا عادت شاشةٌ بياناتٍ قديمة بعد الحفظ. الإعلان
+  // للمشتركين يبقى مجمّعاً 30ms كما كان (استيراد Excel مثلاً).
+  ver++;
   if (timer) return;
-  timer = setTimeout(() => { timer = 0; ver++; bus.emit(ver); }, 30);   // تجميع الحفظات المتتالية (استيراد Excel مثلًا) في إعلان واحد
+  timer = setTimeout(() => { timer = 0; bus.emit(ver); }, 30);   // تجميع الحفظات المتتالية (استيراد Excel مثلًا) في إعلان واحد
 }
 // إعلان حفظ بلا كتابة localStorage (الموجة 3 §6.3): بعد العقد تتوقف
 // كتابة JSON فيُستدعى هذا من حدث DataService 'saved' عبر الغراء؛

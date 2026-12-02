@@ -24,7 +24,7 @@ if(!P.eyeoff)P.eyeoff="<path d='M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-1
 
 /* ---------- 1) محلل الرقم القومي ---------- */
 const GOV={'01':'القاهرة','02':'الإسكندرية','03':'بورسعيد','04':'السويس','11':'دمياط','12':'الدقهلية','13':'الشرقية','14':'القليوبية','15':'كفر الشيخ','16':'الغربية','17':'المنوفية','18':'البحيرة','19':'الإسماعيلية','21':'الجيزة','22':'بني سويف','23':'الفيوم','24':'المنيا','25':'أسيوط','26':'سوهاج','27':'قنا','28':'أسوان','29':'الأقصر','31':'البحر الأحمر','32':'الوادي الجديد','33':'مطروح','34':'شمال سيناء','35':'جنوب سيناء','88':'مولود خارج الجمهورية'};
-A.nid=function(raw){
+const _nidRaw=function(raw){
   const id=N(raw).replace(/\D/g,'');
   if(id.length!==14)return{valid:false,error:'الرقم القومي يجب أن يكون 14 رقماً'};
   const c=id[0];if(c!=='2'&&c!=='3')return{valid:false,error:'رقم القرن غير صحيح (يجب أن يبدأ بـ 2 أو 3)'};
@@ -36,6 +36,20 @@ A.nid=function(raw){
   const ry=y+RET_AGE(),last=new Date(ry,m,0).getDate(),rd=new Date(ry,m-1,Math.min(d,last));
   const mleft=Math.round((rd-now)/(30.44*864e5));
   return{valid:true,id,birth:isoD(b),age,gov:g,male:(+id[12])%2===1,gender:(+id[12])%2===1?'ذكر':'أنثى',retire:isoD(rd),retired:rd<=now,monthsLeft:mleft};
+};
+/* الأداء (التنقل): تحليل الرقم القومي مرة واحدة لكل رقم لكل يوم —
+   فكل تنقل كان يعيد تحليله مئات المرات (تنبيهات التقاعد + المطابقة
+   + لوحة الجودة). المفتاح: الرقم + سن التقاعد + اليوم (العمر والأشهر
+   المتبقية وحالة التقاعد تعتمد على اليوم). */
+const _nidMemo=new Map();
+A.nid=function(raw){
+  const id=N(raw).replace(/\D/g,'');
+  const _mk=id+'|'+RET_AGE()+'|'+isoD(new Date());
+  const _hit=_nidMemo.get(_mk);if(_hit)return _hit;
+  const out=_nidRaw(raw);
+  if(_nidMemo.size>5000)_nidMemo.clear();
+  _nidMemo.set(_mk,out);
+  return out;
 };
 const nidLine=r=>r.valid?`✔ ${r.gender} · مواليد ${dmy(r.birth)} (${r.age} سنة) · ${r.gov} · سن المعاش ${dmy(r.retire)}`:'✖ '+r.error;
 

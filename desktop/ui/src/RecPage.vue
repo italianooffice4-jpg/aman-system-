@@ -32,6 +32,7 @@
 // ملاحظة: السكربت بصياغة JS متوافقة (بلا تعليقات أنواع) لأن lint_sfc.py
 // يفحص سكربت SFCs كـ JS؛ تعليقات الأنواع تحتاج تحديث الفاحص أولاً.
 import { ref, computed } from 'vue';
+import { dataVersion } from './core/store.js';
 
 const ver = ref(0);
 const icon = (n, s) => ic(n, s || 16);
@@ -122,15 +123,32 @@ const chips = computed(() => {
   ver.value;
   return [['bad', 'كل الملاحظات'], ...ttKeys.value.map((t) => [t, ttLabel(t)])].map((x) => ({ k: x[0], label: x[1], n: cnt(x[0]) }));
 });
+const rowOf = (i) => {
+  const o = i.e || (i.ps && i.ps[0]) || {};
+  return { t: i.t, tag: ttLabel(i.t), cls: ttCls(i.t), code: o.code || '', name: o.name || '', cid: i.e ? compName(i.e.cid) : '—', pcs: (i.pcs || []).join('، ') || '—', wageSys: i.e ? money(i.e.wage) : '—', wageSheet: i.pw ? money(i.pw) : '—', exp: money2(i.exp), ded: money2(i.ded), d: i.ded - i.exp, dTxt: money2(i.ded - i.exp), m: i.m || '' };
+};
+const filteredItems = computed(() => {
+  ver.value;
+  return detailItems.value.filter((i) => inC(i) && (rf.value === 'bad' ? !isGood(i.t) : i.t === rf.value));
+});
 const rows = computed(() => {
   ver.value;
-  return detailItems.value
-    .filter((i) => inC(i) && (rf.value === 'bad' ? !isGood(i.t) : i.t === rf.value))
-    .map((i) => {
-      const o = i.e || (i.ps && i.ps[0]) || {};
-      return { t: i.t, tag: ttLabel(i.t), cls: ttCls(i.t), code: o.code || '', name: o.name || '', cid: i.e ? compName(i.e.cid) : '—', pcs: (i.pcs || []).join('، ') || '—', wageSys: i.e ? money(i.e.wage) : '—', wageSheet: i.pw ? money(i.pw) : '—', exp: money2(i.exp), ded: money2(i.ded), d: i.ded - i.exp, dTxt: money2(i.ded - i.exp), m: i.m || '' };
-    });
+  return filteredItems.value.map(rowOf);
 });
+// الأداء: الترقيم 50/صفحة بنمط FinPage — التصفية أولاً ثم تحويل
+// الصفحة الحالية فقط (لا تحويل كل البنود عند كل تركيب). والطباعة /
+// التصدير تنسخ العرض كما هو: عند وضع الطباعة (يضبطه rpt() قبل
+// النسخ) تُعرض كل الصفوف لا الصفحة الحالية فقط.
+const ITEMS_PER_PAGE = 50;
+const detPage = ref(1);
+const detPages = computed(() => Math.max(1, Math.ceil(filteredItems.value.length / ITEMS_PER_PAGE)));
+const pageRows = computed(() => filteredItems.value.slice((detPage.value - 1) * ITEMS_PER_PAGE, detPage.value * ITEMS_PER_PAGE).map(rowOf));
+const shownRows = computed(() => {
+  ver.value;
+  return (typeof window !== 'undefined' && window.__recPrintAll) ? rows.value : pageRows.value;
+});
+function prevDetPage() { if (detPage.value > 1) detPage.value--; }
+function nextDetPage() { if (detPage.value < detPages.value) detPage.value++; }
 const diffTotal = computed(() => {
   ver.value;
   return money2(sum.value.ded - sum.value.exp);
@@ -143,7 +161,9 @@ const reviewOn = computed(() => {
 });
 const reviewState = computed(() => {
   ver.value;
-  try { return rc.value ? matchReviewState(rc.value) : null; } catch (e) { return null; }
+  // الأداء: نمرّر نتيجة reconAll المحسوبة في detail (preRecon) بدل
+  // إعادة تشغيل محرك المطابقة كاملاً مرة ثانية عند كل تركيب.
+  try { return rc.value ? matchReviewState(rc.value, detail.value) : null; } catch (e) { return null; }
 });
 const queuePending = computed(() => {
   ver.value;
@@ -157,9 +177,19 @@ const diffReport = computed(() => {
   ver.value;
   try { return (reviewState.value && reviewState.value.report) || null; } catch (e) { return null; }
 });
+// الأداء: قائمة الموظفين لاختيار «موظف آخر» تُبنى فقط عند عرض طابور
+// المراجعة (computed كسول)، وتُخزَّن حسب نسخة البيانات بدل إعادة
+// الترتيب عند كل تحديث؛ وبمقارن واحد معاد استخدامه.
+const AR_COLL = new Intl.Collator('ar');
+let _empsListCache = { ver: -1, val: [] };
 const empsList = computed(() => {
   ver.value;
-  try { return (typeof S !== 'undefined' && Array.isArray(S.emps)) ? [...S.emps].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ar')) : []; } catch (e) { return []; }
+  const v = dataVersion();
+  if (_empsListCache.ver === v && _empsListCache.val) return _empsListCache.val;
+  let val = [];
+  try { val = (typeof S !== 'undefined' && Array.isArray(S.emps)) ? [...S.emps].sort((a, b) => AR_COLL.compare(String(a.name || ''), String(b.name || ''))) : []; } catch (e) { val = []; }
+  _empsListCache = { ver: v, val };
+  return val;
 });
 const reassignSel = ref({});
 const decLabel = (d) => ({ confirm: 'مؤكد', reject: 'مرفوض', reassign: 'معاد إسناده' }[d] || d || '');
@@ -259,7 +289,7 @@ defineExpose({ refresh });
         <div class="chips"><button v-for="c in chips" :key="c.k" class="chip" :class="{ on: rf === c.k }" @click="A.sf(c.k)">{{ c.label }} ({{ num(c.n) }})</button></div>
         <div class="tw"><table data-gridnav tabindex="0">
           <tr><th>النوع</th><th>الكود</th><th>الاسم</th><th>الشركة بالنظام</th><th>اسم الكشف (للتوضيح)</th><th>الأجر (سجل / كشف)</th><th>المستحق</th><th>المخصوم</th><th>الفرق</th><th>الملاحظة</th></tr>
-          <tr v-for="(r, idx) in rows" :key="idx">
+          <tr v-for="(r, idx) in shownRows" :key="idx">
             <td><span class="tag" :class="r.cls">{{ r.tag }}</span></td>
             <td>{{ r.code }}</td>
             <td><b>{{ r.name }}</b></td>
@@ -271,8 +301,13 @@ defineExpose({ refresh });
             <td :style="{ color: Math.abs(r.d) > tol ? 'var(--bad)' : 'inherit', fontWeight: 700 }">{{ r.dTxt }}</td>
             <td>{{ r.m }}</td>
           </tr>
-          <tr v-if="!rows.length"><td colspan="10" class="mut">لا توجد بنود في هذا التصنيف</td></tr>
+          <tr v-if="!shownRows.length"><td colspan="10" class="mut">لا توجد بنود في هذا التصنيف</td></tr>
         </table></div>
+        <div v-if="detPages > 1" class="noprint" style="display:flex;gap:8px;align-items:center;margin-top:8px">
+          <button type="button" class="btn s sm" :disabled="detPage <= 1" @click="prevDetPage">السابق</button>
+          <span class="mut">صفحة {{ num(detPage) }} من {{ num(detPages) }} — {{ num(filteredItems.length) }} بند</span>
+          <button type="button" class="btn s sm" :disabled="detPage >= detPages" @click="nextDetPage">التالي</button>
+        </div>
       </div>
     </div>
     <div style="text-align:left;margin:10px 0 0"><button class="btn s sm noprint" @click="A.old">الشكل القديم</button></div>
