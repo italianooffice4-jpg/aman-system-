@@ -1564,6 +1564,7 @@ const e7 = { stagedReached: false, outBlocked: false, autoRollback: false };
   check('W4-7.9r: stage يعيد التحقق من البيان المحفوظ — عبث بعد الفحص يُرفض', /توقيع/.test(stageErr2), stageErr2);
   const auUpd = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-update.js'), 'utf8');
   check('W4-7.9s: نافذة التحديثات تعرض حالة التوقيع (مفعَّل/غير مفعَّل + موقَّع ومُتحقَّق)', auUpd.includes('التحقق من التوقيع') && auUpd.includes('sigKey') && auUpd.includes('موقَّع ومُتحقَّق منه') && auUpd.includes('غير مفعَّل بعد'), 'نافذة التحديثات ناقصة');
+  check('W4-7.9w: بلا شارة إصدار عائمة — aman-update.js بلا عنصر #au-chip وبلا paintChip، ونافذة التحديثات ما زالت تُفتح من window.amanUpdate.open (والبانر التلقائي باقٍ)', !auUpd.includes('#au-chip{') && !auUpd.includes("chip.id = 'au-chip'") && !auUpd.includes('paintChip') && auUpd.includes('window.amanUpdate = { open: openModal') && auUpd.includes("banner(r)"), 'الشارة العائمة ما زالت موجودة أو نافذة التحديثات بلا مدخل');
   const prepSrc = readFileSync(path.join(ROOT, 'android', 'scripts', 'prepare-www.mjs'), 'utf8');
   check('W4-7.9t: prepare-www ينسخ update-pubkey.json إن وُجد (اختياري — لا يفشل البناء بغيابه)', prepSrc.includes("update-pubkey.json") && prepSrc.includes('existsSync'), 'prepare-www ناقص');
   const embD = readFileSync(path.join(ROOT, 'desktop', 'update-pubkey.json'), 'utf8');

@@ -26,7 +26,6 @@
 // يفحص سكربت SFCs كـ JS؛ تعليقات الأنواع تحتاج تحديث الفاحص أولاً.
 import { ref, computed, onMounted } from 'vue';
 import SettingsExtra from './SettingsExtra.vue';
-import ShortcutsSettings from './ShortcutsSettings.vue';
 
 const ver = ref(0);
 const icon = (n, s) => ic(n, s || 16);
@@ -310,6 +309,8 @@ const A = {
     } catch (e) {}
     toast(ev.target.checked ? 'هذا جهازك الرئيسي — يصله التحديث عند اكتمال التدرج (100%)' : 'أُلغيت علامة الجهاز الرئيسي', 1); refresh();
   },
+  updHasOpen: () => { try { return !!(window.amanUpdate && typeof window.amanUpdate.open === 'function'); } catch (e) { return false; } },
+  updOpen: () => { try { if (window.amanUpdate && typeof window.amanUpdate.open === 'function') window.amanUpdate.open(); } catch (e) {} },
   pwaToggle: (ev) => { try { localStorage.setItem('ins_sync_pwa', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'تطبيق الويب التقدمي مفعّل — أعد تحميل الصفحة لتسجيل Service Worker' : 'تطبيق الويب التقدمي متوقف', 1); refresh(); },
   pwaInstall: () => { try { if (window.amanPwa && window.amanPwa.install) window.amanPwa.install(); } catch (e) {} },
   old: () => amanSwitchSet(false),
@@ -442,6 +443,7 @@ defineExpose({ refresh });
         <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" :checked="updOnVal" @change="A.updToggle"> تفعيل التدرج (ins_sync_upd)</label>
         <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="updOwnerVal" @change="A.updOwnerToggle"> هذا جهازي الرئيسي — يصله التحديث عند اكتمال التدرج (100%)</label>
         <p>معرّف الجهاز: <b>{{ updDeviceVal }}</b> · الشريحة: <b>{{ updBucketVal }}</b></p>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button v-if="A.updHasOpen()" class="btn" @click="A.updOpen">فتح نافذة التحديثات</button></div>
       </div>
       <div class="card">
         <h3><span v-html="icon('down', 18)"></span> تطبيق الويب التقدمي (PWA)</h3>
@@ -450,7 +452,6 @@ defineExpose({ refresh });
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button v-if="pwaInstallableVal" class="btn" @click="A.pwaInstall"><span v-html="icon('down', 15)"></span> تثبيت التطبيق على هذا الجهاز</button><span v-else class="mut">التثبيت يظهر هنا عندما يعرض المتصفح إمكانية التثبيت.</span></div>
         <p v-if="pwaUpdateVal" class="mut">يتوفر إصدار جديد — أعد تحميل الصفحة للتحديث.</p>
       </div>
-      <ShortcutsSettings />
       <div v-if="lockCfg" class="card" id="lock_card">
         <h3>🔒 الأمان والقفل</h3>
         <p class="mut">قفل شاشة بـ PIN (4–8 أرقام) يظهر عند الخمول أو بـ <kbd>Ctrl L</kbd>. <b>هذا قفل للواجهة وليس تشفيرًا للبيانات</b>؛ يمنع من يمر بجوار جهازك لا من يملك ملفاته.</p>

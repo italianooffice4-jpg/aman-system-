@@ -25,7 +25,7 @@ html[data-locked="1"] body > *:not(#aman-lock) { visibility: hidden !important; 
 #aman-chips button:hover { opacity: 1; }
 #aman-chips button.bad { color: #ef4444; border-color: #ef4444; }
 #aman-chips button.ok { color: var(--tx, #eee); }
-.aman-kiosk #aman-chips, .aman-kiosk #au-chip, .aman-kiosk #au-bn { display: none !important; }
+.aman-kiosk #aman-chips, .aman-kiosk #au-bn { display: none !important; }
 
 /* Kiosk: واجهة عرض فقط */
 .aman-kiosk #side, .aman-kiosk .top { display: none !important; }
