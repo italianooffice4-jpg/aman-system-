@@ -99,6 +99,11 @@ const aiExtraSet = computed(() => {
   ver.value;
   try { return !!(localStorage.getItem('ins_ai_extra') || '').trim(); } catch (e) { return false; }
 });
+// الموجة 5 — المرحلة 5-4: مفتاح لوحة جودة البيانات وصفحة صحة النظام (L1، افتراضياً مغلق).
+const qualityOnVal = computed(() => {
+  ver.value;
+  try { return localStorage.getItem('ins_ai_quality') === '1'; } catch (e) { return false; }
+});
 // الموجة 4 — الخطوة 4-3: عتبة ثقة المطابقة ومفتاح طابور المراجعة (§4.6).
 const matchConfVal = computed(() => {
   ver.value;
@@ -241,6 +246,7 @@ const A = {
   fnFreeze: (on) => fnFreeze(on),
   sortFn: () => sortFn(),
   aiKeyM: () => aiKeyM(),
+  qualityToggle: (ev) => { try { localStorage.setItem('ins_ai_quality', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'لوحة جودة البيانات وصفحة صحة النظام مفعّلتان في التقارير المالية' : 'لوحة جودة البيانات وصفحة صحة النظام متوقفتان', 1); refresh(); },
   matchConfSave: (ev) => { const v = parseFloat(ev.target.value); if (!(v > 0 && v <= 1)) { ev.target.value = matchConfVal.value; return toast('اكتب عتبة بين 0 و1 (مثال 0.95)'); } try { localStorage.setItem('ins_match_conf', String(v)); } catch (e) {} toast('تم حفظ عتبة المطابقة التلقائية', 1); refresh(); },
   reviewToggle: (ev) => { try { localStorage.setItem('ins_sync_review', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'طابور المراجعة مفعّل' : 'طابور المراجعة متوقف', 1); refresh(); },
   alertsToggle: (ev) => { try { localStorage.setItem('ins_sync_alerts', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'التنبيهات المجدولة مفعّلة' : 'التنبيهات المجدولة متوقفة', 1); refresh(); },
@@ -387,6 +393,7 @@ defineExpose({ refresh });
         <p class="mut">مصدر الذكاء الاصطناعي والنموذج والمفاتيح — تُدار من هنا، وتُحفظ على هذا الجهاز فقط.</p>
         <p>المصدر: <b>{{ aiProvLabel }}</b> · النموذج: <b>{{ aiModelText }}</b></p>
         <p v-if="aiExtraSet" class="mut">تعليمات إضافية للمساعد: مكتوبة — تُلحق بكل سؤال.</p>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="qualityOnVal" @change="A.qualityToggle"> تفعيل لوحة جودة البيانات وصفحة صحة النظام في التقارير المالية (ins_ai_quality)</label>
         <div style="display:flex;gap:8px"><button class="btn" @click="A.aiKeyM"><span v-html="icon('sliders', 15)"></span> إعداد الذكاء الاصطناعي</button></div>
       </div>
       <div class="card">

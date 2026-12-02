@@ -493,6 +493,8 @@ console.log('\n— W3-7: شاشة المساعد الشخصي —');
   // (نموذج مزيف بلا مفاتيح حقيقية؛ chatSend نفسه مستخرج من index.html).
   // الموجة 5، 5-1: chatSend يستدعي بوابة التقوية amanAiCloudAsk لا desk.ai
   // مباشرة — فالهarness يزوّد البوابة كغلاف شفاف فوق desk.ai المزيف.
+  // الموجة 5، 5-4: chatSend يعدّ محاولة الاستدعاء بـ aiBump() قبل البوابة
+  // (عدّاد الحصة المحلي) — فالهarness يزوّدها كدالة فارغة.
   const chatFactory = (ctx) => new Function('ctx', 'with(ctx){\n' + dParts.chatSend + '\nreturn chatSend;\n}')(ctx);
   check('W3-7.6a: chatSend المستخرج كامل (ينتهي بـ chatRender()})', dParts.chatSend.trimEnd().endsWith('chatRender()}'));
   {
@@ -501,7 +503,7 @@ console.log('\n— W3-7: شاشة المساعد الشخصي —');
     let gateCalls = 0;
     const desk = { ai: async (args) => { captured = args; return { text: 'تمام، سأذكرك. ```json {"tasks":[{"title":"تجديد الرخصة","due":"2026-12-02","time":"09:00","pri":"عاجلة"}]}```' }; } };
     const ctx = {
-      AIH: [], aiBusy: 0,
+      AIH: [], aiBusy: 0, aiBump: () => {},
       chatLocal: () => null,
       aiCtx: () => 'سياق تجريبي',
       chatRender: () => { renders++; },
@@ -517,7 +519,7 @@ console.log('\n— W3-7: شاشة المساعد الشخصي —');
   {
     // بلا desk.ai: رد يوضح أن الأسئلة المفتوحة تحتاج الذكاء الاصطناعي.
     const ctx = {
-      AIH: [], aiBusy: 0,
+      AIH: [], aiBusy: 0, aiBump: () => {},
       chatLocal: () => null,
       aiCtx: () => 'سياق تجريبي',
       chatRender: () => {},
@@ -534,7 +536,7 @@ console.log('\n— W3-7: شاشة المساعد الشخصي —');
     let called = false;
     const desk = { ai: async () => { called = true; return { text: 'x' }; } };
     const ctx = {
-      AIH: [], aiBusy: 0,
+      AIH: [], aiBusy: 0, aiBump: () => {},
       chatLocal: () => 'تمت إضافة المهمة: «تجديد الرخصة»',
       aiCtx: () => 'سياق تجريبي',
       cur: 'asst', go: () => {},

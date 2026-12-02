@@ -1,0 +1,123 @@
+// غراء لوحة جودة البيانات وصفحة صحة النظام (الموجة 5، المرحلة 5-4) —
+// Vue تستدعي النواة (window.amanCore) والعموميات القديمة
+// (S/reconAll/PY/audit/matchReviewState/__amanRel/__amanSync)؛ بلا منطق
+// جديد هنا: العدّ والمعاينة والتطبيق في packages/aman-core/src/quality.js.
+// كل قراءة محمية بـ try/catch فتعيد اللوحة فراغاً آمناً لا استثناءً؛
+// والإصلاح الوحيد الذي يكتب يمر عبر save()+lg() فيُسجَّل في Outbox
+// عبر المرآة وفي audit_log كإجراء «إصلاح جودة» — لا تعديل صامت.
+import { audit } from './contra.js';
+
+const core = () => {
+  try { const c = (typeof window !== 'undefined' && window.amanCore) || null; return c && typeof c.buildQualityBoard === 'function' ? c : null; } catch (e) { return null; }
+};
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const dayStr = () => { try { return (typeof today === 'function' ? today() : new Date().toISOString().slice(0, 10)); } catch (e) { return new Date().toISOString().slice(0, 10); } };
+const newId = () => { try { return (typeof uid === 'function' ? uid() : 'q' + Date.now().toString(36)); } catch (e) { return 'q' + Date.now().toString(36); } };
+
+// المفتاح L1: ins_ai_quality افتراضياً مغلق — اللوحة والصحة غائبتان تماماً دونه.
+export function qualityEnabled() { try { return localStorage.getItem('ins_ai_quality') === '1'; } catch (e) { return false; } }
+export function qualityCoreReady() { return !!core(); }
+
+export function latestPayrollMonth() {
+  try { const ms = [...new Set(PY().map((b) => b.month))].sort().reverse(); return ms[0] || ''; } catch (e) { return ''; }
+}
+
+export function qualityBoard() {
+  const c = core();
+  if (!c) return { unavailable: true, month: '', checks: [], totalViolations: 0 };
+  try {
+    const month = latestPayrollMonth();
+    const recon = (month && typeof reconAll === 'function') ? reconAll(month) : { it: [], bs: [] };
+    const sheets = month ? PY().filter((b) => b.month === month) : [];
+    let groups = [];
+    try { groups = audit().groups || []; } catch (e) { groups = []; }
+    let review = null;
+    try { review = (month && typeof matchReviewState === 'function') ? matchReviewState(month).report : null; } catch (e) { review = null; }
+    let mirror = null;
+    try { mirror = (window.__amanRel && __amanRel.verifyLiveNow) ? __amanRel.verifyLiveNow() : null; } catch (e) { mirror = null; }
+    return c.buildQualityBoard({ month, recon, companies: S.companies || [], sheets, auditGroups: groups, reviewReport: review, mirror });
+  } catch (e) { return { unavailable: true, month: '', checks: [], totalViolations: 0 }; }
+}
+
+function updateVersion() {
+  try {
+    const u = window.amanUpdate;
+    if (!u) return '';
+    const v = u.version;
+    return typeof v === 'function' ? (v() || '') : (v || '');
+  } catch (e) { return ''; }
+}
+
+export function healthSnapshot() {
+  const c = core();
+  if (!c) return { unavailable: true, rows: [] };
+  try {
+    const emps = S.emps || [];
+    const tables = {
+      companies: (S.companies || []).length, emps: emps.length,
+      empsActive: emps.filter((e) => e.status === 'active').length,
+      empsResigned: emps.filter((e) => e.status !== 'active').length,
+      reqs: (S.reqs || []).length, paySheets: (S.pay || []).length,
+      payRows: (S.pay || []).reduce((a, b) => a + (b.rows ? b.rows.length : 0), 0),
+      tasks: (S.tasks || []).length, cars: (S.cars || []).length,
+    };
+    const backup = c.parseBackupRecord(lsGet('ins_last_backup'));
+    let mirror = null;
+    try { mirror = (window.__amanRel && __amanRel.verifyLiveNow) ? __amanRel.verifyLiveNow() : null; } catch (e) { mirror = null; }
+    const sync = { enabled: false, pending: 0, conflicts: 0, docsPending: 0, docsEnabled: false, protocol: 'v7' };
+    try {
+      if (window.__amanSync) {
+        sync.enabled = !!__amanSync.enabled();
+        sync.pending = __amanSync.pendingOps();
+        sync.conflicts = __amanSync.openConflicts();
+        sync.docsPending = __amanSync.pendingDocs();
+        sync.docsEnabled = __amanSync.docsEnabled();
+        sync.protocol = __amanSync.v8Enabled() ? 'v8' : 'v7';
+      }
+    } catch (e) { /* تبقى القيم الصفرية */ }
+    const quota = c.readAiQuota(localStorage, dayStr());
+    return c.buildHealthSnapshot({ tables, backup, mirror, sync, quota, update: { version: updateVersion() } });
+  } catch (e) { return { unavailable: true, rows: [] }; }
+}
+
+function findItem(board, checkId, key) {
+  for (const ch of board.checks || []) {
+    if (ch.id !== checkId) continue;
+    const it = (ch.items || []).find((i) => i.key === key);
+    if (it) return it;
+  }
+  return null;
+}
+function fixCtx(targetEmpId) {
+  return {
+    emps: S.emps, pay: S.pay, tasks: S.tasks, companies: S.companies,
+    cfgMin: (S.cfg && +S.cfg.min) || 0, month: latestPayrollMonth(), today: dayStr(),
+    newId, targetEmpId: targetEmpId || '',
+  };
+}
+
+export function previewQualityFix(checkId, itemKey, targetEmpId) {
+  const c = core();
+  if (!c) return { ok: false, error: 'الحزمة غير محدَّثة — أعد بناء التطبيق' };
+  const board = qualityBoard();
+  const item = findItem(board, checkId, itemKey);
+  if (!item) return { ok: false, error: 'انتهت صلاحية هذا البند — أعد فتح اللوحة' };
+  try { return c.previewFix(checkId, item, fixCtx(targetEmpId)); } catch (e) { return { ok: false, error: 'تعذرت المعاينة' }; }
+}
+
+export function applyQualityFix(checkId, itemKey, targetEmpId) {
+  const c = core();
+  if (!c) return { ok: false, error: 'الحزمة غير محدَّثة — أعد بناء التطبيق' };
+  const board = qualityBoard();
+  const item = findItem(board, checkId, itemKey);
+  if (!item) return { ok: false, error: 'انتهت صلاحية هذا البند — أعد فتح اللوحة' };
+  let res;
+  try { res = c.applyFix(checkId, item, fixCtx(targetEmpId)); } catch (e) { return { ok: false, error: 'تعذر التطبيق' }; }
+  if (!res || !res.ok) return res || { ok: false, error: 'تعذر التطبيق' };
+  // الحفظ والتسجيل هما ما يجعل الإصلاح «عملية Outbox مسجلة»:
+  // save() يمرر التغيير للمرآة (فتسجله Outbox عند تفعيلها)، وlg()
+  // يضع مدخل «إصلاح جودة» في السجل فيصل إلى audit_log (quality.fix).
+  try { if (typeof lg === 'function') lg(res.log.action, res.log.detail, res.log.eid); } catch (e) { /* لا شيء */ }
+  try { if (typeof save === 'function') save(); } catch (e) { /* لا شيء */ }
+  return res;
+}

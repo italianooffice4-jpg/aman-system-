@@ -5,7 +5,7 @@
     "procedural": 1,
     "traps": 1
   },
-  "casesSha256": "6692b216b4fd6849f09e1837a8c1ed6ac3c723d1feb9e2b4ba4974299ff31e35",
+  "casesSha256": "3d1c2f530ff1d6e8755872a78a380d3a7f575aa90c94a1dbb068d05a54a93570",
   "counts": {
     "data": 8,
     "docs": 10,
@@ -13,6 +13,133 @@
     "traps": 8
   },
   "failures": [],
+  "quality": {
+    "backup": {
+      "size": 373000
+    },
+    "counts": {
+      "C1": 1,
+      "C10": null,
+      "C11": 2,
+      "C12": 2,
+      "C13": 2,
+      "C14": null,
+      "C15": 0,
+      "C2": 1,
+      "C3": 1,
+      "C4": 1,
+      "C5": 1,
+      "C6": 1,
+      "C7": 1,
+      "C8": 3,
+      "C9": 1
+    },
+    "fixes": {
+      "C1": {
+        "kind": "task"
+      },
+      "C13": {
+        "changes": 1,
+        "from": "4500",
+        "kind": "raise-wage-min",
+        "to": "5000"
+      },
+      "C3": {
+        "changes": 1,
+        "kind": "dedup-rows"
+      },
+      "C5": {
+        "changes": 1,
+        "from": "8000",
+        "kind": "sync-wage",
+        "to": "8200"
+      },
+      "C7": {
+        "kind": "link-row",
+        "toNid": "29704121234567"
+      },
+      "C9": {
+        "kind": "task"
+      }
+    },
+    "healthRows": [
+      {
+        "id": "db-companies",
+        "label": "الشركات",
+        "state": "info",
+        "value": "3"
+      },
+      {
+        "id": "db-emps",
+        "label": "الموظفون",
+        "state": "info",
+        "value": "12 موظف (10 مؤمن عليهم، 2 مستقيلون)"
+      },
+      {
+        "id": "db-reqs",
+        "label": "طلبات الدخول",
+        "state": "info",
+        "value": "3"
+      },
+      {
+        "id": "db-pay",
+        "label": "كشوف المرتبات",
+        "state": "info",
+        "value": "2 كشف · 8 سطر"
+      },
+      {
+        "id": "db-tasks",
+        "label": "المهام",
+        "state": "info",
+        "value": "4"
+      },
+      {
+        "id": "db-cars",
+        "label": "السيارات والرخص",
+        "state": "info",
+        "value": "2"
+      },
+      {
+        "id": "backup",
+        "label": "آخر نسخة احتياطية",
+        "state": "ok",
+        "value": "2026-12-01 08:00 · 364 KB"
+      },
+      {
+        "id": "mirror",
+        "label": "فحص سلامة المرآة",
+        "state": "ok",
+        "value": "مطابق"
+      },
+      {
+        "id": "sync",
+        "label": "المزامنة",
+        "state": "warn",
+        "value": "3 عملية معلقة · 1 تعارض (v8)"
+      },
+      {
+        "id": "quota",
+        "label": "حصة Gemini اليوم",
+        "state": "ok",
+        "value": "120 / 400 طلب (متبقٍ 280)"
+      },
+      {
+        "id": "update",
+        "label": "الإصدار المطبَّق",
+        "state": "ok",
+        "value": "v15.9.0"
+      }
+    ],
+    "quota": {
+      "afterBump3": 3,
+      "cap250": 250,
+      "capDefault": 400,
+      "capInvalid": 400,
+      "overAt400": true,
+      "rolloverUsed": 0
+    },
+    "totalViolations": 12
+  },
   "thresholds": {
     "data": 1,
     "docs": 0.9,
