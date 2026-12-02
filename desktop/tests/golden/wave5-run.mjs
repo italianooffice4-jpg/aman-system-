@@ -463,7 +463,7 @@ const boardItem = (id, empId) => {
   const items = boardCheck(id).items;
   return empId ? items.find((it) => it.empId === empId) : items[0];
 };
-check('الجرد: 15 فحصاً C1..C15 بالترتيب', quality.QUALITY_CHECKS.length === 15 && quality.QUALITY_CHECKS.every((c, i) => c.id === `C${i + 1}`), quality.QUALITY_CHECKS.map((c) => c.id).join(','));
+check('الجرد: 16 فحصاً C1..C16 بالترتيب', quality.QUALITY_CHECKS.length === 16 && quality.QUALITY_CHECKS.every((c, i) => c.id === `C${i + 1}`), quality.QUALITY_CHECKS.map((c) => c.id).join(','));
 check('النواة تُعاد تصديراً من فهرس aman-core', readFileSync(QUALITY_INDEX_PATH, 'utf8').includes("export * from './quality.js'"));
 check('أعداد اللوحة = المتوقعة لكل فحص (C10/C14 بلا عدّ)', board.checks.every((c) => c.count === q.expectedCounts[c.id]), board.checks.filter((c) => c.count !== q.expectedCounts[c.id]).map((c) => `${c.id}:${c.count}`).join(','));
 check('إجمالي المخالفات = 12', board.totalViolations === 12, String(board.totalViolations));
@@ -538,6 +538,25 @@ const fixResults = {};
   const res = quality.applyFix('C9', it, st);
   fixResults.C9 = pv.ok ? { kind: pv.op.kind } : { kind: 'none' };
   check('C9: المعاينة مهمة رفع كشف والتطبيق يضيفها', pv.ok && pv.op.kind === 'task' && res.ok && st.tasks.length === ds.tasks.length + 1);
+}
+{
+  // C16: بيانات الاختبار نفسها بلا أي تاريخ التحاق في آخر الشهر
+  // (العدّ 0 والإجمالي يبقى 12)؛ والحالة الاصطناعية هنا تنقل e1 إلى
+  // 2020-01-31 (آخر يناير) لاختبار إصلاح shift-start وحده.
+  check('C16: عدّ اللوحة 0 — بيانات الاختبار بلا تواريخ آخر شهر', boardCheck('C16').count === 0, String(boardCheck('C16').count));
+  const st = freshState();
+  st.emps.find((e) => e.id === 'e1').start = '2020-01-31';
+  const board16 = quality.buildQualityBoard({
+    month: q.month, recon: { it: q.reconItems, bs: q.sheets },
+    companies: ds.companies, sheets: q.sheets,
+    auditGroups: q.auditGroups, reviewReport: q.reviewReport, mirror: q.mirror,
+    emps: st.emps,
+  });
+  const it16 = board16.checks.find((c) => c.id === 'C16').items[0];
+  const pv16 = quality.previewFix('C16', it16, st);
+  const res16 = quality.applyFix('C16', it16, st);
+  check('C16: المعاينة تنقل التاريخ 2020-01-31 ← 2020-02-01 والتطبيق يحدّثه ويسجّل العملية', pv16.ok && pv16.op.kind === 'shift-start' && pv16.changes[0].from === '2020-01-31' && pv16.changes[0].to === '2020-02-01' && res16.ok && st.emps.find((e) => e.id === 'e1').start === '2020-02-01' && res16.log.action === 'إصلاح جودة');
+  check('C16: إعادة التطبيق تفشل (المخالفة زالت بعد النقل)', !quality.applyFix('C16', it16, st).ok);
 }
 {
   const st = freshState();

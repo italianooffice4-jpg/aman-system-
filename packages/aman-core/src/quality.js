@@ -1,7 +1,7 @@
 // لوحة جودة البيانات + صفحة صحة النظام — الموجة 5، المرحلة 5-4 (W5-6، E6).
 // دوال نقية فوق نتيجة reconAll + فحوص السجلات (contra.audit) + فحص
 // السلامة (verifyLive) — لا تمس محرك المطابقة ولا أي فحص قائم إطلاقاً:
-// اللوحة تعرض جرد فحوص التناقض C1–C15 من business-rules.md §15 كما هو،
+// اللوحة تعرض جرد فحوص التناقض C1–C16 من business-rules.md §15 كما هو،
 // وتضيف الإصلاح بضغطة بعد معاينة إجبارية؛ والإصلاح نفسه يطبَّق على
 // نسخة الحالة التي يمررها الغراء ثم يحفظها الغراء عبر save()+lg()،
 // فيُسجَّل في Outbox عبر المرآة (الموجة 4) وفي audit_log كإجراء
@@ -9,6 +9,7 @@
 // معاينة، ولا إعادة تطبيق لبند انتهت صلاحيته (يُعاد حساب المعاينة
 // عند التطبيق ويرفض إن تغيرت البيانات تحته).
 // بلا Node وبلا DOM وبلا localStorage وبلا شبكة — النواة نقية أو لا شيء.
+import { isMonthEnd, firstOfNextMonth } from './form2.js';
 
 export const QUALITY_GATE_KEY = 'ins_ai_quality';
 export const QUALITY_LOG_ACTION = 'إصلاح جودة';
@@ -18,7 +19,7 @@ export const AI_DAILY_CAP_DEFAULT = 400;
 export const AI_QUOTA_MAX = 500;
 export const BACKUP_KEY = 'ins_last_backup';
 
-// جرد فحوص التناقض القائمة (business-rules.md §15، جدول C1–C15) —
+// جرد فحوص التناقض القائمة (business-rules.md §15، جدول C1–C16) —
 // المصدر الوحيد لحقيقة ما تعرضه اللوحة؛ لا فحص جديد قبل هذا الجرد.
 // kind: مصدر العدد. fix: نوع الإصلاح بضغطة (none = بلا زر إصلاح).
 export const QUALITY_CHECKS = [
@@ -37,6 +38,7 @@ export const QUALITY_CHECKS = [
   { id: 'C13', title: 'أجر أقل من الحد الأدنى', source: 'R-W5 (calc + علامة في الواجهة)', kind: 'records', fix: 'raise-wage-min' },
   { id: 'C14', title: 'نظاما حالات التأكيد QS وCFS مستقلان وقد يتعارضان ظاهرياً', source: 'business-rules.md §3', kind: 'info', fix: 'none' },
   { id: 'C15', title: 'سلامة المرآة مقابل JSON', source: 'verifyLive (الموجة 2ب)', kind: 'safety', fix: 'none' },
+  { id: 'C16', title: 'تاريخ التحاق في آخر يوم من الشهر — محتمل أن يكون أول الشهر التالي', source: 'سجلات الموظفين (e.start)', kind: 'records', fix: 'shift-start' },
 ];
 export const QUALITY_FIX_LABELS = {
   task: 'إنشاء مهمة متابعة',
@@ -44,6 +46,7 @@ export const QUALITY_FIX_LABELS = {
   'sync-wage': 'تحديث أجر السجل إلى أجر الكشف',
   'link-row': 'ربط صف الكشف بموظف',
   'raise-wage-min': 'رفع الأجر إلى الحد الأدنى التأميني',
+  'shift-start': 'نقل تاريخ الالتحاق إلى أول الشهر التالي',
 };
 const CHECK_BY_ID = Object.fromEntries(QUALITY_CHECKS.map((c) => [c.id, c]));
 const RECON_TYPES = ['missing', 'nod', 'dup', 'diff', 'wage', 'extra', 'unk', 'ok'];
@@ -178,6 +181,20 @@ export function buildQualityBoard(input = {}) {
       payload: { t: 'wage-min', eid: it.eid || '', empId: it.eid || '' },
     });
   }
+  // C16: تاريخ التحاق في آخر يوم من الشهر — خلل نقل قديم أرجع تواريخ
+  // أول الشهر إلى آخر يوم في الشهر السابق؛ يُراجَع يدوياً لأن الالتحاق
+  // في آخر يوم قد يكون صحيحاً فعلاً لبعض الموظفين.
+  for (const e of (input.emps || [])) {
+    if (!e || !e.start || !isMonthEnd(e.start)) continue;
+    const proposed = firstOfNextMonth(e.start);
+    const co = (companies || []).find((x) => x && x.id === e.cid);
+    items.push({
+      key: `C16#${e.id}`, checkId: 'C16', label: e.name || '—',
+      detail: `تاريخ الالتحاق ${e.start} هو آخر يوم في الشهر — المقترح ${proposed} (أول الشهر التالي)`,
+      empId: e.id || '', empName: e.name || '', company: co ? String(co.name || '') : '',
+      payload: { t: 'month-end-start', empId: e.id || '', start: String(e.start), proposed },
+    });
+  }
   const byCheck = (id) => items.filter((i) => i.checkId === id);
   const mirrorProblems = mirror && Array.isArray(mirror.problems) ? mirror.problems : [];
   const checks = QUALITY_CHECKS.map((c) => {
@@ -191,6 +208,7 @@ export function buildQualityBoard(input = {}) {
       note = 'القرارات نفسها في شاشة المطابقة (طابور المراجعة)؛ اللوحة تعرض العدد فقط.';
     } else if (c.id === 'C12') count = byCheck('C12').length;
     else if (c.id === 'C13') count = byCheck('C13').length;
+    else if (c.id === 'C16') count = byCheck('C16').length;
     else if (c.id === 'C15') {
       count = mirror ? mirrorProblems.length : null;
       note = mirror ? (mirror.ok ? 'المرآة مطابقة لـ JSON.' : `مشكلة في السلامة: ${mirrorProblems[0] || ''}`) : 'المرآة متوقفة — فحص السلامة غير متاح.';
@@ -200,7 +218,7 @@ export function buildQualityBoard(input = {}) {
     return { id: c.id, title: c.title, source: c.source, kind: c.kind, fix: c.fix, count, items: byCheck(c.id), note };
   });
   const totalViolations = checks
-    .filter((c) => ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C9', 'C12', 'C13', 'C15'].includes(c.id))
+    .filter((c) => ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C9', 'C12', 'C13', 'C15', 'C16'].includes(c.id))
     .reduce((a, c) => a + (typeof c.count === 'number' ? c.count : 0), 0);
   return { month, at: input.at || new Date().toISOString(), checks, totalViolations };
 }
@@ -301,6 +319,18 @@ export function previewFix(checkId, item, ctx = {}) {
       op: { kind: 'raise-wage-min', empId: emp.id, from: Number(emp.wage) || 0, to: min },
     };
   }
+  if (check.fix === 'shift-start') {
+    const emp = findEmp(ctx.emps, item.payload.empId);
+    if (!emp) return { ok: false, error: 'انتهت صلاحية هذا البند — أعد فتح اللوحة' };
+    const to = String(item.payload.proposed || '');
+    if (!to || String(emp.start) !== String(item.payload.start)) return { ok: false, error: 'انتهت صلاحية هذا البند — تغيّر تاريخ الالتحاق' };
+    return {
+      ok: true, checkId, title,
+      summary: `يُنقل تاريخ التحاق «${emp.name || ''}» من ${item.payload.start} (آخر يوم في الشهر) إلى ${to} (أول الشهر التالي).`,
+      changes: [{ label: 'تاريخ الالتحاق', from: String(item.payload.start), to }],
+      op: { kind: 'shift-start', empId: emp.id, from: String(item.payload.start), to },
+    };
+  }
   return { ok: false, error: 'نوع إصلاح غير معروف' };
 }
 export function qualityFixLogToken(checkId, key, kind) {
@@ -338,6 +368,10 @@ export function applyFix(checkId, item, ctx = {}) {
     const emp = findEmp(ctx.emps, op.empId);
     if (!emp) return { ok: false, error: 'انتهت صلاحية هذا البند — أعد فتح اللوحة' };
     emp.wage = op.to;
+  } else if (op.kind === 'shift-start') {
+    const emp = findEmp(ctx.emps, op.empId);
+    if (!emp) return { ok: false, error: 'انتهت صلاحية هذا البند — أعد فتح اللوحة' };
+    emp.start = op.to;
   } else if (op.kind === 'link-row') {
     const sheet = findSheet(ctx.pay, op.month, op.pc, ctx.companies);
     const emp = findEmp(ctx.emps, op.empId);

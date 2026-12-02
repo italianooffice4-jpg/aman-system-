@@ -29,6 +29,29 @@
   try { fetch('new-logo-mark-transparent.png').then((r) => r.blob()).then((b) => { const fr = new FileReader(); fr.onload = () => { LOGO64 = String(fr.result || ''); }; fr.readAsDataURL(b); }).catch(() => {}); } catch (e) { /* لا شيء */ }
   const logoImg = () => (LOGO64 ? '<img src="' + LOGO64 + '" alt="">' : '');
 
+  /* نموذج 2 — وصول النواة + تحميل ExcelJS كسولاً + شعار الهيئة.
+     (كانت المراجع الثلاثة F2/loadExcelJS/NOSI64 غير معرّفة؛
+     النمط هنا هو نفسه نمط LOGO64 أعلاه وغراء ai-rules: النواة من
+     window.amanCore، وExcelJS سكربت كسول من node_modules، والشعار
+     fetch لنفس ملف PNG في المنصتين.) */
+  const F2 = () => { try { return window.amanCore || null; } catch (e) { return null; } };
+  let _ejP = null;
+  function loadExcelJS() {
+    if (typeof window !== 'undefined' && window.ExcelJS) return Promise.resolve(window.ExcelJS);
+    if (_ejP) return _ejP;
+    _ejP = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'node_modules/exceljs/dist/exceljs.min.js';
+      s.onload = () => (window.ExcelJS ? res(window.ExcelJS) : rej(new Error('ExcelJS لم تُحمَّل')));
+      s.onerror = () => rej(new Error('ExcelJS لم تُحمَّل'));
+      document.head.appendChild(s);
+    });
+    return _ejP;
+  }
+  let NOSI64 = '';
+  try { fetch('src/forms/nosi-logo.png').then((r) => r.blob()).then((b) => { const fr = new FileReader(); fr.onload = () => { NOSI64 = String(fr.result || ''); }; fr.readAsDataURL(b); }).catch(() => {}); } catch (e) { /* لا شيء */ }
+  const nosiB64 = () => (NOSI64 ? String(NOSI64.split(',')[1] || '') : '');
+
   /* ============================ مصادر البيانات والأعمدة (70) ============================ */
   // عمود: [مفتاح, عنوان, نوع (t نص/d تاريخ/m مبلغ/n عدد), دالة القيمة, قابل للتجميع]
   const shares = (e) => (isAct(e) ? calc(e) : { w: 0, a: 0, b: 0 });
@@ -287,6 +310,94 @@
       '<h2>ملاحظات</h2>' + '<div class="ln"></div>'.repeat(7) + '<div class="sig"><div>مسؤول الملف</div><div>المراجع</div></div></div>';
     return [{ label: 'الوجه — ' + e.name, html: front }, { label: 'الظهر — ' + e.name, html: back }];
   }
+  /* ---------- نموذج 2 — تحديث بيانات أجور المؤمن عليهم ---------- */
+  // يُسلَّم للتأمينات في يناير كملف Excel. الرأس كاملاً من الإعدادات
+  // (بيانات مقدم الطلب) والشركة؛ الخانات الجديدة الوحيدة هي الثلاث
+  // الخاصة بالشركة (قطاع المنشأة، السجل التجاري، السجل الضريبي) وتُحفظ
+  // مرة واحدة مع الشركة. لا استبعاد صامت لمن بلا رقم تأميني أبداً:
+  // التنبيه أولاً، والتصدير/الطباعة يعرضان تأكيداً يسرد من لم يُحسم.
+  function f2Data() {
+    const core = F2();
+    if (!core || typeof core.form2Build !== 'function') return null;
+    const f = ST.f2;
+    if (!f.co || !f.issued) return null;
+    const d = core.form2Build({ emps: S.emps || [], companies: S.companies || [], app: appData(), coId: f.co, month: f.mo, issued: f.issued, today: todayStr() });
+    return d && d.ok ? d : null;
+  }
+  function tabForm2() {
+    const f = ST.f2;
+    const cos = S.companies || [];
+    const co = cos.find((c) => c.id === f.co) || null;
+    // تهيئة حقول رأس الشركة عند تغيير الشركة المختارة
+    if (co && f._co !== co.id) { f._co = co.id; f.sector = co.sector || ''; f.comReg = co.comReg || ''; f.taxReg = co.taxReg || ''; f.excl = []; }
+    if (!co && f._co) { f._co = ''; }
+    const d = f2Data();
+    const opts = '<option value="">— اختر الشركة —</option>' + cos.map((c) => '<option value="' + E(c.id) + '"' + (f.co === c.id ? ' selected' : '') + '>' + E(c.name) + '</option>').join('');
+    let h = '<div class="card"><h3>نموذج 2 — تحديث بيانات أجور المؤمن عليهم</h3>'
+      + '<p class="mut">يُسلَّم للتأمينات في يناير من كل سنة كملف Excel. اختر الشركة وأدخل تاريخ التحرير مرة واحدة، ثم راجع الجدول والتنبيهات قبل التصدير أو الطباعة. الطباعة على ورق A4 أبيض أفقي وترسم النموذج كاملاً (الرأس والجدول والإقرار).</p>'
+      + '<div class="rpx-r"><div><label>الشركة</label><select data-f="f2.co">' + opts + '</select></div>'
+      + '<div><label>شهر التحديث</label><input type="month" data-f="f2.mo" value="' + E(f.mo) + '"></div>'
+      + '<div><label>تاريخ التحرير (تحريراً في)</label><input type="date" data-f="f2.issued" value="' + E(f.issued) + '"></div></div>';
+    if (co) {
+      h += '<p style="margin:12px 0 4px"><b>بيانات الشركة</b> <span class="mut">(تُحفظ مرة واحدة مع الشركة)</span></p>'
+        + '<div class="rpx-r"><div><label>قطاع المنشأة</label><input data-f="f2.sector" value="' + E(f.sector || '') + '" placeholder="مثال: خاص"></div>'
+        + '<div><label>رقم السجل التجاري</label><input data-f="f2.comReg" value="' + E(f.comReg || '') + '"></div>'
+        + '<div><label>رقم السجل الضريبي</label><input data-f="f2.taxReg" value="' + E(f.taxReg || '') + '"></div></div>'
+        + '<div class="row" style="margin-top:6px"><button type="button" class="btn s" data-a="f2saveco">حفظ بيانات الشركة</button></div>';
+    }
+    if (!co) h += '<p class="mut">اختر الشركة أولاً لعرض الجدول.</p>';
+    else if (!f.issued) h += '<p class="rpx-warn" style="margin-top:10px">أدخل تاريخ التحرير (تحريراً في) لعرض الجدول — يُطبَّق على التقرير كله (أسفل كل صفحة مطبوعة وفي تذييل Excel).</p>';
+    else if (d) {
+      const c = d.counts;
+      h += '<div class="rpx-k"><div><b>' + num(c.n) + '</b><span>مؤمن عليهم</span></div>'
+        + '<div><b>' + mny(c.sumW) + '</b><span>مجموع أجر الاشتراك</span></div>'
+        + '<div><b>' + mny(c.sumT) + '</b><span>مجموع الأجر الشامل</span></div>'
+        + '<div class="' + (c.noIns ? 'bad' : '') + '"><b>' + num(c.noIns) + '</b><span>بلا رقم تأميني</span></div>'
+        + '<div class="' + (c.monthEnd ? 'bad' : '') + '"><b>' + num(c.monthEnd) + '</b><span>تواريخ آخر الشهر</span></div>'
+        + '<div><b>' + num(c.resigned) + '</b><span>مستقيلون (مستبعدون)</span></div></div>';
+      if (d.noIns.length) {
+        h += '<div class="rpx-warn"><b>⚠ مؤمن عليهم بلا رقم تأميني (' + num(d.noIns.length) + ') — لن يظهروا في النموذج حتى تُضيف الرقم أو تستبعدهم صراحةً:</b><ul>'
+          + d.noIns.map((e) => '<li><span>' + E(e.name) + '</span> ' + (f.excl.includes(e.id) ? '<span class="mut">مستبعد من هذا التقرير</span>' : '<button type="button" class="btn xs" data-a="f2open" data-v="' + E(e.id) + '">فتح ملف الموظف</button> <button type="button" class="btn xs" data-a="f2excl" data-v="' + E(e.id) + '">استبعاد من هذا التقرير</button>') + '</li>').join('') + '</ul>'
+          + '<div class="row"><button type="button" class="btn xs" data-a="f2refresh">تحديث بعد إضافة الأرقام</button></div></div>';
+      }
+      if (d.monthEnd.length) {
+        h += '<div class="rpx-warn"><b>تواريخ التحاق في آخر يوم من الشهر (' + num(d.monthEnd.length) + ') — محتمل أن تكون أول الشهر التالي (خلل نقل قديم):</b><ul>'
+          + d.monthEnd.map((e) => '<li>' + E(e.name) + ': ' + E(e.start) + ' ← المقترح ' + E(e.proposed) + '</li>').join('') + '</ul>'
+          + '<div class="row"><button type="button" class="btn xs" data-a="f2quality">مراجعة وتطبيق من لوحة جودة البيانات (C16)</button></div></div>';
+      }
+      h += '<div class="row" style="margin-top:10px"><button type="button" class="btn" data-a="f2preview">معاينة وطباعة (A4 أفقي)</button> <button type="button" class="btn" data-a="f2xlsx">تصدير Excel (باللوجو)</button></div>';
+    }
+    return h + '</div>';
+  }
+  async function form2XlsxAction(d) {
+    if (!NOSI64) { toastX('شعار الهيئة لم يُحمَّل بعد — انتظر لحظة وأعد المحاولة'); return; }
+    let EJ;
+    try { EJ = await loadExcelJS(); } catch (e) { toastX('تعذّر تحميل مكتبة Excel (ExcelJS) — تحقق من وجود node_modules/exceljs'); return; }
+    let wb;
+    try { wb = F2().form2Xlsx(EJ, d, nosiB64()); } catch (e) { toastX('تعذّر بناء ملف Excel'); return; }
+    try {
+      const buf = await wb.xlsx.writeBuffer();
+      const dl = await getDL();
+      await dl.save({ filename: safeName(d.fileName), data: buf });
+      toastX('تم حفظ ملف Excel', 1);
+    } catch (e) { if (!e || e.code != 'declined') toastX('تعذّر الحفظ'); }
+  }
+  // حارس التصدير/الطباعة: شركة + تاريخ تحرير + حسم أمر من بلا رقم تأميني.
+  function form2Guarded(then) {
+    const core = F2();
+    if (!core || typeof core.form2Build !== 'function') { toastX('النواة غير محدَّثة — أعد بناء التطبيق'); return; }
+    const f = ST.f2;
+    if (!f.co) { toastX('اختر الشركة أولاً'); return; }
+    if (!f.issued) { toastX('أدخل تاريخ التحرير (تحريراً في) أولاً'); const i = q$('#rpx-body [data-f="f2.issued"]'); if (i) i.focus(); return; }
+    const d = f2Data();
+    if (!d) { toastX('تعذّر بناء النموذج'); return; }
+    const unresolved = d.noIns.filter((e) => !f.excl.includes(e.id));
+    if (!unresolved.length) return then(d);
+    const names = unresolved.map((e) => e.name).join('، ');
+    const msg = 'يوجد ' + unresolved.length + ' مؤمن عليهم بلا رقم تأميني: ' + names + '. لن يظهروا في النموذج. متابعة واستبعادهم من هذا التقرير؟';
+    const go2 = () => { unresolved.forEach((e) => { if (!f.excl.includes(e.id)) f.excl.push(e.id); }); paintBody(); then(d); };
+    if (typeof ask === 'function') ask(msg, go2); else if (confirm(msg)) go2();
+  }
   function folderDoc(emps) {
     const sheets = []; emps.forEach((e) => folderSheets(e).forEach((s) => sheets.push(s)));
     return { title: emps.length == 1 ? 'حافظة ملف — ' + emps[0].name : 'حافظات ملفات (' + num(emps.length) + ')', sheets, sides: true };
@@ -317,8 +428,8 @@
   }
 
   /* ============================ صفحة «التقارير والطباعة» ============================ */
-  const ST = { tab: 'build', spec: newSpec(), mo: prevMo(), mco: '', fc: null, tpl: 'folder', tco: '', temp: '', tmo: prevMo(), fe: '', ee: '' };
-  const TABS = [['build', 'منشئ التقارير'], ['month', 'تقرير شهري'], ['jan', 'زيادات يناير'], ['tpl', 'القوالب والطباعة'], ['emp', 'ملف موظف كامل']];
+  const ST = { tab: 'build', spec: newSpec(), mo: prevMo(), mco: '', fc: null, tpl: 'folder', tco: '', temp: '', tmo: prevMo(), fe: '', ee: '', f2: { co: '', mo: '2027-01', issued: '', excl: [] } };
+  const TABS = [['build', 'منشئ التقارير'], ['month', 'تقرير شهري'], ['jan', 'زيادات يناير'], ['form2', 'نموذج 2'], ['tpl', 'القوالب والطباعة'], ['emp', 'ملف موظف كامل']];
   const opt = (v, l, sel) => '<option value="' + E(v) + '"' + (String(sel) == String(v) ? ' selected' : '') + '>' + E(l) + '</option>';
   const coOpts = (sel, all) => opt('', all || 'كل الشركات', sel) + (S.companies || []).map((c) => opt(c.id, c.name, sel)).join('');
   const empOpts = (sel, co) => opt('', '— اختر موظفًا —', sel) + (S.emps || []).filter((e) => !co || e.cid == co).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar')).map((e) => opt(e.id, e.name + ' — ' + cnm(e.cid), sel)).join('');
@@ -371,7 +482,7 @@
     return '<div class="card"><h3>تقرير ملف الموظف الكامل (PDF)</h3><div class="rpx-r"><div><label>الشركة</label><select data-f="fe">' + coOpts(ST.fe) + '</select></div><div><label>الموظف</label><select data-f="ee">' + empOpts(ST.ee, ST.fe) + '</select></div></div>' +
       '<div class="row"><button type="button" class="btn" data-a="epreview"' + '>معاينة وتصدير PDF</button></div><p class="mut">يشمل البيانات الأساسية والتأمينات والمستندات وسجل الانتقال والملاحظات وآخر العمليات.</p></div>';
   }
-  const BODY = { build: tabBuild, month: tabMonth, jan: tabJan, tpl: tabTpl, emp: tabEmp };
+  const BODY = { build: tabBuild, month: tabMonth, jan: tabJan, form2: tabForm2, tpl: tabTpl, emp: tabEmp };
   const tabsHtml = () => '<div class="rpx-tabs" role="tablist">' + TABS.map(([k, l]) => '<button type="button" role="tab" aria-selected="' + (ST.tab == k) + '" class="rpx-tab' + (ST.tab == k ? ' on' : '') + '" data-a="tab" data-v="' + k + '">' + l + '</button>').join('') + '</div>';
   let painting = false;
   const paintBody = () => { if (painting) return; painting = true; try { paintBody0(); } finally { painting = false; } };
@@ -414,12 +525,31 @@
       else if (ST.tpl == 'payroll') previewDoc(payrollDoc(ST.tco, ST.tmo), 'landscape');
       else previewDoc(adminDoc(ST.tco), 'portrait');
     },
-    epreview: () => { const e = (S.emps || []).find((x) => x.id == ST.ee); if (!e) return toastX('اختر الموظف أولًا'); previewDoc(empFullDoc(e), 'portrait'); }
+    epreview: () => { const e = (S.emps || []).find((x) => x.id == ST.ee); if (!e) return toastX('اختر الموظف أولًا'); previewDoc(empFullDoc(e), 'portrait'); },
+    f2preview: () => form2Guarded((d) => preview({ title: 'نموذج 2 — تحديث أجور المؤمن عليهم — ' + cnm(ST.f2.co), orient: 'landscape', xlsx: () => form2XlsxAction(d), build: (or, pv) => F2().form2PrintHtml(d, NOSI64 || '', pv) })),
+    f2xlsx: () => form2Guarded((d) => form2XlsxAction(d)),
+    f2excl: (v) => { const f = ST.f2; if (!f.excl.includes(v)) f.excl.push(v); paintBody(); },
+    f2open: (v) => { try { if (typeof prof === 'function') prof(v); } catch (e) { /* لا شيء */ } },
+    f2refresh: () => paintBody(),
+    f2quality: () => { try { go('fin'); } catch (e) { toastX('افتح شاشة التقارير المالية ← لوحة جودة البيانات (C16)'); } },
+    f2saveco: () => {
+      const f = ST.f2, co = (S.companies || []).find((c) => c.id === f.co);
+      if (!co) return;
+      co.sector = (f.sector || '').trim(); co.comReg = (f.comReg || '').trim(); co.taxReg = (f.taxReg || '').trim();
+      save(); toastX('تم حفظ بيانات الشركة', 1);
+    }
   };
   function onChange(el) {
     const f = el.dataset.f; let v = el.value;
     // لا نعيد رسم الصفحة عند تغيير حقل نصي/رقمي: الحدث قد يأتي أثناء ضغطة زر فيضيع الضغط. نحدّث الجزء المتأثر فقط.
     if (f == 'tpl') { ST.tpl = v; paintBody(); return; }
+    if (f.startsWith('f2.')) {
+      const k = f.slice(3);
+      if (k === 'co') { ST.f2.co = v; ST.f2.excl = []; paintBody(); return; }
+      if (k === 'mo' || k === 'issued') { ST.f2[k] = v; paintBody(); return; }
+      if (k === 'sector' || k === 'comReg' || k === 'taxReg') { ST.f2[k] = v; return; }
+      return;
+    }
     if (f.startsWith('fc.')) {
       const k = f.slice(3); ST.fc[k] = (k == 'co') ? v : (v === '' ? 0 : +v); sv(FCKEY, ST.fc);
       const kp = q$('#rpx-kpi'); if (kp) { const r = forecast(ST.fc); kp.innerHTML = janKpi(r.tot, r); }
