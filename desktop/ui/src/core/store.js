@@ -8,9 +8,17 @@ export const MAIN_KEY = 'ins_sys_v1';
 const bus = createBus();
 let ver = 0, timer = 0, hooked = false;
 
-export const dataVersion = () => ver;
+export const dataVersion = () => ver + (timer ? 1 : 0);
 export const onData = (fn) => bus.on(fn);
 export function touch() {
+  // الرقم يرتفع مرة واحدة لكل دفعة حفظات (وليس مرة لكل حفظة):
+  // الإصدار الملتزَم ver يرتفع عند إطلاق الإعلان المجمَّع فقط، لكن
+  // dataVersion() تحسب الدفعة المعلَّقة (+1 ما دام المؤقّت قائمًا)،
+  // فترى التخزينات المؤقتة المفتاحية بنسخة البيانات (alerts/dash/EL)
+  // النسخة الجديدة فورًا في نفس الدورة (مثلاً save() ثم go(cur)) دون
+  // انتظار مهلة 30ms — وإلا عادت شاشةٌ بياناتٍ قديمة بعد الحفظ.
+  // بهذا يبقى ضمان التجميع («3 حفظات = إعلان واحد وإصدار واحد») سليمًا
+  // مع بقاء الرؤية الفورية التي اعتمد عليها إصلاح أداء التنقل.
   if (timer) return;
   timer = setTimeout(() => { timer = 0; ver++; bus.emit(ver); }, 30);   // تجميع الحفظات المتتالية (استيراد Excel مثلًا) في إعلان واحد
 }

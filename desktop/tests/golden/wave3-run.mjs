@@ -14,10 +14,11 @@ import { createHash } from 'node:crypto';
 import vm from 'node:vm';
 import * as core from '../../../packages/aman-core/src/index.js';
 import { parseTokens, generateTheme } from '../../../packages/aman-ui/scripts/gen-theme.mjs';
-import { dataVersion, notifySave } from '../../ui/src/core/store.js';
+import { dataVersion, notifySave, onData } from '../../ui/src/core/store.js';
 import { loadUiState, saveUiState, sanitizeUiState } from '../../ui/src/core/ui-state.js';
 import { getViewMode, setViewMode } from '../../ui/src/core/prefs.js';
 import * as DH from '../../ui/src/core/dash.js';
+import { install as installAlerts } from '../../ui/src/core/alerts.js';
 import { createPinia, setActivePinia } from 'pinia';
 import { useUiStore, usePrefsStore, useViewsStore } from '../../ui/src/core/stores.js';
 import { nextCell, GRID_KEYS } from '../../ui/src/core/gridnav.js';
@@ -211,17 +212,25 @@ console.log('\n— W3-3: الرموز مصدر واحد —');
 console.log('\n— W3-4: التفاعلية بلا localStorage —');
 {
   // W3-4.1: notifySave يرفع dataVersion بلا localStorage أصلاً (node بلا
-  // localStorage؛ والاستدعاءان المتتاليان يتجمعان في إعلان واحد).
+  // localStorage). ضمان التجميع: الاستدعاءات المتتالية في نفس الدورة
+  // دفعة واحدة — إعلان واحد وإصدار واحد (+1)؛ لكن dataVersion()
+  // تحسب الدفعة المعلَّقة فوراً، حتى ترى التخزينات المؤقتة المفتاحية
+  // بنسخة البيانات النسخة الجديدة في نفس الدورة (save ثم go) دون
+  // انتظار مهلة الإعلان 30ms.
   const v0 = dataVersion();
+  let emits = 0;
+  const offData = onData(() => emits++);
   await sleep(60);
   check('W3-4.1a: بلا notifySave لا يتقدم dataVersion', dataVersion() === v0, `${dataVersion()} بدل ${v0}`);
   notifySave();
   notifySave();
+  const immediate = dataVersion() === v0 + 1;
   await sleep(60);
-  check('W3-4.1b: notifySave يرفع dataVersion (ويتجمع الاستدعاءان)', dataVersion() === v0 + 1, `${dataVersion()} بدل ${v0 + 1}`);
+  check('W3-4.1b: الاستدعاءان المتتاليان يتجمعان في إعلان واحد وإصدار واحد (والرقم يظهر فوراً)', immediate && dataVersion() === v0 + 1 && emits === 1, `ver=${dataVersion()} بدل ${v0 + 1} emits=${emits}`);
   notifySave();
   await sleep(60);
-  check('W3-4.1c: notifySave ثانيةً يرفعه مرة أخرى', dataVersion() === v0 + 2, `${dataVersion()} بدل ${v0 + 2}`);
+  check('W3-4.1c: notifySave ثانيةً (دفعة جديدة) يرفعه مرة أخرى (+1) ويعلن مرة ثانية', dataVersion() === v0 + 2 && emits === 2, `ver=${dataVersion()} بدل ${v0 + 2} emits=${emits}`);
+  offData();
 
   // W3-4.2: DataService يطلق 'saved' عند نقاط الخنق الأربع، ولا يطلقه
   // عند فشل JSON قبل الكتابة.
@@ -1887,6 +1896,122 @@ console.log('\n— W3-11: لوحة التحكم (تحقق فقط) —');
       check('W3-11.4h: maybeSummary — لا يفتح إن عُرض اليوم، ولا إن أُوقف الملخص، ولا إن كان فارغاً؛ ويفتح ويسجّل اليوم في الحالة العادية', aOk && bOk && cOk && dOk, `A=${aOk} B=${bOk} C=${cOk} D=${dOk}`);
       DH.setDash({ summary: true, sumDay: '' });
     }
+
+    // W3-11.6: أداء التنقل — تخزين مؤقت + ترقيم (PR perf/nav-caching).
+    // كل حارس يثبت أن الحساب الثقيل لا يتكرر بلا تغيير بيانات، وأن
+    // النتائج مطابقة للقديم.
+    // W3-11.6a: alerts() مرتان بلا تغيير ← reconAll مرة واحدة؛ وبعد
+    // حفظ ← يُعاد الحساب. وتعديل المستدعي للقائمة المُرجعة لا يفسد
+    // التخزين (تُرجع نسخة سطحية).
+    {
+      let reconCount = 0;
+      const fakeRecon = { it: [], bs: [], s: { n: 0, exp: 0, ded: 0 } };
+      const reconSaved = globalThis.reconAll;
+      globalThis.reconAll = () => { reconCount++; return fakeRecon; };
+      globalThis.window.alerts = F11.alerts;
+      installAlerts();
+      const list1 = window.alerts();
+      const list1Json = JSON.stringify(list1);
+      const list2 = window.alerts();
+      const sameContent = JSON.stringify(list2) === list1Json;
+      list1.push({ k: 'mut', s: 'i', t: 'تعديل تجريبي', g: 'emp' });
+      const list2b = window.alerts();
+      const cacheIntact = JSON.stringify(list2b) === list1Json;
+      check('W3-11.6a: alerts() مرتان بلا تغيير ← reconAll مرة واحدة ونفس القائمة، وتعديل المستدعي لا يفسد التخزين', reconCount === 1 && sameContent && cacheIntact, `recon=${reconCount} same=${sameContent} intact=${cacheIntact}`);
+      notifySave();
+      const list3 = window.alerts();
+      check('W3-11.6a2: بعد حفظ (notifySave) ← يُعاد الحساب مرة واحدة وبنفس القائمة', reconCount === 2 && JSON.stringify(list3) === list1Json, `recon=${reconCount}`);
+      if (reconSaved === undefined) delete globalThis.reconAll; else globalThis.reconAll = reconSaved;
+    }
+
+    // W3-11.6b: تحديثان للوحة بلا تغيير ← moData/series مرة واحدة
+    // لكل منهما (مشتركان بين kpis وbars والمخططين)؛ وبعد حفظ ←
+    // يُعاد الحساب مرة واحدة.
+    {
+      let moCount = 0, srCount = 0;
+      const origMo = dx11.moData, origSr = dx11.series;
+      dx11.moData = (...a) => { moCount++; return origMo.apply(dx11, a); };
+      dx11.series = (...a) => { srCount++; return origSr.apply(dx11, a); };
+      const k1 = DH.kpis('', 12), b1 = DH.bars(''), c1 = DH.compare('', 12), m1 = DH.monthly('', 12);
+      const k2 = DH.kpis('', 12), b2 = DH.bars(''), c2 = DH.compare('', 12), m2 = DH.monthly('', 12);
+      const same = JSON.stringify([k1, b1, c1, m1]) === JSON.stringify([k2, b2, c2, m2]);
+      check('W3-11.6b: تحديثان للوحة بلا تغيير ← moData/series مرة واحدة لكل منهما ونفس النتائج', moCount === 1 && srCount === 1 && same, `mo=${moCount} sr=${srCount} same=${same}`);
+      // الحفظ هنا يجب أن يكون دفعة مستقلة: دفعة notifySave في 11.6a
+      // قد تكون ما زالت معلَّقة (مهلة التجميع 30ms)، فتُفرَغ أولاً حتى
+      // يغيّر هذا الحفظ نسخة البيانات فعلاً ويُبطل التخزين.
+      await sleep(60);
+      notifySave();
+      DH.kpis('', 12);
+      check('W3-11.6b2: بعد حفظ ← يُعاد حساب moData/series مرة واحدة', moCount === 2 && srCount === 2, `mo=${moCount} sr=${srCount}`);
+      dx11.moData = origMo; dx11.series = origSr;
+    }
+
+    // W3-11.6c: EL() — FQ/FNM مرة واحدة وnz مرتان ثابتتان لكل استدعاء
+    // (واحدة داخل FQ وواحدة لـ q — لا لكل موظف)، ونفس المرجع بلا
+    // تغيير، والترتيب بالمقارن المعاد استخدامه مطابق لـ localeCompare؛
+    // وتغيير الفلتر أو نسخة البيانات ← مرجع جديد وإعادة حساب.
+    {
+      const elSrc = sliceDash(deskHtml11, '/* الأداء (التنقل): مقارنان معاد استخدامهما', '\nconst so=k=>', 'EL');
+      const nzSrc = mustFindDash(deskHtml11, /const nz=s=>[^\n]*\n/, 'nz');
+      const haySrc = sliceDash(deskHtml11, 'function hay(o){', '\nconst byRecent=', 'hay');
+      const byRecentSrc = mustFindDash(deskHtml11, /const byRecent=a=>[^\n]*\n/, 'byRecent');
+      const dmySrc = mustFindDash(deskHtml11, /const dmy=s=>[^\n]*\n/, 'dmy/my');
+      const hskSrc = mustFindDash(deskHtml11, /const HSK=\[[^\]]+\];/, 'HSK');
+      const cfRankSrc = mustFindDash(deskHtml11, /const cfRank=e=>[^\n]*\n/, 'cfRank');
+      const fnmSrc = sliceDash(deskHtml11, 'function FNM(){', '\nconst fnTot=', 'FNM');
+      const fqSrc = mustFindDash(deskHtml11, /const FQ=\(\)=>\{[^\n]*\n/, 'FQ');
+      const counters = { fq: 0, nz: 0, fnm: 0 };
+      const elPieces = [
+        dmySrc, hskSrc,
+        nzSrc.replace('const nz=', 'let nz='),
+        haySrc, byRecentSrc, cfRankSrc,
+        fnmSrc.replace('function FNM(){', 'let FNM = function(){'),
+        fqSrc.replace('const FQ=', 'let FQ='),
+        dParts11.xlxf, elSrc,
+      ].join('\n');
+      const elFactory = new Function('S', 'flt', 'es', 'counters', 'AmanCore',
+        'let FNC = null;\n' + elPieces + '\n' +
+        'const _nz0 = nz; nz = (s) => { counters.nz++; return _nz0(s); };\n' +
+        'const _FQ0 = FQ; FQ = () => { counters.fq++; return _FQ0(); };\n' +
+        'const _FNM0 = FNM; FNM = () => { counters.fnm++; return _FNM0(); };\n' +
+        'return { EL };');
+      let elVer = 0;
+      const amanCoreStub = { store: { dataVersion: () => elVer } };
+      const winAmanCoreSaved = globalThis.window.AmanCore;
+      globalThis.window.AmanCore = amanCoreStub;
+      const flt = { c: '', s: '', x: '', k: '', fn: '', q: '' };
+      const es = { k: 'name', d: 1 };
+      const { EL } = elFactory(dashS, flt, es, counters, amanCoreStub);
+      const c0 = { ...counters };
+      const r1 = EL();
+      const perCall = { fq: counters.fq - c0.fq, nz: counters.nz - c0.nz, fnm: counters.fnm - c0.fnm };
+      const expOrder = [...dashS.emps].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ar', { numeric: true })).map((e) => e.id);
+      const orderOk = JSON.stringify(r1.map((e) => e.id)) === JSON.stringify(expOrder);
+      const r2 = EL();
+      const sameRef = r1 === r2;
+      const perCall2 = { fq: counters.fq - c0.fq, nz: counters.nz - c0.nz };
+      check('W3-11.6c: EL() — FQ/FNM مرة واحدة وnz مرتان ثابتتان لكل استدعاء (لا لكل موظف)، ونفس المرجع بلا تغيير، والترتيب مطابق لـ localeCompare', perCall.fq === 1 && perCall.nz === 2 && perCall.fnm === 1 && sameRef && perCall2.fq === 2 && perCall2.nz === 4 && orderOk, `perCall=${JSON.stringify(perCall)} sameRef=${sameRef} perCall2=${JSON.stringify(perCall2)} orderOk=${orderOk}`);
+      flt.q = 'اختبار';
+      const r3 = EL();
+      const qOk = r3 !== r1 && counters.fq - c0.fq === 3;
+      elVer = 1;
+      const r4 = EL();
+      check('W3-11.6c2: EL() — تغيير الفلتر أو نسخة البيانات ← مرجع جديد وإعادة حساب', qOk && r4 !== r3, `qOk=${qOk} r4!==r3=${r4 !== r3}`);
+      if (winAmanCoreSaved === undefined) delete globalThis.window.AmanCore; else globalThis.window.AmanCore = winAmanCoreSaved;
+    }
+
+    // W3-11.6d: matchReviewState بلا preRecon ← reconAll مرة، ومع
+    // preRecon ← لا إعادة حساب، ونفس النتيجة.
+    {
+      const mrsSrc = sliceDash(deskHtml11, 'function matchReviewState(mo, preRecon){', '\nfunction reviewDecide', 'matchReviewState');
+      let reconCount = 0;
+      const fakeRecon = { it: [], bs: [], s: { n: 0, exp: 0, ded: 0 } };
+      const mrsFactory = new Function('S', 'reconAll', 'amanCore', 'revStore', 'matchConfThreshold', mrsSrc + '\n;return matchReviewState;');
+      const mrs = mrsFactory(dashS, () => { reconCount++; return fakeRecon; }, core, () => ({}), () => 0.8);
+      const st1 = mrs('2026-11');
+      const st2 = mrs('2026-11', fakeRecon);
+      check('W3-11.6d: matchReviewState بلا preRecon ← reconAll مرة، ومع preRecon ← لا إعادة حساب ونفس النتيجة', reconCount === 1 && JSON.stringify(st1) === JSON.stringify(st2), `recon=${reconCount}`);
+    }
   } finally {
     globalThis.Date = RealDate11;
     restoreDashGlobals();
@@ -1983,6 +2108,29 @@ console.log('\n— W3-11: لوحة التحكم (تحقق فقط) —');
     check('W3-11.5e: الصفحة تستدعي دوال dash.js (kpis/review/distribution/bars/alertList/expirySummary) وتفتح الإجراءات القديمة', dashSfc.includes('DH.kpis(') && dashSfc.includes('DH.review(') && dashSfc.includes('DH.distribution(') && dashSfc.includes('DH.bars(') && dashSfc.includes('DH.alertList(') && dashSfc.includes('DH.expirySummary()') && dashSfc.includes('editE()') && dashSfc.includes('editQ()') && dashSfc.includes('impP()') && dashSfc.includes("nav('fin')"));
     check('W3-11.5f: الصفحة تستخدم DashModal للنافذتين (الإجمالي + المراجعة)', dashSfc.includes('<DashModal :open="totalOpen"') && dashSfc.includes('<DashModal :open="reviewOpen"'));
     check('W3-11.5g: الصفحة تستورد المكونات الستة + DashModal + host', dashSfc.includes("import DashModal from './DashModal.vue';") && dashSfc.includes("import CountUp from './CountUp.vue';") && dashSfc.includes("import Spark from './Spark.vue';") && dashSfc.includes("import TrendChart from './TrendChart.vue';") && dashSfc.includes("import DistChart from './DistChart.vue';") && dashSfc.includes("import CompareChart from './CompareChart.vue';") && dashSfc.includes("import { host } from './core/host.js';"));
+  }
+
+  // W3-11.6e/f: ثوابت الترقيم والتخطي (تُقرأ من المصدر مباشرة).
+  {
+    const recSfc = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'RecPage.vue'), 'utf8');
+    const recSfcA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'RecPage.vue'), 'utf8');
+    check('W3-11.6e: RecPage.vue متطابق بايتاً بين المنصتين', recSfc === recSfcA);
+    check('W3-11.6e2: RecPage يمرّر preRecon إلى matchReviewState (reconAll مرة واحدة)', recSfc.includes('matchReviewState(rc.value, detail.value)'));
+    check('W3-11.6e3: ترقيم التفاصيل 50/صفحة — التصفية أولاً ثم تحويل الصفحة فقط + أزرار السابق/التالي', recSfc.includes('ITEMS_PER_PAGE = 50') && recSfc.includes('slice((detPage.value - 1) * ITEMS_PER_PAGE, detPage.value * ITEMS_PER_PAGE)') && recSfc.includes('صفحة {{ num(detPage) }} من {{ num(detPages) }}') && recSfc.includes('v-for="(r, idx) in shownRows"'));
+    check('W3-11.6e4: الطباعة تعرض كل الصفوف (shownRows + __recPrintAll)', recSfc.includes('window.__recPrintAll') && recSfc.includes('rows.value : pageRows.value'));
+    check("W3-11.6e5: empsList كسول ومخزّن حسب نسخة البيانات وبمقارن معاد استخدامه", recSfc.includes('_empsListCache') && recSfc.includes('dataVersion()') && recSfc.includes("new Intl.Collator('ar')"));
+    check('W3-11.6f: DashPage يتخطى التحديث الدوري عند عدم تغيّر نسخة البيانات', dashSfc.includes('lastSeenVer') && dashSfc.includes('dataVersion() !== lastSeenVer'));
+    const idxD = readFileSync(path.join(ROOT, 'desktop', 'index.html'), 'utf8');
+    const idxA = readFileSync(path.join(ROOT, 'android', 'index.html'), 'utf8');
+    check('W3-11.6f2: index.html — طباعة المطابقة الكاملة (async prt + __recPrintAll) في المنصتين', idxD.includes('async function prt()') && idxD.includes('window.__recPrintAll=1') && idxA.includes('async function prt()') && idxA.includes('window.__recPrintAll=1'));
+    check('W3-11.6f3: index.html — EL مخزّن (ELC) ويُبطَل في stamp، وfe() يؤجل البحث النصي', idxD.includes('let ELC=null') && idxD.includes('FNC=null;ELC=null') && idxD.includes('_feT=setTimeout(rows,200)') && idxA.includes('let ELC=null') && idxA.includes('FNC=null;ELC=null'));
+    const v9 = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v9.js'), 'utf8');
+    const v9A = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-v9.js'), 'utf8');
+    check('W3-11.6f4: aman-v9.js متطابق بايتاً ومذكرة الرقم القومي موجودة', v9 === v9A && v9.includes('_nidMemo') && v9.includes('const _nidRaw=function(raw)'));
+    const storeSrc = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'core', 'store.js'), 'utf8');
+    check('W3-11.6f5: store يجمع الحفظات في إصدار واحد لكن dataVersion() تحسب الدفعة المعلَّقة فوراً',
+      /export const dataVersion = \(\) => ver \+ \(timer \? 1 : 0\);/.test(storeSrc) &&
+      /timer = setTimeout\(\(\) => \{ timer = 0; ver\+\+; bus\.emit\(ver\); \}, 30\)/.test(storeSrc));
   }
 }
 

@@ -16,6 +16,7 @@ import DistChart from './DistChart.vue';
 import CompareChart from './CompareChart.vue';
 import DashModal from './DashModal.vue';
 import * as DH from './core/dash.js';
+import { dataVersion } from './core/store.js';
 import { host } from './core/host.js';
 
 const ver = ref(0);
@@ -49,13 +50,20 @@ const greeting = computed(() => dx.greet() + (userName.value ? '، ' + userName.
 /* ---------- (25) تحديث تلقائي ---------- */
 const stamp = ref(Date.now());
 const stampTxt = computed(() => new Date(stamp.value).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }));
-let timer = 0, uninstall = null;
-function refresh() { ver.value++; stamp.value = Date.now(); }
+let timer = 0, uninstall = null, lastSeenVer = dataVersion();
+function refresh() { lastSeenVer = dataVersion(); ver.value++; stamp.value = Date.now(); }
 // أي حفظ للبيانات يستدعي refresh() من الخارج (AmanUI.refresh). أما التحديث الدوري فيخص ما يتغير مع الوقت (مواعيد، عدّادات انتهاء).
 const onVis = () => { if (!document.hidden && auto.value) refresh(); };
 const onStorage = (e) => { if (auto.value && (e.key === 'ins_sys_v1' || e.key == null)) refresh(); };
 onMounted(() => {
-  timer = setInterval(() => { if (auto.value && !document.hidden) refresh(); }, 60000);
+  // الأداء: التحديث الدوري كل 60 ثانية يتخطى إعادة الحساب كاملة
+  // عند عدم تغيّر نسخة البيانات (يحدّث الساعة فقط) — فاللوحة كانت
+  // تعيد حساب نفسها كل دقيقة بلا أي تغيير.
+  timer = setInterval(() => {
+    if (!auto.value || document.hidden) return;
+    if (dataVersion() !== lastSeenVer) refresh();
+    else stamp.value = Date.now();
+  }, 60000);
   document.addEventListener('visibilitychange', onVis);
   window.addEventListener('storage', onStorage);
   uninstall = DH.installScopeHooks(() => co.value);
