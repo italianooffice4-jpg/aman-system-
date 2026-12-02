@@ -105,7 +105,7 @@
     try {
       var a = (rel.assets || []).filter(function (x) { return (x.name || '') === 'update.json'; })[0];
       if (!a || !/^https:\/\/github\.com\//.test(a.browser_download_url || '')) return fallback;
-      var r = await fetch(a.browser_download_url, { headers: { Accept: 'application/octet-stream' } });
+      var r = await fetch(a.browser_download_url, { headers: { Accept: 'application/octet-stream' }, cache: 'no-store' });
       if (!r.ok) return fallback;
       var m = await r.json();
       var sig = await verifyManifest(m);
@@ -120,7 +120,10 @@
   async function latest() {
     var ctl = new AbortController(); var t = setTimeout(function () { ctl.abort(); }, 12000);
     try {
-      var r = await fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=30', { headers: { Accept: 'application/vnd.github+json' }, signal: ctl.signal });
+      // نتيجة طازة كل مرة (بلا كاش + كاش-باستر): الفحص اليدوي في 15.11.1
+      // أظهر «أحدث إصدار» خطأً رغم نشر android-v15.11.2، وبعد إعادة فتح
+      // التطبيق شاف التحديث — قائمة الإصدارات جاءت من كاش WebView.
+      var r = await fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=30&_ts=' + Date.now(), { headers: { Accept: 'application/vnd.github+json' }, signal: ctl.signal, cache: 'no-store' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       var list = await r.json(), best = null;
       (Array.isArray(list) ? list : []).forEach(function (rel) {

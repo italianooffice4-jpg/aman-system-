@@ -1499,6 +1499,10 @@ const e7 = { stagedReached: false, outBlocked: false, autoRollback: false };
   const d47 = [];
   diffs(freshExpected.w47, expected.w47, 'w47', d47);
   check('W4-7.8j: التجميع الذهبي يطابق المتوقع (شرائح + أهلية + تقارير + سلسلة التوقيع)', d47.length === 0, d47.join(' | '));
+  // الفحص يطلب نتيجة طازة كل مرة: في 15.11.1 قال الفحص اليدوي «أحدث إصدار»
+  // خطأً رغم نشر android-v15.11.2، وبعد إعادة فتح التطبيق شاف التحديث —
+  // قائمة الإصدارات جاءت من كاش WebView.
+  check('W4-7.8k: محدِّث الأندرويد يطلب نتيجة طازة كل مرة (بلا كاش): قائمة الإصدارات + update.json', (auA.match(/cache: 'no-store'/g) || []).length === 2 && auA.includes("releases?per_page=30&_ts=' + Date.now()"), 'fetch بلا no-store أو بلا كاش-باستر');
 
   // W4-7.9: توقيع البيان (4-5ب — ADR-042). كل المفاتيح هنا مولَّدة
   // داخل الاختبار فقط (اختبارية خالصة) — أبداً مفاتيح حقيقية.
