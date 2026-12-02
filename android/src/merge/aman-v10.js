@@ -2,6 +2,7 @@
    Aman System v10 — طبقة إضافية (تُحمَّل بعد aman-v9.js و aman-ocr-parse.js)
    1) صورة المستخدم بدل أيقونة الحساب
    2) قراءة بطاقة الرقم القومي بالـ OCR بعد المسح الضوئي (أو من صورة) مع شاشة مراجعة
+   3) عرض تحليل ذكاء المستندات في شاشة المراجعة وتسليمه للرفع باسم الملف (5-2، خلف ins_ai_docs)
    كل ما يضاف تحت window.a9 حتى لا يتعارض مع الكود القديم.
    ============================================================================ */
 (function(){
@@ -438,13 +439,13 @@ scanDoc=async function(mode){
   const pages=await scanPages(mode);if(!pages.length)return;
   packScan(pages);toast('تم تجميع '+pages.length+' صفحة في ملف PDF واحد. اضغط «حفظ» لإضافته.',1);
   const t=ocrTarget();if(!t)return;
-  if(t.type==='emp'){if(/بطاقة/.test($('dk').value))await A.ocrRun(pages)}
+  if(t.type==='emp'){if(/بطاقة/.test($('dk').value)){A.lastScanName=SC.length?SC[SC.length-1].name:null;await A.ocrRun(pages)}}
   else if(await askYN('هل المستند الممسوح بطاقة رقم قومي؟\nيمكن قراءة بياناتها تلقائياً (الاسم، الرقم القومي، العنوان) ووضعها في الحقول.','قراءة بيانات البطاقة','لا، مستند عادي'))await A.ocrRun(pages);
 };
 A.ocrScan=async function(){
   const t=ocrTarget();if(!t)return toast('افتح بطاقة موظف أو نموذج موظف أولاً');
   const pages=await scanPages('flat');if(!pages.length)return;
-  packScan(pages);const k=$('dk');if(k)k.value='بطاقة الرقم القومي';
+  packScan(pages);A.lastScanName=SC.length?SC[SC.length-1].name:null;const k=$('dk');if(k)k.value='بطاقة الرقم القومي';
   toast('تم مسح '+pages.length+' صفحة، جارٍ قراءة البطاقة…',1);await A.ocrRun(pages);
 };
 A.ocrFile=function(){
@@ -485,11 +486,17 @@ A.ocrReview=function({res,previews}){
   const info=id=>{if(!id)return '';const r=A.nid?A.nid(id):null;return r&&r.valid?`✔ ${r.gender} · مواليد ${dmy(r.birth)} · ${r.gov}`:`✖ ${r?r.error:'رقم غير صالح'}`};
   const dup=id=>{const o=id&&S.emps.find(x=>x.nid==id&&(!t||t.type!=='emp'||x.id!=t.e.id));return o?o.name:''};
   const o=document.createElement('div');o.className='ocr-ov';
+  /* ذكاء المستندات (5-2): تحليل نص OCR — تصنيف + استخراج + تكرار —
+     خلف ins_ai_docs فقط؛ ويُسلَّم التحليل للرفع باسم ملف المسح
+     فيُطبَّق على بياناته الوصفية عند الحفظ (attachUpload). */
+  let _da=null;try{if(window.__amanDocs&&__amanDocs.enabled()&&res&&res.raw)_da=__amanDocs.analyzeDoc({name:(A.lastScanName||'بطاقة'),type:'image/png',size:0,ocrText:res.raw},__amanDocs.allDocs(),today())}catch(x){}
+  try{if(_da&&A.lastScanName){__amanDocs.noteAnalysis(A.lastScanName,_da);A.lastScanName=null}}catch(x){}
   const row=([k,l])=>{const v=vals[k]||'',c=t?curVal(t,k):'',diff=c&&v&&c!==v,chk=v&&(!c||c===v||false)&&(k!=='nid'||res.nidValid)&&(k!=='exp'||expOk);
     return `<div class=orow><label class=ock><input type=checkbox data-k='${k}' ${chk?'checked':''}> ${l}</label><input data-v='${k}' value="${esc(v)}" ${k==='nid'?'dir=ltr inputmode=numeric':''}>${diff?`<small class=ocur>الحالي: ${esc(c)} <a onclick="this.closest('.orow').querySelector('[data-k]').checked=true">استبدال</a></small>`:''}${k==='nid'?`<small class=onid data-i>${esc(info(v))}</small>${dup(v)?`<small class=owarn>⚠ هذا الرقم مسجل لموظف آخر: ${esc(dup(v))}</small>`:''}`:''}</div>`};
   o.innerHTML=`<div class='mb ocr-rv'><h3>${ic('scan',20)} البيانات المقروءة من البطاقة</h3>
 <p class=mut>راجع القيم وعدّلها عند الحاجة، ثم اختر ما تريد تطبيقه. القراءة الآلية قد تخطئ في بعض الحروف أو الأرقام، فتأكد خصوصاً من الرقم القومي.</p>
 ${res.nidValid?'':`<p class=owarn>اكتب الرقم القومي بنفسك (لا يُقرأ آلياً)، وراجع الاسم والعنوان فالقراءة الآلية قد تخطئ في بعض الحروف.</p>`}
+${_da?`<p class='${_da.needsReview?'owarn':'mut'}'>ذكاء المستندات: ${esc(_da.kind)} (ثقة ${Math.round(_da.kindConf*100)}٪)${_da.duplicate&&_da.duplicate.type?` — ⚠ ${_da.duplicate.type==='exact'?'مستند مطابق مكرر':'محتمل التكرار'}: ${esc(_da.duplicate.reason)}`:''}${_da.needsReview?' — بانتظار المراجعة البشرية':''}</p>`:''}
 <div class=orv-b><div class=oprev>${previews.map(p=>`<img src="${p}" alt="" title="اضغط للتكبير">`).join('')}</div><div class=orv-f><div class=ogrid>${FLD.filter(f=>f[0]!=='exp'||(t&&t.type==='emp')).map(row).join('')}</div>
 <details class=oraw><summary>النص الخام المقروء (للنسخ منه عند الحاجة)</summary><pre>${esc(res.raw)}</pre></details></div></div>
 <div class=row><button class=btn id=oap>${ic('check',15)} ${t?(t.type==='emp'?'تطبيق على ملف الموظف':'تعبئة الحقول'):'إغلاق'}</button><button class='btn s' id=ocn>إلغاء</button></div></div>`;
