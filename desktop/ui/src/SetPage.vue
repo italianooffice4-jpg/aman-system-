@@ -129,6 +129,23 @@ const reportFreqVal = computed(() => {
   ver.value;
   try { return localStorage.getItem('ins_report_freq') || 'monthly'; } catch (e) { return 'monthly'; }
 });
+// الموجة 5 — المرحلة 5-3: مفتاح قواعد التنبيه بلا كود وقائمتها (§4.4 + ADR-046).
+const aiRulesOnVal = computed(() => {
+  ver.value;
+  try { return localStorage.getItem('ins_ai_rules') === '1'; } catch (e) { return false; }
+});
+const aiRulesListVal = computed(() => {
+  ver.value;
+  try {
+    if (window.amanCore && typeof window.amanCore.parseAlertRules === 'function') return window.amanCore.parseAlertRules(localStorage.getItem('ins_alert_rules'));
+    const a = JSON.parse(localStorage.getItem('ins_alert_rules') || '[]');
+    return Array.isArray(a) ? a : [];
+  } catch (e) { return []; }
+});
+const newRuleField = ref('license');
+const newRuleDays = ref(30);
+const newRuleAction = ref('notify');
+const rulePreviewHtml = ref('');
 // الموجة 4 — الخطوة 4-5أ: مفتاح التدرج وقاعدة الجهاز الرئيسي (§4.8 + R10).
 const updOnVal = computed(() => {
   ver.value;
@@ -232,6 +249,53 @@ const A = {
   payDaysSave: (ev) => A.alertDaysSave('ins_alert_pay_days', payDaysVal.value, ev, 'مهلة صفوف الكشف غير المطابقة'),
   licenseDaysSave: (ev) => A.alertDaysSave('ins_alert_license_days', licenseDaysVal.value, ev, 'نافذة انتهاء الرخصة'),
   reportFreqSave: (ev) => { const v = ev.target.value; if (!['off', 'weekly', 'monthly'].includes(v)) { ev.target.value = reportFreqVal.value; return; } try { localStorage.setItem('ins_report_freq', v); } catch (e) {} toast(v === 'off' ? 'التقارير الدورية متوقفة' : 'التقارير الدورية: ' + (v === 'weekly' ? 'أسبوعي' : 'شهري'), 1); refresh(); },
+  aiRulesToggle: (ev) => { try { localStorage.setItem('ins_ai_rules', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'قواعد التنبيه بلا كود مفعّلة' : 'قواعد التنبيه بلا كود متوقفة', 1); refresh(); },
+  ruleFieldSet: (ev) => { newRuleField.value = ev.target.value; },
+  ruleDaysSet: (ev) => { newRuleDays.value = Math.floor(Number(ev.target.value)); },
+  ruleActionSet: (ev) => { newRuleAction.value = ev.target.value; },
+  ruleAdd: () => {
+    const days = Math.floor(Number(newRuleDays.value));
+    if (!Number.isFinite(days) || days < 0 || days > 3650) return toast('اكتب عدد أيام بين 0 و3650');
+    const rule = { id: 'r' + Date.now(), field: newRuleField.value, days, action: newRuleAction.value, enabled: true };
+    try {
+      if (window.amanCore && typeof window.amanCore.parseAlertRule === 'function') {
+        if (!window.amanCore.parseAlertRule(rule)) return toast('القاعدة غير صالحة');
+      }
+      const list = aiRulesListVal.value.slice();
+      list.push(rule);
+      localStorage.setItem('ins_alert_rules', JSON.stringify(list));
+      rulePreviewHtml.value = '';
+      toast('تمت إضافة القاعدة — عاينها من زر «معاينة» قبل الاعتماد عليها', 1);
+    } catch (e) { toast('تعذرت إضافة القاعدة'); }
+    refresh();
+  },
+  rulePreview: () => {
+    const days = Math.floor(Number(newRuleDays.value));
+    const draft = { id: 'preview', field: newRuleField.value, days, action: newRuleAction.value, enabled: false };
+    try {
+      if (window.__amanRules && typeof window.__amanRules.preview === 'function') {
+        const r = window.__amanRules.preview(draft);
+        rulePreviewHtml.value = r.ok ? (r.count ? 'المعاينة: تطابق القاعدة <b>' + r.count + '</b> سجلاً حالياً' + (r.sample && r.sample.length ? ' — أولها: ' + (r.sample[0].plate || r.sample[0].name || r.sample[0].month || '') : '') : 'المعاينة: لا تطابق أي سجل حالياً') : 'المعاينة: القاعدة غير صالحة';
+      } else rulePreviewHtml.value = 'المعاينة غير متاحة — أعد تحميل الصفحة';
+    } catch (e) { rulePreviewHtml.value = 'تعذرت المعاينة'; }
+    refresh();
+  },
+  ruleDelete: (id) => {
+    try {
+      const list = aiRulesListVal.value.filter((r) => r.id !== id);
+      localStorage.setItem('ins_alert_rules', JSON.stringify(list));
+      toast('تم حذف القاعدة', 1);
+    } catch (e) {}
+    refresh();
+  },
+  ruleToggle: (id, ev) => {
+    try {
+      const list = aiRulesListVal.value.map((r) => (r.id === id ? { ...r, enabled: ev.target.checked } : r));
+      localStorage.setItem('ins_alert_rules', JSON.stringify(list));
+      toast(ev.target.checked ? 'القاعدة مفعّلة' : 'القاعدة متوقفة', 1);
+    } catch (e) {}
+    refresh();
+  },
   updToggle: (ev) => { try { localStorage.setItem('ins_sync_upd', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'التدرج مفعّل — التحديثات تصل حسب القناة' : 'التدرج متوقف — التحديثات كما قبل (متاحة للكل)', 1); refresh(); },
   updOwnerToggle: (ev) => {
     try {
@@ -344,6 +408,26 @@ defineExpose({ refresh });
         <input type="number" min="0" max="365" :value="payDaysVal" @change="A.payDaysSave">
         <label class="mut">التقارير الدورية (ins_report_freq)</label>
         <select :value="reportFreqVal" @change="A.reportFreqSave"><option value="off">متوقفة</option><option value="weekly">أسبوعي</option><option value="monthly">شهري</option></select>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('robot', 18)"></span> قواعد التنبيه بلا كود والموافقة</h3>
+        <p class="mut">الموجة 5 — 5-3 (§4.4 + ADR-046): أضف قاعدة بنفسك بلا كود — «إذا [شرط على حقل] فـ [نبّهني / أضف مهمة / أظهر في لوحة التحكم]» — وتُقيَّم في المجدول داخل التطبيق كل 15 دقيقة. عاين القاعدة قبل الاعتماد عليها، وأوقف أي قاعدة منفردة من القائمة. أي فعل مؤثر (حذف موظف، تعديل أجر، تعديل جماعي، تطبيق مطابقة تلقائية، إرسال تقرير) يحتاج تأكيدك مع معاينة ما سيتغير بالضبط؛ والحذف والتعديل الجماعي يحتاجان تأكيداً ثانياً بكتابة كلمة «تأكيد»؛ وكل قرار موافقة أو رفض يُسجَّل في سجل التدقيق.</p>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" :checked="aiRulesOnVal" @change="A.aiRulesToggle"> تفعيل قواعد التنبيه بلا كود (ins_ai_rules)</label>
+        <div class="grid k3" style="gap:10px;margin-top:10px">
+          <div><label class="mut">إذا (الحقل)</label><select :value="newRuleField" @change="A.ruleFieldSet"><option value="license">رخصة تنتهي خلال N يوماً</option><option value="confirm">طلب بلا تأكيد أكثر من N يوماً</option><option value="pay">كشف بصفوف غير مطابقة بعد N يوماً</option></select></div>
+          <div><label class="mut">عدد الأيام (N)</label><input type="number" min="0" max="3650" :value="newRuleDays" @change="A.ruleDaysSet"></div>
+          <div><label class="mut">فـ (الإجراء)</label><select :value="newRuleAction" @change="A.ruleActionSet"><option value="notify">نبّهني</option><option value="task">أضف مهمة</option><option value="dashboard">أظهر في لوحة التحكم</option></select></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" @click="A.rulePreview">معاينة على البيانات الحالية</button><button class="btn" @click="A.ruleAdd">إضافة القاعدة</button></div>
+        <p v-if="rulePreviewHtml" class="mut" v-html="rulePreviewHtml"></p>
+        <div v-if="aiRulesListVal.length" style="margin-top:10px">
+          <div v-for="r in aiRulesListVal" :key="r.id" style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--bd)">
+            <input type="checkbox" style="width:auto" :checked="r.enabled !== false" @change="A.ruleToggle(r.id, $event)">
+            <span style="flex:1">{{ r.field === 'license' ? 'رخصة تنتهي خلال ' + r.days + ' يوماً' : r.field === 'confirm' ? 'طلب بلا تأكيد أكثر من ' + r.days + ' أيام' : 'كشف غير مطابق بعد ' + r.days + ' أيام' }} ← {{ r.action === 'notify' ? 'نبّهني' : r.action === 'task' ? 'أضف مهمة' : 'أظهر في لوحة التحكم' }}</span>
+            <button class="btn s sm" @click="A.ruleDelete(r.id)">حذف</button>
+          </div>
+        </div>
+        <p v-else class="mut" style="margin-top:10px">لا قواعد بعد — أضف أول قاعدة من النموذج أعلاه.</p>
       </div>
       <div class="card">
         <h3><span v-html="icon('refresh', 18)"></span> التحديثات المتدرجة</h3>
