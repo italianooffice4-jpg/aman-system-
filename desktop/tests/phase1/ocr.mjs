@@ -69,8 +69,11 @@ const PADDLE_VENDOR = path.join(ROOT, 'src', 'vendor', 'paddle');
 const geomOf = (src, name) => { const m = src.match(new RegExp(name + '=\\[([0-9.,\\s]+)\\]')); return m ? m[1].split(',').map(Number) : null; };
 const pdNid = geomOf(v10d, 'PD_NID'), pdN1 = geomOf(v10d, 'PD_NAME1'), pdN2 = geomOf(v10d, 'PD_NAME2');
 ok('هندسة شريط الرقم القومي [0.03,0.67,0.98,0.81]', JSON.stringify(pdNid) === JSON.stringify([0.03, 0.67, 0.98, 0.81]), pdNid);
-ok('هندسة سطر الاسم الأول [0.38,0.34,0.98,0.41]', JSON.stringify(pdN1) === JSON.stringify([0.38, 0.34, 0.98, 0.41]), pdN1);
-ok('هندسة سطر باقي الاسم [0.38,0.40,0.98,0.48]', JSON.stringify(pdN2) === JSON.stringify([0.38, 0.40, 0.98, 0.48]), pdN2);
+ok('هندسة سطر الاسم الأول [0.38,0.255,0.98,0.35] (نطاقا شريطي Tesseract — النص الخام من بطاقة حقيقية)', JSON.stringify(pdN1) === JSON.stringify([0.38, 0.255, 0.98, 0.35]), pdN1);
+ok('هندسة سطر باقي الاسم [0.38,0.335,0.98,0.44]', JSON.stringify(pdN2) === JSON.stringify([0.38, 0.335, 0.98, 0.44]), pdN2);
+ok('شريطا اسم Tesseract بلا تغيير [.255,.095] و[.335,.105] (يغطيان سطري الاسم على البطاقة الحقيقية)', v10d.includes('const strips=[[.255,.095],[.335,.105],[.450,.09],[.530,.09]]'));
+ok('شريطا العنوان ضيّقان [.450,.09] و[.530,.09]', v10d.includes('[.450,.09],[.530,.09]'));
+ok('شريط التاريخ أسفل صف الرقم القومي (y .83، h .15)', v10d.includes('cropCv(bv,0,.83,1,.15,1500)'));
 ok('اسم ملف نموذج PaddleOCR معرّف', v10d.includes("PD_MODEL='arabic_PP-OCRv5_mobile_rec_infer.onnx'"));
 ok('اسم ملف قاموس PaddleOCR معرّف', v10d.includes("PD_DICT='ppocrv5_arabic_dict.txt'"));
 ok('مسارات wasm محلية فقط (wasmPaths = مجلد vendor)', v10d.includes('ort.env.wasm.wasmPaths=PADDLE_DIR'));
@@ -78,7 +81,26 @@ const pdSection = v10d.slice(v10d.indexOf('2ب) PaddleOCR'), v10d.indexOf('/* --
 ok('قسم PaddleOCR في aman-v10.js بلا أي رابط (لا CDN)', !!pdSection && !pdSection.includes('http'), pdSection ? pdSection.length : 'مفقود');
 ok('paddleStrips يقرأ الرقم من الشريط عبر findNID', v10d.includes('PRS.findNID(r.text)'));
 ok('الرقم الصالح من الشريط يُعتمد (r.nidValid=true)', v10d.includes('if(pd.nidValid){r.nid=pd.nid;r.nidValid=true'));
-ok('اسم PaddleOCR يفوز فقط إن زادت كلماته (pw>tw)', v10d.includes('if(pw>tw)r.name=pd.name'));
+ok('لا قاعدة «الأطول يفوز» (pw>tw أُزيلت) — الاختيار عبر pickName (الأنظف لا الأطول)', !v10d.includes('if(pw>tw)r.name=pd.name') && v10d.includes('function pickName(') && v10d.includes('pickName(pd.name,r.name'));
+ok('pickName مكشوف للاختبارات عبر A.paddle', v10d.includes('pickName:pickName'));
+ok('pdCleanName يطبّق مرشح STOP على مستوى الكلمة', v10d.includes('stripStopWords') && v10d.includes('PRS.stripStopWords'));
+ok('الرقم غير المؤكد يُحتفظ به ويُعرض بدل إسقاطه', v10d.includes('nidUncertain') && v10d.includes('غير مؤكد'));
+ok('محاولة ثانية لشريط الرقم على الصورة الثنائية عند فشل الأولى', v10d.includes('binCv(cv)') && v10d.includes('binary retry'));
+ok('الاحتياطي (قراءة البطاقة كاملة) يُفعَّل أيضاً عند فراغ العنوان', v10d.includes('if(!r.name||!r.addr.raw)'));
+ok('حالة PaddleOCR تظهر في النص الخام دائماً حتى عند الفشل', v10d.includes('— شرائط PaddleOCR —') && v10d.includes('PD.failReason'));
+ok('خانة الرقم القومي معلَّمة افتراضياً عند وجود 14 رقماً حتى بلا تحقق', v10d.includes('isNid14') && v10d.includes("k!=='nid'||res.nidValid||isNid14"));
+ok('التحديد اللاصق: ما علّمه المستخدم يبقى عند إعادة الاختيار', v10d.includes('ocrKeepChecked'));
+ok('سجل تشخيص OCR: دالة ocrLog وسجل حلقي', v10d.includes('function ocrLog(') && v10d.includes('OCR_RING') && v10d.includes('ocrLogTail'));
+ok('سجل التشخيص يُحال إلى ocr.log أو يُعرض في النص الخام', v10d.includes('ocr.log في مجلد بيانات البرنامج') && v10d.includes('— سجل تشخيص OCR —'));
+const parseD = fs.readFileSync(path.join(ROOT, 'src', 'merge', 'aman-ocr-parse.js'), 'utf8');
+const parseA = fs.readFileSync(path.join(ROOT, '..', 'android', 'src', 'merge', 'aman-ocr-parse.js'), 'utf8');
+ok('aman-ocr-parse.js متطابق بايتاً بين المنصتين', parseD === parseA);
+ok('stripStopWords معرَّف ومصدَّر من المحلل', parseD.includes('function stripStopWords(') && parseD.includes('stripStopWords}'));
+ok('merge ينقل الرقم غير المؤكد', parseD.includes('nidUncertain'));
+const mainSrc = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
+const preloadSrc = fs.readFileSync(path.join(ROOT, 'preload.js'), 'utf8');
+ok('main.js: logOcr بجانب logScan مع حد للحجم (256KB)', mainSrc.includes('const logOcr') && mainSrc.includes('OCR_LOG_MAX'));
+ok('main.js + preload.js: قناة desk:ocrLog معرَّفة في الطرفين', mainSrc.includes("ipcMain.handle('desk:ocrLog'") && preloadSrc.includes("ocrLog: (m) => ipcRenderer.invoke('desk:ocrLog'"));
 ok('قلب bidi معرّف (flipText) ويُستخدم لسطري الاسم', v10d.includes('const flipText=') && v10d.includes('pdCleanName(flipText(r.text))'));
 ok('A.paddle مكشوف للاختبارات', v10d.includes('A.paddle={load:paddleLoad,rec:paddleRec'));
 for (const [f, size] of [['arabic_PP-OCRv5_mobile_rec_infer.onnx', 8023442], ['ppocrv5_arabic_dict.txt', 2370], ['ort.wasm.min.js', 53796], ['ort-wasm-simd-threaded.mjs', 24738], ['ort-wasm-simd-threaded.wasm', 14848852]]) {
@@ -175,16 +197,36 @@ window.__paddle = async () => {
       conf1: +r1.confidence.toFixed(3), conf2: +r2.confidence.toFixed(3)
     };
     // (ج) بطاقة اصطناعية كاملة بهندسة الشرائط الحقيقية: شريط الرقم + سطرا الاسم
+    // (سطري الاسم عند y ‎.30 و‎.39 — نطاقا شريطي Tesseract اللذين يغطيان
+    // سطري الاسم على البطاقة الحقيقية)
     const card = document.createElement('canvas'); card.width = 2267; card.height = 1700;
     const cg = card.getContext('2d'); cg.fillStyle = '#fff'; cg.fillRect(0, 0, 2267, 1700);
     cg.fillStyle = '#000'; cg.textBaseline = 'middle';
     cg.font = 'bold 110px sans-serif';
     for (let i = 0; i < 14; i++) cg.fillText(east[i], 120 + i * 150, 1258);
     cg.font = 'bold 90px sans-serif'; cg.textAlign = 'right';
-    cg.fillText('أحمد', 2220, 638);
-    cg.fillText('محمد السيد علي', 2220, 748);
+    cg.fillText('أحمد', 2220, 510);
+    cg.fillText('محمد السيد علي', 2220, 663);
     const st = await window.a9.paddle.strips(card);
     out.syntheticCard = st ? { nidValid: !!st.nidValid, nid: st.nid || '', name: st.name || '', nameWords: String(st.name || '').split(/\\s+/).filter(Boolean).length } : null;
+    // (د) اختيار الاسم الأنظف (دوال خالصة — بلا OCR): الملوَّث يخسر، والكامل يفوز، ومرشح STOP
+    out.pickName = {
+      polluted: window.a9.paddle.pickName('محمد امان سالم غنيم برج العرب', 'محمد امان سالم غنيم'),
+      spike: window.a9.paddle.pickName('أحمد محمد السيد علي', 'أحمد محمد'),
+      stopFilter: window.a9.paddle.cleanName('أحمد بطاقة تحقيق الشخصية')
+    };
+    // (هـ) بطاقة اصطناعية برقم قريب الصواب (كود محافظة غير موجود): يظهر كمرشح «غير مؤكد» ولا يُسقَط
+    const card2 = document.createElement('canvas'); card2.width = 2267; card2.height = 1700;
+    const cg2 = card2.getContext('2d'); cg2.fillStyle = '#fff'; cg2.fillRect(0, 0, 2267, 1700);
+    cg2.fillStyle = '#000'; cg2.textBaseline = 'middle';
+    cg2.font = 'bold 110px sans-serif';
+    const eastBad = '٢٨٥٠٣١٥٩٢٣٤٥٦٧';
+    for (let i = 0; i < 14; i++) cg2.fillText(eastBad[i], 120 + i * 150, 1258);
+    cg2.font = 'bold 90px sans-serif'; cg2.textAlign = 'right';
+    cg2.fillText('أحمد', 2220, 510);
+    cg2.fillText('محمد السيد علي', 2220, 663);
+    const st2 = await window.a9.paddle.strips(card2);
+    out.nearMissNid = st2 ? { nidValid: !!st2.nidValid, nidUncertain: st2.nidUncertain || '', nid: st2.nid || '' } : null;
   } catch (e) { out.error = String((e && e.message) || e).slice(0, 500); }
   return out;
 };
@@ -230,6 +272,10 @@ try {
   ok('شريط اصطناعي: 14/14 رقماً عبر دالة التطبيق paddle.rec', pres.syntheticNid && pres.syntheticNid.match === 14, pres.syntheticNid);
   ok('سطران اصطناعيان: الاسم بعد القلب يطابق المرسوم', pres.syntheticName && pres.syntheticName.line1 === 'أحمد' && pres.syntheticName.line2 === 'محمد السيد علي', pres.syntheticName);
   ok('بطاقة اصطناعية كاملة: strips تعيد رقماً صالحاً واسماً من 4 كلمات', pres.syntheticCard && pres.syntheticCard.nidValid && pres.syntheticCard.nid === '28503151234567' && pres.syntheticCard.nameWords === 4, pres.syntheticCard);
+  ok('اختيار الاسم: اسم Paddle الملوَّث بكلمات زيادة يخسر أمام اسم Tesseract الصحيح (4 كلمات)', pres.pickName && pres.pickName.polluted === 'محمد امان سالم غنيم', pres.pickName);
+  ok('اختيار الاسم: اسم Paddle الكامل (4 كلمات) يفوز على اسم Tesseract الناقص (حالة السبايك)', pres.pickName && pres.pickName.spike === 'أحمد محمد السيد علي', pres.pickName);
+  ok('مرشح STOP يسقط كلمات الترويسة من الاسم', pres.pickName && pres.pickName.stopFilter === 'أحمد', pres.pickName);
+  ok('رقم قريب الصواب: يظهر كمرشح «غير مؤكد» ولا يُسقَط', pres.nearMissNid && !pres.nearMissNid.nidValid && /^\d{14}$/.test(pres.nearMissNid.nidUncertain), pres.nearMissNid);
   ok('كل طلبات PaddleOCR محلية (لا CDN)', externalReq.length === 0, externalReq);
   ok('النموذج والقاموس طُلبا من المجلد المحلي', vendorReq.includes('arabic_PP-OCRv5_mobile_rec_infer.onnx') && vendorReq.includes('ppocrv5_arabic_dict.txt'), [...new Set(vendorReq)]);
   console.log('  (جلسة PaddleOCR استغرقت:', pres.sessionMs + 'ms)');

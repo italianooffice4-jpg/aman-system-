@@ -50,6 +50,7 @@ contextBridge.exposeInMainWorld('desk', {
   latestScan: (dir) => ipcRenderer.invoke('desk:latestScan', dir),
   scan: (opts) => ipcRenderer.invoke('desk:scan', opts),
   scanCancel: () => ipcRenderer.invoke('desk:scanCancel'),
+  ocrLog: (m) => ipcRenderer.invoke('desk:ocrLog', m),
   scanWatchState: () => ipcRenderer.invoke('desk:scanWatchState'),
   scanWatchChoose: () => ipcRenderer.invoke('desk:scanWatchChoose'),
   scanWatchStop: () => ipcRenderer.invoke('desk:scanWatchStop'),

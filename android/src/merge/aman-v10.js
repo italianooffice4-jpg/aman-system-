@@ -116,6 +116,18 @@ async function recog(w,img,params){
   return r.data;
 }
 
+/* سجل تشخيص OCR: على الديسكتوب يُكتب في ocr.log (مجلد بيانات البرنامج)
+   عبر جسر desk.ocrLog؛ وعلى أندرويد/الويب يُحفظ في سجل حلقي داخل
+   التطبيق (آخر 200 سطر) ويُعرض في قسم «النص الخام المقروء». السجل
+   محلي فقط على الجهاز ولا يُرفع أبداً؛ نصوص الشرائط الخام فيه للتشخيص. */
+const OCR_RING=[];
+function ocrLog(m){
+  const line=new Date().toISOString()+' '+String(m==null?'':m);
+  try{OCR_RING.push(line);if(OCR_RING.length>200)OCR_RING.shift()}catch(e){}
+  try{if(window.desk&&typeof desk.ocrLog==='function'){desk.ocrLog(line)}}catch(e){}
+}
+A.ocrLogTail=()=>OCR_RING.slice(-30).join('\n');
+
 /* ======================================================================
    2ب) PaddleOCR للشرائط (الرقم القومي + الاسم) — تعرّف فقط، بلا كشف
    ====================================================================== */
@@ -131,15 +143,16 @@ const PD_MODEL='arabic_PP-OCRv5_mobile_rec_infer.onnx';
 const PD_DICT='ppocrv5_arabic_dict.txt';
 /* هندسة الشرائط على البطاقة المطبَّعة (كسور من أبعاد البطاقة بعد تجهيزها):
    الرقم القومي: صف الأرقام عند y ‎.708–.787 (بهامش آمن ‎.67–.81).
-   الاسم الأول: y ‎.355–.402 (بهامش ‎.34–.41)؛ باقي الاسم: y ‎.406–.476
-   (بهامش ‎.40–.48). تنبيه: شريطا الاسم الحاليان في التطبيق
-   [.255,.35] و[.335,.44] لا يغطيان سطري الاسم أصلاً (الأول يغطي
-   سطر العنوان الفرعي فيُسقطه مرشح STOP في المحلل)، فهندسة PaddleOCR
-   هنا مصحَّحة ولا تُستخدم لشرائط Tesseract. */
+   سطرا الاسم: الأول y ‎.255–.35 والثاني y ‎.335–.44 — وهما نطاقا شريطي
+   Tesseract نفسهما، لأن النص الخام من بطاقة حقيقية أثبت أنهما يغطيان
+   سطري الاسم فعلاً، بينما هندسة PaddleOCR السابقة (.34–.41 و.40–.48،
+   المقيسة على بطاقة اختبار واحدة) لا تغطي السطر الأول فتقرأ سطوراً
+   مجاورة وتضيع الاسم الأول. تنبيه: شريطا الاسم القديمين في التطبيق
+   [.255,.35] و[.335,.44] هما هذان النطاقان أنفسهما — لا خطأ فيهما. */
 const PD_NID=[0.03,0.67,0.98,0.81];
-const PD_NAME1=[0.38,0.34,0.98,0.41];
-const PD_NAME2=[0.38,0.40,0.98,0.48];
-const PD={ready:null,session:null,dict:null,ort:null,failed:false};
+const PD_NAME1=[0.38,0.255,0.98,0.35];
+const PD_NAME2=[0.38,0.335,0.98,0.44];
+const PD={ready:null,session:null,dict:null,ort:null,failed:false,failReason:''};
 
 async function paddleLoad(){
   if(PD.session)return PD;
@@ -153,7 +166,7 @@ async function paddleLoad(){
     const session=await ort.InferenceSession.create(PADDLE_DIR+PD_MODEL,{executionProviders:['wasm']});
     const dict=(await (await fetch(PADDLE_DIR+PD_DICT)).text()).split('\n');
     PD.session=session;PD.dict=dict;PD.ort=ort;return PD;
-  })().catch(e=>{PD.failed=true;PD.ready=null;return null});
+  })().catch(e=>{PD.failed=true;PD.failReason=(e&&e.message)||String(e);PD.ready=null;return null});
   return PD.ready;
 }
 /* محاذاة القاموس مع أصناف النموذج (749 صنفاً، 0 = فراغ CTC) */
@@ -226,35 +239,68 @@ async function paddleRec(cv){
    مقطعاً واحداً فيكفي القلب)؛ الأسطر غير العربية تُترك كما هي */
 const pdFlipLine=line=>/[\u0621-\u064A]/.test(line)?[...line].reverse().join(''):line;
 const flipText=t=>String(t||'').split(/\r?\n/).map(pdFlipLine).join('\n');
-/* تنظيف سطر اسم (نفس قواعد cleanAr/cleanName في المحلل، بلا مرشح STOP:
-   مرشح STOP في parseCard يسقط سطر الاسم الأول إن احتوى كلمة توقف) */
+/* تنظيف سطر اسم (نفس قواعد cleanAr/cleanName في المحلل) مع مرشح STOP
+   على مستوى الكلمة: تُسقط الكلمة المطابقة فقط (مثل «بطاقة»، «تحقيق»،
+   «الشخصية» من سطر العنوان الفرعي) لا السطر كاملاً — فلا يضيع سطر
+   الاسم الأول إن احتوى كلمة توقف. */
 const pdCleanAr=s=>String(s||'').replace(/[^\u0621-\u064A\u0660-\u0669\d\s\-\/.,،]/g,' ').replace(/[\u064B-\u065F\u0640]/g,'').replace(/\s+/g,' ').trim();
-const pdCleanName=s=>pdCleanAr(s).replace(/[\d\-\/.,،]/g,' ').split(/\s+/).filter(w=>w.length>=2).join(' ');
+const pdCleanName=s=>{const c=pdCleanAr(s).replace(/[\d\-\/.,،]/g,' ').split(/\s+/).filter(w=>w.length>=2).join(' ');return (PRS.stripStopWords?PRS.stripStopWords(c):c);};
+/* اختيار الاسم الأنظف (لا الأطول): بعد تنظيف كلمات الترويسة، يُفضَّل
+   الاسم الأقرب إلى 4 كلمات (اسم البطاقة المعتاد)؛ وعند التساوي يُفضَّل
+   من يحتوي كلمات الآخر، وإلا اسم Tesseract (يقرأ السياق الأوسع). */
+function pickName(pd,ts){
+  const pw=String(pd||'').split(/\s+/).filter(Boolean),tw=String(ts||'').split(/\s+/).filter(Boolean);
+  if(!pw.length)return ts||'';
+  if(!tw.length)return pd||'';
+  const d=a=>Math.abs(a.length-4);
+  if(d(tw)<d(pw))return ts;
+  if(d(pw)<d(tw))return pd;
+  if(tw.every(w=>pw.includes(w)))return pd;
+  if(pw.every(w=>tw.includes(w)))return ts;
+  return ts;
+}
 /* يقرأ الشريطين من البطاقة المطبَّعة (cv رمادية من prepCard)؛
-   يُرجع null إن تعذّر التحميل، وإلا {nid,nidValid,nidCands,name} */
+   يُرجع null إن تعذّر التحميل، وإلا {nid,nidValid,nidCands,nidUncertain,name} —
+   وnidUncertain هو أفضل مرشح 14 رقماً حين لا يتحقق الرقم (يُعرض
+   «غير مؤكد» ليراجعه المستخدم بدل إسقاطه). */
 async function paddleStrips(cv,say){
-  const pd=await paddleLoad();if(!pd)return null;
-  const out={nid:'',nidValid:false,nidCands:[],name:''};
+  const pd=await paddleLoad();
+  if(!pd){ocrLog('paddle: load failed — '+(PD.failReason||'unknown'));return null;}
+  const out={nid:'',nidValid:false,nidCands:[],nidUncertain:'',name:''};
   try{
     say&&say('قراءة شريط الرقم القومي');
     const nidCv=cropCv(cv,PD_NID[0],PD_NID[1],PD_NID[2]-PD_NID[0],PD_NID[3]-PD_NID[1],1);
     const r=await paddleRec(nidCv),f=PRS.findNID(r.text);
+    ocrLog('paddle nid strip: raw='+JSON.stringify(r.text)+' valid='+f.valid);
     if(f.valid){out.nid=f.id;out.nidValid=true;out.nidCands=f.cands||[]}
-  }catch(e){}
+    else{
+      /* محاولة ثانية على الصورة الثنائية (تزيل زخرفة البطاقة) */
+      try{
+        const nidCv2=cropCv(binCv(cv),PD_NID[0],PD_NID[1],PD_NID[2]-PD_NID[0],PD_NID[3]-PD_NID[1],1);
+        const r2=await paddleRec(nidCv2),f2=PRS.findNID(r2.text);
+        ocrLog('paddle nid strip (binary retry): raw='+JSON.stringify(r2.text)+' valid='+f2.valid);
+        if(f2.valid){out.nid=f2.id;out.nidValid=true;out.nidCands=f2.cands||[]}
+        else if(f2.id){out.nidUncertain=f2.id;out.nidCands=f2.cands||[]}
+      }catch(e2){ocrLog('paddle nid binary retry failed: '+((e2&&e2.message)||e2))}
+      if(!out.nidValid&&!out.nidUncertain&&f.id)out.nidUncertain=f.id;
+      if(!out.nidValid&&f.cands&&f.cands.length)out.nidCands=f.cands;
+    }
+  }catch(e){ocrLog('paddle nid strip failed: '+((e&&e.message)||e));}
   try{
     say&&say('قراءة سطري الاسم');
     const words=[];
     for(const g of [PD_NAME1,PD_NAME2]){
       const lineCv=cropCv(cv,g[0],g[1],g[2]-g[0],g[3]-g[1],1);
       const r=await paddleRec(lineCv),w=pdCleanName(flipText(r.text));
+      ocrLog('paddle name strip: raw='+JSON.stringify(r.text)+' clean='+JSON.stringify(w));
       if(w)words.push(...w.split(' '));
     }
     out.name=words.join(' ');
-  }catch(e){}
+  }catch(e){ocrLog('paddle name strips failed: '+((e&&e.message)||e));}
   return out;
 }
 /* تُستخدم في الاختبارات (desktop/tests/phase1/ocr.mjs) */
-A.paddle={load:paddleLoad,rec:paddleRec,flip:flipText,cleanName:pdCleanName,strips:paddleStrips,geom:{NID:PD_NID,NAME1:PD_NAME1,NAME2:PD_NAME2}};
+A.paddle={load:paddleLoad,rec:paddleRec,flip:flipText,cleanName:pdCleanName,pickName:pickName,strips:paddleStrips,geom:{NID:PD_NID,NAME1:PD_NAME1,NAME2:PD_NAME2}};
 
 /* ---------- تجهيز صورة البطاقة: قص الحدود + تدوير + تكبير + تحسين التباين ---------- */
 const sniff=u=>(u[0]===0x89&&u[1]===0x50)?'image/png':'image/jpeg';
@@ -322,8 +368,9 @@ const score=r=>(r.nidValid?3:0)+(r.name?2:0)+(r.job?1:0)+(r.addr.raw?2:0);
 
 async function readCanvas(w,cv,say){
   const bv=binCv(cv),AR=t=>(String(t||'').match(/[\u0621-\u064A]/g)||[]).length;
-  /* كل سطر من الاسم والعنوان يُقرأ منفرداً (سطر واحد) من منطقته في وجه البطاقة الحديثة */
-  const strips=[[.255,.095],[.335,.105],[.450,.105],[.535,.105]];
+  /* كل سطر من الاسم والعنوان يُقرأ منفرداً (سطر واحد) من منطقته في وجه البطاقة الحديثة.
+     شريطا العنوان ضيّقان (.09) حتى لا يلتقطا أجزاءً من سطور مجاورة. */
+  const strips=[[.255,.095],[.335,.105],[.450,.09],[.530,.09]];
   const lines=[];
   for(let i=0;i<strips.length;i++){
     say(i<2?'قراءة الاسم':'قراءة العنوان',i/strips.length);
@@ -337,34 +384,43 @@ async function readCanvas(w,cv,say){
   }
   /* سطر رقم وهمي فقط ليعرف المحلل أن ما فوقه اسم وعنوان؛ الرقم القومي يكتبه المستخدم */
   let r=PRS.parseCard(lines.join('\n')+'\n0000000000');
-  r.nid='';r.nidValid=false;r.nidCands=[];
+  r.nid='';r.nidValid=false;r.nidCands=[];r.nidUncertain='';
   let raw='— قراءة الأسطر —\n'+lines.map((l,i)=>(i+1)+') '+l).join('\n');
   /* احتياطي لبطاقة بتصميم مختلف: قراءة البطاقة كاملة */
-  if(!r.name){
+  if(!r.name||!r.addr.raw){
     say('قراءة البطاقة كاملة',0);
     const d2=await recog(w,bv,{tessedit_pageseg_mode:'6'}),t2=txtOf(d2),r2=PRS.parseCard(t2);
-    if(score(r2)>score(r))r=r2;r.nid='';r.nidValid=false;r.nidCands=[];
+    if(score(r2)>score(r))r=r2;r.nid='';r.nidValid=false;r.nidCands=[];r.nidUncertain='';
     raw+='\n\n— قراءة البطاقة كاملة —\n'+t2;
+    ocrLog('full-card fallback triggered: name='+!!r.name+' addrRaw='+!!r.addr.raw);
   }
   if(!r.exp){
     try{say('قراءة تاريخ الانتهاء',0);
-      const dd=await recog(w,cropCv(bv,0,.74,1,.26,1500),{tessedit_pageseg_mode:'6',tessedit_char_whitelist:'0123456789/-. :'});
+      /* شريط التاريخ أسفل صف الرقم القومي (y ‎.74–.81 يتداخل مع صف
+         الأرقام فيقرأ أرقاماً منه) */
+      const dd=await recog(w,cropCv(bv,0,.83,1,.15,1500),{tessedit_pageseg_mode:'6',tessedit_char_whitelist:'0123456789/-. :'});
       const tx=(dd.text||'').trim(),ex=PRS.parseExpiry?PRS.parseExpiry(tx):'';if(ex)r.exp=ex;raw+='\n\n— شريط التاريخ —\n'+tx;
     }catch(e){}
   }
   /* شرائط PaddleOCR (الرقم القومي + الاسم): تُقرأ منفردة بدقة أعلى من
      البطاقة كاملة؛ أي فشل هنا يرجع للمسار الحالي بلا أي تغيير. */
+  const pdStatus='لم يُحمَّل — '+(PD.failReason||'ملفات ناقصة');
   try{
     const pd=await paddleStrips(cv,say);
     if(pd){
       if(pd.nidValid){r.nid=pd.nid;r.nidValid=true;r.nidCands=pd.nidCands||[pd.nid]}
+      else if(pd.nidUncertain){r.nid=pd.nidUncertain;r.nidValid=false;r.nidUncertain=pd.nidUncertain;r.nidCands=pd.nidCands||[]}
       if(pd.name){
-        const pw=pd.name.split(/\s+/).filter(Boolean).length,tw=(r.name||'').split(/\s+/).filter(Boolean).length;
-        if(pw>tw)r.name=pd.name;
+        const picked=pickName(pd.name,r.name||'');
+        if(picked)r.name=picked;
       }
-      raw+='\n\n— شرائط PaddleOCR —\nالرقم القومي: '+(pd.nidValid?'صالح':'غير مقروء')+'\nالاسم: '+(pd.name||'—');
+      raw+='\n\n— شرائط PaddleOCR —\nالحالة: مُحمَّل\nالرقم القومي: '+(pd.nidValid?'صالح':(pd.nidUncertain?'غير مؤكد — راجعه':'غير مقروء'))+'\nالاسم: '+(pd.name||'—');
+      ocrLog('paddle result: nidValid='+pd.nidValid+' uncertain='+!!pd.nidUncertain+' name='+JSON.stringify(pd.name));
+    }else{
+      raw+='\n\n— شرائط PaddleOCR —\nالحالة: '+pdStatus+'\nالرقم القومي: غير مقروء\nالاسم: —';
+      ocrLog('paddle strips: null ('+pdStatus+')');
     }
-  }catch(e){}
+  }catch(e){ocrLog('paddle block failed: '+((e&&e.message)||e));raw+='\n\n— شرائط PaddleOCR —\nالحالة: خطأ — '+((e&&e.message)||e);}
   r.raw=raw;
   return r;
 }
@@ -491,16 +547,26 @@ A.ocrReview=function({res,previews}){
      فيُطبَّق على بياناته الوصفية عند الحفظ (attachUpload). */
   let _da=null;try{if(window.__amanDocs&&__amanDocs.enabled()&&res&&res.raw)_da=__amanDocs.analyzeDoc({name:(A.lastScanName||'بطاقة'),type:'image/png',size:0,ocrText:res.raw},__amanDocs.allDocs(),today())}catch(x){}
   try{if(_da&&A.lastScanName){__amanDocs.noteAnalysis(A.lastScanName,_da);A.lastScanName=null}}catch(x){}
-  const row=([k,l])=>{const v=vals[k]||'',c=t?curVal(t,k):'',diff=c&&v&&c!==v,chk=v&&(!c||c===v||false)&&(k!=='nid'||res.nidValid)&&(k!=='exp'||expOk);
-    return `<div class=orow><label class=ock><input type=checkbox data-k='${k}' ${chk?'checked':''}> ${l}</label><input data-v='${k}' value="${esc(v)}" ${k==='nid'?'dir=ltr inputmode=numeric':''}>${diff?`<small class=ocur>الحالي: ${esc(c)} <a onclick="this.closest('.orow').querySelector('[data-k]').checked=true">استبدال</a></small>`:''}${k==='nid'?`<small class=onid data-i>${esc(info(v))}</small>${dup(v)?`<small class=owarn>⚠ هذا الرقم مسجل لموظف آخر: ${esc(dup(v))}</small>`:''}`:''}</div>`};
+  /* سجل التشخيص في قسم النص الخام: على الديسكتوب يُحال إلى ملف ocr.log،
+     وعلى أندرويد/الويب تُعرض آخر أسطر السجل الحلقي. */
+  const ringTail=A.ocrLogTail?A.ocrLogTail():'';
+  const rawExtra=(window.desk&&typeof desk.ocrLog==='function')
+    ?'\n\n— سجل التشخيص: ocr.log في مجلد بيانات البرنامج —'
+    :(ringTail?'\n\n— سجل تشخيص OCR —\n'+ringTail:'');
+  /* التحديد اللاصق: ما علّمه المستخدم بيده في قراءة سابقة يبقى معلَّماً
+     في القراءة التالية (حتى بعد «إلغاء» وإعادة الاختيار) إلى أن يلغي
+     تحديده بنفسه؛ يُصفَّر بإعادة تحميل البرنامج. */
+  const row=([k,l])=>{const v=vals[k]||'',c=t?curVal(t,k):'',diff=c&&v&&c!==v,isNid14=k==='nid'&&/^\d{14}$/.test(PRS.dig(v).replace(/\D/g,'')),keep=A.ocrKeepChecked&&A.ocrKeepChecked[k],chk=v&&(keep||((!c||c===v||false)&&(k!=='nid'||res.nidValid||isNid14)&&(k!=='exp'||expOk)));
+    return `<div class=orow><label class=ock><input type=checkbox data-k='${k}' ${chk?'checked':''}> ${l}</label><input data-v='${k}' value="${esc(v)}" ${k==='nid'?'dir=ltr inputmode=numeric':''}>${diff?`<small class=ocur>الحالي: ${esc(c)} <a onclick="this.closest('.orow').querySelector('[data-k]').checked=true">استبدال</a></small>`:''}${k==='nid'?`<small class=onid data-i>${esc(res.nidUncertain&&v===res.nidUncertain?'⚠ غير مؤكد — راجع الرقم':info(v))}</small>${res.nidUncertain&&v===res.nidUncertain?`<small class=owarn>⚠ رقم غير مؤكد — تحقق منه قبل التطبيق</small>`:''}${dup(v)?`<small class=owarn>⚠ هذا الرقم مسجل لموظف آخر: ${esc(dup(v))}</small>`:''}`:''}</div>`};
   o.innerHTML=`<div class='mb ocr-rv'><h3>${ic('scan',20)} البيانات المقروءة من البطاقة</h3>
 <p class=mut>راجع القيم وعدّلها عند الحاجة، ثم اختر ما تريد تطبيقه. القراءة الآلية قد تخطئ في بعض الحروف أو الأرقام، فتأكد خصوصاً من الرقم القومي.</p>
-${res.nidValid?'':`<p class=owarn>اكتب الرقم القومي بنفسك (لا يُقرأ آلياً)، وراجع الاسم والعنوان فالقراءة الآلية قد تخطئ في بعض الحروف.</p>`}
+${res.nid?'':`<p class=owarn>اكتب الرقم القومي بنفسك (لا يُقرأ آلياً)، وراجع الاسم والعنوان فالقراءة الآلية قد تخطئ في بعض الحروف.</p>`}
 ${_da?`<p class='${_da.needsReview?'owarn':'mut'}'>ذكاء المستندات: ${esc(_da.kind)} (ثقة ${Math.round(_da.kindConf*100)}٪)${_da.duplicate&&_da.duplicate.type?` — ⚠ ${_da.duplicate.type==='exact'?'مستند مطابق مكرر':'محتمل التكرار'}: ${esc(_da.duplicate.reason)}`:''}${_da.needsReview?' — بانتظار المراجعة البشرية':''}</p>`:''}
 <div class=orv-b><div class=oprev>${previews.map(p=>`<img src="${p}" alt="" title="اضغط للتكبير">`).join('')}</div><div class=orv-f><div class=ogrid>${FLD.filter(f=>f[0]!=='exp'||(t&&t.type==='emp')).map(row).join('')}</div>
-<details class=oraw><summary>النص الخام المقروء (للنسخ منه عند الحاجة)</summary><pre>${esc(res.raw)}</pre></details></div></div>
+<details class=oraw><summary>النص الخام المقروء (للنسخ منه عند الحاجة)</summary><pre>${esc(res.raw+rawExtra)}</pre></details></div></div>
 <div class=row><button class=btn id=oap>${ic('check',15)} ${t?(t.type==='emp'?'تطبيق على ملف الموظف':'تعبئة الحقول'):'إغلاق'}</button><button class='btn s' id=ocn>إلغاء</button></div></div>`;
   document.body.appendChild(o);
+  o.querySelectorAll('[data-k]').forEach(cb=>{cb.addEventListener('change',()=>{try{A.ocrKeepChecked=A.ocrKeepChecked||{};if(cb.checked)A.ocrKeepChecked[cb.getAttribute('data-k')]=true;else delete A.ocrKeepChecked[cb.getAttribute('data-k')];}catch(e){}});});
   o.querySelectorAll('.oprev img').forEach(im=>im.onclick=()=>{const z=document.createElement('div');z.className='ocr-zoom';z.innerHTML='<img src="'+im.src+'">';z.onclick=()=>z.remove();document.body.appendChild(z)});
   setTimeout(()=>{const f=[...o.querySelectorAll('[data-v]')].find(x=>!x.value);if(f)f.focus()},50);
   const ni=o.querySelector('[data-v=nid]');

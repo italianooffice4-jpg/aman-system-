@@ -68,10 +68,15 @@ const ADDRKW=/(^|\s)(شارع|ش|مركز|قسم|محافظه|مدينه|حي|ع
 const arCount=s=>(s.match(/[\u0621-\u064A]/g)||[]).length;
 const cleanAr=s=>s.replace(/[^\u0621-\u064A\u0660-\u0669\d\s\-\/.,،]/g,' ').replace(/[\u064B-\u065F\u0640]/g,'').replace(/\s+/g,' ').trim();
 const cleanName=s=>cleanAr(s).replace(/[\d\-\/.,،]/g,' ').split(/\s+/).filter(w=>w.length>=2).join(' ');
+/* إسقاط كلمات الترويسة/العنوان الفرعي من الاسم — كلمة بكلمة (لا تُسقط السطر
+   كاملاً): تُستخدم لتنظيف اسم PaddleOCR الذي قد يلتقط سطراً مجاوراً. */
+function stripStopWords(name){
+  return String(name||'').split(/\s+/).filter(w=>w&&!STOP.test(nz(w))).join(' ');
+}
 
 function parseCard(text){
   const raw=String(text||'');
-  const res={nid:'',nidValid:false,name:'',job:'',addr:{raw:'',b:'',s:'',v:'',d:'',g:''},nidCands:[],raw,exp:''};
+  const res={nid:'',nidValid:false,nidUncertain:'',name:'',job:'',addr:{raw:'',b:'',s:'',v:'',d:'',g:''},nidCands:[],raw,exp:''};
   const f=findNID(raw);res.nid=f.id;res.nidValid=f.valid;res.nidCands=f.cands;
   const lines=raw.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
   /* سطر الرقم القومي */
@@ -137,15 +142,16 @@ function parseExpiry(text){
 }
 /* دمج نتائج عدة صفحات (وجه + ظهر): أول قيمة غير فارغة، والرقم القومي الصالح له الأولوية */
 function merge(list){
-  const o={nid:'',nidValid:false,name:'',job:'',addr:{raw:'',b:'',s:'',v:'',d:'',g:''},nidCands:[],raw:'',exp:''};
+  const o={nid:'',nidValid:false,nidUncertain:'',name:'',job:'',addr:{raw:'',b:'',s:'',v:'',d:'',g:''},nidCands:[],raw:'',exp:''};
   list.forEach(r=>{
     if(r.nid&&(!o.nid||(r.nidValid&&!o.nidValid))){o.nid=r.nid;o.nidValid=r.nidValid}
+    if(!o.nidUncertain&&r.nidUncertain)o.nidUncertain=r.nidUncertain;
     if(!o.exp&&r.exp)o.exp=r.exp;if(!o.name&&r.name)o.name=r.name;if(!o.job&&r.job)o.job=r.job;
     Object.keys(o.addr).forEach(k=>{if(!o.addr[k]&&r.addr[k])o.addr[k]=r.addr[k]});
     o.nidCands.push(...r.nidCands);o.raw+=(o.raw?'\n----\n':'')+r.raw;
   });
   return o;
 }
-const API={parseExpiry,parseCard,findNID,nidOK,voteNID,merge,dig,nz,GOV};
+const API={parseExpiry,parseCard,findNID,nidOK,voteNID,merge,dig,nz,GOV,stripStopWords};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.a9parse=API;
 })(typeof window!=='undefined'?window:globalThis);
