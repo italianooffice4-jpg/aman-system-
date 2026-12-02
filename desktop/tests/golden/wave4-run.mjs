@@ -1566,9 +1566,9 @@ const e7 = { stagedReached: false, outBlocked: false, autoRollback: false };
   check('W4-7.9s: نافذة التحديثات تعرض حالة التوقيع (مفعَّل/غير مفعَّل + موقَّع ومُتحقَّق)', auUpd.includes('التحقق من التوقيع') && auUpd.includes('sigKey') && auUpd.includes('موقَّع ومُتحقَّق منه') && auUpd.includes('غير مفعَّل بعد'), 'نافذة التحديثات ناقصة');
   const prepSrc = readFileSync(path.join(ROOT, 'android', 'scripts', 'prepare-www.mjs'), 'utf8');
   check('W4-7.9t: prepare-www ينسخ update-pubkey.json إن وُجد (اختياري — لا يفشل البناء بغيابه)', prepSrc.includes("update-pubkey.json") && prepSrc.includes('existsSync'), 'prepare-www ناقص');
-  check('W4-7.9u: لا مفتاح حقيقي مضمّن بعد — update-pubkey.json غائب من المنصتين (يُضمَّن في PR لاحق بعد توليد المفتاح)', !existsSync(path.join(ROOT, 'desktop', 'update-pubkey.json')) && !existsSync(path.join(ROOT, 'android', 'update-pubkey.json')), 'مفتاح مضمّن قبل أوانه');
+  check('W4-7.9u: المفتاح العام مضمَّن — update-pubkey.json موجود في المنصتين ومتطابق بايتاً وصالح (ed25519 + keyId + required)', (() => { try { const d = readFileSync(path.join(ROOT, 'desktop', 'update-pubkey.json'), 'utf8'); const a = readFileSync(path.join(ROOT, 'android', 'update-pubkey.json'), 'utf8'); if (d !== a) return false; const p = core.parseUpdatePubkey(d); return p.ok === true && p.required === true && p.keyId !== null && p.publicKey.length === 32; } catch (e) { return false; } })(), 'المفتاح المضمَّن غائب أو غير متطابق أو غير صالح');
   const pkgD = JSON.parse(readFileSync(path.join(ROOT, 'desktop', 'package.json'), 'utf8'));
-  check('W4-7.9v: build.files لا يدرج update-pubkey.json بعد (يُضاف مع PR تضمين المفتاح — وإلا انكسر البناء بغياب الملف)', !(pkgD.build && Array.isArray(pkgD.build.files) && pkgD.build.files.includes('update-pubkey.json')), 'build.files يدرج المفتاح قبل وجوده');
+  check('W4-7.9v: build.files يدرج update-pubkey.json (يُشحَن مع المثبّت بجانب updater.js)', pkgD.build && Array.isArray(pkgD.build.files) && pkgD.build.files.includes('update-pubkey.json'), 'build.files لا يدرج المفتاح');
 }
 
 // ================= E7 (مكتمل): تحديث متدرج يتراجع آلياً عند فشل التشغيل =================
@@ -1577,7 +1577,7 @@ console.log('\n— E7 (مكتمل): تحديث متدرج يتراجع آليا�
   check('E7-a: التدرج 10% يصل للشريحة 0 فقط (99.0.0) ويحجب الشريحة 95', e7.stagedReached === true && e7.outBlocked === true, JSON.stringify(e7));
   check('E7-b: فشل التشغيل يرجع للإصدار السابق تلقائياً (محاكاة Updater كاملة)', e7.autoRollback === true, JSON.stringify(e7));
   const updSrc7 = readFileSync(path.join(ROOT, 'desktop', 'updater.js'), 'utf8');
-  check('E7-c: التوقيع (4-5ب) منفَّذ — verifyManifestSignature في النواة والمحدِّث، وبلا مفتاح حقيقي مضمّن بعد', typeof core.verifyManifestSignature === 'function' && updSrc7.includes('verifyManifestSignature') && updSrc7.includes('checkManifestSignature') && readFileSync(path.join(ROOT, 'packages', 'aman-core', 'src', 'updates.js'), 'utf8').includes('4-5ب') && !existsSync(path.join(ROOT, 'desktop', 'update-pubkey.json')) && !existsSync(path.join(ROOT, 'android', 'update-pubkey.json')), 'انظر ADR-042: التوقيع مفعَّل بالسباكة، والمفتاح يُولَّد على كمبيوتر المستخدم ويُضمَّن في PR لاحق');
+  check('E7-c: التوقيع (4-5ب) مفعَّل — verifyManifestSignature في النواة والمحدِّث، والمفتاح العام مضمَّن في المنصتين', typeof core.verifyManifestSignature === 'function' && updSrc7.includes('verifyManifestSignature') && updSrc7.includes('checkManifestSignature') && readFileSync(path.join(ROOT, 'packages', 'aman-core', 'src', 'updates.js'), 'utf8').includes('4-5ب') && existsSync(path.join(ROOT, 'desktop', 'update-pubkey.json')) && existsSync(path.join(ROOT, 'android', 'update-pubkey.json')), 'انظر ADR-042: المفتاح العام لم يُضمَّن بعد');
 }
 // ================= W4-8: PWA بلا ازدواج (§2.8 + Q3 + §6 — الخطوة 4-6) =================
 console.log('\n— W4-8: PWA بلا ازدواج (الكود المشترك فعلاً مشترك) —');
