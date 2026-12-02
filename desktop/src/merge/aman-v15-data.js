@@ -2,6 +2,10 @@
    v15.7 — المرحلة 7: صفحة «البيانات والنسخ الاحتياطي» (واجهة طبقة SQLite)
    جافاسكربت عادي. الميزات التي تحتاج الغلاف (قاعدة SQLite، النسخ المجدول، ZIP، التدقيق) تعمل في تطبيق سطح المكتب المثبّت من الإصدار 15.7
    فقط؛ البحث الشامل وتصدير JSON يعملان في أي مكان. لا يغيّر أي مفتاح تخزين موجود.
+   الموجة 5، المرحلة 5-4 + نقل بطاقات: قسم «صحة النظام» والبطاقات الخمس
+   (النسخ الاحتياطي، والمرآة العلائقية، والمزامنة السحابية، والتحديثات
+   المتدرجة، وتطبيق الويب التقدمي PWA) نُقلت إلى هنا من التقارير المالية
+   والإعدادات — بلا تغيير في سلوكها أو مفاتيحها.
    ====================================================================== */
 (function () {
   'use strict';
@@ -132,7 +136,84 @@
       (a ? (a.ok ? '<div class="dx-ok">✔ تم فحص ' + num(a.checked) + ' مستندًا: لا مفقود ولا متغيّر</div>' : '<div class="dx-w">✘ وُجدت مشكلات في ' + num(a.checked) + ' مستندًا</div>') + li('مفقودة', a.missing) + li('تغيّر محتواها', a.badHash) + li('يتيمة (بلا موظف)', a.orphans) : '');
     return card('سلامة مستندات المكتبة', body, 'dx-au');
   }
-  const paint = () => { const b = q$('#dx-body'); if (!b) return; const f = document.activeElement && document.activeElement.id; b.innerHTML = secStatus() + secBackup() + secIO() + secSearch() + secAudit(); if (f == 'dx-q') { const i = q$('#dx-q'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } };
+
+  /* ---------------- صحة النظام + بطاقات البيانات والبنية التحتية ---------------- */
+  // نُقلت إلى هنا من التقارير المالية (صحة النظام، الموجة 5، 5-4) ومن
+  // الإعدادات (النسخ الاحتياطي، والمرآة، والسحابة، والتدرج، وPWA) — بلا
+  // تغيير في السلوك أو المفاتيح؛ المنقول هو المكان فقط. القراءات محمية
+  // بـ try/catch فتعيد فراغاً آمناً لا استثناءً، والمنطق في النواة
+  // (window.amanCore) أو في الدوال العامة القديمة نفسها (bk/rs/delAll/
+  // resetAll/cloudCard/__amanRel.statusCardHtml) لا هنا.
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const icn = (n, s) => { try { return (typeof ic === 'function' ? ic(n, s) : ''); } catch (e) { return ''; } };
+  const HEALTH_STATE = { ok: ['a', 'سليم'], warn: ['w', 'يحتاج انتباه'], bad: ['r', 'مشكلة'], off: ['i', 'متوقف'], info: ['i', 'معلومة'] };
+  function secHealth() {
+    let on = false; try { on = localStorage.getItem('ins_ai_quality') === '1'; } catch (e) { on = false; }
+    if (!on) return '';
+    const c = (typeof window !== 'undefined' && window.amanCore) || null;
+    if (!c || typeof c.buildHealthSnapshot !== 'function') return card('صحة النظام', '<p class="mut">الحزمة غير محدَّثة — أعد بناء التطبيق لتظهر الصحة.</p>', 'dx-health');
+    let snap = null;
+    try {
+      const emps = S.emps || [];
+      const tables = { companies: (S.companies || []).length, emps: emps.length, empsActive: emps.filter((e) => e.status === 'active').length, empsResigned: emps.filter((e) => e.status !== 'active').length, reqs: (S.reqs || []).length, paySheets: (S.pay || []).length, payRows: (S.pay || []).reduce((a, b) => a + (b.rows ? b.rows.length : 0), 0), tasks: (S.tasks || []).length, cars: (S.cars || []).length };
+      const backup = c.parseBackupRecord(lsGet('ins_last_backup'));
+      let mirror = null;
+      try { mirror = (window.__amanRel && __amanRel.verifyLiveNow) ? __amanRel.verifyLiveNow() : null; } catch (e) { mirror = null; }
+      const sync = { enabled: false, pending: 0, conflicts: 0, docsPending: 0, docsEnabled: false, protocol: 'v7' };
+      try { if (window.__amanSync) { sync.enabled = !!__amanSync.enabled(); sync.pending = __amanSync.pendingOps(); sync.conflicts = __amanSync.openConflicts(); sync.docsPending = __amanSync.pendingDocs(); sync.docsEnabled = __amanSync.docsEnabled(); sync.protocol = __amanSync.v8Enabled() ? 'v8' : 'v7'; } } catch (e) { /* تبقى القيم الصفرية */ }
+      const dayStr = (typeof today === 'function' ? today() : new Date().toISOString().slice(0, 10));
+      const quota = c.readAiQuota(localStorage, dayStr);
+      let ver = '';
+      try { const u = window.amanUpdate; if (u) { const v = u.version; ver = typeof v === 'function' ? (v() || '') : (v || ''); } } catch (e) { ver = ''; }
+      snap = c.buildHealthSnapshot({ tables, backup, mirror, sync, quota, update: { version: ver } });
+    } catch (e) { snap = null; }
+    if (!snap || !snap.rows) return card('صحة النظام', '<p class="mut">تعذرت قراءة الصحة — أعد فتح الصفحة.</p>', 'dx-health');
+    const rows = snap.rows.map((r) => { const st = HEALTH_STATE[r.state] || HEALTH_STATE.info; return '<tr><td>' + E(r.label) + '</td><td>' + E(r.value) + '</td><td><span class="tag ' + st[0] + '">' + st[1] + '</span></td></tr>'; }).join('');
+    const body = '<p class="mut">صفحة قراءة واحدة — حجم القاعدة، وآخر نسخة احتياطية، وفحص سلامة المرآة، وحالة المزامنة، وحصة Gemini اليوم، والإصدار المطبَّق. بلا أفعال مؤثرة.</p>' + '<table class="dx-t"><thead><tr><th>البند</th><th>القيمة</th><th>الحالة</th></tr></thead><tbody>' + rows + '</tbody></table>';
+    return card('صحة النظام', body, 'dx-health');
+  }
+  function secBackupCard() {
+    const body = '<p class="mut">انقل بياناتك بين نسخة Claude ونسخة الملف على جهازك عبر نسخة احتياطية (المستندات المرفوعة لا تُنقل).</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn s" data-a="bkJson">' + icn('down', 15) + ' نسخة احتياطية</button><button type="button" class="btn s" data-a="rsJson">' + icn('up', 15) + ' استعادة نسخة</button></div>' +
+      '<hr style="border:0;border-top:1px solid var(--bd);margin:18px 0">' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn s d" data-a="delAll">' + icn('trash', 15) + ' حذف كل الموظفين</button><button type="button" class="btn s d" data-a="resetAll">' + icn('refresh', 15) + ' بيانات تجريبية</button></div>';
+    return card('البيانات والنسخ الاحتياطي', body, 'dx-bkcard');
+  }
+  function secMirror() {
+    try { if (typeof window !== 'undefined' && window.__amanRel && window.__amanRel.statusCardHtml) { const h = window.__amanRel.statusCardHtml(); return h || ''; } } catch (e) { /* لا بطاقة */ }
+    return '';
+  }
+  function secCloud() {
+    try { if (typeof cloudCard === 'function') return cloudCard(); } catch (e) { /* لا بطاقة */ }
+    return '';
+  }
+  function secUpdates() {
+    let updOpenBtn = '';
+    try { if (window.amanUpdate && typeof window.amanUpdate.open === 'function') updOpenBtn = '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn" data-a="updOpen">فتح نافذة التحديثات</button></div>'; } catch (e) { /* لا زر */ }
+    const on = lsGet('ins_sync_upd') === '1';
+    const id = lsGet('ins_upd_device_id') || '';
+    let bucket = '—';
+    try { const c = (typeof window !== 'undefined' && window.amanCore) || null; if (id && c && typeof c.deviceBucket === 'function') { const b = c.deviceBucket(id); bucket = (b == null ? '—' : String(b)); } } catch (e) { /* — */ }
+    const ow = lsGet('ins_upd_owner_device') || '';
+    const isOwner = !!id && id === ow;
+    const body = '<p class="mut">الموجة 4 — 4-5أ (§4.8): التحديث يصل لقناة من الأجهزة حسب نسبتها (10% ثم 50% ثم 100% — يرفعها الناشر عند النشر)، وشريحة هذا الجهاز من معرّفه الثابت. جهازك الرئيسي يصله التحديث أخيراً عند اكتمال التدرج (قاعدة R10). عند فشل التشغيل بعد التحديث يرجع البرنامج للإصدار السابق تلقائياً ويُسجَّل السبب في سجل العمليات. التحقق من التوقيع (4-5ب) مقيَّد بقرار التوقيع — لم يبدأ بعد.</p>' +
+      '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" data-f="upd"' + (on ? ' checked' : '') + '> تفعيل التدرج (ins_sync_upd)</label>' +
+      '<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" data-f="updOwner"' + (isOwner ? ' checked' : '') + '> هذا جهازي الرئيسي — يصله التحديث عند اكتمال التدرج (100%)</label>' +
+      '<p>معرّف الجهاز: <b>' + E(id || '—') + '</b> · الشريحة: <b>' + E(bucket) + '</b></p>' + updOpenBtn;
+    return card('التحديثات المتدرجة', body, 'dx-upd');
+  }
+  function secPwa() {
+    const on = lsGet('ins_sync_pwa') === '1';
+    let installable = false, update = false;
+    try { installable = !!(window.amanPwa && window.amanPwa.installable && window.amanPwa.installable()); } catch (e) { /* لا */ }
+    try { update = !!(window.amanPwa && window.amanPwa.updateAvailable); } catch (e) { /* لا */ }
+    const body = '<p class="mut">الموجة 4 — 4-6 (§2.8 + Q3): الواجهة نفسها تعمل كتطبيق ويب مثبَّت على أندرويد بلا غلاف Capacitor — الغلاف من Service Worker، والبيانات محلية دون اتصال، والتحديثات تصل بإعادة التحميل (بلا APK). التثبيت الفعلي يحتاج مضيف HTTPS (قرار نشر لاحق). زر الرجوع يتنقل داخل التطبيق عند التفعيل.</p>' +
+      '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" data-f="pwa"' + (on ? ' checked' : '') + '> تفعيل تطبيق الويب التقدمي (ins_sync_pwa)</label>' +
+      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' + (installable ? '<button type="button" class="btn" data-a="pwaInstall">' + icn('down', 15) + ' تثبيت التطبيق على هذا الجهاز</button>' : '<span class="mut">التثبيت يظهر هنا عندما يعرض المتصفح إمكانية التثبيت.</span>') + '</div>' +
+      (update ? '<p class="mut">يتوفر إصدار جديد — أعد تحميل الصفحة للتحديث.</p>' : '');
+    return card('تطبيق الويب التقدمي (PWA)', body, 'dx-pwa');
+  }
+  const paint = () => { const b = q$('#dx-body'); if (!b) return; const f = document.activeElement && document.activeElement.id; b.innerHTML = secStatus() + secHealth() + secBackupCard() + secBackup() + secMirror() + secCloud() + secUpdates() + secPwa() + secIO() + secSearch() + secAudit(); if (f == 'dx-q') { const i = q$('#dx-q'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } };
   async function load() { const d = D(); if (d) { try { ST.st = await d.dbStatus(); } catch (e) { ST.st = { ok: false, err: String(e.message || e) }; } } paint(); }
 
   /* ---------------- الإجراءات ---------------- */
@@ -165,7 +246,13 @@
       if (p.docs) ask('الملف يحتوي ' + num(p.docs) + ' مستندًا. هل تريد استخراجها لمكتبة المستندات الحالية؟ (لا يُستبدل أي ملف موجود)', () => go2(true)); else go2(false);
     },
     audit: async () => { const ids = []; (S.emps || []).forEach((e) => (e.docs || []).forEach((x) => { if (x && x.id != null) ids.push(String(x.id)); })); const r = await D().docsAudit(ids); if (!r || !r.ok) return tx('تعذر الفحص: ' + ((r && r.err) || '')); ST.audit = r; paint(); },
-    open: (i) => { const r = ST.srch.rows[+i]; if (r) openRow(r); }
+    open: (i) => { const r = ST.srch.rows[+i]; if (r) openRow(r); },
+    bkJson: () => { try { bk(); } catch (e) {} },
+    rsJson: () => { try { rs(); } catch (e) {} },
+    delAll: () => { try { delAll(); } catch (e) {} },
+    resetAll: () => { try { resetAll(); } catch (e) {} },
+    pwaInstall: () => { try { if (window.amanPwa && window.amanPwa.install) window.amanPwa.install(); } catch (e) {} },
+    updOpen: () => { try { if (window.amanUpdate && typeof window.amanUpdate.open === 'function') window.amanUpdate.open(); } catch (e) {} }
   };
   document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('#dx-body [data-a]'); if (!b) return; ev.preventDefault(); const f = act[b.dataset.a]; if (f) Promise.resolve(f(b.dataset.v)).catch((e) => { console.error('[dx]', e); tx('تعذر تنفيذ الإجراء'); }); });
   let sTm = 0;
@@ -178,14 +265,19 @@
     const el = ev.target; if (!el || !el.dataset || !el.dataset.f || !q$('#dx-body') || !el.closest('#dx-body')) return;
     const f = el.dataset.f;
     if (f == 'withUsers') { ST.withUsers = el.checked; return; }
+    if (f == 'upd') { try { localStorage.setItem('ins_sync_upd', el.checked ? '1' : '0'); } catch (e) {} tx(el.checked ? 'التدرج مفعّل — التحديثات تصل حسب القناة' : 'التدرج متوقف — التحديثات كما قبل (متاحة للكل)', 1); paint(); return; }
+    if (f == 'updOwner') { try { if (window.amanUpdate && typeof window.amanUpdate.setOwnerDevice === 'function') window.amanUpdate.setOwnerDevice(el.checked); else { const id = lsGet('ins_upd_device_id') || ''; localStorage.setItem('ins_upd_owner_device', el.checked ? id : ''); } } catch (e) {} tx(el.checked ? 'هذا جهازك الرئيسي — يصله التحديث عند اكتمال التدرج (100%)' : 'أُلغيت علامة الجهاز الرئيسي', 1); paint(); return; }
+    if (f == 'pwa') { try { localStorage.setItem('ins_sync_pwa', el.checked ? '1' : '0'); } catch (e) {} tx(el.checked ? 'تطبيق الويب التقدمي مفعّل — أعد تحميل الصفحة لتسجيل Service Worker' : 'تطبيق الويب التقدمي متوقف', 1); paint(); return; }
     if (['auto', 'everyHours', 'keep'].includes(f)) { const v = f == 'auto' ? el.checked : +el.value; const r = await D().dbSettings({ [f]: v }); if (r && r.ok) { ST.st.settings = r.settings; tx('تم حفظ الإعداد', 1); } }
   });
+
+  ['aman-pwa-installable', 'aman-pwa-update'].forEach((ev) => window.addEventListener(ev, () => { if (q$('#dx-body')) paint(); }));
 
   /* ---------------- تسجيل الصفحة ---------------- */
   const grp = NAV.find((g) => g[1].some((x) => x[0] == 'set')) || NAV[NAV.length - 1];
   if (!grp[1].some((x) => x[0] == 'data')) grp[1].push(['data', 'shield', 'البيانات والنسخ']);
   VT.data = 'البيانات والنسخ الاحتياطي'; VG.data = grp[0];
-  R.data = function () { return '<div class="dx"><div id="dx-body">' + secStatus() + secBackup() + secIO() + secSearch() + secAudit() + '</div></div>'; };
+  R.data = function () { return '<div class="dx"><div id="dx-body">' + secStatus() + secHealth() + secBackupCard() + secBackup() + secMirror() + secCloud() + secUpdates() + secPwa() + secIO() + secSearch() + secAudit() + '</div></div>'; };
   const _go = go;
   go = function (v) { const r = _go.apply(this, arguments); if (v == 'data') { try { const a = $('act'); if (a) a.innerHTML = ''; } catch (e) { /* لا شيء */ } load(); } return r; };
   window.AmanData = { memSearch, runSearch, norm, load, state: ST };

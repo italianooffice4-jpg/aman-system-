@@ -1,12 +1,14 @@
 <script setup lang="ts">
 // صفحة «الإعدادات» كاملة — Vue 3 + PrimeVue (الموجة 3، PR 3-3).
-// تعرض نفس بطاقات الشاشة القديمة حرفياً وبنفس الترتيب (معدلات الاشتراك
-// عبر saveCfg، والنسخ الاحتياطي bk/rs/delAll/resetAll، والمظهر th()،
-// والمستخدمون US/addU/delU للمدير فقط، وبيانات مقدم الطلب AP/saveApp،
-// والمزامنة السحابية cloudCard()، وترقيم الملفات fnFreeze/sortFn،
-// وبطاقة المرآة العلائقية __amanRel.statusCardHtml()، وبطاقات
-// SettingsExtra الملحقة أصلاً بالقديم) ونفس الإجراءات القديمة — بلا
-// تغيير في البيانات ولا في المنطق ولا في الشكل. بطاقتا الطباعة والمكتبة
+// تعرض بطاقات الشاشة القديمة حرفياً وبنفس الترتيب (معدلات الاشتراك
+// عبر saveCfg، والمظهر th()، والمستخدمون US/addU/delU للمدير فقط،
+// وبيانات مقدم الطلب AP/saveApp، وترقيم الملفات fnFreeze/sortFn،
+// وبطاقات SettingsExtra الملحقة أصلاً بالقديم) ونفس الإجراءات
+// القديمة — بلا تغيير في البيانات ولا في المنطق ولا في الشكل.
+// بطاقات البيانات والبنية التحتية (النسخ الاحتياطي، والمزامنة
+// السحابية، والمرآة العلائقية، وبطاقة التدرج، وتطبيق الويب التقدمي)
+// نُقلت من هنا إلى شاشة «البيانات والنسخ الاحتياطي»
+// (aman-v15-data.js) — بلا تغيير في سلوكها أو مفاتيحها. بطاقتا الطباعة والمكتبة
 // (aman-v12-library.js، سطح مكتب فقط: لا وجود لهما على أندرويد أصلاً)
 // تُعرضان بشرط window.desk.libInfo نفسه، وتُملآن من desk.libStats()
 // وdesk.cfgGet()/desk.printers() كما يفعل refreshCard/refreshPc،
@@ -58,14 +60,6 @@ const fzVal = computed(() => {
   ver.value;
   try { return !!(typeof S !== 'undefined' && S.cfg && S.cfg.fz); } catch (e) { return false; }
 });
-const cloudHtml = computed(() => {
-  ver.value;
-  try { return (typeof cloudCard === 'function') ? cloudCard() : ''; } catch (e) { return ''; }
-});
-const relHtml = computed(() => {
-  ver.value;
-  try { return (typeof window !== 'undefined' && window.__amanRel && window.__amanRel.statusCardHtml) ? window.__amanRel.statusCardHtml() : ''; } catch (e) { return ''; }
-});
 const lockCfg = computed(() => {
   ver.value;
   try { return (typeof amanLock !== 'undefined' && amanLock && amanLock.cfg) ? amanLock.cfg() : null; } catch (e) { return null; }
@@ -98,7 +92,7 @@ const aiExtraSet = computed(() => {
   ver.value;
   try { return !!(localStorage.getItem('ins_ai_extra') || '').trim(); } catch (e) { return false; }
 });
-// الموجة 5 — المرحلة 5-4: مفتاح لوحة جودة البيانات وصفحة صحة النظام (L1، افتراضياً مغلق).
+// الموجة 5 — المرحلة 5-4: مفتاح لوحة جودة البيانات (في التقارير المالية) وصفحة صحة النظام (في شاشة البيانات والنسخ) — (L1، افتراضياً مغلق).
 const qualityOnVal = computed(() => {
   ver.value;
   try { return localStorage.getItem('ins_ai_quality') === '1'; } catch (e) { return false; }
@@ -151,44 +145,7 @@ const newRuleDays = ref(30);
 const newRuleAction = ref('notify');
 const rulePreviewHtml = ref('');
 // الموجة 4 — الخطوة 4-5أ: مفتاح التدرج وقاعدة الجهاز الرئيسي (§4.8 + R10).
-const updOnVal = computed(() => {
-  ver.value;
-  try { return localStorage.getItem('ins_sync_upd') === '1'; } catch (e) { return false; }
-});
-const updDeviceVal = computed(() => {
-  ver.value;
-  try { return localStorage.getItem('ins_upd_device_id') || '—'; } catch (e) { return '—'; }
-});
-const updBucketVal = computed(() => {
-  ver.value;
-  try {
-    const id = localStorage.getItem('ins_upd_device_id') || '';
-    if (!id || !window.amanCore || typeof window.amanCore.deviceBucket !== 'function') return '—';
-    const b = window.amanCore.deviceBucket(id);
-    return b == null ? '—' : String(b);
-  } catch (e) { return '—'; }
-});
-const updOwnerVal = computed(() => {
-  ver.value;
-  try {
-    const id = localStorage.getItem('ins_upd_device_id') || '';
-    const ow = localStorage.getItem('ins_upd_owner_device') || '';
-    return !!id && id === ow;
-  } catch (e) { return false; }
-});
 // الموجة 4 — الخطوة 4-6: مفتاح PWA وحالة التثبيت والتحديث (§2.8 + Q3).
-const pwaOnVal = computed(() => {
-  ver.value;
-  try { return localStorage.getItem('ins_sync_pwa') === '1'; } catch (e) { return false; }
-});
-const pwaInstallableVal = computed(() => {
-  ver.value;
-  try { return !!(window.amanPwa && window.amanPwa.installable && window.amanPwa.installable()); } catch (e) { return false; }
-});
-const pwaUpdateVal = computed(() => {
-  ver.value;
-  try { return !!(window.amanPwa && window.amanPwa.updateAvailable); } catch (e) { return false; }
-});
 const hasLib = computed(() => {
   try { return !!(typeof window !== 'undefined' && window.desk && window.desk.libInfo); } catch (e) { return false; }
 });
@@ -230,14 +187,10 @@ async function loadPc() {
     pcLoaded.value = true;
   } catch (e) { /* يبقى نص «جارٍ التحميل…» كما في القديم عند الفشل */ }
 }
-onMounted(() => { if (hasLib.value) { loadLib(); loadPc(); } window.addEventListener('aman-pwa-installable', refresh); window.addEventListener('aman-pwa-update', refresh); });
+onMounted(() => { if (hasLib.value) { loadLib(); loadPc(); } });
 
 const A = {
   saveCfg: () => saveCfg(),
-  bk: () => bk(),
-  rs: () => rs(),
-  delAll: () => delAll(),
-  resetAll: () => resetAll(),
   th: () => th(),
   addU: () => addU(),
   delU: (u) => delU(u),
@@ -245,7 +198,7 @@ const A = {
   fnFreeze: (on) => fnFreeze(on),
   sortFn: () => sortFn(),
   aiKeyM: () => aiKeyM(),
-  qualityToggle: (ev) => { try { localStorage.setItem('ins_ai_quality', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'لوحة جودة البيانات وصفحة صحة النظام مفعّلتان في التقارير المالية' : 'لوحة جودة البيانات وصفحة صحة النظام متوقفتان', 1); refresh(); },
+  qualityToggle: (ev) => { try { localStorage.setItem('ins_ai_quality', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'لوحة جودة البيانات مفعّلة في التقارير المالية وصفحة صحة النظام مفعّلة في البيانات والنسخ' : 'لوحة جودة البيانات وصفحة صحة النظام متوقفتان', 1); refresh(); },
   matchConfSave: (ev) => { const v = parseFloat(ev.target.value); if (!(v > 0 && v <= 1)) { ev.target.value = matchConfVal.value; return toast('اكتب عتبة بين 0 و1 (مثال 0.95)'); } try { localStorage.setItem('ins_match_conf', String(v)); } catch (e) {} toast('تم حفظ عتبة المطابقة التلقائية', 1); refresh(); },
   reviewToggle: (ev) => { try { localStorage.setItem('ins_sync_review', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'طابور المراجعة مفعّل' : 'طابور المراجعة متوقف', 1); refresh(); },
   alertsToggle: (ev) => { try { localStorage.setItem('ins_sync_alerts', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'التنبيهات المجدولة مفعّلة' : 'التنبيهات المجدولة متوقفة', 1); refresh(); },
@@ -301,18 +254,6 @@ const A = {
     } catch (e) {}
     refresh();
   },
-  updToggle: (ev) => { try { localStorage.setItem('ins_sync_upd', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'التدرج مفعّل — التحديثات تصل حسب القناة' : 'التدرج متوقف — التحديثات كما قبل (متاحة للكل)', 1); refresh(); },
-  updOwnerToggle: (ev) => {
-    try {
-      if (window.amanUpdate && typeof window.amanUpdate.setOwnerDevice === 'function') window.amanUpdate.setOwnerDevice(ev.target.checked);
-      else { const id = localStorage.getItem('ins_upd_device_id') || ''; localStorage.setItem('ins_upd_owner_device', ev.target.checked ? id : ''); }
-    } catch (e) {}
-    toast(ev.target.checked ? 'هذا جهازك الرئيسي — يصله التحديث عند اكتمال التدرج (100%)' : 'أُلغيت علامة الجهاز الرئيسي', 1); refresh();
-  },
-  updHasOpen: () => { try { return !!(window.amanUpdate && typeof window.amanUpdate.open === 'function'); } catch (e) { return false; } },
-  updOpen: () => { try { if (window.amanUpdate && typeof window.amanUpdate.open === 'function') window.amanUpdate.open(); } catch (e) {} },
-  pwaToggle: (ev) => { try { localStorage.setItem('ins_sync_pwa', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'تطبيق الويب التقدمي مفعّل — أعد تحميل الصفحة لتسجيل Service Worker' : 'تطبيق الويب التقدمي متوقف', 1); refresh(); },
-  pwaInstall: () => { try { if (window.amanPwa && window.amanPwa.install) window.amanPwa.install(); } catch (e) {} },
   old: () => amanSwitchSet(false),
   lockSetup: () => amanLock.setupPin(),
   lockNow: () => amanLock.lock('manual'),
@@ -349,13 +290,6 @@ defineExpose({ refresh });
         <button class="btn" @click="A.saveCfg"><span v-html="icon('check', 15)"></span> حفظ</button>
       </div>
       <div class="card">
-        <h3><span v-html="icon('down', 18)"></span> البيانات والنسخ الاحتياطي</h3>
-        <p class="mut">انقل بياناتك بين نسخة Claude ونسخة الملف على جهازك عبر نسخة احتياطية (المستندات المرفوعة لا تُنقل).</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s" @click="A.bk"><span v-html="icon('down', 15)"></span> نسخة احتياطية</button><button class="btn s" @click="A.rs"><span v-html="icon('up', 15)"></span> استعادة نسخة</button></div>
-        <hr style="border:0;border-top:1px solid var(--bd);margin:18px 0">
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s d" @click="A.delAll"><span v-html="icon('trash', 15)"></span> حذف كل الموظفين</button><button class="btn s d" @click="A.resetAll"><span v-html="icon('refresh', 15)"></span> بيانات تجريبية</button></div>
-      </div>
-      <div class="card">
         <h3><span v-html="icon('moon', 18)"></span> المظهر</h3>
         <p class="mut">بدّل بين الوضع الفاتح والليلي من الزر أعلى الشاشة. اختصار البحث السريع: Ctrl + K</p>
         <button class="btn s" @click="A.th"><span v-html="icon('moon', 15)"></span> تبديل المظهر</button>
@@ -365,7 +299,6 @@ defineExpose({ refresh });
         <div class="tw"><table><tr><th>الاسم</th><th>المستخدم</th><th>الصلاحية</th><th></th></tr><tr v-for="u in users" :key="u.u"><td>{{ u.name }}</td><td>{{ u.u }}</td><td><span class="tag" :class="u.role === 'مدير' ? 'a' : 'i'">{{ u.role }}</span></td><td><button v-if="u.u !== selfU" class="btn s ibt d" title="حذف" @click="A.delU(u.u)"><span v-html="icon('trash', 15)"></span></button></td></tr></table></div>
         <div class="row" style="display:flex;margin-top:12px"><button class="btn" @click="A.addU"><span v-html="icon('uplus', 15)"></span> إضافة مستخدم</button></div>
       </div>
-      <template v-if="relHtml"><div v-html="relHtml"></div></template>
       <div class="card">
         <h3><span v-html="icon('form', 18)"></span> بيانات مقدم الطلب (للاستمارات)</h3>
         <p class="mut">تُطبع تلقائيًا في خانات «بيانات مقدم الطلب».</p>
@@ -377,7 +310,6 @@ defineExpose({ refresh });
         <label class="mut">الرقم القومي</label><input id="ap_nid" :value="appVal.nid">
         <div class="row" style="display:flex;margin-top:12px"><button class="btn" @click="A.saveApp"><span v-html="icon('check', 15)"></span> حفظ</button></div>
       </div>
-      <template v-if="cloudHtml"><div v-html="cloudHtml"></div></template>
       <div class="card">
         <h3><span v-html="icon('file', 18)"></span> ترقيم ملفات الموظفين</h3>
         <p class="mut">رقم الملف = ترتيب الموظف داخل شركته بتاريخ الدخول (الأقدم ثم الأحدث)، ولا علاقة له بكود الموظف. يظهر في أول عمود بجدول المؤمن عليهم، ويمكن البحث به: اكتب «ملف 12» أو استخدم خانة «رقم الملف» مع اختيار الشركة.</p>
@@ -394,7 +326,7 @@ defineExpose({ refresh });
         <p class="mut">مصدر الذكاء الاصطناعي والنموذج والمفاتيح — تُدار من هنا، وتُحفظ على هذا الجهاز فقط.</p>
         <p>المصدر: <b>{{ aiProvLabel }}</b> · النموذج: <b>{{ aiModelText }}</b></p>
         <p v-if="aiExtraSet" class="mut">تعليمات إضافية للمساعد: مكتوبة — تُلحق بكل سؤال.</p>
-        <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="qualityOnVal" @change="A.qualityToggle"> تفعيل لوحة جودة البيانات وصفحة صحة النظام في التقارير المالية (ins_ai_quality)</label>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="qualityOnVal" @change="A.qualityToggle"> تفعيل لوحة جودة البيانات في التقارير المالية وصفحة صحة النظام في البيانات والنسخ (ins_ai_quality)</label>
         <div style="display:flex;gap:8px"><button class="btn" @click="A.aiKeyM"><span v-html="icon('sliders', 15)"></span> إعداد الذكاء الاصطناعي</button></div>
       </div>
       <div class="card">
@@ -436,21 +368,6 @@ defineExpose({ refresh });
           </div>
         </div>
         <p v-else class="mut" style="margin-top:10px">لا قواعد بعد — أضف أول قاعدة من النموذج أعلاه.</p>
-      </div>
-      <div class="card">
-        <h3><span v-html="icon('refresh', 18)"></span> التحديثات المتدرجة</h3>
-        <p class="mut">الموجة 4 — 4-5أ (§4.8): التحديث يصل لقناة من الأجهزة حسب نسبتها (10% ثم 50% ثم 100% — يرفعها الناشر عند النشر)، وشريحة هذا الجهاز من معرّفه الثابت. جهازك الرئيسي يصله التحديث أخيراً عند اكتمال التدرج (قاعدة R10). عند فشل التشغيل بعد التحديث يرجع البرنامج للإصدار السابق تلقائياً ويُسجَّل السبب في سجل العمليات. التحقق من التوقيع (4-5ب) مقيَّد بقرار التوقيع — لم يبدأ بعد.</p>
-        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" :checked="updOnVal" @change="A.updToggle"> تفعيل التدرج (ins_sync_upd)</label>
-        <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="updOwnerVal" @change="A.updOwnerToggle"> هذا جهازي الرئيسي — يصله التحديث عند اكتمال التدرج (100%)</label>
-        <p>معرّف الجهاز: <b>{{ updDeviceVal }}</b> · الشريحة: <b>{{ updBucketVal }}</b></p>
-        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button v-if="A.updHasOpen()" class="btn" @click="A.updOpen">فتح نافذة التحديثات</button></div>
-      </div>
-      <div class="card">
-        <h3><span v-html="icon('down', 18)"></span> تطبيق الويب التقدمي (PWA)</h3>
-        <p class="mut">الموجة 4 — 4-6 (§2.8 + Q3): الواجهة نفسها تعمل كتطبيق ويب مثبَّت على أندرويد بلا غلاف Capacitor — الغلاف من Service Worker، والبيانات محلية دون اتصال، والتحديثات تصل بإعادة التحميل (بلا APK). التثبيت الفعلي يحتاج مضيف HTTPS (قرار نشر لاحق). زر الرجوع يتنقل داخل التطبيق عند التفعيل.</p>
-        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" :checked="pwaOnVal" @change="A.pwaToggle"> تفعيل تطبيق الويب التقدمي (ins_sync_pwa)</label>
-        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button v-if="pwaInstallableVal" class="btn" @click="A.pwaInstall"><span v-html="icon('down', 15)"></span> تثبيت التطبيق على هذا الجهاز</button><span v-else class="mut">التثبيت يظهر هنا عندما يعرض المتصفح إمكانية التثبيت.</span></div>
-        <p v-if="pwaUpdateVal" class="mut">يتوفر إصدار جديد — أعد تحميل الصفحة للتحديث.</p>
       </div>
       <div v-if="lockCfg" class="card" id="lock_card">
         <h3>🔒 الأمان والقفل</h3>
