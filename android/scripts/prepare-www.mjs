@@ -25,6 +25,12 @@ if (!existsSync(xl)) { console.error('ناقص xlsx — شغّل npm install أ�
 mkdirSync(join(www, 'node_modules', 'xlsx', 'dist'), { recursive: true });
 cpSync(xl, join(www, 'node_modules', 'xlsx', 'dist', 'xlsx.full.min.js'));
 
+// نموذج 2: ExcelJS لتصدير النموذج باللوجو (يُحمَّل كسولاً من التقارير فقط).
+const ej = join(root, 'node_modules', 'exceljs', 'dist', 'exceljs.min.js');
+if (!existsSync(ej)) { console.error('ناقص exceljs — شغّل npm install أولاً'); process.exit(1); }
+mkdirSync(join(www, 'node_modules', 'exceljs', 'dist'), { recursive: true });
+cpSync(ej, join(www, 'node_modules', 'exceljs', 'dist', 'exceljs.min.js'));
+
 // الموجة 2ب: sql.js للمرآة العلائقية — التغليف فقط يصل الآن (المرآة
 // خاملة على أندرويد حتى قياسات الجهاز S-2/S-4، والتفعيل قلب علامة
 // لاحقًا). الحزمة aman-core.bundle.js والغراء aman-v18-relational.js
@@ -54,7 +60,7 @@ writeFileSync(swPath, sw.replaceAll('__AMAN_VERSION__', pkg.version));
 // الموجة 2ج: بناء sql.js المخصص (FTS5) — يصل ضمن نسخ src/ أعلاه؛
 // والتحقق أدناه يفشل البناء مبكرًا إن غاب (وإلا سقط الجهاز لمسار
 // LIKE بصمت عند التفعيل).
-for (const f of ['src/ui/aman-ui.js', 'src/ui/aman-ui.css', 'src/forms/forms-data.js', 'src/merge/xlsx-worker.js', 'src/merge/aman-v17-lock.js', 'src/merge/aman-core.bundle.js', 'src/merge/aman-v18-relational.js', 'src/merge/aman-ai-hard.js', 'src/merge/aman-pwa.js', 'src/vendor/sqljs-fts5/sql-wasm.js', 'src/vendor/sqljs-fts5/sql-wasm.wasm', 'node_modules/sql.js/dist/sql-wasm.js', 'node_modules/sql.js/dist/sql-wasm.wasm', 'manifest.webmanifest', 'sw.js']) {
+for (const f of ['src/ui/aman-ui.js', 'src/ui/aman-ui.css', 'src/forms/forms-data.js', 'src/merge/xlsx-worker.js', 'src/merge/aman-v17-lock.js', 'src/merge/aman-core.bundle.js', 'src/merge/aman-v18-relational.js', 'src/merge/aman-ai-hard.js', 'src/merge/aman-pwa.js', 'src/vendor/sqljs-fts5/sql-wasm.js', 'src/vendor/sqljs-fts5/sql-wasm.wasm', 'node_modules/sql.js/dist/sql-wasm.js', 'node_modules/sql.js/dist/sql-wasm.wasm', 'node_modules/exceljs/dist/exceljs.min.js', 'manifest.webmanifest', 'sw.js']) {
   if (!existsSync(join(www, f))) { console.error('ناقص ملف في www: ' + f); process.exit(1); }
 }
 writeFileSync(join(www, 'index.html'), html);

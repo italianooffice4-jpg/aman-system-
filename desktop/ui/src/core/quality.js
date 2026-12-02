@@ -35,7 +35,7 @@ export function qualityBoard() {
     try { review = (month && typeof matchReviewState === 'function') ? matchReviewState(month).report : null; } catch (e) { review = null; }
     let mirror = null;
     try { mirror = (window.__amanRel && __amanRel.verifyLiveNow) ? __amanRel.verifyLiveNow() : null; } catch (e) { mirror = null; }
-    return c.buildQualityBoard({ month, recon, companies: S.companies || [], sheets, auditGroups: groups, reviewReport: review, mirror });
+    return c.buildQualityBoard({ month, recon, companies: S.companies || [], emps: S.emps || [], sheets, auditGroups: groups, reviewReport: review, mirror });
   } catch (e) { return { unavailable: true, month: '', checks: [], totalViolations: 0 }; }
 }
 
