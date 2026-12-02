@@ -34,9 +34,9 @@ await page.evaluate(() => { chatSend('اكتب لي فقرة قصيرة عن أ�
 await page.waitForFunction(() => AIH.length >= 2 && AIH[1] && AIH[1].r === 'assistant', null, { timeout: 8000 });
 const call = await page.evaluate(() => window.__aiCalls[0] || null);
 ok('chatSend يستدعي desk.ai بمصدر gemini وموديله ومفتاحه', !!call && call.prov === 'gemini' && call.model === 'gemini-3.5-flash-lite' && call.key === 'FAKE-KEY-FOR-TEST-ONLY', call && { prov: call.prov, model: call.model });
-ok('السياق المرسل يشمل سطر الموظف بتليفونه وتعليماتي الإضافية', !!call && call.system.includes('موظف: محمد أحمد علي') && call.system.includes('تليفون: 01000000001') && call.system.includes('أجب باختصار شديد'), call && call.system.slice(0, 200));
-ok('رقم شغلي لا يظهر كتليفون موظف في السياق المرسل', !!call && !call.system.includes('تليفون: 01201087984'));
-ok('السياق يشمل حداثة _u والسيارة والمهمة', !!call && call.system.includes('آخر تحديث: 2026-11-29') && call.system.includes('سيارة: س 1234') && call.system.includes('مهمة: تجديد الرخصة'));
+ok('السياق المرسل معقَّم: سطر الموظف بمعرّف مجهّل وقومي بآخر 4 أرقام وأجر بنطاق وتعليماتي الإضافية', !!call && await page.evaluate((sys) => sys.includes('موظف: ' + window.amanCore.aiEmpId('m1')) && sys.includes('•••4567') && sys.includes('أجر: 4000–5999') && !sys.includes('محمد أحمد علي') && !sys.includes('تليفون:') && !sys.includes('29901011234567') && sys.includes('أجب باختصار شديد'), call.system), call && call.system.slice(0, 200));
+ok('رقم شغلي غائب تماماً من السياق المرسل (حتى سطر الملحوظة حُذف)', !!call && !call.system.includes('01201087984'));
+ok('السياق يشمل حداثة _u والسيارة والمهمة (المهمة مغلّفة كبيانات)', !!call && call.system.includes('آخر تحديث: 2026-11-29') && call.system.includes('سيارة: س 1234') && call.system.includes('تجديد الرخصة'));
 ok('رد المساعد يظهر في المحادثة', await page.evaluate(() => AIH[1].t === 'رد تجريبي من Gemini'));
 for (const e of errors.filter((e) => !NOISE.test(e))) { fail++; console.log('  ✗ أخطاء JS', e); }
 await page.close();

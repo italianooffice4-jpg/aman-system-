@@ -54,7 +54,7 @@ writeFileSync(swPath, sw.replaceAll('__AMAN_VERSION__', pkg.version));
 // الموجة 2ج: بناء sql.js المخصص (FTS5) — يصل ضمن نسخ src/ أعلاه؛
 // والتحقق أدناه يفشل البناء مبكرًا إن غاب (وإلا سقط الجهاز لمسار
 // LIKE بصمت عند التفعيل).
-for (const f of ['src/ui/aman-ui.js', 'src/ui/aman-ui.css', 'src/forms/forms-data.js', 'src/merge/xlsx-worker.js', 'src/merge/aman-v17-lock.js', 'src/merge/aman-core.bundle.js', 'src/merge/aman-v18-relational.js', 'src/merge/aman-pwa.js', 'src/vendor/sqljs-fts5/sql-wasm.js', 'src/vendor/sqljs-fts5/sql-wasm.wasm', 'node_modules/sql.js/dist/sql-wasm.js', 'node_modules/sql.js/dist/sql-wasm.wasm', 'manifest.webmanifest', 'sw.js']) {
+for (const f of ['src/ui/aman-ui.js', 'src/ui/aman-ui.css', 'src/forms/forms-data.js', 'src/merge/xlsx-worker.js', 'src/merge/aman-v17-lock.js', 'src/merge/aman-core.bundle.js', 'src/merge/aman-v18-relational.js', 'src/merge/aman-ai-hard.js', 'src/merge/aman-pwa.js', 'src/vendor/sqljs-fts5/sql-wasm.js', 'src/vendor/sqljs-fts5/sql-wasm.wasm', 'node_modules/sql.js/dist/sql-wasm.js', 'node_modules/sql.js/dist/sql-wasm.wasm', 'manifest.webmanifest', 'sw.js']) {
   if (!existsSync(join(www, f))) { console.error('ناقص ملف في www: ' + f); process.exit(1); }
 }
 writeFileSync(join(www, 'index.html'), html);

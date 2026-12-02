@@ -75,63 +75,37 @@
   }
   window.amanAiCall = amanAiCall;
 
-  /* ===== سياق كامل للمساعد: aiCtx الأصلي يرسل ملخصًا فقط (عدد المؤمن عليهم والمهام
-     والسيارات)، فالمساعد لا يرى تفاصيل الموظفين مثل التليفونات. هذا الغلاف يضيف كل
-     البيانات مضغوطة سطرًا لكل سجل، فيقرأها المساعد مع كل سؤال. رقم شغل صاحب البرنامج
-     01201087984 لا يُنسب لأي موظف. يُركَّب بعد تحميل index.html (مع إعادة محاولة). */
+  /* السياق الكامل للمساعد — معقَّم في الموجة 5، 5-1 (انظر amanFullCtx أدناه). */
   var WORK_PHONE = '01201087984';
+  /* ===== السياق الكامل المعقَّم (الموجة 5، 5-1 — ADR-044) =====
+     البناء نفسه في نواة aman-core (aiBuildFullCtx): الأسماء ← EMP-<hash>،
+     والقومي ← آخر 4 أرقام فقط، والأجور ← نطاقات، والتليفونات والرقم
+     التأميني ← حذف، وسطر الملحوظة الذي كان يذكر رقم الشغل نفسه حُذف —
+     لا رقم يغادر أصلاً. الفشل الآمن هو الإسقاط: بلا نواة أو عند أي خطأ
+     يُرجع سياقاً فارغاً (المساعد يجيب بلا بيانات) لا السياق القديم
+     بلا تعقيم. أسطر الحقن المُسقَطة تُسجَّل في سجل التدقيق (audit_log). */
   function amanFullCtx() {
     var base = '';
     try { base = _aiCtxOrig(); } catch (e) { base = ''; }
     try {
+      var core = (typeof window !== 'undefined' && window.amanCore) || null;
+      if (!core || typeof core.aiBuildFullCtx !== 'function') return '';
       var s = null;
       try { s = (typeof S !== 'undefined' && S) || null; } catch (e) { s = null; }
       if (!s) { try { s = JSON.parse(localStorage.getItem('ins_sys_v1') || '{}'); } catch (e) { s = {}; } }
       if (s && s.data) s = s.data;
       s = s || {};
-      var comp = {};
-      (s.companies || []).forEach(function (c) { comp[c.id] = c.name; });
-      var lines = [];
-      lines.push('--- كل بيانات البرنامج (سياق كامل) ---');
-      (s.companies || []).forEach(function (c) { lines.push('شركة: ' + (c.name || '') + ' | id=' + (c.id || '')); });
-      function updStr(u) {
-        if (!u) return '';
-        var d = new Date(+u);
-        if (isNaN(d)) return '';
-        var p = function (n) { return String(n).padStart(2, '0'); };
-        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
-      }
-      (s.emps || []).forEach(function (e) {
-        var ph = String(e.phone || '').trim();
-        var phone = (ph && ph !== WORK_PHONE) ? (' | تليفون: ' + ph) : '';
-        lines.push('موظف: ' + (e.name || '') + ' | كود: ' + (e.code || '') + ' | شركة: ' + (comp[e.cid] || e.cid || '') + ' | وظيفة: ' + (e.job || '') + ' | حالة: ' + (e.status || '') + ' | رقم تأميني: ' + (e.insno || '') + ' | قومي: ' + (e.nid || '') + ' | بداية: ' + (e.start || '') + ' | نهاية: ' + (e.end || '') + ' | أجر: ' + (e.wage || '') + ' | آخر تحديث: ' + updStr(e._u) + phone);
-      });
-      lines.push('ملحوظة: رقم ' + WORK_PHONE + ' هو رقم شغل صاحب البرنامج وليس رقم أي موظف.');
-      /* أحدث التغييرات: سؤال "آخر تحديث" لا يجد إجابة في سطور الموظفين وحدها،
-         فالموديل كان يبحث عن موظف بهذا الاسم. نضيف أحدث الإضافات والطلبات صراحة. */
+      var extra = '';
+      try { extra = localStorage.getItem('ins_ai_extra') || ''; } catch (e) { extra = ''; }
+      var built = core.aiBuildFullCtx({ base: base, data: s, extra: extra });
+      if (!built || typeof built.text !== 'string') return '';
       try {
-        var byU = (s.emps || []).filter(function (e) { return e._u; }).sort(function (a, b) { return (+b._u) - (+a._u); }).slice(0, 5);
-        byU.forEach(function (e) { lines.push('أحدث تحديث على موظف: ' + (e.name || '') + ' | آخر تحديث: ' + updStr(e._u) + ' | شركة: ' + (comp[e.cid] || e.cid || '') + ' | حالة: ' + (e.status || '')); });
-        var byStart = (s.emps || []).slice().sort(function (a, b) { return String(b.start || '').localeCompare(String(a.start || '')); }).slice(0, 5);
-        lines.push('--- أحدث التغييرات على الموظفين ---');
-        byStart.forEach(function (e) { lines.push('أحدث إضافة حسب تاريخ البداية: ' + (e.name || '') + ' | بداية: ' + (e.start || '') + ' | شركة: ' + (comp[e.cid] || e.cid || '') + ' | حالة: ' + (e.status || '')); });
-        var byIn = (s.emps || []).filter(function (e) { return e.reqInDate; }).sort(function (a, b) { return String(b.reqInDate).localeCompare(String(a.reqInDate)); }).slice(0, 5);
-        byIn.forEach(function (e) { lines.push('أحدث طلب دخول: ' + (e.name || '') + ' | تاريخ الدخول: ' + (e.reqInDate || '') + ' | نوع الطلب: ' + (e.rtype || '')); });
-        var byOut = (s.emps || []).filter(function (e) { return e.reqOutDate; }).sort(function (a, b) { return String(b.reqOutDate).localeCompare(String(a.reqOutDate)); }).slice(0, 5);
-        byOut.forEach(function (e) { lines.push('أحدث طلب خروج: ' + (e.name || '') + ' | تاريخ الخروج: ' + (e.reqOutDate || '')); });
-      } catch (e) { /* تجاهل */ }
-      (s.reqs || []).slice(0, 200).forEach(function (r) { lines.push('طلب دخول: ' + JSON.stringify(r)); });
-      (s.cars || []).forEach(function (c) { lines.push('سيارة: ' + (c.plate || '') + ' | رخصة: ' + (c.licExp || '') + ' | تأمين: ' + (c.insExp || '') + ' | فحص: ' + (c.inspExp || '')); });
-      (s.tasks || []).forEach(function (t) { lines.push('مهمة: ' + (t.title || '') + ' | موعد: ' + (t.due || '') + ' ' + (t.time || '') + ' | أولوية: ' + (t.pri || '') + ' | منجزة: ' + (t.done ? 'نعم' : 'لا')); });
-      (s.pay || []).slice(0, 100).forEach(function (p) { lines.push('كشف مرتبات: ' + JSON.stringify(p)); });
-      try {
-        var extra = localStorage.getItem('ins_ai_extra') || '';
-        if (extra.trim()) lines.push('--- تعليمات إضافية كتبها صاحب البرنامج للمساعد (اتبعها دائمًا) ---\n' + extra.trim());
-      } catch (e) { /* تجاهل */ }
-      var out = base + '\n' + lines.join('\n');
-      if (out.length > 150000) out = out.slice(0, 150000) + '\n[تم اختصار باقي البيانات لطولها]';
-      return out;
-    } catch (e) { return base; }
+        if (built.dropped && built.dropped.length && typeof lg === 'function') {
+          built.dropped.forEach(function (d) { lg('رفض حقن تعليمات', 'أُسقط سطر من السياق المرسل (' + (d.where || 'بيانات') + ') — نمط: ' + (d.pattern || '؟')); });
+        }
+      } catch (e) { /* لا شيء */ }
+      return built.text;
+    } catch (e) { return ''; }
   }
   var _aiCtxOrig = null;
   function installFullCtx(attempt) {
