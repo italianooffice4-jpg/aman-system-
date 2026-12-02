@@ -2317,8 +2317,11 @@ console.log('\n— W3-15: مربع الأيقونات الست في الشريط
     const jsBox = html.indexOf('src/merge/aman-iconbox.js');
     check(`W3-15.2a: index.html (${plat}) — CSS المربع بعد CSS النافبار`, cssNav >= 0 && cssBox > cssNav);
     check(`W3-15.2b: index.html (${plat}) — JS المربع بعد JS القفل (الـ chips تُنشأ عنده)`, jsLock >= 0 && jsBox > jsLock);
-    check(`W3-15.2c: index.html (${plat}) — الهيدر ما زال فيه الجرس والسمة والحساب والتذييل فيه الإصدار 9.0`, html.includes('id="bell"') && html.includes('id="thb"') && html.includes('id="ub"') && html.includes('الإصدار 9.0'));
+    check(`W3-15.2c: index.html (${plat}) — الهيدر ما زال فيه الجرس والسمة والحساب والتذييل فيه عقدة الإصدار بلا رقم ثابت`, html.includes('id="bell"') && html.includes('id="thb"') && html.includes('id="ub"') && html.includes('class="sf"') && html.includes('الإصدار') && !html.includes('الإصدار 9.0'));
   }
+  // W3-15.2d/e: شارة الإصدار تعرض رقم البناء الحقيقي وتفتح التحديثات بالضغطة (15.11.1).
+  check('W3-15.2d: aman-iconbox.js يقرأ رقم البناء من window.amanUpdate.version (نص أو دالة) ولا رقم ثابت فيه', ibJsD.includes('window.amanUpdate') && ibJsD.includes('au.version') && !ibJsD.includes("'9.0'") && ibJsD.includes('verPoll'));
+  check('W3-15.2e: الضغطة على شارة الإصدار تفتح نافذة التحديثات أو تستدعي الفحص اليدوي', ibJsD.includes("verWrap.addEventListener('click'") && ibJsD.includes('au.open()') && ibJsD.includes('au.check()'));
 
   // W3-15.3: منطق الوحدة — مفتاح إيقاف + نقل العقد الست + بلا إعادة رسم.
   check('W3-15.3a: مفتاح الإيقاف ins_iconbox=0 يعيد الوضع القديم (خروج مبكر قبل أي تغيير)', ibJsD.includes("localStorage.getItem('ins_iconbox') === '0'") && ibJsD.indexOf("ins_iconbox") < ibJsD.indexOf('function mount'));
@@ -2327,7 +2330,7 @@ console.log('\n— W3-15: مربع الأيقونات الست في الشريط
   check('W3-15.3c: العقد تُنقَل لا تُعاد كتابتها — الجرس والعين والسمة بالمعرّف، والقفل/المزامنة من #aman-chips، والإصدار من aside .sf', ibJsD.includes("getElementById('bell')") && ibJsD.includes("getElementById('mkb')") && ibJsD.includes("getElementById('thb')") && ibJsD.includes("getElementById('aman-chips')") && ibJsD.includes("querySelector('aside .sf')") && ibJsD.includes('appendChild(node)'));
   check('W3-15.3d: لا إعادة تعريف لمنطق قائم — الوحدة لا تعرّف bellM/th/toggleMask/syncModal/lock ولا تكتب innerHTML للجرس', !/function (bellM|th|toggleMask|syncModal|lock)\(/.test(ibJsD) && !ibJsD.includes("bell.innerHTML") && !ibJsD.includes("thb.innerHTML"));
   check('W3-15.3e: الحاوية القديمة #aman-chips تُخفى بعد النقل (بلا تكرار)', ibJsD.includes("chips.style.display = 'none'"));
-  check('W3-15.3f: الإصدار يُنقَل كما هو — العقدة نفسها تسمية (صنف fxb-lb) بلا إعادة كتابة نصها', ibJsD.includes("sf.classList.add('fxb-lb')") && !/sf\.textContent\s*=/.test(ibJsD));
+  check('W3-15.3f: الإصدار يُنقَل كما هو (العقدة نفسها تسمية بصنف fxb-lb) ونصها يُكتَب برقم البناء الحقيقي فقط عند اختلافه', ibJsD.includes("sf.classList.add('fxb-lb')") && ibJsD.includes("if (sf.textContent !== lbl) sf.textContent = lbl") && ibJsD.includes("'Aman System · الإصدار ' + v"));
 
   // W3-15.4: سلوك الانطواء/التوسع واللمس والإخفاء والمزامنة الحية.
   check('W3-15.4a: التوسع عند hover وfocus-within وصنف open (CSS)', ibCssD.includes('.fxb:hover, .fxb:focus-within, .fxb.open'));
@@ -2339,6 +2342,30 @@ console.log('\n— W3-15: مربع الأيقونات الست في الشريط
   check('W3-15.4g: الشاشات الضيقة ≤700px — صف كامل العرض والتسميات ظاهرة دائماً (على نمط النافبار)', ibCssD.includes('@media (max-width: 700px)') && ibCssD.includes('.fxb { position: static; display: flex; width: 100%; justify-content: space-around;') && ibCssD.includes('max-width: 100%; max-height: 32px; opacity: 1;'));
   check('W3-15.4h: الطباعة تخفي المربع', ibCssD.includes('@media print { .fxb-slot { display: none !important; } }'));
   check('W3-15.4i: syncHidden تكتب hidden فقط عند اختلاف القيمة — كتابة بلا شرط داخل مراقب الطفرات تولّد طفرة جديدة فتجمّد الصفحة', ibJsD.includes('lockWrap.hidden !== !!bLock.hidden') && ibJsD.includes('syncWrap.hidden !== !!bSync.hidden'));
+}
+
+// ================= W3-15.5: أداء لوحة الجودة (15.11.1) =================
+console.log('\n— W3-15.5: أداء لوحة الجودة —');
+{
+  // الغلاف العام (aman-v13-ui.js): div التحميل بدل الفراغ، ومعالج
+  // الفشل المولَّد عاماً يغلّف legacy() بـ try/catch مع رسالة واضحة.
+  // والمرآة (aman-v18-relational.js): وقت آخر تحقق + نتيجة مخزَّنة
+  // + تأجيل أعمال البدء لوقت الخمول بمهلة قصوى مضمونة.
+  for (const plat of ['desktop', 'android']) {
+    const v13 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
+    check(`W3-15.5a: الغلاف العام (${plat}) يعيد div فيه نص تحميل بدل الفراغ`, v13.includes("return '<div id=\"' + boxId + '\"><div class=\"mut\"") && v13.includes('جارٍ تحميل صفحة'));
+    check(`W3-15.5b: معالج الفشل المولَّد (${plat}) يغلّف legacy() بـ try/catch مع رسالة خطأ واضحة وتنبيه`, v13.includes("try { el.innerHTML = legacy(); toast('تعذر تحميل الشكل الجديد لصفحة") && v13.includes("catch (e) { console.error(e); el.innerHTML = '<div class=\"card\"") && v13.includes("toast('تعذر عرض الشكل القديم لصفحة"));
+    const v18 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v18-relational.js'), 'utf8');
+    check(`W3-15.5c: المرآة (${plat}) تسجّل وقت آخر تحقق G.lastVerifyAt في verifyNow والبدء وverifyLiveNow`, v18.includes('G.lastVerifyAt = 0') && (v18.match(/G\.lastVerifyAt = Date\.now\(\)/g) || []).length === 4);
+    check(`W3-15.5d: المرآة (${plat}) تعرّف verifyLiveCached وتعيد الحديثة أو null`, v18.includes('G.verifyLiveCached = function (maxAgeMs)') && v18.includes('return G.lastVerify;') && v18.includes('return null;'));
+    check(`W3-15.5e: المرآة (${plat}) تؤجل shadowCheck وverifyLive لوقت الخمول بمهلة قصوى مضمونة`, v18.includes('requestIdleCallback') && v18.includes('function runIdle(fn, maxMs)') && v18.includes('runIdle(function () { try { G.shadowCheck(); } catch (e) { log(\'shadowCheck error:\', e && e.message); } }, 5000)') && v18.includes('runIdle(function () {') && !v18.includes('setTimeout(function () { try { G.shadowCheck();'));
+  }
+  const v13D = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
+  const v13A = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
+  check('W3-15.5f: aman-v13-ui.js متطابق بايتاً بين المنصتين', v13D === v13A);
+  const v18D = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v18-relational.js'), 'utf8');
+  const v18A = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-v18-relational.js'), 'utf8');
+  check('W3-15.5g: aman-v18-relational.js متطابق بايتاً بين المنصتين', v18D === v18A);
 }
 
 // ================= التحديث والخلاصة =================

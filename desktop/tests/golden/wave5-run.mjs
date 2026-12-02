@@ -646,6 +646,16 @@ freshQuality = { counts: Object.fromEntries(board.checks.map((c) => [c.id, c.cou
   check('الصفحتان الرئيسيتان تسجّلان النسخة وتعدّان طلبات الذكاء قبل استدعائها', idxD.includes('ins_last_backup') && idxA.includes('ins_last_backup') && idxD.includes('aiBump') && idxA.includes('aiBump') && (idxD.match(/aiBump\(\);/g) || []).length === 2 && (idxA.match(/aiBump\(\);/g) || []).length === 2);
   check('سطح المكتب يصدّر إصداراً للتحديثات والإصلاح يُترجم إلى quality.fix في السجل', updateSrc.includes('version: () =>') && convertSrc.includes("'إصلاح جودة': 'quality.fix'"));
   check('التوثيق: R-Q1..R-Q8 و86 قاعدة، وملحق المراقبة، وقسم 11 في دليل التشغيل', rulesDoc.includes('R-Q1') && rulesDoc.includes('R-Q8') && rulesDoc.includes('86 قاعدة') && obsDoc.includes('لوحة الجودة') && runbookDoc.includes('## 11 — لوحة جودة البيانات'));
+  // 15.11.1 — أداء اللوحة: reconAll مرة واحدة، وحساب بعد أول رسم،
+  // وفحص واحد مفتوح بترقيم 50، وتخزين مؤقت للمرآة 60 ثانية.
+  const [contraD, contraA] = readBoth(path.join('ui', 'src', 'core', 'contra.js'));
+  check('الغراء: qualityBoard تحسب reconAll مرة واحدة وتمررها لـ audit وmatchReviewState', glueD.includes('qualityBoard(preRecon)') && glueD.includes('audit({ recon, month })') && glueD.includes('matchReviewState(month, recon)'));
+  check('الغراء: نتيجة verifyLiveNow مخزَّنة مؤقتاً ~60 ثانية للوحة والصحة', glueD.includes('VERIFY_CACHE_MS = 60000') && glueD.includes('verifyLiveCached(VERIFY_CACHE_MS)') && glueD.includes('cachedMirror()'));
+  check('audit تقبل recon محسوباً مسبقاً مع بقاء audit() بلا وسائط (المنصتان متطابقتان)', contraD === contraA && contraD.includes('export function audit(opts)') && contraD.includes('opts.recon') && contraD.includes("typeof reconAll === 'function' ? reconAll(m) : null"));
+  check('matchReviewState تقبل recon محسوباً مسبقاً (المنصتان)', idxD.includes('function matchReviewState(mo, preRecon)') && idxA.includes('function matchReviewState(mo, preRecon)'));
+  check('التقارير: اللوحة ref تُحسب بعد أول رسم عبر requestIdleCallback مع نص تحميل وتُعاد عند refresh()', finD.includes('const board = ref(null)') && finD.includes('requestIdleCallback') && finD.includes('جارٍ حساب لوحة جودة البيانات') && finD.includes('function refresh() { ver.value++; computeBoard(); }'));
+  check('التقارير: فحص واحد مفتوح بزر عرض/إخفاء وجدول عناصره بترقيم 50 صفاً للصفحة', finD.includes('ITEMS_PER_PAGE = 50') && finD.includes('toggleCheck') && finD.includes('openPageItems') && finD.includes("'إخفاء' : 'عرض العناصر'") && finD.includes('صفحة {{ num(openPage) }} من {{ num(openPages) }}'));
+  check('فحص الصحة عند 4 ثوانٍ يعيد استخدام نتيجة مرآة حديثة (<60 ثانية) قبل verifyLiveNow كامل', updateSrc.includes('verifyLiveCached(60000)') && updateSrc.includes('verifyLiveNow'));
 }
 {
   // حراس اصطناعية لملحق الجودة: لا رقم شغل، ولا تليفون بعد استبعاد القوميات،

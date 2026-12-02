@@ -72,16 +72,53 @@
       }
     }
 
-    /* الإصدار: العقدة نفسها «Aman System · الإصدار 9.0» تصير التسمية،
-       وأيقونتها نص «9.0» (لا أيقونة info في مجموعة الرموز). */
+    /* الإصدار: رقم البناء الحقيقي (لا رقم ثابت) — العقدة نفسها
+       «Aman System · الإصدار» تصير التسمية، وأيقونتها نص الرقم
+       (لا أيقونة info في مجموعة الرموز). المصدر: أندرويد
+       window.amanUpdate.version (نص)، وديسكتوب window.amanUpdate.version()
+       (دالة تقرأ info.version من D.updInfo — تُملأ بشكل غير متزامن
+       فيُعاد طلبها)؛ وإن تعذّر يبقى النص بلا رقم (لا رقم خاطئ أبداً).
+       الضغطة تفتح نافذة التحديثات (ديسكتوب) أو تستدعي الفحص اليدوي
+       (أندرويد) — استعادة سلوك شارة #au-chip القديمة. */
     var vic = el('span', 'fxb-ic');
-    vic.textContent = '9.0';
+    vic.textContent = '…';
     sf.classList.add('fxb-lb');
     var verWrap = el('span', 'fxb-it');
     verWrap.dataset.k = 'ver';
     verWrap.appendChild(vic);
     verWrap.appendChild(sf);
     box.appendChild(verWrap);
+    verWrap.style.cursor = 'pointer';
+    verWrap.title = 'التحديثات';
+    function readVer() {
+      try {
+        var au = window.amanUpdate;
+        if (au) {
+          if (typeof au.version === 'string' && au.version) return au.version;
+          if (typeof au.version === 'function') { var v = au.version(); if (v) return v; }
+        }
+      } catch (e) {}
+      return '';
+    }
+    function paintVer() {
+      var v = readVer();
+      if (!v) return false;
+      if (vic.textContent !== v) { vic.textContent = v; vic.style.fontSize = v.length > 4 ? '9px' : ''; }
+      var lbl = 'Aman System · الإصدار ' + v;
+      if (sf.textContent !== lbl) sf.textContent = lbl;
+      return true;
+    }
+    verWrap.addEventListener('click', function () {
+      try {
+        var au = window.amanUpdate;
+        if (au && typeof au.open === 'function') { au.open(); return; }
+        if (au && typeof au.check === 'function') { au.check(); }
+      } catch (e) {}
+    });
+    (function verPoll(n) {
+      if (paintVer()) return;
+      if (n < 12) setTimeout(function () { verPoll(n + 1); }, 500);
+    })(0);
 
     /* الحاوية القديمة فارغة الآن — تُخفى (تبقى العقدتان المنقولتان حيّتين). */
     chips.style.display = 'none';

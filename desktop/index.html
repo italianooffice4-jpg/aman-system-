@@ -131,7 +131,7 @@ body.sbo::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.5);z-in
 <body class="lo">
 <div id="splash"><div><div id="sl"></div><span class="wm" style="display:block;font-size:54px;margin-top:20px">Aman <span>System</span></span><span class="wsub" style="display:block;margin-top:10px">نظام إدارة التأمينات</span><span style="opacity:.7;display:block;margin-top:16px">جارٍ التحميل…</span></div></div>
 <div class="app">
-<aside id="side"><div class="brand"><span id="bl"></span><div class="bt"><b class="wmb">Aman <span>System</span></b><small>نظام إدارة التأمينات</small></div></div><div class="nav" id="nav"></div><div class="sf">Aman System · الإصدار 9.0</div></aside>
+<aside id="side"><div class="brand"><span id="bl"></span><div class="bt"><b class="wmb">Aman <span>System</span></b><small>نظام إدارة التأمينات</small></div></div><div class="nav" id="nav"></div><div class="sf">Aman System · الإصدار</div></aside>
 <div class="mainw">
 <header class="top"><button class="ib" onclick="tgs()" id="mb" title="القائمة"></button><div class="crumb" id="crumb"></div><button class="gsb" onclick="gs()"><span id="gi"></span><span>بحث سريع…</span><kbd>Ctrl K</kbd></button><div id="act"></div><button class="ib" id="bell" onclick="bellM()" title="التنبيهات"></button><button class="ib" id="thb" onclick="th()" title="الوضع الليلي"></button><button class="ib" id="ub" onclick="userM()" title="الحساب"></button></header>
 <main id="view"></main>
@@ -438,7 +438,7 @@ function revStore(){try{if(RCREV)return RCREV;RCREV=JSON.parse(localStorage.getI
 function revSave(){try{localStorage.setItem('ins_match_rev',JSON.stringify(RCREV||{}))}catch(e){}}
 function matchConfThreshold(){try{return amanCore.parseMatchConf(localStorage.getItem('ins_match_conf'))}catch(e){return 0.95}}
 function reviewEnabled(){try{return amanCore.syncReviewEnabled(localStorage)}catch(e){return false}}
-function matchReviewState(mo){const r=reconAll(mo);let dec={};try{dec=amanCore.parseReviewLog(S.log||[])}catch(e){}const mine=revStore();Object.keys(mine).forEach(k=>{if(!dec[k])dec[k]=mine[k]});return amanCore.annotateRecon(r,{month:mo,companies:S.companies,autoThreshold:matchConfThreshold(),decisions:dec})}
+function matchReviewState(mo, preRecon){const r=preRecon||reconAll(mo);let dec={};try{dec=amanCore.parseReviewLog(S.log||[])}catch(e){}const mine=revStore();Object.keys(mine).forEach(k=>{if(!dec[k])dec[k]=mine[k]});return amanCore.annotateRecon(r,{month:mo,companies:S.companies,autoThreshold:matchConfThreshold(),decisions:dec})}
 function reviewDecide(key,decision,newEmpId){const st=matchReviewState(RC);const en=(st.queue||[]).find(q=>q.key==key);if(!en)return toast('انتهت صلاحية هذا البند — أعد فتح المطابقة');let ne=null;if(decision=='reassign'){ne=S.emps.find(e=>e.id==newEmpId);if(!ne)return toast('اختر موظفاً أولاً')}const rec={decision,by:CU?CU.name:'',at:Date.now(),newEmpId:ne?ne.id:''};const d=amanCore.reviewLogDetail(en,decision,ne);const m=revStore();m[key]=rec;revSave();lg('مراجعة مطابقة',d.detail,en.emp.id);save();go('rec');toast('تم تسجيل القرار في سجل التدقيق',1)}
 /*== wave4-review:end ==*/
 const UK='ins_users',SK='ins_sess';let CU=null;

@@ -35,7 +35,16 @@
         const c = window.amanCore;
         if (c && typeof c.runUpdateHealthCheck === 'function') {
           let mirror = null;
-          try { const R = window.__amanRel; if (R && typeof R.verifyLiveNow === 'function') mirror = R.verifyLiveNow(); } catch (e) { mirror = { ok: false, problems: ['تعذر فحص المرآة'] }; }
+          // 15.11.1: فحص البدء عند ~3 ثوانٍ يسجَّل في G.lastVerify،
+          // فإن كان عمره أقل من ~60 ثانية أُعيد استخدامه هنا بدل
+          // إعادة verifyLiveNow() كاملاً عند 4 ثوانٍ.
+          try {
+            const R = window.__amanRel;
+            if (R) {
+              if (typeof R.verifyLiveCached === 'function') mirror = R.verifyLiveCached(60000);
+              if (mirror == null && typeof R.verifyLiveNow === 'function') mirror = R.verifyLiveNow();
+            }
+          } catch (e) { mirror = { ok: false, problems: ['تعذر فحص المرآة'] }; }
           let uiOk = true;
           try { uiOk = !!(document.body && document.body.textContent && document.body.textContent.trim().length > 50); } catch (e) { uiOk = false; }
           failures = c.runUpdateHealthCheck({ errors: errs, uiOk, mirror }).failures;

@@ -147,8 +147,10 @@
       setTimeout(() => {
         try { if (window.AmanUI) AmanUI.unmount(); } catch (e) {}
         const el = document.getElementById(boxId);
-        if (el) { el.innerHTML = legacy(); }
-        toast('تعذر تحميل الشكل الجديد لصفحة «' + title + '»، تم عرض الشكل القديم');
+        if (el) {
+          try { el.innerHTML = legacy(); toast('تعذر تحميل الشكل الجديد لصفحة «' + title + '»، تم عرض الشكل القديم'); }
+          catch (e) { console.error(e); el.innerHTML = '<div class="card" style="color:var(--bad)">تعذر عرض الشكل القديم لصفحة «' + title + '» — أعد تحميل الصفحة وحاول مجدداً</div>'; toast('تعذر عرض الشكل القديم لصفحة «' + title + '»'); }
+        }
       }, 0);
     };
     const tryBtn = '<div style="text-align:left;margin:0 0 10px"><button class="btn s sm noprint" onclick="amanSwitch' + N + '(true)">جرّب الشكل الجديد (تجريبي)</button></div>';
@@ -162,7 +164,7 @@
         const el = document.getElementById(boxId); if (!el) return;
         try { AmanUI[mountFn](el); } catch (e) { console.error(e); window['aman' + N + 'Fail'](); }
       }, 0);
-      return '<div id="' + boxId + '"></div>';
+      return '<div id="' + boxId + '"><div class="mut" style="padding:12px">جارٍ تحميل صفحة «' + title + '»…</div></div>';
     };
   });
 })();

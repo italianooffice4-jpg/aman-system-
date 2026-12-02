@@ -83,7 +83,18 @@ async function openCustom(browser, { hasTouch = false, width = 1280, height = 80
   ok('المربع موجود في الشريط العلوي (6 عناصر بالترتيب: جرس، عين، سمة، قفل، مزامنة، إصدار)', st && st.items.map((i) => i.k).join(',') === 'bell,mkb,thb,lock,sync,ver', st && st.items.map((i) => i.k));
   ok('العقد الثلاث منقولة داخل المربع (الجرس والعين والسمة آباؤهم أغلفة المربع)', st.bellParent === 'bell' && st.mkbParent === 'mkb' && st.thbParent === 'thb', [st.bellParent, st.mkbParent, st.thbParent]);
   ok('الحاوية القديمة #aman-chips مخفية (بلا تكرار) وتذييل الإصدار خرج من الشريط الجانبي', st.chipsDisplay === 'none' && st.sfInAside === false, [st.chipsDisplay, st.sfInAside]);
-  ok('تسمية الإصدار هي نص العقدة نفسها «Aman System · الإصدار 9.0»', st.verLabel === 'Aman System · الإصدار 9.0', st.verLabel);
+  ok('تسمية الإصدار هي نص العقدة نفسها بلا رقم ثابت (في بيئة الاختبار بلا محدِّث: «Aman System · الإصدار»)', st.verLabel === 'Aman System · الإصدار', st.verLabel);
+  // شارة الإصدار: رقم البناء الحقيقي من window.amanUpdate.version + الضغطة تفتح التحديثات (15.11.1).
+  await page.evaluate(() => { window.amanUpdate = { version: '15.11.1', open: () => { window.__verOpened = true; }, check: () => { window.__verChecked = true; } }; });
+  await page.waitForFunction(() => { const it = document.querySelector('.fxb-it[data-k="ver"] .fxb-lb'); return it && it.textContent === 'Aman System · الإصدار 15.11.1'; }, { timeout: 8000 });
+  const ver = await page.evaluate(() => {
+    const it = document.querySelector('.fxb-it[data-k="ver"]');
+    return { label: (it.querySelector('.fxb-lb') || {}).textContent || '', ic: (it.querySelector('.fxb-ic') || {}).textContent || '' };
+  });
+  ok('شارة الإصدار تعرض رقم البناء الحقيقي (دائرة + تسمية: 15.11.1)', ver.label === 'Aman System · الإصدار 15.11.1' && ver.ic === '15.11.1', ver);
+  await page.click('.fxb-it[data-k="ver"]');
+  const opened = await page.evaluate(() => window.__verOpened === true);
+  ok('الضغطة على شارة الإصدار تفتح نافذة التحديثات', opened === true, opened);
   ok('في بيئة الاختبار (بلا PIN وبلا سحابة): القفل والمزامنة مخفيان بلا فراغ، والأربعة الباقية ظاهرة', st.items.find((i) => i.k === 'lock').hidden === true && st.items.find((i) => i.k === 'sync').hidden === true && ['bell', 'mkb', 'thb', 'ver'].every((k) => st.items.find((i) => i.k === k).hidden === false), st.items);
   ok('عرض الفتحة يساوي عرض المربع منطوياً (بلا فراغ زائد)', st.slotW > 0 && Math.abs(st.slotW - st.boxW) <= 2, [st.slotW, st.boxW]);
 

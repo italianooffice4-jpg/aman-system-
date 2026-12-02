@@ -27,6 +27,7 @@
   var isAndroid = !!window.Capacitor;
   var ds = null, ready = false, pendingMirror = false, fileDirty = false, writeTimer = null;
   G.lastVerify = null;
+  G.lastVerifyAt = 0;
   G.lastEvent = null;
   G.lastShadow = null;
   G.sqlEngine = null;
@@ -136,17 +137,27 @@
     if (!ds || !ready) { toast('المرآة غير جاهزة بعد', 0); return; }
     try {
       var v = ds.verifyLive();
-      G.lastVerify = v;
+      G.lastVerify = v; G.lastVerifyAt = Date.now();
       toast(v.ok ? 'المرآة مطابقة لـ JSON تمامًا' : 'انحراف في المرآة: ' + (v.problems || []).slice(0, 2).join('؛ '), v.ok ? 1 : 0);
       if (window.go) go('set');
     } catch (e) { toast('تعذر التحقق: ' + (e && e.message), 0); }
   };
   // الموجة 4 — الخطوة 4-5أ: فحص سلامة برمجي بلا واجهة لفحص ما بعد
   // التحديث (aman-update.js): null = المرآة غير جاهزة بعد فتُتخطى
-  // لا تُفشِل التحديث؛ وإلا نتيجة verifyLive كما هي.
+  // لا تُفشِل التحديث؛ وإلا نتيجة verifyLive كما هي. كل فحص جديد
+  // يسجَّل في G.lastVerify وG.lastVerifyAt (يستخدمهما
+  // verifyLiveCached وفحص الصحة عند 4 ثوانٍ).
   G.verifyLiveNow = function () {
     if (!ds || !ready) return null;
-    try { return ds.verifyLive(); } catch (e) { return { ok: false, counts: {}, problems: ['تعذر فحص المرآة: ' + (e && e.message || e)] }; }
+    try { var v = ds.verifyLive(); G.lastVerify = v; G.lastVerifyAt = Date.now(); return v; } catch (e) { var f = { ok: false, counts: {}, problems: ['تعذر فحص المرآة: ' + (e && e.message || e)] }; G.lastVerify = f; G.lastVerifyAt = Date.now(); return f; }
+  };
+  // نتيجة تحقق حديثة (أحدث من maxAgeMs، افتراضياً 60 ثانية) أو
+  // null — لتفادي إعادة فحص المرآة كاملاً عند كل لوحة/صحة/فحص
+  // تحديث خلال المهلة؛ فحصٌ جديد يُطلب صراحةً بـ verifyLiveNow.
+  G.verifyLiveCached = function (maxAgeMs) {
+    var max = (typeof maxAgeMs === 'number' && maxAgeMs > 0) ? maxAgeMs : 60000;
+    if (G.lastVerify && G.lastVerifyAt && (Date.now() - G.lastVerifyAt) < max) return G.lastVerify;
+    return null;
   };
   G.backfillNow = function () {
     if (!ds || !ready) { toast('المرآة غير جاهزة بعد', 0); return; }
@@ -404,6 +415,16 @@
   };
 
   // ---------- التهيئة (سطح المكتب فقط) ----------
+  // تأجيل عملٍ ثقيل لوقت خمول المتصفح (بمهلة قصوى مضمونة maxMs)
+  // حتى لا يزاحم رسم الواجهة الأولى عند البدء؛ وبلا
+  // requestIdleCallback يُنفَّذ بعد المهلة نفسها بـ setTimeout.
+  function runIdle(fn, maxMs) {
+    var cap = (typeof maxMs === 'number' && maxMs > 0) ? maxMs : 10000;
+    try {
+      if (typeof requestIdleCallback === 'function') { requestIdleCallback(function () { try { fn(); } catch (e) { log('idle task error:', e && e.message); } }, { timeout: cap }); return; }
+    } catch (e) {}
+    setTimeout(fn, cap);
+  }
   async function init() {
     if (!isDesktop) { log('أندرويد — المرآة خاملة (Q2: سطح مكتب أولاً)'); return; }
     try {
@@ -474,11 +495,14 @@
         }
       } catch (e) { log('rebuildSearchText error:', e && e.message); }
       // 2ج: الفحص الذاتي للظل (مقارنة مخرجات الشاشات التسع — لا يقلب شيئاً).
-      setTimeout(function () { try { G.shadowCheck(); } catch (e) { log('shadowCheck error:', e && e.message); } }, 5000);
-      setTimeout(function () {
+      // مؤجل لوقت الخمول (بمهلة قصوى 5 ثوانٍ) فلا يزاحم رسم البدء.
+      runIdle(function () { try { G.shadowCheck(); } catch (e) { log('shadowCheck error:', e && e.message); } }, 5000);
+      // فحص المرآة عند البدء — مؤجل لوقت الخمول (بمهلة قصوى 3 ثوانٍ)،
+      // ويسجَّل وقته في G.lastVerifyAt ليعيد فحص الصحة استخدامه.
+      runIdle(function () {
         try {
           var v = ds.verifyLive();
-          G.lastVerify = v;
+          G.lastVerify = v; G.lastVerifyAt = Date.now();
           if (!v.ok) log('verifyLive عند البدء:', v.problems);
         } catch (e) { log('verifyLive error:', e && e.message); }
       }, 3000);

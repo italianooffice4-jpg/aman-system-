@@ -34,17 +34,23 @@ function dups(key, label, sev, getKey, desc) {
   return { id: key, sev, title: label, items };
 }
 
-export function audit() {
+export function audit(opts) {
   const groups = CHECKS.map(([id, sev, title, fn]) => ({ id, sev, title, items: E().flatMap((e) => { try { return fn(e); } catch (x) { return []; } }) }));
   groups.push(dups('dup_nid', 'رقم قومي مكرر', 'err', (e) => dig(e.nid || '').replace(/\D/g, '').length === 14 ? dig(e.nid).replace(/\D/g, '') : '', (k) => 'الرقم ' + k));
   groups.push(dups('dup_insno', 'رقم تأميني مكرر', 'err', (e) => String(e.insno || '').trim(), (k) => 'الرقم التأميني ' + k));
   groups.push(dups('dup_code', 'كود مكرر داخل نفس الشركة', 'warn', (e) => (e.code ? e.cid + '|' + e.code : ''), (k) => 'الكود ' + k.split('|')[1]));
-  // مطابقة كشوف المرتبات مع البرنامج (آخر شهر مرفوع) — نفس منطق مطابقة الكشوف القديمة
+  // مطابقة كشوف المرتبات مع البرنامج (آخر شهر مرفوع) — نفس منطق مطابقة الكشوف القديمة.
+  // opts.recon: نتيجة reconAll محسوبة مسبقاً (من qualityBoard) فلا
+  // تُعاد حساباً؛ وبلا opts يبقى الاستدعاء القديم audit() كما هو.
   try {
     const months = [...new Set(PY().map((b) => b.month))].sort();
-    if (months.length && typeof reconAll === 'function') {
-      const m = months[months.length - 1], r = reconAll(m), bad = r.it.filter((i) => !GOOD.includes(i.t));
-      groups.push({ id: 'payroll', sev: bad.some((i) => TT[i.t][1] === 'r') ? 'err' : 'warn', title: 'اختلاف كشف ' + m + ' عن بيانات البرنامج', items: bad.map((i) => ({ eid: i.e && i.e.id, name: (i.e && i.e.name) || (i.ps && i.ps[0] && i.ps[0].name) || '—', company: i.e ? cn(i.e.cid) : '', text: TT[i.t][0] + (i.m ? ' — ' + i.m : '') })) });
+    if (months.length) {
+      const m = (opts && opts.month) || months[months.length - 1];
+      const r = (opts && opts.recon) || (typeof reconAll === 'function' ? reconAll(m) : null);
+      if (r && r.it) {
+        const bad = r.it.filter((i) => !GOOD.includes(i.t));
+        groups.push({ id: 'payroll', sev: bad.some((i) => TT[i.t][1] === 'r') ? 'err' : 'warn', title: 'اختلاف كشف ' + m + ' عن بيانات البرنامج', items: bad.map((i) => ({ eid: i.e && i.e.id, name: (i.e && i.e.name) || (i.ps && i.ps[0] && i.ps[0].name) || '—', company: i.e ? cn(i.e.cid) : '', text: TT[i.t][0] + (i.m ? ' — ' + i.m : '') })) });
+      }
     }
   } catch (x) { /* لا شيء */ }
   const found = groups.filter((g) => g.items.length);
