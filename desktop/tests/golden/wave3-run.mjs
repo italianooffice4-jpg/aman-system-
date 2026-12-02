@@ -2158,6 +2158,7 @@ console.log('\n— W3-13: التنقل بالأسهم بين خلايا الجد
     check(`W3-13.4h: index.html (${plat}) — جداول rec (تفاصيل + قائمة كشوف) وemp وreq وfin وlog وcompTable شبكية`, (html.match(/<table data-gridnav tabindex=0>/g) || []).length === 7);
     const dataSfc = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v15-data.js'), 'utf8');
     check(`W3-13.4l: زر «فتح نافذة التحديثات» في بطاقة التدرج بشاشة البيانات والنسخ لا في الإعدادات (${plat})`, dataSfc.includes('فتح نافذة التحديثات') && dataSfc.includes('updOpen') && dataSfc.includes('window.amanUpdate.open') && !setSfc.includes('فتح نافذة التحديثات'));
+    check(`W3-13.4m: زر «فحص التحديثات الآن» بديل أندرويد في بطاقة التدرج عند غياب open ووجود check (${plat})`, dataSfc.includes('فحص التحديثات الآن') && dataSfc.includes('updCheck') && dataSfc.includes('window.amanUpdate.check'));
   }
   {
     const gridD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'core', 'gridnav.js'), 'utf8');
@@ -2170,6 +2171,8 @@ console.log('\n— W3-13: التنقل بالأسهم بين خلايا الجد
     const empSfc = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'EmpPage.vue'), 'utf8');
     check('W3-13.4j: EmpPage.vue — جدول DataTable مغلف بديف شبكي (PrimeVue يسقط السمات على المكوّن نفسه)', empSfc.includes('<div data-gridnav tabindex="0">') && !empSfc.includes('<DataTable data-gridnav'));
     check('W3-13.4k: ShortcutsSettings.vue — التقاط + حفظ + حذف فردي + إعادة تعيين الكل', ssD.includes('startCap') && ssD.includes('addBinding') && ssD.includes('removeBinding') && ssD.includes('resetCustomShortcuts') && ssD.includes('إعادة تعيين الكل'));
+    const updA = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-update-android.js'), 'utf8');
+    check('W3-13.4n: محدّث الأندرويد يعرّف check بلا open ويعرض البانر عند الفحص اليدوي في الحالتين', updA.includes('window.amanUpdate = { check') && !updA.includes('open:') && updA.includes('else if (manual) show(r, true)'));
   }
 
   // W3-13.5: التنقل بالأسهم وEnter بين حقول النماذج (formnav) + إصلاح أغلفة DataTable.

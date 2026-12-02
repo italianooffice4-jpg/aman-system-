@@ -188,8 +188,8 @@
     return '';
   }
   function secUpdates() {
-    let updOpenBtn = '';
-    try { if (window.amanUpdate && typeof window.amanUpdate.open === 'function') updOpenBtn = '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn" data-a="updOpen">فتح نافذة التحديثات</button></div>'; } catch (e) { /* لا زر */ }
+    let updBtn = '';
+    try { if (window.amanUpdate && typeof window.amanUpdate.open === 'function') updBtn = '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn" data-a="updOpen">فتح نافذة التحديثات</button></div>'; else if (window.amanUpdate && typeof window.amanUpdate.check === 'function') updBtn = '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn" data-a="updCheck">فحص التحديثات الآن</button></div>'; } catch (e) { /* لا زر */ }
     const on = lsGet('ins_sync_upd') === '1';
     const id = lsGet('ins_upd_device_id') || '';
     let bucket = '—';
@@ -199,7 +199,7 @@
     const body = '<p class="mut">الموجة 4 — 4-5أ (§4.8): التحديث يصل لقناة من الأجهزة حسب نسبتها (10% ثم 50% ثم 100% — يرفعها الناشر عند النشر)، وشريحة هذا الجهاز من معرّفه الثابت. جهازك الرئيسي يصله التحديث أخيراً عند اكتمال التدرج (قاعدة R10). عند فشل التشغيل بعد التحديث يرجع البرنامج للإصدار السابق تلقائياً ويُسجَّل السبب في سجل العمليات. التحقق من التوقيع (4-5ب) مقيَّد بقرار التوقيع — لم يبدأ بعد.</p>' +
       '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" data-f="upd"' + (on ? ' checked' : '') + '> تفعيل التدرج (ins_sync_upd)</label>' +
       '<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" data-f="updOwner"' + (isOwner ? ' checked' : '') + '> هذا جهازي الرئيسي — يصله التحديث عند اكتمال التدرج (100%)</label>' +
-      '<p>معرّف الجهاز: <b>' + E(id || '—') + '</b> · الشريحة: <b>' + E(bucket) + '</b></p>' + updOpenBtn;
+      '<p>معرّف الجهاز: <b>' + E(id || '—') + '</b> · الشريحة: <b>' + E(bucket) + '</b></p>' + updBtn;
     return card('التحديثات المتدرجة', body, 'dx-upd');
   }
   function secPwa() {
@@ -252,7 +252,8 @@
     delAll: () => { try { delAll(); } catch (e) {} },
     resetAll: () => { try { resetAll(); } catch (e) {} },
     pwaInstall: () => { try { if (window.amanPwa && window.amanPwa.install) window.amanPwa.install(); } catch (e) {} },
-    updOpen: () => { try { if (window.amanUpdate && typeof window.amanUpdate.open === 'function') window.amanUpdate.open(); } catch (e) {} }
+    updOpen: () => { try { if (window.amanUpdate && typeof window.amanUpdate.open === 'function') window.amanUpdate.open(); } catch (e) {} },
+    updCheck: () => { try { if (window.amanUpdate && typeof window.amanUpdate.check === 'function') window.amanUpdate.check(); } catch (e) {} }
   };
   document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('#dx-body [data-a]'); if (!b) return; ev.preventDefault(); const f = act[b.dataset.a]; if (f) Promise.resolve(f(b.dataset.v)).catch((e) => { console.error('[dx]', e); tx('تعذر تنفيذ الإجراء'); }); });
   let sTm = 0;
