@@ -205,10 +205,10 @@ bb9bf17560292b3cacb29717f0ca5daad06c728ac16b15730933352df9bcd419  ./AmanSystem_v
 bdd618cd3ca4f057e6def33526395be7464ce7cabea3a5050a674b237d8483ac  ./AmanSystem_v15_5_1_fixes/AmanSystem_v15_5_1/desktop/version.json
 904443b30d5ff191045c661ad20431298a2541fd1284625437aa23ebf1e4d529  ./AmanSystem_v15_5_1_fixes/AmanSystem_v15_5_1/original-upload/AmanSystem_v11.zip
 a04af1f0b709e2e128e804022dc930a96edf5646329520881fa4c1d206806083  ./AmanSystem_v15_5_1_fixes/AmanSystem_v15_5_1/reference/scan-error-screenshot.png
-d28d02ecbde6329e8fcd6fea7dee338a8bc39e01b617fe69fcb687aecf95bea7  ./BUILD_AND_RUN.md
+5e729a0fc5fcb4be961a12fde690a09465c01ec28791cb03f0eff63e17a7b219  ./BUILD_AND_RUN.md
 87f8a32817d5304fbd40282e32136686e7006dd316e3129acda4146870e6b9e7  ./FX_NOTES.md
 ab91b8d2131e9767a369bc925f23d377f9431b5848ce8746c9e682dfd9644744  ./HANDOFF.md
-acd5b7465c4bc0f59d593380ad7ee777cca433dbfb5f34c91c6094b3188b7aae  ./MANIFEST.sha256
+f5804d81375bc1a689afa7a4b4b5d9e26f4310011305387b4ab4cf14da514172  ./MANIFEST.sha256
 bbc5547b71c0d79ef2cb8b400bc5274569229628de9432f07e6797f10427a9d5  ./NEXT_STEPS.md
 c206f18e93eed85f4b05505b4b83f3412c1700d062d21354aef443dc150564ec  ./PHASE1_NOTES.md
 84cc1c9ad5e80f840b7ea6e8df7992fb4f9c24ca01ecc25ca8e1376710cac0ef  ./PHASE2_NOTES.md
@@ -233,7 +233,7 @@ e739837af4a0baf23366392f634663b5fadc98ac1c428f493311f8b75d436fbb  ./ROADMAP.md
 40d0ff1b14d7bd3e1dada903ce0899ea8bfcf0901f04bd32b39600d60875982f  ./SECURITY_NOTES.md
 cbb616c0811798e04e2920ea80434957977eeaf7e80900fbae2524b8bce9f9f8  ./START_HERE.md
 3396871b611682b076e435a16b12fa2b69db409dbfb203aecb95d570bd992706  ./SYNC_AR.md
-81cb28c8d0faae53eaf78f2bfa71e74f797ea4b6497a3750338403aa67c4b44f  ./UPDATES_AR.md
+d885df7f2d7b9b19602efb2975d4fea293626fe374a327b9414f5cf6bfba861b  ./UPDATES_AR.md
 a9ccb07ea6c3108cb759ae67b979e79cdc36ba50f55848d01323309e05b18109  ./android/.github/workflows/build-apk.yml
 5e3dc1d1fd577a73c5bf28c848f6b6fb21c5844da5131a52efb0636d07180978  ./android/.gitignore
 cc715f659971927948c4170d6a81163df9e957b6de92cc063908648ff1f62a34  ./android/MERGE_NOTES.md
@@ -379,7 +379,7 @@ b218113d856766f6c2944bd1f58ae3ad28d844f58b1a3bde8e01771c43d3e977  ./android/ui/s
 c835f804cd3d17331228ce1201ae05ff663bdc72ed2994e535dfc0552a301e68  ./android/ui/src/main.js
 20e3559ada5a97ccfee6fb370263ff95b75f3dc61e9516585729ba9d3a1e4159  ./android/ui/src/style.css
 c0140da5518e62b98439e325121860515092b36f1475021747935e276b5f0ae3  ./android/ui/vite.config.js
-616df4dec404d3d56b5933466cf13bd605ee9b86a30f4e2b8c65a38f4fc2b818  ./android/update-pubkey.json
+aebbb304551a9d3eea679a45eb60f697cc7e8f1c3d55cd0dd388bcccb270884b  ./android/update-pubkey.json
 b91e4c06e28a0d598e7c0f9815cb77f5b6fd4aa78115a43f89a8aee605e51355  ./build-apk.yml
 b49c4434e2ceda104cd7c5ac03ee1cb1b9de6cba87a5225bf3d2529993169ec1  ./config-samples/README.md
 5b5bbe243887e9279c393778bc00bd22fc98b01e59752c25abb3af4f6c3146eb  ./config-samples/aman-config.sample.json
@@ -487,7 +487,7 @@ d264a846fcd7463ad6a03bc80abeb6c536a9379acd360858057d0c6671b3ade5  ./desktop/src/
 9225b4c686f7e20ed82392d9928f0ddef0e3e95b90d2a2318666fa438bd001e7  ./desktop/src/vendor/sqljs-fts5/README.md
 18f2087e78c5d6fd6f9f7246a4575039acecde61f5fff29025adfe82312304a3  ./desktop/src/vendor/sqljs-fts5/sql-wasm.js
 94dfdb2a0657bdf88f8a32cd4438e35c3bd75c7944edda9426500da47b4b56f1  ./desktop/src/vendor/sqljs-fts5/sql-wasm.wasm
-a666086e8c4ae975f2feed22396f31a98a54077a0ca81b60ee752f24dc39611c  ./desktop/tests/golden/README.md
+a32ff783afd5ebd954da8f19dbc405f41581800c4a91ec7b995327dd8cfb1ccb  ./desktop/tests/golden/README.md
 c3756e4836a2728d1bdb94f9039a476a9f363397ed8beec39940bd8443effeae  ./desktop/tests/golden/cases.json
 5355b3291c8320ae60102993f65444f2b87de2eaf5d484a74b66b2c959465a4c  ./desktop/tests/golden/expected.json
 9635a28c91032ee9a016df1b0c790818123161df3690d85bd9f768a7c779bcea  ./desktop/tests/golden/packaging-run.mjs
@@ -509,7 +509,7 @@ ef0f3f039de087a82a654527e0eb7dbdaf0db5bca4e4172aee769bdc8b0dda92  ./desktop/test
 4c3e344e5aecb0d90ee272df75bd95c448c47a530271d0d90dcca89372b2f9d3  ./desktop/tests/golden/wave3-run.mjs
 477441e7da9f5b779edffb94edd4916d51fead44379cbd875f927123ba9785a4  ./desktop/tests/golden/wave4-cases.json
 aa4482796edef1af848c069c894cda54bccf71ab42cc83af8d5c4fc9f3b64c7a  ./desktop/tests/golden/wave4-expected.json
-33cea69752638e125b3cd89474d062217dc613d1b2b9d137906e7fae7b7ffb10  ./desktop/tests/golden/wave4-run.mjs
+ec37b8fad32f4321818940277e898b89467dbc34eee883a4d89c80d714db0ab2  ./desktop/tests/golden/wave4-run.mjs
 3d1c2f530ff1d6e8755872a78a380d3a7f575aa90c94a1dbb068d05a54a93570  ./desktop/tests/golden/wave5-cases.json
 6418027d93a3fdbe004d9a16867590e2ef159a035c64a7b2aec2c2b0a738704f  ./desktop/tests/golden/wave5-docs-cases.json
 28f7dce8336605525cf09b4261100350ad37fc5b7aff3ee0f7abcc3d2e14f03d  ./desktop/tests/golden/wave5-docs-expected.json
@@ -629,7 +629,7 @@ c835f804cd3d17331228ce1201ae05ff663bdc72ed2994e535dfc0552a301e68  ./desktop/ui/s
 20e3559ada5a97ccfee6fb370263ff95b75f3dc61e9516585729ba9d3a1e4159  ./desktop/ui/src/style.css
 c0140da5518e62b98439e325121860515092b36f1475021747935e276b5f0ae3  ./desktop/ui/vite.config.js
 4a06f1b378d34d7fa0a36b894ff0825762f4e87001b97802beadaf35278d3fee  ./desktop/update-config.json
-616df4dec404d3d56b5933466cf13bd605ee9b86a30f4e2b8c65a38f4fc2b818  ./desktop/update-pubkey.json
+aebbb304551a9d3eea679a45eb60f697cc7e8f1c3d55cd0dd388bcccb270884b  ./desktop/update-pubkey.json
 9bb2cbaf66b3b2852a88e185b7cfae59f37d783e18f3921dce42d65c73b1d02d  ./desktop/updater.js
 d32474041538a0af284368d90d8ebfa6b992e3b5970af059a6e66b019639b0fa  ./desktop/v15.5.0.md
 3cab047cabcb30634c595031e5e0732ddd50acd1df27f41bae1864397b67f294  ./desktop/v15.5.1.md
@@ -637,11 +637,11 @@ d32474041538a0af284368d90d8ebfa6b992e3b5970af059a6e66b019639b0fa  ./desktop/v15.
 b4eaa6108fb4b7c1e13053233a06df477e4128c1bcca55b10b02b8e6ecc46135  ./desktop/version.json
 04c65305d6a73822da9d4429873ad5eeb20538144a4fa2582d5297b04938f657  ./desktop/zip.js
 ea7782d86882c1a908a8fc4ad3c62b16845dcf67ae42be3bd7f074e1b10ca35a  ./docs/wave-0/README.md
-7834974c3233216695e94e0041fce757721375845230afbdeadb8c4719bdbfaa  ./docs/wave-0/adrs.md
+94d2b57c74c48b208fdf06dcd3cb1b41960f93d769c07e6ffdbf667649b3e050  ./docs/wave-0/adrs.md
 88259637c2d4a2322b844218af179d3ba08872494d5946f0d043087e3bb596ec  ./docs/wave-0/business-rules.md
 2045d5a2778c57fd6adb3b42d3b1f3b3da1e12da274bc85834d0a3f8e7e11773  ./docs/wave-0/key-management.md
 99d1bf1eda47fbc5d5d930730170cdc1cb39eee51fbd320a1cfdd2b2194b889f  ./docs/wave-0/observability.md
-5f0c0f7bb261fa93722aa7363f4c00105a64a066cb5d4bfb90738ee88e7b3d86  ./docs/wave-0/runbook.md
+f05c221b651aeaf3ca208df56c3574a18707bb1d68a357a300542a1bb6c086b2  ./docs/wave-0/runbook.md
 9234cda3b5845b57d2c3229433d01d1b13a5fd87fdd803d5c79bb3701bc74212  ./docs/wave-0/status-check-2026-11-30.md
 d2e94188c6b2c7ea2f58039cee10856c31d08fe88a2eb542cb1ac797985abec9  ./docs/wave-0/threat-model.md
 2d90ceb14853d496a092787244121a8873b5def71b38365cdf43ecae08505d76  ./docs/wave-2/measure-m1-m9.md
