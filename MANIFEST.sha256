@@ -208,7 +208,7 @@ a04af1f0b709e2e128e804022dc930a96edf5646329520881fa4c1d206806083  ./AmanSystem_v
 dfebc8a114873b2f95770acd9487ed2f1ce89d1287b2915a1122b5c17cf2c838  ./BUILD_AND_RUN.md
 87f8a32817d5304fbd40282e32136686e7006dd316e3129acda4146870e6b9e7  ./FX_NOTES.md
 ab91b8d2131e9767a369bc925f23d377f9431b5848ce8746c9e682dfd9644744  ./HANDOFF.md
-716b5bd6862ba1a612725dbc491d98242cb2a81dd911981729ff2e01cf470966  ./MANIFEST.sha256
+42d47346538cfc3eecc13768fbfed7cf61ee8d3267ab22a5ab843d9326bde3b4  ./MANIFEST.sha256
 bbc5547b71c0d79ef2cb8b400bc5274569229628de9432f07e6797f10427a9d5  ./NEXT_STEPS.md
 c206f18e93eed85f4b05505b4b83f3412c1700d062d21354aef443dc150564ec  ./PHASE1_NOTES.md
 84cc1c9ad5e80f840b7ea6e8df7992fb4f9c24ca01ecc25ca8e1376710cac0ef  ./PHASE2_NOTES.md
@@ -299,7 +299,7 @@ e2c6e7eee8244c7507191b758f6b248b2fb6b8755a7fe78422d1e98ab581f15e  ./android/src/
 10bf9cccadd0f444c16d34f526a938ec9ac53e4fe037ed097c4187f6ee273052  ./android/src/merge/aman-v15-data.js
 27d95f91fed62cd661159343d924cd16905ec199a0800d9c88585499fec83639  ./android/src/merge/aman-v15-forms.js
 089476cdbc95ad9dd4634ad6725249a90e616920dc24511a3d310c2374508b56  ./android/src/merge/aman-v15-reports.css
-ee38f818d2927f4b1abafa22f8b9a859d843b060743d2a3bc11fd1eab9246d28  ./android/src/merge/aman-v15-reports.js
+f245ba38e5bedf46299701125339bfd09b26d8703049513a7b8d46dcb4a029c0  ./android/src/merge/aman-v15-reports.js
 e6dd8e7eee7ed39380b8b9e033e15571233ec71e4bd99cbf044e52cbba0a14fc  ./android/src/merge/aman-v16-fx.css
 62f05730bbe0554815d1f23526ebdb08a1f5cfbe5c75426932ed740f79c0b212  ./android/src/merge/aman-v16-fx.js
 3f9411be0ae41632050a6d975df28a33f7da21d48750a3273be3bb3448fed0fb  ./android/src/merge/aman-v16-secure.js
@@ -471,7 +471,7 @@ e2c6e7eee8244c7507191b758f6b248b2fb6b8755a7fe78422d1e98ab581f15e  ./desktop/src/
 10bf9cccadd0f444c16d34f526a938ec9ac53e4fe037ed097c4187f6ee273052  ./desktop/src/merge/aman-v15-data.js
 27d95f91fed62cd661159343d924cd16905ec199a0800d9c88585499fec83639  ./desktop/src/merge/aman-v15-forms.js
 089476cdbc95ad9dd4634ad6725249a90e616920dc24511a3d310c2374508b56  ./desktop/src/merge/aman-v15-reports.css
-ee38f818d2927f4b1abafa22f8b9a859d843b060743d2a3bc11fd1eab9246d28  ./desktop/src/merge/aman-v15-reports.js
+f245ba38e5bedf46299701125339bfd09b26d8703049513a7b8d46dcb4a029c0  ./desktop/src/merge/aman-v15-reports.js
 e6dd8e7eee7ed39380b8b9e033e15571233ec71e4bd99cbf044e52cbba0a14fc  ./desktop/src/merge/aman-v16-fx.css
 62f05730bbe0554815d1f23526ebdb08a1f5cfbe5c75426932ed740f79c0b212  ./desktop/src/merge/aman-v16-fx.js
 7bf862c1c2396c26e50d4a3f3d54755d824e77ba5cc66eae5c43337ad64abc2c  ./desktop/src/merge/aman-v16-secure.js
@@ -493,7 +493,7 @@ d264a846fcd7463ad6a03bc80abeb6c536a9379acd360858057d0c6671b3ade5  ./desktop/src/
 3fb311ddb949b2acc77d0682f5f4f8634e935120d31dea42ce487bf9514f31e5  ./desktop/tests/golden/README.md
 c3756e4836a2728d1bdb94f9039a476a9f363397ed8beec39940bd8443effeae  ./desktop/tests/golden/cases.json
 5355b3291c8320ae60102993f65444f2b87de2eaf5d484a74b66b2c959465a4c  ./desktop/tests/golden/expected.json
-425b270ce0f14797a3463d076206bbe89ba292415075bbe0de471a77530b946e  ./desktop/tests/golden/form2-run.mjs
+8dacdeac9bdd465d8a4d6471e35911a857bebc3ec668ec6ffe8f050a06b76d5a  ./desktop/tests/golden/form2-run.mjs
 9635a28c91032ee9a016df1b0c790818123161df3690d85bd9f768a7c779bcea  ./desktop/tests/golden/packaging-run.mjs
 534becfd4938e91dae8da456b8bf3cb0859a29e8f9d01c1168e21fd443ae90b3  ./desktop/tests/golden/run.mjs
 677d7e76c9a707f9171479c14e4c746802de123bbd7a99e52e3cb0b649dde3a1  ./desktop/tests/golden/wave1-cases.json
