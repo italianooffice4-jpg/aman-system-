@@ -30,6 +30,7 @@ var amanCore = (() => {
     AI_EVAL_LOG_CAP: () => AI_EVAL_LOG_CAP,
     AI_EVAL_THRESHOLDS: () => AI_EVAL_THRESHOLDS,
     AI_INJECTION_PATTERNS: () => AI_INJECTION_PATTERNS,
+    AI_RULES_KEYS: () => AI_RULES_KEYS,
     AI_STRUCTURED_TYPES: () => AI_STRUCTURED_TYPES,
     AI_TASK_PRI: () => AI_TASK_PRI,
     AI_TOOLS_ALLOWLIST: () => AI_TOOLS_ALLOWLIST,
@@ -42,6 +43,11 @@ var amanCore = (() => {
     ALERT_PAY_DAYS_DEFAULT: () => ALERT_PAY_DAYS_DEFAULT,
     ALERT_REPORT_FREQS: () => ALERT_REPORT_FREQS,
     ALERT_REPORT_FREQ_DEFAULT: () => ALERT_REPORT_FREQ_DEFAULT,
+    ALERT_RULE_ACTIONS: () => ALERT_RULE_ACTIONS,
+    ALERT_RULE_ACTION_LABELS: () => ALERT_RULE_ACTION_LABELS,
+    ALERT_RULE_FIELDS: () => ALERT_RULE_FIELDS,
+    ALERT_RULE_FIELD_LABELS: () => ALERT_RULE_FIELD_LABELS,
+    APPROVAL_CONFIRM_WORD: () => APPROVAL_CONFIRM_WORD,
     BY_RECENT_ORDER: () => BY_RECENT_ORDER,
     CFS: () => CFS,
     DEFAULT_RULES: () => DEFAULT_RULES,
@@ -54,6 +60,8 @@ var amanCore = (() => {
     EXCLUDED_FROM_VERIFY: () => EXCLUDED_FROM_VERIFY,
     FTS_TABLES: () => FTS_TABLES,
     GOOD: () => GOOD,
+    IMPACTFUL_KINDS: () => IMPACTFUL_KINDS,
+    IMPACTFUL_KIND_LABELS: () => IMPACTFUL_KIND_LABELS,
     LATEST_MIGRATION_TAG: () => LATEST_MIGRATION_TAG,
     MATCH_AUTO_DEFAULT: () => MATCH_AUTO_DEFAULT,
     MATCH_CONFIDENCE: () => MATCH_CONFIDENCE,
@@ -66,6 +74,7 @@ var amanCore = (() => {
     SEARCHABLE_TABLES: () => SEARCHABLE_TABLES,
     SEARCH_SKIP_KEYS: () => SEARCH_SKIP_KEYS,
     SEARCH_TEXT_FLAG: () => SEARCH_TEXT_FLAG,
+    SECOND_CONFIRM_KINDS: () => SECOND_CONFIRM_KINDS,
     SEED_RULE_ROW: () => SEED_RULE_ROW,
     SHADOW_SCREENS: () => SHADOW_SCREENS,
     SYNC_APPLIED_CAP: () => SYNC_APPLIED_CAP,
@@ -110,6 +119,7 @@ var amanCore = (() => {
     aiFNV1a: () => aiFNV1a,
     aiNormAr: () => aiNormAr,
     aiParseStructured: () => aiParseStructured,
+    aiRulesEnabled: () => aiRulesEnabled,
     aiScanInjection: () => aiScanInjection,
     aiScrubText: () => aiScrubText,
     aiToolAllowed: () => aiToolAllowed,
@@ -124,8 +134,11 @@ var amanCore = (() => {
     appendAudit: () => appendAudit,
     applyResolvedRow: () => applyResolvedRow,
     applySyncBatch: () => applySyncBatch,
+    approvalAuditEntry: () => approvalAuditEntry,
+    approvalLogDetail: () => approvalLogDetail,
     auditFromRow: () => auditFromRow,
     auditHash: () => auditHash,
+    buildApproval: () => buildApproval,
     buildAuditEntry: () => buildAuditEntry,
     buildResolution: () => buildResolution,
     buildReviewQueue: () => buildReviewQueue,
@@ -170,6 +183,8 @@ var amanCore = (() => {
     deviceBucket: () => deviceBucket,
     dmy: () => dmy,
     empFromRow: () => empFromRow,
+    evaluateAlertRules: () => evaluateAlertRules,
+    executeImpactful: () => executeImpactful,
     fileNumberMap: () => fileNumberMap,
     fileNumberTotal: () => fileNumberTotal,
     findRowInStore: () => findRowInStore,
@@ -178,6 +193,7 @@ var amanCore = (() => {
     fnv1a32: () => fnv1a32,
     fts5Available: () => fts5Available,
     fts5MatchExpr: () => fts5MatchExpr,
+    gateImpactful: () => gateImpactful,
     hasProblem: () => hasProblem,
     hayText: () => hayText,
     importPayroll: () => importPayroll,
@@ -204,6 +220,8 @@ var amanCore = (() => {
     normalizeS: () => normalizeS,
     normalizeSearchText: () => normalizeSearchText,
     parseAlertDays: () => parseAlertDays,
+    parseAlertRule: () => parseAlertRule,
+    parseAlertRules: () => parseAlertRules,
     parseAlertSettings: () => parseAlertSettings,
     parseFileQuery: () => parseFileQuery,
     parseManifestRollout: () => parseManifestRollout,
@@ -214,10 +232,12 @@ var amanCore = (() => {
     parseUpdSettings: () => parseUpdSettings,
     parseUpdatePubkey: () => parseUpdatePubkey,
     payAlerts: () => payAlerts,
+    previewAlertRule: () => previewAlertRule,
     readFlip: () => readFlip,
     reconAll: () => reconAll,
     reportDue: () => reportDue,
     requestFromRow: () => requestFromRow,
+    requiresSecondConfirm: () => requiresSecondConfirm,
     resignEmployee: () => resignEmployee,
     resolveConflict: () => resolveConflict,
     restoreRow: () => restoreRow,
@@ -229,6 +249,7 @@ var amanCore = (() => {
     ruleAt: () => ruleAt,
     ruleFromCfg: () => ruleFromCfg,
     ruleFromRow: () => ruleFromRow,
+    ruleLabel: () => ruleLabel,
     ruleRowToCalc: () => ruleRowToCalc,
     runFromRow: () => runFromRow,
     runUpdateHealthCheck: () => runUpdateHealthCheck,
@@ -240,6 +261,7 @@ var amanCore = (() => {
     searchTextForTaskRow: () => searchTextForTaskRow,
     searchTextForVehicleRow: () => searchTextForVehicleRow,
     searchWords: () => searchWords,
+    serializeAlertRules: () => serializeAlertRules,
     setEmployeeWage: () => setEmployeeWage,
     setFlip: () => setFlip,
     setRequestStatus: () => setRequestStatus,
@@ -5059,6 +5081,171 @@ ${JSON.stringify(sortDeep(rest))}`);
   function scheduledAlertCount(computed) {
     if (!computed) return 0;
     return (computed.license || []).length + (computed.confirm || []).length + (computed.pay || []).length + (computed.reports || []).length;
+  }
+
+  // src/ai-rules.js
+  var AI_RULES_KEYS = {
+    rules: "ins_ai_rules",
+    // مفتاح القلب (5-3) — افتراضياً مغلق
+    store: "ins_alert_rules",
+    // JSON: مصفوفة قواعد [{id, field, days, action, enabled}]
+    lastCheck: "ins_ai_rules_last_check"
+    // ميلي ثانية — آخر تقييم مجدول
+  };
+  var ALERT_RULE_FIELDS = ["license", "confirm", "pay"];
+  var ALERT_RULE_ACTIONS = ["notify", "task", "dashboard"];
+  var ALERT_RULE_FIELD_LABELS = {
+    license: "\u0631\u062E\u0635\u0629 \u062A\u0646\u062A\u0647\u064A \u062E\u0644\u0627\u0644 N \u064A\u0648\u0645\u0627\u064B",
+    confirm: "\u0637\u0644\u0628 \u0628\u0644\u0627 \u062A\u0623\u0643\u064A\u062F \u0623\u0643\u062B\u0631 \u0645\u0646 N \u064A\u0648\u0645\u0627\u064B",
+    pay: "\u0643\u0634\u0641 \u0628\u0635\u0641\u0648\u0641 \u063A\u064A\u0631 \u0645\u0637\u0627\u0628\u0642\u0629 \u0628\u0639\u062F N \u064A\u0648\u0645\u0627\u064B"
+  };
+  var ALERT_RULE_ACTION_LABELS = {
+    notify: "\u0646\u0628\u0651\u0647\u0646\u064A",
+    task: "\u0623\u0636\u0641 \u0645\u0647\u0645\u0629",
+    dashboard: "\u0623\u0638\u0647\u0631 \u0641\u064A \u0644\u0648\u062D\u0629 \u0627\u0644\u062A\u062D\u0643\u0645"
+  };
+  function aiRulesEnabled(raw) {
+    return raw === "1" || raw === 1 || raw === true;
+  }
+  function parseAlertRule(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    if (typeof raw.id !== "string" || !raw.id.trim()) return null;
+    if (!ALERT_RULE_FIELDS.includes(raw.field)) return null;
+    const days = parseAlertDays(raw.days, NaN);
+    if (!Number.isFinite(days)) return null;
+    if (!ALERT_RULE_ACTIONS.includes(raw.action)) return null;
+    return {
+      id: raw.id.trim(),
+      field: raw.field,
+      days,
+      action: raw.action,
+      enabled: raw.enabled !== false
+    };
+  }
+  function parseAlertRules(raw) {
+    let arr = raw;
+    if (typeof raw === "string") {
+      try {
+        arr = JSON.parse(raw);
+      } catch (e) {
+        return [];
+      }
+    }
+    if (!Array.isArray(arr)) return [];
+    const seen = /* @__PURE__ */ new Set();
+    const out = [];
+    for (const r of arr) {
+      const rule = parseAlertRule(r);
+      if (!rule || seen.has(rule.id)) continue;
+      seen.add(rule.id);
+      out.push(rule);
+    }
+    return out;
+  }
+  function serializeAlertRules(rules) {
+    return JSON.stringify(parseAlertRules(rules));
+  }
+  function ruleLabel(rule) {
+    const r = parseAlertRule(rule);
+    if (!r) return "";
+    const field = ALERT_RULE_FIELD_LABELS[r.field].replace("N", String(r.days));
+    return `\u0625\u0630\u0627 ${field} \u0641\u0640 ${ALERT_RULE_ACTION_LABELS[r.action]}`;
+  }
+  function evaluateAlertRules(rules, input, nowMs) {
+    const valid = parseAlertRules(rules).filter((r) => r.enabled);
+    if (!valid.length) return [];
+    const now = Number(nowMs) || Date.now();
+    const today = new Date(now).toISOString().slice(0, 10);
+    const inp = input || {};
+    const out = [];
+    for (const rule of valid) {
+      let matches = [];
+      if (rule.field === "license") matches = licenseAlerts(inp.cars, rule.days, today);
+      else if (rule.field === "confirm") matches = confirmAlerts(inp.emps, rule.days, today);
+      else if (rule.field === "pay") matches = payAlerts(inp.pay, inp.unmatchedByMonth, rule.days, today);
+      if (matches.length) out.push({ ruleId: rule.id, field: rule.field, action: rule.action, count: matches.length, matches });
+    }
+    return out;
+  }
+  function previewAlertRule(rule, input, nowMs) {
+    const r = parseAlertRule(rule);
+    if (!r) return { ok: false, reason: "invalid-rule" };
+    const res = evaluateAlertRules([{ ...r, enabled: true }], input, nowMs);
+    const hit = res[0] || { count: 0, matches: [] };
+    return { ok: true, rule: r, count: hit.count, sample: hit.matches.slice(0, 3) };
+  }
+  var IMPACTFUL_KINDS = ["delete-emp", "edit-wage", "bulk-edit", "apply-recon-auto", "send-report"];
+  var IMPACTFUL_KIND_LABELS = {
+    "delete-emp": "\u062D\u0630\u0641 \u0645\u0648\u0638\u0641",
+    "edit-wage": "\u062A\u0639\u062F\u064A\u0644 \u0623\u062C\u0631",
+    "bulk-edit": "\u062A\u0639\u062F\u064A\u0644 \u062C\u0645\u0627\u0639\u064A",
+    "apply-recon-auto": "\u062A\u0637\u0628\u064A\u0642 \u0645\u0637\u0627\u0628\u0642\u0629 \u062A\u0644\u0642\u0627\u0626\u064A\u0629",
+    "send-report": "\u0625\u0631\u0633\u0627\u0644 \u062A\u0642\u0631\u064A\u0631"
+  };
+  var SECOND_CONFIRM_KINDS = ["delete-emp", "bulk-edit"];
+  var APPROVAL_CONFIRM_WORD = "\u062A\u0623\u0643\u064A\u062F";
+  function requiresSecondConfirm(kind) {
+    return SECOND_CONFIRM_KINDS.includes(kind);
+  }
+  function buildApproval(action) {
+    if (!action || typeof action !== "object") return null;
+    if (!IMPACTFUL_KINDS.includes(action.kind)) return null;
+    if (typeof action.target !== "string" || !action.target.trim()) return null;
+    if (!Array.isArray(action.changes) || !action.changes.length) return null;
+    const changes = [];
+    for (const c of action.changes) {
+      if (!c || typeof c.label !== "string" || !c.label.trim()) return null;
+      changes.push({ label: c.label.trim(), from: String(c.from ?? ""), to: String(c.to ?? "") });
+    }
+    const previewLines = changes.map((c) => `${c.label}: \u0645\u0646 \xAB${c.from}\xBB \u0625\u0644\u0649 \xAB${c.to}\xBB`);
+    return {
+      kind: action.kind,
+      kindLabel: IMPACTFUL_KIND_LABELS[action.kind],
+      target: action.target.trim(),
+      targetLabel: typeof action.targetLabel === "string" ? action.targetLabel : action.target.trim(),
+      changes,
+      previewLines,
+      needsSecond: requiresSecondConfirm(action.kind)
+    };
+  }
+  function gateImpactful(approval, decision) {
+    if (!approval || typeof approval !== "object" || !IMPACTFUL_KINDS.includes(approval.kind)) {
+      return { authorized: false, reason: "invalid-kind" };
+    }
+    if (!decision || typeof decision !== "object") return { authorized: false, reason: "needs-confirmation" };
+    if (decision.verdict === "rejected") return { authorized: false, reason: "rejected" };
+    if (decision.verdict !== "approved") return { authorized: false, reason: "needs-confirmation" };
+    if (approval.needsSecond && decision.second !== APPROVAL_CONFIRM_WORD) {
+      return { authorized: false, reason: "needs-second" };
+    }
+    return { authorized: true, reason: "ok" };
+  }
+  function executeImpactful(approval, decision, executor) {
+    const gate = gateImpactful(approval, decision);
+    if (!gate.authorized) return { ok: false, reason: gate.reason, executed: false };
+    if (typeof executor !== "function") return { ok: false, reason: "no-executor", executed: false };
+    const result = executor();
+    return { ok: true, reason: "ok", executed: true, result };
+  }
+  function approvalLogDetail(approval, decision) {
+    if (!approval || typeof approval !== "object") return "";
+    const verdict = decision && decision.verdict === "approved" ? "\u0645\u0648\u0627\u0641\u0642\u0629" : "\u0631\u0641\u0636";
+    const second = approval.needsSecond ? decision && decision.second === APPROVAL_CONFIRM_WORD ? " \u2014 \u062A\u0623\u0643\u064A\u062F \u062B\u0627\u0646\u064D: \u0646\u0639\u0645" : " \u2014 \u062A\u0623\u0643\u064A\u062F \u062B\u0627\u0646\u064D: \u0644\u0627" : "";
+    return `${verdict} \u0639\u0644\u0649 ${approval.kindLabel || approval.kind} (${approval.targetLabel || approval.target})${second} \u2014 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629: ${approval.previewLines ? approval.previewLines.join("\u061B ") : ""}`;
+  }
+  function approvalAuditEntry(approval, decision, atMs) {
+    if (!approval || typeof approval !== "object" || !IMPACTFUL_KINDS.includes(approval.kind)) return null;
+    const approved = !!(decision && decision.verdict === "approved");
+    return {
+      ts: Number(atMs) || Date.now(),
+      action: "approval",
+      entity_type: approval.kind,
+      entity_id: approval.target,
+      before: JSON.stringify((approval.changes || []).map((c) => ({ label: c.label, from: c.from }))),
+      after: JSON.stringify((approval.changes || []).map((c) => ({ label: c.label, to: c.to }))),
+      meta: JSON.stringify({ verdict: approved ? "approved" : "rejected", second: !!approval.needsSecond }),
+      result: approved ? "ok" : "denied"
+    };
   }
 
   // src/updates.js

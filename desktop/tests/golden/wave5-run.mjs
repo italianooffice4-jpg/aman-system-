@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// اختبارات ذهبية لمجموعة التقييم العربية — الموجة 5، المرحلة 5-0 (W5-1).
+// اختبارات ذهبية لمجموعة التقييم العربية — الموجة 5، المرحلة 5-0 (W5-1)
+// والمرحلة 5-3 (W5-5: قواعد تنبيه بلا كود + مسارات موافقة).
 // الفكرة: لا كود ذكاء في هذه المرحلة، فلا نموذج حقيقي يُقاس. ما يُقاس هنا
 // هو بروتوكول التقييم نفسه: الأسئلة العربية (wave5-cases.json) بإجاباتها
 // المتوقعة ونسب الصحة المتفق عليها، وسكربت تشغيل محلي (هذا الملف) يعطي
@@ -8,6 +9,10 @@
 // إطلاقاً (المشغّل بلا شبكة: لا fetch ولا XHR، والفحص الثابت أدناه يثبت
 // ذلك). أسئلة البيانات يُعيد المشغّل حساب إجاباتها مستقلاً من dataset
 // نفسه (لا يثق في expect)، والفشل يُسجَّل لا يُخفى.
+// وفي W5-5 تُختبر النواة النقية مباشرة (packages/aman-core/src/ai-rules.js)
+// والغراء (aman-v21-rules.js) في صندوق vm بمؤقتات وبيانات اصطناعية —
+// بلا متصفح وبلا شبكة: قواعد تُقيَّم وتُنبّه، وفعل مؤثر بلا تأكيد لا
+// يُنفَّذ أبداً، والقرارات تُسجَّل في سلسلة تجزئة.
 // الاستخدام (من مجلد desktop):  node tests/golden/wave5-run.mjs [--root <جذر المستودع>] [--update]
 // --update يعيد توليد wave5-expected.json وwave5-docs-expected.json من الحالات الحالية — راجع الفروق قبل تثبيتها.
 // والمرحلة 5-2 (W5-4) في الملف نفسه: وحدة aman-v21-docs.js الحتمية
@@ -19,6 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as aiHard from '../../../packages/aman-core/src/ai-hard.js';
 import vm from 'node:vm';
+import * as core from '../../../packages/aman-core/src/index.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -46,6 +52,8 @@ const V10A_PATH = path.join(ROOT, 'android', 'src', 'merge', 'aman-v10.js');
 const V9D_PATH = path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v9.js');
 const V9A_PATH = path.join(ROOT, 'android', 'src', 'merge', 'aman-v9.js');
 const GOLDEN_README_PATH = path.join(HERE, 'README.md');
+const RUNBOOK_PATH = path.join(ROOT, 'docs', 'wave-0', 'runbook.md');
+const ADRS_PATH = path.join(ROOT, 'docs', 'wave-0', 'adrs.md');
 
 let pass = 0;
 let fail = 0;
@@ -278,6 +286,155 @@ for (const g of ['classification', 'extraction', 'duplicate']) {
 }
 check('النسبة الإجمالية لـ W5-4 = المتوقعة (100%)', docOverall.accuracy === docsExpected.accuracy.overall, `${(docOverall.accuracy * 100).toFixed(0)}%`);
 check('قائمة فشل W5-4 فارغة كما في المتوقع', docFailures.length === 0 && Array.isArray(docsExpected.failures) && docsExpected.failures.length === 0, docFailures.map((f) => f.id).join(','));
+// ---------- المجموعة W5-5: القواعد بلا كود والموافقة (5-3) ----------
+console.log('\n— فحوص الحزمة (W5-5 — قواعد بلا كود + مسارات موافقة) —');
+const R = cases.rules;
+const NOW55 = Date.parse(`${R.today}T12:00:00Z`);
+const input55 = { cars: R.cars, emps: R.emps, pay: R.pay, unmatchedByMonth: R.unmatchedByMonth };
+
+// W5-5.1: التطبيع — الفاسد يُسقَط لا يُقيَّم.
+const parsed55 = core.parseAlertRules(R.rules);
+check('W5-5.1a: تطبيع القواعد: 4 صالحة من 7 — الفاسد (حقل/أيام/إجراء) يُسقَط', parsed55.length === 4 && parsed55.map((r) => r.id).join(',') === 'r1,r2,r3,r4', JSON.stringify(parsed55.map((r) => r.id)));
+check('W5-5.1b: JSON فاسد أو null أو كائن يعيد [] بلا رمي', core.parseAlertRules('not json').length === 0 && core.parseAlertRules(null).length === 0 && core.parseAlertRules({}).length === 0);
+check('W5-5.1c: قاعدة بلا معرّف أو بأيام خارج المدى تُرفض', core.parseAlertRule({ field: 'license', days: 30, action: 'notify' }) === null && core.parseAlertRule({ id: 'x', field: 'license', days: 99999, action: 'notify' }) === null);
+check('W5-5.1d: مفتاح القلب ins_ai_rules يقبل 1 فقط (افتراضياً مغلق)', core.aiRulesEnabled('1') === true && core.aiRulesEnabled('0') === false && core.aiRulesEnabled(null) === false && core.aiRulesEnabled('yes') === false);
+check('W5-5.1e: التسلسل ذهاباً وإياباً يحفظ القواعد الصالحة الأربع', JSON.stringify(core.parseAlertRules(core.serializeAlertRules(R.rules))) === JSON.stringify(parsed55));
+check('W5-5.1f: وصف القاعدة عربي مفهوم (الحقل + الأيام + الإجراء)', core.ruleLabel(parsed55[0]).includes('رخصة تنتهي خلال 30 يوماً') && core.ruleLabel(parsed55[0]).includes('نبّهني'), core.ruleLabel(parsed55[0]));
+
+// W5-5.2: التقييم — على الحقول المعروفة من 4-4 نفسها.
+const eval55 = core.evaluateAlertRules(R.rules, input55, NOW55);
+check('W5-5.2a: التقييم: 3 قواعد مطابقة (r1/r2/r3) — المعطلة r4 لا تظهر', eval55.length === 3 && eval55.map((r) => r.ruleId).join(',') === 'r1,r2,r3', JSON.stringify(eval55.map((r) => r.ruleId)));
+const lic55 = eval55.find((r) => r.ruleId === 'r1');
+check('W5-5.2b: قاعدة الرخصة 30 يوماً تطابق v1 فقط (14 يوماً متبقية)', !!lic55 && lic55.count === 1 && lic55.matches[0].carId === 'v1' && lic55.matches[0].daysLeft === 14, JSON.stringify(lic55 && lic55.matches));
+const cf55 = eval55.find((r) => r.ruleId === 'r2');
+check('W5-5.2c: قاعدة التأكيد 7 أيام تطابق e9 (21) ثم e1 (11) — و6 أيام وبلا تاريخ مستبعدان', !!cf55 && cf55.count === 2 && cf55.matches[0].empId === 'e9' && cf55.matches[1].empId === 'e1' && cf55.matches[0].kind === 'out', JSON.stringify(cf55 && cf55.matches.map((m) => [m.empId, m.waitedDays])));
+const pay55 = eval55.find((r) => r.ruleId === 'r3');
+check('W5-5.2d: قاعدة الكشف 7 أيام تطابق 2026-09 فقط (3 غير مطابق منذ 11 يوماً)', !!pay55 && pay55.count === 1 && pay55.matches[0].month === '2026-09' && pay55.matches[0].unmatched === 3 && pay55.matches[0].waitedDays === 11, JSON.stringify(pay55 && pay55.matches));
+check('W5-5.2e: التقييم بلا قواعد مفعّلة يعيد []', core.evaluateAlertRules([], input55, NOW55).length === 0 && core.evaluateAlertRules([{ ...R.rules[0], enabled: false }], input55, NOW55).length === 0);
+
+// W5-5.3: المعاينة قبل التفعيل — قراءة فقط.
+const prev55 = core.previewAlertRule(R.draft, input55, NOW55);
+check('W5-5.3a: معاينة مسودة معطلة تعمل (رخصة 30 يوماً تطابق v1) — المعاينة لا تفعّل', prev55.ok === true && prev55.count === 1 && prev55.rule.enabled === false && prev55.sample[0].carId === 'v1', JSON.stringify(prev55));
+check('W5-5.3b: معاينة قاعدة فاسدة تعيد ok:false بلا رمي', core.previewAlertRule({ id: 'x', field: 'nope', days: 1, action: 'notify' }, input55, NOW55).ok === false);
+
+// W5-5.4: الموافقة — البوابة قبل المنفِّذ دائماً.
+const ap55 = R.approvals.map((a) => core.buildApproval(a));
+check('W5-5.4a: بناء الموافقة: 5 أفعال مؤثرة بمعاينة — والحذف والتعديل الجماعي فقط يحتاجان تأكيداً ثانياً', ap55.every(Boolean) && ap55[0].needsSecond === true && ap55[1].needsSecond === false && ap55[2].needsSecond === true && ap55[3].needsSecond === false && ap55[4].needsSecond === false, JSON.stringify(ap55.map((a) => a && a.needsSecond)));
+check('W5-5.4b: المعاينة تصف ما سيتغير بالضبط (الأجر 5000 ← 5500)', ap55[1].previewLines.length === 1 && ap55[1].previewLines[0].includes('5000') && ap55[1].previewLines[0].includes('5500'), ap55[1].previewLines.join('؛ '));
+check('W5-5.4c: فعل بلا نوع معروف أو بلا تغييرات يرجع null — لا موافقة بلا معاينة', core.buildApproval({ kind: 'fly', target: 'e1', changes: [{ label: 'x', from: '', to: '' }] }) === null && core.buildApproval({ kind: 'edit-wage', target: 'e1', changes: [] }) === null);
+let execCount55 = 0;
+const spy55 = () => { execCount55++; return 'done'; };
+check('W5-5.4d: فعل مؤثر بلا قرار لا يُنفَّذ أبداً (المنفِّذ لا يُستدعى)', core.executeImpactful(ap55[1], null, spy55).ok === false && core.executeImpactful(ap55[1], null, spy55).reason === 'needs-confirmation' && execCount55 === 0);
+check('W5-5.4e: الرفض لا ينفّذ ويسجَّل مرفوضاً', core.executeImpactful(ap55[1], { verdict: 'rejected' }, spy55).reason === 'rejected' && execCount55 === 0);
+const okExec55 = core.executeImpactful(ap55[1], { verdict: 'approved' }, spy55);
+check('W5-5.4f: الموافقة على تعديل أجر تنفّذ المنفِّذ مرة واحدة وتعيد نتيجته', okExec55.ok === true && okExec55.executed === true && okExec55.result === 'done' && execCount55 === 1, JSON.stringify(okExec55));
+check('W5-5.4g: الموافقة على حذف بلا كلمة ثانية تُرفض (needs-second) ولا تنفّذ', core.executeImpactful(ap55[0], { verdict: 'approved' }, spy55).reason === 'needs-second' && execCount55 === 1);
+check('W5-5.4h: كلمة ثانية خاطئة لا تصرّح', core.executeImpactful(ap55[0], { verdict: 'approved', second: 'yes' }, spy55).reason === 'needs-second' && execCount55 === 1);
+const okDel55 = core.executeImpactful(ap55[0], { verdict: 'approved', second: 'تأكيد' }, spy55);
+check('W5-5.4i: كلمة «تأكيد» الثانية تصرّح بالحذف', okDel55.ok === true && okDel55.executed === true && execCount55 === 2, JSON.stringify(okDel55));
+check('W5-5.4j: الأنواع الخمسة كلها محظورة بلا قرار', R.approvals.every((a, i) => core.gateImpactful(ap55[i], undefined).authorized === false));
+const entryOk55 = core.approvalAuditEntry(ap55[1], { verdict: 'approved' }, NOW55);
+const entryNo55 = core.approvalAuditEntry(ap55[0], { verdict: 'rejected' }, NOW55);
+const chain55 = [];
+chain55.push(core.appendAudit(chain55, entryOk55, (s) => core.sha256Sync(s)));
+chain55.push(core.appendAudit(chain55, entryNo55, (s) => core.sha256Sync(s)));
+const ver55 = core.verifyAuditChain(chain55, (s) => core.sha256Sync(s));
+check('W5-5.4k: قرارا الموافقة والرفض يُلحقان بسلسلة التجزئة وتتحقق السلسلة (ok/denied)', !!entryOk55 && entryOk55.action === 'approval' && entryOk55.result === 'ok' && !!entryNo55 && entryNo55.result === 'denied' && ver55.ok === true, ver55.problems.join('؛ '));
+check('W5-5.4l: تفاصيل سجل الموافقة عربية وتحمل القرار والمعاينة', core.approvalLogDetail(ap55[1], { verdict: 'approved' }).includes('موافقة') && core.approvalLogDetail(ap55[1], { verdict: 'approved' }).includes('5500') && core.approvalLogDetail(ap55[0], { verdict: 'rejected' }).includes('رفض'));
+
+// W5-5.5: الغراء والإعدادات والواجهة والحزمة (فحوص ثابتة).
+const v21D = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v21-rules.js'), 'utf8');
+const v21A = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-v21-rules.js'), 'utf8');
+check('W5-5.5a: aman-v21-rules.js متطابق بايتاً بين المنصتين', v21D === v21A, '');
+check('W5-5.5b: الغراء يعرّف pushRuleAlerts وrequestApproval والفحص والمجدول والمفتاحين', v21D.includes('pushRuleAlerts') && v21D.includes('requestApproval') && v21D.includes('decideApproval') && v21D.includes('buildApprovalDialog') && v21D.includes('startScheduler') && v21D.includes('setInterval') && v21D.includes('ins_ai_rules') && v21D.includes('ins_alert_rules'), 'الغراء ناقص');
+for (const plat of ['desktop', 'android']) {
+  const html = readFileSync(path.join(ROOT, plat, 'index.html'), 'utf8');
+  check(`W5-5.5c: وسم aman-v21-rules.js في index.html (${plat})`, html.includes('<script src="src/merge/aman-v21-rules.js"></script>'));
+  check(`W5-5.5d: alerts() تدفع القواعد عبر __amanRules (${plat})`, html.includes('__amanRules.pushRuleAlerts(a)'));
+}
+const setD5 = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'SetPage.vue'), 'utf8');
+const setA5 = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'SetPage.vue'), 'utf8');
+check('W5-5.5e: SetPage.vue متطابق ويحمل بطاقة القواعد (المفتاح + المخزن + إضافة/معاينة)', setD5 === setA5 && setD5.includes('ins_ai_rules') && setD5.includes('ins_alert_rules') && setD5.includes('قواعد التنبيه بلا كود') && setD5.includes('ruleAdd') && setD5.includes('rulePreview'), 'SetPage ناقص/غير متطابق');
+const bD5 = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-core.bundle.js'), 'utf8');
+const bA5 = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-core.bundle.js'), 'utf8');
+check('W5-5.5f: الحزمتان المبنيتان تحملان ai-rules (المفتاح + التقييم + البوابة) ومتطابقتان', bD5 === bA5 && bD5.includes('ins_ai_rules') && bD5.includes('parseAlertRules') && bD5.includes('evaluateAlertRules') && bD5.includes('executeImpactful'), 'الحزمة غير معاد بناؤها بعد إضافة ai-rules.js');
+const runbookDoc = readFileSync(RUNBOOK_PATH, 'utf8');
+const adrsDoc = readFileSync(ADRS_PATH, 'utf8');
+check('W5-5.5g: قواعد القواعد والموافقة موثقة في business-rules.md (R-R1..R-R4، R-A1..R-A5)', rulesDoc.includes('R-R1') && rulesDoc.includes('R-A1') && rulesDoc.includes('لا فعل مؤثر بلا موافقة'));
+check('W5-5.5h: إجراء القواعد والموافقة في runbook.md', runbookDoc.includes('قواعد التنبيه بلا كود') && runbookDoc.includes('ins_ai_rules'));
+check('W5-5.5i: ADR-046 في adrs.md', adrsDoc.includes('## ADR-046') && adrsDoc.includes('لا فعل مؤثر بلا موافقة مسجلة'));
+
+// W5-5.6: الغراء حياً في صندوق vm (على نمط wave3 — بلا متصفح):
+// localStorage وهمي + S/CS/PY/reconAll وهمية + openM/$ وهمية.
+{
+  const store55 = new Map();
+  const lsStub = { getItem: (k) => (store55.has(k) ? store55.get(k) : null), setItem: (k, v) => store55.set(k, String(v)) };
+  const tasks55 = [];
+  const lgCalls = [];
+  const toastCalls = [];
+  let saved55 = 0;
+  let capturedHtml = '';
+  const yesBtn = { onclick: null };
+  const secondInp = { value: '' };
+  const ctx55 = {
+    console, Date, JSON, Math, Object, Array, String, Number, Boolean,
+    setInterval: () => 0,
+    localStorage: lsStub,
+    amanCore: core,
+    S: { emps: R.emps, tasks: tasks55 },
+    CS: () => R.cars,
+    PY: () => R.pay,
+    TS: () => tasks55,
+    GOOD: ['ok'],
+    reconAll: (m) => ({ it: m === '2026-09' ? [{ t: 'diff' }, { t: 'diff' }, { t: 'diff' }] : m === '2026-10' ? [{ t: 'diff' }] : [] }),
+    lg: (a, d, eid) => lgCalls.push([a, d, eid]),
+    save: () => { saved55++; },
+    toast: (m, ok) => toastCalls.push([m, ok]),
+    openM: (h) => { capturedHtml = h; },
+    closeM: () => {},
+    esc: (s) => String(s == null ? '' : s),
+    $: (id) => (id === 'w5apYes' ? yesBtn : id === 'w5apSecond' ? secondInp : null),
+  };
+  ctx55.window = ctx55;
+  vm.createContext(ctx55);
+  vm.runInContext(v21D, ctx55);
+  const GR = ctx55.__amanRules;
+  check('W5-5.6a: الغراء يُحمَّل في الصندوق ويعرّف __amanRules', !!GR && typeof GR.compute === 'function' && typeof GR.pushRuleAlerts === 'function' && typeof GR.requestApproval === 'function');
+  store55.set('ins_ai_rules', '1');
+  store55.set('ins_alert_rules', JSON.stringify(R.rules));
+  const comp55 = GR.compute();
+  check('W5-5.6b: compute الحي يعيد 3 نتائج (r1/r2/r3) على البيانات الوهمية', comp55.length === 3 && comp55.map((r) => r.ruleId).join(',') === 'r1,r2,r3', JSON.stringify(comp55.map((r) => r.ruleId)));
+  const list55 = GR.pushRuleAlerts([]);
+  check('W5-5.6c: pushRuleAlerts يدفع 3 إشعارات (تنبيه + مهمة + لوحة تحكم) ويضيف مهمتين', list55.length === 3 && tasks55.length === 2 && list55.some((a) => a.k === 'w5-rule-r1') && list55.some((a) => a.k === 'w5-rule-r2') && list55.some((a) => String(a.k).startsWith('w5-rule-r3')), JSON.stringify([list55.map((a) => a.k), tasks55.length]));
+  const list55b = GR.pushRuleAlerts([]);
+  check('W5-5.6d: الدفع الثاني لا يكرر المهمة (المعرّف نفسه موجود)', list55b.length === 3 && tasks55.length === 2, `tasks=${tasks55.length}`);
+  store55.set('ins_ai_rules', '0');
+  check('W5-5.6e: المفتاح المغلق يوقف الدفع (قائمة فارغة)', GR.pushRuleAlerts([]).length === 0);
+  store55.set('ins_ai_rules', '1');
+  let execd55 = 0;
+  const delAp = core.buildApproval(R.approvals[0]);
+  const wageAp = core.buildApproval(R.approvals[1]);
+  const rDec1 = GR.decideApproval(wageAp, { verdict: 'approved' }, () => { execd55++; return 'ok'; });
+  check('W5-5.6f: decideApproval (موافقة أجر) ينفّذ ويسجّل «موافقة على فعل مؤثر»', rDec1.ok === true && execd55 === 1 && lgCalls.some((c) => c[0] === 'موافقة على فعل مؤثر' && String(c[1]).includes('5500')), JSON.stringify(lgCalls.map((c) => c[0])));
+  const rDec2 = GR.decideApproval(wageAp, { verdict: 'rejected' }, () => { execd55++; return 'ok'; });
+  check('W5-5.6g: decideApproval (رفض) لا ينفّذ ويسجّل «رفض فعل مؤثر»', rDec2.ok === false && execd55 === 1 && lgCalls.some((c) => c[0] === 'رفض فعل مؤثر'), JSON.stringify(lgCalls.map((c) => c[0])));
+  const rDec3 = GR.decideApproval(delAp, { verdict: 'approved' }, () => { execd55++; return 'ok'; });
+  check('W5-5.6h: decideApproval (حذف بلا كلمة ثانية) محظور', rDec3.ok === false && rDec3.reason === 'needs-second' && execd55 === 1);
+  const rDec4 = GR.decideApproval(delAp, { verdict: 'approved', second: 'تأكيد' }, () => { execd55++; return 'ok'; });
+  check('W5-5.6i: decideApproval (حذف بكلمة «تأكيد») ينفّذ', rDec4.ok === true && execd55 === 2);
+  const reqOk = GR.requestApproval(R.approvals[0], () => { execd55++; return 'ok'; });
+  check('W5-5.6j: requestApproval (حذف) يعرض نافذة بالمعاينة وحقل التأكيد الثاني', reqOk === true && capturedHtml.includes('حذف موظف') && capturedHtml.includes('w5apSecond') && capturedHtml.includes('محذوف'), capturedHtml.slice(0, 120));
+  secondInp.value = '';
+  yesBtn.onclick();
+  check('W5-5.6k: النقر بلا كلمة ثانية ينبّه ولا ينفّذ', execd55 === 2 && toastCalls.some((t) => String(t[0]).includes('للتأكيد الثاني')), JSON.stringify(toastCalls.map((t) => t[0])));
+  secondInp.value = 'تأكيد';
+  yesBtn.onclick();
+  check('W5-5.6l: النقر بكلمة «تأكيد» ينفّذ من النافذة', execd55 === 3);
+  const reqWage = GR.requestApproval(R.approvals[1], () => { execd55++; return 'ok'; });
+  check('W5-5.6m: requestApproval (تعديل أجر) نافذته بلا حقل ثانٍ، والنقر ينفّذ فوراً', reqWage === true && !capturedHtml.includes('w5apSecond') && (yesBtn.onclick(), execd55 === 4));
+  check('W5-5.6n: requestApproval لفعل مجهول يرجع false بلا نافذة', GR.requestApproval({ kind: 'fly', target: 'e1', changes: [{ label: 'x', from: '', to: '' }] }, () => {}) === false);
+  check('W5-5.6o: بلا openM ترفض آمناً (لا تنفيذ بلا عرض معاينة)', (() => { const saved = ctx55.openM; delete ctx55.openM; const r = GR.requestApproval(R.approvals[1], () => { execd55++; }); ctx55.openM = saved; return r === false && execd55 === 4; })());
+}
 
 // ---------- حراس البيانات الاصطناعية (لا بيانات شخصية حقيقية إطلاقاً) ----------
 console.log('\n— حراس البيانات الاصطناعية —');
