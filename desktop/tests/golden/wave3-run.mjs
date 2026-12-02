@@ -2159,6 +2159,12 @@ console.log('\n— W3-13: التنقل بالأسهم بين خلايا الجد
     const dataSfc = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v15-data.js'), 'utf8');
     check(`W3-13.4l: زر «فتح نافذة التحديثات» في بطاقة التدرج بشاشة البيانات والنسخ لا في الإعدادات (${plat})`, dataSfc.includes('فتح نافذة التحديثات') && dataSfc.includes('updOpen') && dataSfc.includes('window.amanUpdate.open') && !setSfc.includes('فتح نافذة التحديثات'));
     check(`W3-13.4m: زر «فحص التحديثات الآن» بديل أندرويد في بطاقة التدرج عند غياب open ووجود check (${plat})`, dataSfc.includes('فحص التحديثات الآن') && dataSfc.includes('updCheck') && dataSfc.includes('window.amanUpdate.check'));
+    check(`W3-13.4o: زر المساعد العائم قابل للسحب — مؤشرات اللمس/الفأرة + حفظ الموضع (${plat})`, html.includes('ins_chatfab_pos') && html.includes("addEventListener('pointerdown'") && html.includes("addEventListener('pointermove'") && html.includes('setPointerCapture') && html.includes('#chatfab.drag'));
+    check(`W3-13.4p: زر المساعد يُخفى عند فتح الدرج ولا يغطي بنوده (${plat})`, html.includes('body.sbo #chatfab{opacity:0;pointer-events:none}'));
+    const stripZ = (html.match(/body::before\{[^}]*z-index:(\d+)/) || [])[1];
+    const asideZ = (html.match(/aside\{[^}]*z-index:(\d+)/) || [])[1];
+    check(`W3-13.4q: شريط حالة النظام فوق المحتوى وتحت الدرج فلا يغطي اللوجو (${plat})`, stripZ && asideZ && +stripZ < +asideZ && +stripZ >= 20, `strip=${stripZ} aside=${asideZ}`);
+    check(`W3-13.4r: رأس الدرج يراعي حافة شاشة النظام فلا يُقص اللوجو (${plat})`, html.includes('padding:calc(env(safe-area-inset-top,0px) + 18px) 16px 18px'));
   }
   {
     const gridD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'core', 'gridnav.js'), 'utf8');
