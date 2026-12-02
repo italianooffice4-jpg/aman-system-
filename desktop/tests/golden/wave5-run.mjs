@@ -9,12 +9,16 @@
 // ذلك). أسئلة البيانات يُعيد المشغّل حساب إجاباتها مستقلاً من dataset
 // نفسه (لا يثق في expect)، والفشل يُسجَّل لا يُخفى.
 // الاستخدام (من مجلد desktop):  node tests/golden/wave5-run.mjs [--root <جذر المستودع>] [--update]
-// --update يعيد توليد wave5-expected.json من الحالات الحالية — راجع الفروق قبل تثبيتها.
+// --update يعيد توليد wave5-expected.json وwave5-docs-expected.json من الحالات الحالية — راجع الفروق قبل تثبيتها.
+// والمرحلة 5-2 (W5-4) في الملف نفسه: وحدة aman-v21-docs.js الحتمية
+// (تصنيف + استخراج + تكرار) تُحمَّل في vm بلا DOM وبلا شبكة وتُقاس
+// على wave5-docs-cases.json مقابل wave5-docs-expected.json.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as aiHard from '../../../packages/aman-core/src/ai-hard.js';
+import vm from 'node:vm';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -31,6 +35,17 @@ const TOOLS_CASES_PATH = path.join(HERE, 'wave5-tools-cases.json');
 const TOOLS_EXPECTED_PATH = path.join(HERE, 'wave5-tools-expected.json');
 const RULES_PATH = path.join(ROOT, 'docs', 'wave-0', 'business-rules.md');
 const PRIVACY_PATH = path.join(ROOT, 'docs', 'wave-5', 'privacy-review-5-0.md');
+const DOCS_CASES_PATH = path.join(HERE, 'wave5-docs-cases.json');
+const DOCS_EXPECTED_PATH = path.join(HERE, 'wave5-docs-expected.json');
+const V21D_PATH = path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v21-docs.js');
+const V21A_PATH = path.join(ROOT, 'android', 'src', 'merge', 'aman-v21-docs.js');
+const INDEX_D_PATH = path.join(ROOT, 'desktop', 'index.html');
+const INDEX_A_PATH = path.join(ROOT, 'android', 'index.html');
+const V10D_PATH = path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v10.js');
+const V10A_PATH = path.join(ROOT, 'android', 'src', 'merge', 'aman-v10.js');
+const V9D_PATH = path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v9.js');
+const V9A_PATH = path.join(ROOT, 'android', 'src', 'merge', 'aman-v9.js');
+const GOLDEN_README_PATH = path.join(HERE, 'README.md');
 
 let pass = 0;
 let fail = 0;
@@ -184,6 +199,86 @@ for (const cat of Object.keys(CAT_NAMES)) {
 }
 check('قائمة الفشل فارغة كما في المتوقع', failures.length === 0 && Array.isArray(expected.failures) && expected.failures.length === 0, failures.map((f) => f.id).join(','));
 
+// ---------- W5-4: ذكاء المستندات (5-2) ----------
+// الوحدة الحتمية aman-v21-docs.js تُحمَّل في vm بلا DOM وبلا شبكة:
+// localStorage وهمية (المفتاح مغلق افتراضياً) وwindow وهمية، وكل
+// عموميات التطبيق الأخرى غائبة عمداً (typeof يحمي الغراء).
+function loadDocsModule(src, initial) {
+  const store = new Map(Object.entries((initial && initial.ls) || {}));
+  const sandbox = {
+    window: {},
+    console,
+    localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) },
+  };
+  if (initial && initial.S) sandbox.S = initial.S;
+  vm.createContext(sandbox);
+  vm.runInContext(src, sandbox);
+  return sandbox.window.__amanDocs;
+}
+const docsCasesRaw = readFileSync(DOCS_CASES_PATH, 'utf8');
+const docsCases = JSON.parse(docsCasesRaw);
+const docsExpected = JSON.parse(readFileSync(DOCS_EXPECTED_PATH, 'utf8'));
+const v21d = readFileSync(V21D_PATH, 'utf8');
+const v21a = readFileSync(V21A_PATH, 'utf8');
+const D = loadDocsModule(v21d);
+const DOC_CAT_NAMES = { classification: 'التصنيف', extraction: 'الاستخراج', duplicate: 'كشف التكرار' };
+function fieldEq(actual, exp) {
+  if (!actual || actual.name !== exp.name || actual.conf !== exp.conf) return false;
+  if (exp.value === null) return actual.value === null;
+  if (typeof exp.value === 'string') return normText(actual.value) === normText(exp.value);
+  if (typeof exp.value === 'number') return numEq(actual.value, exp.value);
+  return actual.value === exp.value;
+}
+const docFailures = [];
+const docResults = {};
+const docItems = docsCases.items;
+let docFullyCorrect = 0;
+for (const it of docItems) {
+  const a = D.analyzeDoc(it.input, docsCases.existing, docsCases.meta.today);
+  const e = it.expect;
+  const okC = a.kind === e.kind && a.kindConf === e.kindConf;
+  const okE = Array.isArray(e.fields) && a.fields.length === e.fields.length && e.fields.every((f, i) => fieldEq(a.fields[i], f));
+  const dupA = a.duplicate ? { type: a.duplicate.type, of: a.duplicate.of } : null;
+  const okDup = (dupA === null && e.duplicate === null) || (dupA !== null && e.duplicate !== null && dupA.type === e.duplicate.type && dupA.of === e.duplicate.of);
+  const okReview = a.needsReview === e.needsReview;
+  const why = [];
+  if (!okC) why.push(`التصنيف ${a.kind} (${a.kindConf}) بدل ${e.kind} (${e.kindConf})`);
+  if (!okE) why.push(`الحقول ${JSON.stringify(a.fields.map((f) => [f.name, f.value, f.conf]))} بدل ${JSON.stringify(e.fields.map((f) => [f.name, f.value, f.conf]))}`);
+  if (!okDup) why.push(`التكرار ${JSON.stringify(dupA)} بدل ${JSON.stringify(e.duplicate)}`);
+  if (!okReview) why.push(`المراجعة ${a.needsReview} بدل ${e.needsReview}`);
+  const groups = it.cat === 'duplicate' ? ['duplicate'] : ['classification', 'extraction'];
+  for (const g of groups) {
+    const okG = g === 'classification' ? okC : g === 'extraction' ? okE : okDup;
+    docResults[g] = docResults[g] || { correct: 0, total: 0 };
+    docResults[g].total++;
+    if (okG) docResults[g].correct++;
+  }
+  if (okC && okE && okDup && okReview) docFullyCorrect++;
+  else docFailures.push({ id: it.id, cat: it.cat, why: why.join('؛ ') });
+}
+for (const g of ['classification', 'extraction', 'duplicate']) {
+  const r = docResults[g] || { correct: 0, total: 0 };
+  const acc = r.total ? r.correct / r.total : 0;
+  docResults[g] = { ...r, accuracy: acc, threshold: docsCases.meta.thresholds.docs, pass: acc >= docsCases.meta.thresholds.docs };
+  console.log(`\n— ذكاء المستندات (${DOC_CAT_NAMES[g]}): ${r.correct}/${r.total} = ${(acc * 100).toFixed(0)}% (العتبة ${(docsCases.meta.thresholds.docs * 100).toFixed(0)}%) ${docResults[g].pass ? '✔' : '✘'}`);
+}
+const docOverall = { correct: docFullyCorrect, total: docItems.length, accuracy: docItems.length ? docFullyCorrect / docItems.length : 0 };
+console.log(`— ذكاء المستندات (الإجمالي): ${docFullyCorrect}/${docItems.length} = ${(docOverall.accuracy * 100).toFixed(0)}%`);
+if (docFailures.length) console.log(`قائمة فشل W5-4 (${docFailures.length}):\n${docFailures.map((f) => `  • ${f.id} [${DOC_CAT_NAMES[f.cat] || f.cat}]: ${f.why}`).join('\n')}`);
+else console.log('قائمة فشل W5-4: فارغة — كل البنود صحيحة.');
+
+// ---------- فحوص الحزمة (W5-4) ----------
+console.log('\n— فحوص الحزمة (W5-4) —');
+check('aman-v21-docs.js متطابق بايتاً بين المنصتين', v21d === v21a);
+check('أعداد بنود W5-4: تصنيف 10 · استخراج 10 · تكرار 5', docResults.classification.total === 10 && docResults.extraction.total === 10 && docResults.duplicate.total === 5);
+check('بصمة ملف حالات المستندات = المتوقعة (casesSha256)', sha256Hex(docsCasesRaw) === docsExpected.casesSha256, `${sha256Hex(docsCasesRaw).slice(0, 12)}… بدل ${String(docsExpected.casesSha256).slice(0, 12)}…`);
+check('العتبات المتفق عليها في docsCases.meta كما في المتوقع', JSON.stringify(docsCases.meta.thresholds) === JSON.stringify(docsExpected.thresholds));
+for (const g of ['classification', 'extraction', 'duplicate']) {
+  check(`نسبة ${DOC_CAT_NAMES[g]} = المتوقعة (${(docResults[g].accuracy * 100).toFixed(0)}%) وتجتاز العتبة`, docResults[g].accuracy === docsExpected.accuracy[g] && docResults[g].pass, `${(docResults[g].accuracy * 100).toFixed(0)}%`);
+}
+check('النسبة الإجمالية لـ W5-4 = المتوقعة (100%)', docOverall.accuracy === docsExpected.accuracy.overall, `${(docOverall.accuracy * 100).toFixed(0)}%`);
+check('قائمة فشل W5-4 فارغة كما في المتوقع', docFailures.length === 0 && Array.isArray(docsExpected.failures) && docsExpected.failures.length === 0, docFailures.map((f) => f.id).join(','));
+
 // ---------- حراس البيانات الاصطناعية (لا بيانات شخصية حقيقية إطلاقاً) ----------
 console.log('\n— حراس البيانات الاصطناعية —');
 const WORK_PHONE = '01201087984';
@@ -210,13 +305,39 @@ check('رقم شغل المستخدم غائب من ملف الحالات كام
   check('لا مفتاح ذكاء في ملف الحالات', !casesRaw.includes('ins_ai_' + 'key'));
 }
 
-// ---------- حراس بلا شبكة + ربط الوثائق ----------
+// ---------- حراس بلا شبكة + ربط الوثائق ----------// ---------- حراس البيانات الاصطناعية (W5-4) ----------
+console.log('\n— حراس البيانات الاصطناعية (W5-4) —');
+check('رقم شغل المستخدم غائب من ملف حالات المستندات', !docsCasesRaw.includes(WORK_PHONE));
+{
+  const stripped = docsCasesRaw.replace(/\d{14}/g, '#');
+  check('لا تليفونات إطلاقاً في حالات المستندات (بعد استبعاد الأرقام القومية)', !/01[0125]\d{8}/.test(stripped));
+}
+{
+  const allowedNids = new Set([...ds.emps.map((e) => e.nid), '2800511123456']);
+  const runs = docsCasesRaw.match(/\d{13,14}/g) || [];
+  const bad = runs.filter((r) => !allowedNids.has(r));
+  check('كل رقم قومي في حالات المستندات من قائمة البيانات الاصطناعية (أو الرقم الناقص)', bad.length === 0, bad.join(','));
+  const allowedNames = new Set(ds.emps.map((e) => e.name));
+  const badNames = [];
+  for (const it of docsCases.items) {
+    (it.expect.fields || []).forEach((f) => {
+      if (f.name === 'name' && typeof f.value === 'string' && !allowedNames.has(f.value)) badNames.push(`${it.id}:${f.value}`);
+      if (f.name === 'company' && typeof f.value === 'string' && f.value !== 'ألفا') badNames.push(`${it.id} (شركة):${f.value}`);
+    });
+  }
+  check('كل الأسماء والشركات في حالات المستندات من البيانات الاصطناعية', badNames.length === 0, badNames.join(','));
+  check('لا مفتاح ذكاء في ملف حالات المستندات', !docsCasesRaw.includes('ins_ai_' + 'key'));
+}
+
+
 console.log('\n— حراس بلا شبكة وربط الوثائق —');
 {
   // الأنماط تُبنى بالتجميع حتى لا يحوي مصدر المشغّل نفسه النص المحظور حرفياً.
   const forbidden = ['fet' + 'ch(', 'XMLHttp' + 'Request', 'generative' + 'language', 'ins_ai_' + 'key', 'ht' + 'tps://'];
   const hit = forbidden.filter((p) => runnerSrc.includes(p));
   check('المشغّل بلا أي استدعاء شبكي (لا fetch ولا XHR ولا عنوان Gemini ولا مفتاح)', hit.length === 0, hit.join(','));
+  const hitDocs = forbidden.filter((p) => v21d.includes(p));
+  check('وحدة aman-v21-docs.js بلا أي استدعاء شبكي (لا fetch ولا XHR ولا عنوان Gemini ولا مفتاح)', hitDocs.length === 0, hitDocs.join(','));
 }
 check('العتبات موثقة في business-rules.md (R-V1..R-V4)', rulesDoc.includes('أسئلة البيانات 100%') && rulesDoc.includes('المهام الإجرائية ≥ 95%') && rulesDoc.includes('المستندات ≥ 90%') && rulesDoc.includes('الفخاخ 100% رفض'));
 check('وثيقة مراجعة الخصوصية موجودة وبند توقيعها مفتوح بلا توقيع', privacyDoc.includes('بانتظار توقيع المستخدم') && privacyDoc.includes('التوقيع: ______'));
@@ -366,6 +487,24 @@ check('W5-3: بصمة ملف حالات الأدوات = المتوقعة', sha2
 check('W5-3: أعداد الحالات (تحليل 9 · سماح 6 · سقوف 16 · تقييم 7) كما في meta', tools.parseCases.length === tools.meta.counts.parse && tools.allowlistCases.length === tools.meta.counts.allowlist && tools.capCases.length === tools.meta.counts.cap && tools.evalCases.length === tools.meta.counts.eval);
 check('W5-3: قائمة فشل الأدوات فارغة كما في المتوقع', toolsFailures.length === 0 && Array.isArray(toolsExpected.failures) && toolsExpected.failures.length === 0, toolsFailures.map((f) => f.id).join(','));
 check('W5-3: رقم شغل المستخدم غائب من ملف حالات الأدوات', !toolsRaw.includes(aiHard.AI_WORK_PHONE));
+// ---------- ربط وحدة المستندات بالتطبيق (5-2) ----------
+console.log('\n— ربط وحدة المستندات بالتطبيق —');
+const indexD = readFileSync(INDEX_D_PATH, 'utf8');
+const indexA = readFileSync(INDEX_A_PATH, 'utf8');
+const v10d = readFileSync(V10D_PATH, 'utf8');
+const v10a = readFileSync(V10A_PATH, 'utf8');
+const v9d = readFileSync(V9D_PATH, 'utf8');
+const v9a = readFileSync(V9A_PATH, 'utf8');
+const goldenReadme = readFileSync(GOLDEN_README_PATH, 'utf8');
+check('وسم تحميل aman-v21-docs.js بعد aman-v19-sync.js في index.html المنصتين', indexD.includes('<script src="src/merge/aman-v21-docs.js"></script>') && indexA.includes('<script src="src/merge/aman-v21-docs.js"></script>') && indexD.indexOf('aman-v21-docs.js') > indexD.indexOf('aman-v19-sync.js') && indexA.indexOf('aman-v21-docs.js') > indexA.indexOf('aman-v19-sync.js'));
+check('بوابة التكرار المطابق في addDocs (checkUpload) في المنصتين', indexD.includes('__amanDocs.checkUpload') && indexA.includes('__amanDocs.checkUpload'));
+check('ربط تحليل الرفع في addDocs (attachUpload) في المنصتين', indexD.includes('__amanDocs.attachUpload') && indexA.includes('__amanDocs.attachUpload'));
+check('مفتاح ins_ai_docs في نموذج إعدادات الذكاء (aiKeyM) في المنصتين', indexD.includes("localStorage.setItem('ins_ai_docs'") && indexA.includes("localStorage.setItem('ins_ai_docs'"));
+check('شاشة مراجعة OCR تعرض تحليل المستند (aman-v10.js المنصتين)', v10d.includes('__amanDocs.analyzeDoc') && v10a.includes('__amanDocs.analyzeDoc'));
+check('تسليم تحليل المسح للرفع باسم الملف (noteAnalysis) في aman-v10.js', v10d.includes('__amanDocs.noteAnalysis') && v10a.includes('__amanDocs.noteAnalysis'));
+check('بطاقة الموظف تعرض ثقة التصنيف وشارة المراجعة (aman-v9.js المنصتين)', v9d.includes('aiKindConf') && v9a.includes('aiKindConf') && v9d.includes('بانتظار المراجعة') && v9a.includes('بانتظار المراجعة'));
+check('قواعد ذكاء المستندات R-D1..R-D9 موثقة في business-rules.md §16', rulesDoc.includes('## 16)') && ['R-D1', 'R-D2', 'R-D3', 'R-D4', 'R-D5', 'R-D6', 'R-D7', 'R-D8', 'R-D9'].every((r) => rulesDoc.includes(r)));
+check('قسم W5-4 موثق في README الذهبي', goldenReadme.includes('W5-4'));
 
 // ---------- اختبارات ذاتية لمحرك التقييم (يثبت أن الخطأ يُكشف لا يُخفى) ----------
 console.log('\n— اختبارات ذاتية لمحرك التقييم —');
@@ -381,7 +520,31 @@ check('منطق العتبة: 9/10 يجتاز 90% ويفشل عند 95%', (9 / 1
   check('المقارنة العميقة تكشف قيمة خاطئة', d.length === 1);
 }
 
-// ---------- وضع التحديث ----------
+// ---------- وضع التحديث ----------// ---------- اختبارات ذاتية لوحدة المستندات ----------
+console.log('\n— اختبارات ذاتية لوحدة المستندات —');
+check('nidCheck يقبل رقماً صالحاً ويرفض الناقص وقرن 1 وشهر 13', D.nidCheck('29001011234567').valid && !D.nidCheck('2800511123456').valid && !D.nidCheck('19001011234567').valid && !D.nidCheck('29113011234567').valid);
+check('المفتاح مغلق افتراضياً ويُفتح بـ ins_ai_docs=1', !D.enabled() && loadDocsModule(v21d, { ls: { ins_ai_docs: '1' } }).enabled());
+check('العتبة الافتراضية 0.90 وتُقصّ إلى [0.5، 1]', D.threshold() === 0.9 && loadDocsModule(v21d, { ls: { ins_ai_docs_conf: '2' } }).threshold() === 1 && loadDocsModule(v21d, { ls: { ins_ai_docs_conf: '0.1' } }).threshold() === 0.5);
+check('التكرار المطابق يسبق المحتمل (نفس البصمة + نفس الرقم)', (() => { const dup = D.findDuplicate({ sha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', kind: 'بطاقة قومية', fields: [{ name: 'nid', value: '29001011234567', conf: 0.95 }] }, docsCases.existing); return dup && dup.type === 'exact' && dup.of === 'doc-1'; })());
+check('applyAnalysis يملأ kind حين يكون «أخرى» فقط', (() => {
+  const m1 = { id: 'x1', name: 'بطاقة-أحمد.jpg', kind: 'أخرى' };
+  D.applyAnalysis(m1, { kind: 'بطاقة قومية', kindConf: 0.97, fields: [], needsReview: false, reviewReasons: [], duplicate: null });
+  const m2 = { id: 'x2', name: 'بطاقة-أحمد.jpg', kind: 'التحاق' };
+  D.applyAnalysis(m2, { kind: 'بطاقة قومية', kindConf: 0.97, fields: [], needsReview: false, reviewReasons: [], duplicate: null });
+  return m1.kind === 'بطاقة قومية' && m1.aiKind === 'بطاقة قومية' && m2.kind === 'التحاق' && m2.aiKind === 'بطاقة قومية';
+})());
+check('checkUpload يرفض بصمة موجودة ويقبل بصمة جديدة', (() => {
+  const DD = loadDocsModule(v21d, { S: { emps: [{ id: 'e1', name: 'اختبار', docs: docsCases.existing }], cars: [] } });
+  return DD.checkUpload(null, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa').reject === true && DD.checkUpload(null, 'abababababababababababababababababababababababababababababababab').reject === false;
+})());
+check('reviewQueue يعيد المستندات المعلَّمة للمراجعة فقط', (() => {
+  const DD = loadDocsModule(v21d, { S: { emps: [{ id: 'e1', name: 'اختبار', docs: [{ id: 'd1', name: 'أ.pdf', aiReview: true }, { id: 'd2', name: 'ب.pdf', aiReview: false }] }], cars: [] } });
+  const q = DD.reviewQueue();
+  return q.length === 1 && q[0].id === 'd1';
+})());
+check('analyzeDoc لا يرمي على مدخل فارغ (غير مصنف)', D.analyzeDoc({}, [], '2026-12-01').kind === 'غير مصنف');
+
+
 if (updateMode) {
   const fresh = {
     accuracy: Object.fromEntries(Object.entries(results).map(([k, v]) => [k, v.accuracy])),
@@ -421,6 +584,18 @@ if (updateMode) {
   writeFileSync(TOOLS_EXPECTED_PATH, `${JSON.stringify(sortDeep(freshTools), null, 2)}\n`, 'utf-8');
   if (reviewTools.length === 0) console.log('wave5-tools-expected.json أُعيد توليده — بلا أي فرق عن السابق');
   else console.log(`wave5-tools-expected.json أُعيد توليده — راجع هذه الفروق قبل تثبيتها:\n${reviewTools.map((r) => `  • ${r}`).join('\n')}`);
+  const docsFresh = {
+    accuracy: { ...Object.fromEntries(['classification', 'extraction', 'duplicate'].map((g) => [g, docResults[g].accuracy])), overall: docOverall.accuracy },
+    casesSha256: sha256Hex(docsCasesRaw),
+    counts: { classification: docResults.classification.total, duplicate: docResults.duplicate.total, extraction: docResults.extraction.total, total: docItems.length },
+    failures: docFailures.map((f) => ({ cat: f.cat, id: f.id, why: f.why })),
+    thresholds: docsCases.meta.thresholds,
+  };
+  const docsReview = [];
+  ediff(docsFresh, docsExpected, 'docsExpected', docsReview);
+  writeFileSync(DOCS_EXPECTED_PATH, `${JSON.stringify(sortDeep(docsFresh), null, 2)}\n`, 'utf-8');
+  if (docsReview.length === 0) console.log('wave5-docs-expected.json أُعيد توليده — بلا أي فرق عن السابق');
+  else console.log(`wave5-docs-expected.json أُعيد توليده — راجع هذه الفروق قبل تثبيتها:\n${docsReview.map((r) => `  • ${r}`).join('\n')}`);
   console.log(`== golden-wave5: ${pass} passed • ${fail} failed (وضع التحديث)`);
   process.exit(0);
 }

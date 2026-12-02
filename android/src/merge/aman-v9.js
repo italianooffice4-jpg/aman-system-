@@ -7,6 +7,7 @@
    4) بطاقة الموظف المنبثقة بتبويباتها وحسابات التأمينات
    5) مساعد أمان المحلي (بدون إنترنت): بحث بالاسم/الرقم القومي مع أسئلة استيضاح
    6) حافظة ملف الموظف A4 مع الشعار (الشعار يظهر فيها فقط، لا على الاستمارات الحكومية)
+   7) عرض ثقة تصنيف المستند وشارة «بانتظار المراجعة» في تبويب المستندات (5-2)
    كل الدوال المضافة تحت window.a9 حتى لا تتعارض مع أسماء الكود القديم.
    ============================================================================ */
 (function(){
@@ -286,7 +287,7 @@ prof=function(id){
 <div class=ec-tabs><button class='ec-tab on' onclick="a9.tab(this,'info')">البيانات</button><button class=ec-tab onclick="a9.tab(this,'ins')">التأمينات</button><button class=ec-tab onclick="a9.tab(this,'docs')">المستندات (${fm(dl.length)})</button><button class=ec-tab onclick="a9.tab(this,'log')">السجل</button></div>
 <div class='ec-pane on' data-p=info><div class=ec-grid>${f('رقم الملف',fno)}${f('رسالة التأكيد',cf)}${f('الكود',e.code,1)}${f('الرقم التأميني',A.mv(e.insno),1)}${f('الرقم القومي',A.mv(e.nid),1)}${f('تاريخ الالتحاق',dmy(e.start))}${n.valid?f('تاريخ الميلاد والسن',dmy(n.birth)+' ('+n.age+' سنة)')+f('النوع · محافظة الميلاد',n.gender+' · '+n.gov):''}</div></div>
 <div class=ec-pane data-p=ins><div class=ec-calc><div><small>الأجر الشهري</small><b>${mny(e.wage)}</b></div><div><small>الأجر التأميني المحتسب</small><b>${mny(r.w)}</b></div><div class=hl><small>خصم العامل (${S.cfg.emp}%)</small><b>${m2(r.a)}</b></div><div class=hl><small>حصة صاحب العمل (${S.cfg.er}%)</small><b>${m2(r.b)}</b></div><div style='grid-column:1/-1'><small>إجمالي السداد الشهري عن الموظف</small><b>${m2(r.a+r.b)}</b></div></div>${notes.map(x=>`<div class=ec-note>${esc(x)}</div>`).join('')}${n.valid?`<div class=ec-grid>${f('سن المعاش ('+RET_AGE()+' سنة)',dmy(n.retire))}${f('المتبقي',n.retired?'بلغ السن':fm(Math.max(n.monthsLeft,0))+' شهر')}</div>`:`<div class=ec-note>تعذر تحليل الرقم القومي: ${esc(n.error)}</div>`}</div>
-<div class=ec-pane data-p=docs>${dl.map(d=>`<div class=ec-doc><span class='tag i'>${esc(d.kind||'مستند')}</span><span>${esc(d.name)}</span>${ab('eye','عرض',`vd('${e.id}','${d.id}')`)}</div>`).join('')||'<p class=mut>لا توجد مستندات</p>'}</div>
+<div class=ec-pane data-p=docs>${dl.map(d=>`<div class=ec-doc><span class='tag i'>${esc(d.kind||'مستند')}</span><span>${esc(d.name)}</span>${d.aiKindConf!=null?`<small class=mut>ثقة ${Math.round(d.aiKindConf*100)}٪</small>`:''}${d.aiReview?`<span class='tag r'>بانتظار المراجعة</span>`:''}${ab('eye','عرض',`vd('${e.id}','${d.id}')`)}</div>`).join('')||'<p class=mut>لا توجد مستندات</p>'}</div>
 <div class=ec-pane data-p=log><div class=tl>${ev.map(x=>`<div><b>${esc(x[1])}</b><div class=mut>${fd(x[0])}</div></div>`).join('')||'<p class=mut>لا توجد أحداث</p>'}</div></div>
 <div class=ec-foot><button class=btn onclick="closeM();editE('${e.id}')">${ic('edit',15)} تعديل</button><button class='btn s' onclick="closeM();docs('${e.id}')">${ic('pclip',15)} المستندات</button><button class='btn s' onclick="a9.dossier('${e.id}')">${ic('print',15)} حافظة الملف A4</button><button class='btn s' onclick=closeM()>إغلاق</button></div></div>`,780);
 };
