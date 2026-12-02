@@ -2149,9 +2149,10 @@ console.log('\n— W3-13: التنقل بالأسهم بين خلايا الجد
     check(`W3-13.4c: install.js (${plat}) يثبّت الاثنين بعد المدمج`, inst.includes("import { installGridNav } from './gridnav.js';") && inst.includes("import { installCustomShortcuts } from './custom-shortcuts.js';") && inst.includes("safe('gridnav', installGridNav)") && inst.includes("safe('custom-shortcuts', installCustomShortcuts)"));
     check(`W3-13.4d: main.js (${plat}) يصدّر gridnav وcustomShortcuts في AmanCore`, main.includes("import * as gridnav from './core/gridnav.js';") && main.includes("import * as customShortcuts from './core/custom-shortcuts.js';") && main.includes('gridnav, customShortcuts,'));
     check(`W3-13.4e: RecPage.vue (${plat}) — جدولا rec شبكيان (قائمة الكشوف + التفاصيل)`, (recSfc.match(/<table data-gridnav tabindex="0">/g) || []).length === 2);
-    check(`W3-13.4f: SetPage.vue وSettingsExtra.vue (${plat}) — بطاقة الاختصارات المشتركة في الاثنتين`, setSfc.includes("import ShortcutsSettings from './ShortcutsSettings.vue';") && setSfc.includes('<ShortcutsSettings />') && extraSfc.includes("import ShortcutsSettings from './ShortcutsSettings.vue';") && extraSfc.includes('<ShortcutsSettings />'));
+    check(`W3-13.4f: بطاقة الاختصارات مرة واحدة فقط — في SettingsExtra.vue لا في SetPage.vue (${plat})`, !setSfc.includes("import ShortcutsSettings from './ShortcutsSettings.vue';") && !setSfc.includes('<ShortcutsSettings />') && extraSfc.includes("import ShortcutsSettings from './ShortcutsSettings.vue';") && extraSfc.includes('<ShortcutsSettings />'));
     check(`W3-13.4g: ShortcutsHelp.vue (${plat}) — يعرض الربطات المخصصة مع المدمجة`, helpSfc.includes('listCustomShortcuts') && helpSfc.includes('formatCombo') && helpSfc.includes('(مخصص)'));
     check(`W3-13.4h: index.html (${plat}) — جداول rec (تفاصيل + قائمة كشوف) وemp وreq وfin وlog وcompTable شبكية`, (html.match(/<table data-gridnav tabindex=0>/g) || []).length === 7);
+    check(`W3-13.4l: SetPage.vue (${plat}) — زر «فتح نافذة التحديثات» في بطاقة التدرج يفتح نافذة المحدِّث (بديل الشارة العائمة)`, setSfc.includes('فتح نافذة التحديثات') && setSfc.includes('A.updOpen') && setSfc.includes('updHasOpen') && setSfc.includes('window.amanUpdate.open'));
   }
   {
     const gridD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'core', 'gridnav.js'), 'utf8');

@@ -4,7 +4,11 @@
    بدل عدّ الأخطاء فقط؛ والفشل يرجع للإصدار السابق فوراً عبر updFail ويُسجَّل السبب في
    S.log عند التشغيل التالي؛ والتدرج (قنوات + جهاز رئيسي أخيراً) خلف ins_sync_upd.
    الموجة 4 — الخطوة 4-5ب (ADR-042): عرض حالة التحقق من توقيع البيان في النافذة
-   (مفعَّل/غير مفعَّل بعد + «موقَّع ومُتحقَّق منه» عند توفر تحديث موقَّع). */
+   (مفعَّل/غير مفعَّل بعد + «موقَّع ومُتحقَّق منه» عند توفر تحديث موقَّع).
+   (2026-12-02: أُزيلت شارة الإصدار العائمة #au-chip أسفل الشاشة — كانت مكررة
+   مع عرض الإصدار في الشريط العلوي؛ ونافذة التحديثات تُفتح من الإعدادات
+   «التحديثات المتدرجة» ← «فتح نافذة التحديثات»، والبانر التلقائي عند توفر
+   تحديث باقٍ كما هو.) */
 (function () {
   'use strict';
   const D = window.desk;
@@ -56,9 +60,6 @@
 
   const css = document.createElement('style');
   css.textContent = `
-  #au-chip{position:fixed;left:12px;bottom:12px;z-index:1090;border:1px solid var(--bd,#3333);background:var(--card,#222);color:var(--mut,#999);border-radius:20px;padding:4px 11px;font:inherit;font-size:11.5px;cursor:pointer;opacity:.8}
-  #au-chip:hover{opacity:1}#au-chip.has{background:var(--pri,#6d28d9);color:#fff;opacity:1;animation:au-p 2s infinite}
-  @keyframes au-p{50%{box-shadow:0 0 0 6px rgba(109,40,217,.25)}}
   #au-bn{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:1100;width:min(560px,94vw);background:var(--card,#222);color:var(--tx,#eee);border:1px solid var(--pri2,#8b5cf6);border-radius:14px;box-shadow:0 12px 34px rgba(0,0,0,.4);padding:12px 14px;font-size:13.5px}
   #au-bn.ok{border-color:#16a34a}#au-bn b{display:block;margin-bottom:4px}
   .au-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.au-sp{flex:1}
@@ -76,9 +77,6 @@
   const mb = (n) => (n ? (n / 1048576).toFixed(1) + ' MB' : '');
 
   let info = null, last = null, busy = false, bn = null, ov = null;
-  const chip = $e('button', '', ''); chip.id = 'au-chip'; chip.type = 'button'; chip.title = 'التحديثات';
-  chip.onclick = () => openModal();
-  const paintChip = () => { chip.textContent = '🔄 v' + (info ? info.version : '') + (last && last.status === 'available' ? ' · تحديث متاح' : ''); chip.classList.toggle('has', !!(last && last.status === 'available')); };
 
   function closeBanner() { if (bn) { bn.remove(); bn = null; } }
   function banner(r, kind) {
@@ -116,11 +114,11 @@
     const r = await D.updInstall({ when }).catch((e) => ({ ok: false, err: String(e) }));
     busy = false; bar.remove();
     if (!r.ok) { msg.className = 'au-msg bad'; msg.textContent = 'تعذر التحديث: ' + r.err + ' (لم يتغير شيء في البرنامج)'; return; }
-    if (r.when === 'next') { msg.className = 'au-msg'; msg.textContent = '✔ تم تنزيل التحديث وسيُطبَّق تلقائيًا عند فتح البرنامج المرة القادمة.'; last = null; paintChip(); return; }
+    if (r.when === 'next') { msg.className = 'au-msg'; msg.textContent = '✔ تم تنزيل التحديث وسيُطبَّق تلقائيًا عند فتح البرنامج المرة القادمة.'; last = null; return; }
     msg.className = 'au-msg'; msg.textContent = '✔ تم — جارٍ إعادة تحميل البرنامج…';
   }
   if (typeof D.onUpdProgress === 'function') D.onUpdProgress((p) => { if (window.__auProg) window.__auProg(p); });
-  if (typeof D.onUpdAvail === 'function') D.onUpdAvail((r) => { last = r; paintChip(); banner(r); });
+  if (typeof D.onUpdAvail === 'function') D.onUpdAvail((r) => { last = r; banner(r); });
 
   function openModal() {
     if (ov) return;
@@ -163,21 +161,20 @@
     }
     const lab = $e('label', 'au-row'); const cb = $e('input'); cb.type = 'checkbox'; cb.checked = !info || info.auto !== false; cb.onchange = () => D.updAuto(cb.checked).catch(() => {});
     lab.appendChild(cb); lab.appendChild($e('span', '', 'فحص التحديثات تلقائيًا (عند التشغيل ثم كل 6 ساعات)')); md.appendChild(lab);
-    const row = $e('div', 'au-row'); row.appendChild(btn('فحص الآن', async () => { await paintModal(true); last = await D.updCheck(updOpts()).catch((e) => ({ status: 'error', message: String(e) })); paintChip(); paintModal(); }));
+    const row = $e('div', 'au-row'); row.appendChild(btn('فحص الآن', async () => { await paintModal(true); last = await D.updCheck(updOpts()).catch((e) => ({ status: 'error', message: String(e) })); paintModal(); }));
     row.appendChild($e('span', 'au-sp')); row.appendChild(btn('إغلاق', closeModal, 's')); md.appendChild(row);
   }
 
   function start() {
-    document.body.appendChild(chip);
     D.updInfo(updOpts()).then((i) => {
-      info = i; paintChip();
+      info = i;
       if (i && i.deviceId) lsSet('ins_upd_device_id', i.deviceId);
       if (i) logRollbackOnce(i);
       if (i && i.justUpdated) banner({ version: i.justUpdated, notes: i.justNotes || '' }, 'ok');
     }).catch(() => {});
   }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
-  window.amanUpdate = { open: openModal, check: async () => { last = await D.updCheck(updOpts()); paintChip(); return last; },
+  window.amanUpdate = { open: openModal, check: async () => { last = await D.updCheck(updOpts()); return last; },
     // الموجة 5، المرحلة 5-4: الإصدار الحالي لصفحة صحة النظام ('' إن لم يُعرف بعد)؛
     // وعلى أندرويد الخاصية نفسها نص ثابت (VER) لا دالة — والغراء يقبل الاثنين.
     version: () => (info && info.version) || '',
