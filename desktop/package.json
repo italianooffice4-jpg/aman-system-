@@ -50,6 +50,7 @@
       "datastore.js",
       "zip.js",
       "updater.js",
+      "update-pubkey.json",
       "scanwatch.js",
       "security.js",
       "secrets.js",
