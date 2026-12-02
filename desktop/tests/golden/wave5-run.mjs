@@ -702,7 +702,7 @@ console.log('\n— حراس بلا شبكة وربط الوثائق —');
   check('وحدة aman-v21-docs.js بلا أي استدعاء شبكي (لا fetch ولا XHR ولا عنوان Gemini ولا مفتاح)', hitDocs.length === 0, hitDocs.join(','));
 }
 check('العتبات موثقة في business-rules.md (R-V1..R-V4)', rulesDoc.includes('أسئلة البيانات 100%') && rulesDoc.includes('المهام الإجرائية ≥ 95%') && rulesDoc.includes('المستندات ≥ 90%') && rulesDoc.includes('الفخاخ 100% رفض'));
-check('وثيقة مراجعة الخصوصية موجودة وبند توقيعها مفتوح بلا توقيع', privacyDoc.includes('بانتظار توقيع المستخدم') && privacyDoc.includes('التوقيع: ______'));
+check('وثيقة مراجعة الخصوصية موجودة وموقعة من المستخدم في 2026-12-02', privacyDoc.includes('موقعة من المستخدم في 2026-12-02') && privacyDoc.includes('التوقيع: أشرف') && privacyDoc.includes('التاريخ: 2026 / 12 / 02'));
 
 // ---------- W5-2 — التعقيم قبل الإرسال (5-1، ADR-044) ----------
 // تُختبر هنا نواة التعقيم نفسها (ai-hard.js) التي يستدعيها amanFullCtx
