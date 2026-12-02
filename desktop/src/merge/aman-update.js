@@ -178,6 +178,9 @@
   }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
   window.amanUpdate = { open: openModal, check: async () => { last = await D.updCheck(updOpts()); paintChip(); return last; },
+    // الموجة 5، المرحلة 5-4: الإصدار الحالي لصفحة صحة النظام ('' إن لم يُعرف بعد)؛
+    // وعلى أندرويد الخاصية نفسها نص ثابت (VER) لا دالة — والغراء يقبل الاثنين.
+    version: () => (info && info.version) || '',
     deviceId: () => { try { return lsGet('ins_upd_device_id') || (info && info.deviceId) || ''; } catch (e) { return ''; } },
     // تعليم هذا الجهاز «جهازي الرئيسي» (R10): يصله التحديث أخيراً عند 100%.
     setOwnerDevice: (on) => { try { const id = window.amanUpdate.deviceId(); lsSet('ins_upd_owner_device', on ? id : ''); if (D.updInfo) D.updInfo(updOpts()).catch(() => {}); } catch (e) {} } };

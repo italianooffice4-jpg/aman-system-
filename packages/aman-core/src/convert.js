@@ -696,6 +696,8 @@ export const ACTION_MAP = {
   'رفع كشف مرتبات': 'payroll.import',
   // الموجة 4، الخطوة 4-3: قرارات طابور مراجعة المطابقة (lg في index.html).
   'مراجعة مطابقة': 'payroll.review',
+  // الموجة 5، المرحلة 5-4: إصلاحات لوحة الجودة (lg في ui/src/core/quality.js).
+  'إصلاح جودة': 'quality.fix',
   'رفض تسجيل مستخدم جديد': 'auth.register_rejected',
   'حفظ تقرير HTML': 'report.save',
   'حذف موظف': 'employee.delete',

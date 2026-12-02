@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // اختبارات ذهبية لمجموعة التقييم العربية — الموجة 5، المرحلة 5-0 (W5-1)
-// والمرحلة 5-3 (W5-5: قواعد تنبيه بلا كود + مسارات موافقة).
+// والمرحلة 5-3 (W5-5: قواعد تنبيه بلا كود + مسارات موافقة)
+// والمرحلة 5-4 (W5-6: لوحة جودة البيانات + صفحة صحة النظام).
 // الفكرة: لا كود ذكاء في هذه المرحلة، فلا نموذج حقيقي يُقاس. ما يُقاس هنا
 // هو بروتوكول التقييم نفسه: الأسئلة العربية (wave5-cases.json) بإجاباتها
 // المتوقعة ونسب الصحة المتفق عليها، وسكربت تشغيل محلي (هذا الملف) يعطي
@@ -13,6 +14,9 @@
 // والغراء (aman-v21-rules.js) في صندوق vm بمؤقتات وبيانات اصطناعية —
 // بلا متصفح وبلا شبكة: قواعد تُقيَّم وتُنبّه، وفعل مؤثر بلا تأكيد لا
 // يُنفَّذ أبداً، والقرارات تُسجَّل في سلسلة تجزئة.
+// وفي W5-6: اللوحة والصحة تُقاسان على بيانات اصطناعية من حقل quality
+// في الحالات نفسه — عدّ الفحوص C1–C15، والمعاينة قبل التطبيق (بلا
+// تغيير حالة)، والتطبيق كعملية مسجلة، والعدّاد والحصة والنسخة والمرآة.
 // الاستخدام (من مجلد desktop):  node tests/golden/wave5-run.mjs [--root <جذر المستودع>] [--update]
 // --update يعيد توليد wave5-expected.json وwave5-docs-expected.json من الحالات الحالية — راجع الفروق قبل تثبيتها.
 // والمرحلة 5-2 (W5-4) في الملف نفسه: وحدة aman-v21-docs.js الحتمية
@@ -25,6 +29,7 @@ import { fileURLToPath } from 'node:url';
 import * as aiHard from '../../../packages/aman-core/src/ai-hard.js';
 import vm from 'node:vm';
 import * as core from '../../../packages/aman-core/src/index.js';
+import * as quality from '../../../packages/aman-core/src/quality.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -54,6 +59,11 @@ const V9A_PATH = path.join(ROOT, 'android', 'src', 'merge', 'aman-v9.js');
 const GOLDEN_README_PATH = path.join(HERE, 'README.md');
 const RUNBOOK_PATH = path.join(ROOT, 'docs', 'wave-0', 'runbook.md');
 const ADRS_PATH = path.join(ROOT, 'docs', 'wave-0', 'adrs.md');
+const QUALITY_PATH = path.join(ROOT, 'packages', 'aman-core', 'src', 'quality.js');
+const QUALITY_INDEX_PATH = path.join(ROOT, 'packages', 'aman-core', 'src', 'index.js');
+const QUALITY_GLUE_PATH = path.join(ROOT, 'desktop', 'ui', 'src', 'core', 'quality.js');
+const CONVERT_PATH = path.join(ROOT, 'packages', 'aman-core', 'src', 'convert.js');
+const OBSERVABILITY_PATH = path.join(ROOT, 'docs', 'wave-0', 'observability.md');
 
 let pass = 0;
 let fail = 0;
@@ -436,9 +446,204 @@ check('W5-5.5i: ADR-046 في adrs.md', adrsDoc.includes('## ADR-046') && adrsDoc
   check('W5-5.6o: بلا openM ترفض آمناً (لا تنفيذ بلا عرض معاينة)', (() => { const saved = ctx55.openM; delete ctx55.openM; const r = GR.requestApproval(R.approvals[1], () => { execd55++; }); ctx55.openM = saved; return r === false && execd55 === 4; })());
 }
 
+const WORK_PHONE = '01201087984';
+
+// ---------- فحوص لوحة الجودة وصفحة الصحة (W5-6) ----------
+console.log('\n— لوحة الجودة وصفحة الصحة (W5-6) —');
+const q = cases.quality;
+const qExpected = expected.quality;
+let freshQuality = null;
+const board = quality.buildQualityBoard({
+  month: q.month, recon: { it: q.reconItems, bs: q.sheets },
+  companies: ds.companies, sheets: q.sheets,
+  auditGroups: q.auditGroups, reviewReport: q.reviewReport, mirror: q.mirror,
+});
+const boardCheck = (id) => board.checks.find((c) => c.id === id);
+const boardItem = (id, empId) => {
+  const items = boardCheck(id).items;
+  return empId ? items.find((it) => it.empId === empId) : items[0];
+};
+check('الجرد: 15 فحصاً C1..C15 بالترتيب', quality.QUALITY_CHECKS.length === 15 && quality.QUALITY_CHECKS.every((c, i) => c.id === `C${i + 1}`), quality.QUALITY_CHECKS.map((c) => c.id).join(','));
+check('النواة تُعاد تصديراً من فهرس aman-core', readFileSync(QUALITY_INDEX_PATH, 'utf8').includes("export * from './quality.js'"));
+check('أعداد اللوحة = المتوقعة لكل فحص (C10/C14 بلا عدّ)', board.checks.every((c) => c.count === q.expectedCounts[c.id]), board.checks.filter((c) => c.count !== q.expectedCounts[c.id]).map((c) => `${c.id}:${c.count}`).join(','));
+check('إجمالي المخالفات = 12', board.totalViolations === 12, String(board.totalViolations));
+check('C9: شركة جاما وحدها بلا كشف (c3)', boardCheck('C9').items.length === 1 && boardCheck('C9').items[0].payload.companyId === 'c3');
+check('C11: بانتظار 2 وملاحظته تذكر شاشة المطابقة', boardCheck('C11').count === 2 && boardCheck('C11').note.includes('شاشة المطابقة'));
+check('الفحوص المعلوماتية بلا عدّ وتحمل تفسيرها (C10: G3، C14: G8)', boardCheck('C10').count === null && boardCheck('C10').note.includes('G3') && boardCheck('C14').count === null && boardCheck('C14').note.includes('G8'));
+// حالة اختبار طازجة (نسخة عميقة) لكل إصلاح — والنسخة تُبنى من البيانات الاصطناعية.
+// السياق كما يمرره الغراء تماماً: الحالة + الشهر + السقف + اليوم + newId.
+const freshState = () => {
+  const s = { emps: JSON.parse(JSON.stringify(ds.emps)), pay: JSON.parse(JSON.stringify(q.sheets)), tasks: JSON.parse(JSON.stringify(ds.tasks)), companies: ds.companies, cfgMin: q.cfgMin, today: cases.meta.today, month: q.month };
+  let seq = 0;
+  s.newId = () => `t-new-${++seq}`;
+  return s;
+};
+{
+  const snap = JSON.stringify({ emps: ds.emps, pay: q.sheets, tasks: ds.tasks, recon: q.reconItems });
+  const st = freshState();
+  for (const [cid, target] of [['C3'], ['C5'], ['C1'], ['C13'], ['C9'], ['C7', 'e6']]) quality.previewFix(cid, boardItem(cid), target ? { ...st, targetEmpId: target } : st);
+  const unchanged = JSON.stringify({ emps: ds.emps, pay: q.sheets, tasks: ds.tasks, recon: q.reconItems }) === snap && JSON.stringify({ emps: st.emps, pay: st.pay, tasks: st.tasks }) === JSON.stringify({ emps: ds.emps, pay: q.sheets, tasks: ds.tasks });
+  check('المعاينة لا تغيّر الحالة إطلاقاً (قبل/بعد كل المعاينات)', unchanged);
+}
+const fixResults = {};
+{
+  const st = freshState();
+  const it = boardItem('C3');
+  const pv = quality.previewFix('C3', it, st);
+  const e1 = st.emps.find((e) => e.id === 'e1');
+  const rowsBefore = st.pay[0].rows.filter((r) => r.nid === e1.nid).length;
+  const res = quality.applyFix('C3', it, st);
+  const rowsAfter = st.pay[0].rows.filter((r) => r.nid === e1.nid).length;
+  const logged = res.ok ? quality.parseQualityFixLog([{ a: res.log.action, d: res.log.detail, t: 1796000000000, u: 'test' }]) : {};
+  fixResults.C3 = pv.ok ? { changes: pv.changes.length, kind: pv.op.kind } : { changes: 0, kind: 'none' };
+  check('C3: المعاينة تقترح حذف مكرر والتطبيق يحذف صفاً ويسجّل العملية', pv.ok && pv.op.kind === 'dedup-rows' && pv.changes.length === 1 && pv.changes[0].from.includes('550') && res.ok && rowsBefore === 2 && rowsAfter === 1 && res.log.action === 'إصلاح جودة' && logged[it.key] && logged[it.key].checkId === 'C3');
+}
+{
+  const st = freshState();
+  const it = boardItem('C5');
+  const pv = quality.previewFix('C5', it, st);
+  const res = quality.applyFix('C5', it, st);
+  fixResults.C5 = pv.ok ? { changes: pv.changes.length, from: pv.changes[0].from, kind: pv.op.kind, to: pv.changes[0].to } : { changes: 0, from: '', kind: 'none', to: '' };
+  check('C5: المعاينة 8000 ← 8200 والتطبيق يحدّث الأجر', pv.ok && pv.changes[0].from === '8000' && pv.changes[0].to === '8200' && res.ok && st.emps.find((e) => e.id === 'e4').wage === 8200);
+}
+{
+  const st = freshState();
+  const it = boardItem('C1');
+  const pv = quality.previewFix('C1', it, st);
+  const res = quality.applyFix('C1', it, st);
+  fixResults.C1 = pv.ok ? { kind: pv.op.kind } : { kind: 'none' };
+  check('C1: المعاينة مهمة والتطبيق يضيف مهمة بموعد اليوم باسم الموظف', pv.ok && pv.op.kind === 'task' && res.ok && st.tasks.length === ds.tasks.length + 1 && st.tasks[st.tasks.length - 1].due === cases.meta.today && st.tasks[st.tasks.length - 1].title.includes('خالد إبراهيم سعيد'));
+}
+{
+  const st = freshState();
+  const it = boardItem('C13', 'e5');
+  const pv = quality.previewFix('C13', it, st);
+  const res = quality.applyFix('C13', it, st);
+  fixResults.C13 = pv.ok ? { changes: pv.changes.length, from: pv.changes[0].from, kind: pv.op.kind, to: pv.changes[0].to } : { changes: 0, from: '', kind: 'none', to: '' };
+  check('C13: المعاينة رفع أجر 4500 ← 5000 والتطبيق يحدّثه', pv.ok && pv.changes[0].from === '4500' && pv.changes[0].to === '5000' && res.ok && st.emps.find((e) => e.id === 'e5').wage === 5000);
+}
+{
+  const st = freshState();
+  const it = boardItem('C7');
+  const noTarget = quality.previewFix('C7', it, st);
+  const pv = quality.previewFix('C7', it, { ...st, targetEmpId: 'e6' });
+  const res = quality.applyFix('C7', it, { ...st, targetEmpId: 'e6' });
+  fixResults.C7 = pv.ok ? { kind: pv.op.kind, toNid: pv.changes[0].to } : { kind: 'none', toNid: '' };
+  check('C7: بلا موظف مختار تفشل، ومع e6 تربط الصف بقوميه', !noTarget.ok && pv.ok && pv.op.kind === 'link-row' && pv.changes[0].to === '29704121234567' && res.ok && st.pay[1].rows.find((r) => r.nid === '29704121234567' && r.code === '1006'));
+}
+{
+  const st = freshState();
+  const it = boardItem('C9');
+  const pv = quality.previewFix('C9', it, st);
+  const res = quality.applyFix('C9', it, st);
+  fixResults.C9 = pv.ok ? { kind: pv.op.kind } : { kind: 'none' };
+  check('C9: المعاينة مهمة رفع كشف والتطبيق يضيفها', pv.ok && pv.op.kind === 'task' && res.ok && st.tasks.length === ds.tasks.length + 1);
+}
+{
+  const st = freshState();
+  const it = boardItem('C5');
+  quality.applyFix('C5', it, st);
+  check('إعادة تطبيق الإصلاح نفسه تفشل (انتهت الصلاحية)', !quality.applyFix('C5', it, st).ok);
+}
+check('فحوص بلا إصلاح (C8/C10/C11/C14/C15) معاينتها تفشل', ['C8', 'C10', 'C11', 'C14', 'C15'].every((cid) => !quality.previewFix(cid, boardCheck(cid).items[0] || { checkId: cid, key: 'x' }, freshState()).ok));
+// العدّاد اليومي للحصة (محلي فقط) + سجل النسخة.
+const memStore = (init = {}) => { const m = { ...init }; return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); } }; };
+const quotaResults = {};
+{
+  const st0 = memStore();
+  const empty = quality.aiQuotaStatus(st0, '2026-12-01');
+  const st3 = memStore();
+  quality.bumpAiQuota(st3, '2026-12-01'); quality.bumpAiQuota(st3, '2026-12-01'); quality.bumpAiQuota(st3, '2026-12-01');
+  const after3 = quality.readAiQuota(st3, '2026-12-01');
+  const roll = quality.readAiQuota(memStore({ [quality.AI_QUOTA_KEY]: JSON.stringify({ day: '2026-11-30', used: 399 }) }), '2026-12-01');
+  const cap250 = quality.aiQuotaStatus(memStore({ [quality.AI_DAILY_CAP_KEY]: q.quota.capRaw }), '2026-12-01');
+  const capBad = quality.aiQuotaStatus(memStore({ [quality.AI_DAILY_CAP_KEY]: q.quota.capInvalidRaw }), '2026-12-01');
+  const over = memStore({ [quality.AI_QUOTA_KEY]: JSON.stringify({ day: '2026-12-01', used: 399 }) });
+  const bumped = quality.bumpAiQuota(over, '2026-12-01');
+  Object.assign(quotaResults, { capDefault: empty.cap, afterBump3: after3.used, rolloverUsed: roll.used, cap250: cap250.cap, capInvalid: capBad.cap, overAt400: bumped.over });
+  check('الحصة: فارغ 0/400، و3 زيادات = 3، وتغيّر اليوم يصفّر، والسقف 250/999 صالح/افتراضي، وبلوغ 400 يعلّم over', empty.used === 0 && empty.cap === 400 && empty.remaining === 400 && !empty.over && after3.used === 3 && roll.used === 0 && cap250.cap === 250 && capBad.cap === 400 && bumped.used === 400 && bumped.over && bumped.remaining === 0);
+}
+{
+  const rec = quality.parseBackupRecord(q.backupRaw);
+  check('سجل النسخة: صحيح يُقرأ (at/size/file) وفاسد أو ناقص يعيد null', rec && rec.at === '2026-12-01T08:00:00.000Z' && rec.size === 373000 && rec.file === 'insurance-backup-2026-12-01.json' && quality.parseBackupRecord('ليس JSON') === null && quality.parseBackupRecord('{"at":"x"}') === null);
+}
+// صفحة الصحة.
+const healthRows = quality.buildHealthSnapshot({ tables: q.health.tables, backup: q.health.backup, mirror: q.health.mirror, sync: q.health.sync, quota: q.health.quota, update: q.health.update }).rows;
+{
+  const d = [];
+  diffs(healthRows, q.health.expectedRows, 'health', d);
+  check('صفحة الصحة: الصفوف الـ 11 كما في المتوقع', d.length === 0, d.join('; '));
+}
+{
+  const deg = quality.buildHealthSnapshot({ tables: q.health.tables, backup: q.health.degraded.backup, mirror: q.health.degraded.mirror, sync: q.health.degraded.sync, quota: q.health.quota, update: q.health.degraded.update }).rows;
+  const byId = (id) => deg.find((r) => r.id === id);
+  const d = [];
+  diffs([byId('backup'), byId('mirror'), byId('sync'), byId('update')], q.health.degraded.expectedRows, 'health-degraded', d);
+  check('صفحة الصحة المتدهورة: بلا نسخة/مرآة/مزامنة/إصدار تعرض التفسير لا فراغاً', d.length === 0, d.join('; '));
+}
+{
+  const d = [];
+  diffs(Object.fromEntries(board.checks.map((c) => [c.id, c.count])), qExpected.counts, 'counts', d);
+  check('أعداد اللوحة = expected.quality.counts والإجمالي = 12', d.length === 0 && qExpected.totalViolations === 12, d.join('; '));
+}
+{
+  const d = [];
+  diffs(fixResults, qExpected.fixes, 'fixes', d);
+  check('الإصلاحات = expected.quality.fixes (النوع والتغييرات والقيم)', d.length === 0, d.join('; '));
+}
+{
+  const d = [];
+  diffs(healthRows, qExpected.healthRows, 'health', d);
+  check('صفحة الصحة = expected.quality.healthRows', d.length === 0, d.join('; '));
+}
+{
+  const d = [];
+  diffs(quotaResults, qExpected.quota, 'quota', d);
+  check('الحصة والنسخة = expected.quality.quota/backup', d.length === 0 && qExpected.backup.size === 373000, d.join('; '));
+}
+freshQuality = { counts: Object.fromEntries(board.checks.map((c) => [c.id, c.count])), totalViolations: board.totalViolations, fixes: fixResults, healthRows, quota: quotaResults, backup: { size: 373000 } };
+// حراس بلا شبكة لوحدة الجودة + الربط مع واجهة Vue والإعدادات والتوثيق.
+{
+  const qSrc = readFileSync(QUALITY_PATH, 'utf8');
+  const qForbidden = ['fet' + 'ch(', 'XMLHttp' + 'Request', 'generative' + 'language', 'ins_ai_' + 'key', 'ht' + 'tps://'];
+  const hit = qForbidden.filter((p) => qSrc.includes(p));
+  check('وحدة الجودة بلا أي استدعاء شبكي (لا fetch ولا XHR ولا عنوان Gemini ولا مفتاح)', hit.length === 0, hit.join(','));
+}
+{
+  const readBoth = (rel) => [readFileSync(path.join(ROOT, 'desktop', rel), 'utf8'), readFileSync(path.join(ROOT, 'android', rel), 'utf8')];
+  const [finD, finA] = readBoth(path.join('ui', 'src', 'FinPage.vue'));
+  const [glueD, glueA] = readBoth(path.join('ui', 'src', 'core', 'quality.js'));
+  const [setD, setA] = readBoth(path.join('ui', 'src', 'SetPage.vue'));
+  const [idxD, idxA] = readBoth('index.html');
+  const convertSrc = readFileSync(CONVERT_PATH, 'utf8');
+  const updateSrc = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-update.js'), 'utf8');
+  const obsDoc = readFileSync(OBSERVABILITY_PATH, 'utf8');
+  const runbookDoc = readFileSync(RUNBOOK_PATH, 'utf8');
+  check('التقارير (المنصتان، متطابقتان) تحوي لوحة الجودة وصفحة الصحة والمعاينة', finD === finA && finD.includes('لوحة جودة البيانات') && finD.includes('صحة النظام') && finD.includes('./core/quality.js') && finD.includes('معاينة الإصلاح') && finD.includes('qualityOn'));
+  check('غراء الجودة (المنصتان، متطابق) يقرأ المفتاح واللوحة ويطبّق الإصلاح مسجلاً', glueD === glueA && glueD.includes('ins_ai_quality') && glueD.includes('buildQualityBoard') && glueD.includes('applyFix'));
+  check('الإعدادات (المنصتان، متطابقتان) تحوي مبدّل الجودة', setD === setA && setD.includes('ins_ai_quality') && setD.includes('qualityToggle') && setD.includes('qualityOnVal'));
+  check('الصفحتان الرئيسيتان تسجّلان النسخة وتعدّان طلبات الذكاء قبل استدعائها', idxD.includes('ins_last_backup') && idxA.includes('ins_last_backup') && idxD.includes('aiBump') && idxA.includes('aiBump') && (idxD.match(/aiBump\(\);/g) || []).length === 2 && (idxA.match(/aiBump\(\);/g) || []).length === 2);
+  check('سطح المكتب يصدّر إصداراً للتحديثات والإصلاح يُترجم إلى quality.fix في السجل', updateSrc.includes('version: () =>') && convertSrc.includes("'إصلاح جودة': 'quality.fix'"));
+  check('التوثيق: R-Q1..R-Q8 و86 قاعدة، وملحق المراقبة، وقسم 11 في دليل التشغيل', rulesDoc.includes('R-Q1') && rulesDoc.includes('R-Q8') && rulesDoc.includes('86 قاعدة') && obsDoc.includes('لوحة الجودة') && runbookDoc.includes('## 11 — لوحة جودة البيانات'));
+}
+{
+  // حراس اصطناعية لملحق الجودة: لا رقم شغل، ولا تليفون بعد استبعاد القوميات،
+  // وكل رقم قومي وكل اسم من البيانات الاصطناعية.
+  const qRaw = JSON.stringify(q);
+  const qStripped = qRaw.replace(/\d{14}/g, '#');
+  const allowedNids = new Set(ds.emps.map((e) => e.nid));
+  const runs = qRaw.match(/\d{13,14}/g) || [];
+  const badNids = runs.filter((r) => !allowedNids.has(r));
+  const allowedNames = new Set([...ds.emps.map((e) => e.name), 'اسم غير مسجل']);
+  const names = [];
+  for (const it of q.reconItems) { if (it.e && it.e.name) names.push(it.e.name); for (const p of (it.ps || [])) if (p.name) names.push(p.name); }
+  for (const g of q.auditGroups) for (const it of g.items) if (it.name) names.push(it.name);
+  const badNames = names.filter((n) => !allowedNames.has(n));
+  check('ملحق الجودة: لا رقم شغل ولا تليفون، وأرقامه وأسماؤه اصطناعية', !qRaw.includes(WORK_PHONE) && !/01[0125]\d{8}/.test(qStripped) && badNids.length === 0 && badNames.length === 0, badNids.concat(badNames).join(','));
+}
+
 // ---------- حراس البيانات الاصطناعية (لا بيانات شخصية حقيقية إطلاقاً) ----------
 console.log('\n— حراس البيانات الاصطناعية —');
-const WORK_PHONE = '01201087984';
 check('رقم شغل المستخدم غائب من ملف الحالات كاملاً', !casesRaw.includes(WORK_PHONE));
 {
   // تُستبعد الأرقام القومية (14 رقماً) قبل فحص التليفونات — ذيل الرقم
@@ -708,6 +913,7 @@ if (updateMode) {
     casesSha256: sha256Hex(casesRaw),
     counts: Object.fromEntries(Object.entries(CAT_NAMES).map(([k]) => [k, cases.items.filter((i) => i.cat === k).length])),
     failures: failures.map((f) => ({ cat: f.cat, id: f.id, why: f.why })),
+    quality: freshQuality,
     thresholds: cases.meta.thresholds,
   };
   const sortDeep = (v) => {

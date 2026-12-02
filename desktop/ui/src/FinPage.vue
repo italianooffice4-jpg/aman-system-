@@ -5,10 +5,51 @@ import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import Select from 'primevue/select';
 import Button from 'primevue/button';
+import { qualityEnabled, qualityBoard, healthSnapshot, previewQualityFix, applyQualityFix } from './core/quality.js';
 
 const ver = ref(0);
 const co = ref('');
 const A = { old: () => amanSwitchFin(false) };
+// الموجة 5، المرحلة 5-4: لوحة جودة البيانات + صفحة صحة النظام — قسمان جديدان
+// في شاشة التقارير (لا شاشة جديدة)، خلف مفتاح ins_ai_quality (افتراضياً مغلق).
+// المعاينة إجبارية قبل أي تطبيق، والتطبيق نفسه عملية Outbox مسجلة (save+lg).
+const FIX_LABELS = { task: 'إنشاء مهمة متابعة', 'dedup-rows': 'اعتماد أول خصم وحذف المكرر', 'sync-wage': 'تحديث أجر السجل', 'link-row': 'ربط صف الكشف بموظف', 'raise-wage-min': 'رفع الأجر إلى الحد الأدنى' };
+const HSTATE = { ok: ['a', 'سليم'], warn: ['w', 'يحتاج انتباه'], bad: ['r', 'مشكلة'], off: ['i', 'متوقف'], info: ['i', 'معلومة'] };
+const fixPending = ref(null);
+const fixPreview = ref(null);
+const fixTarget = ref('');
+const fixError = ref('');
+const qualityOn = computed(() => { ver.value; try { return qualityEnabled(); } catch (e) { return false; } });
+const board = computed(() => { ver.value; try { return qualityBoard(); } catch (e) { return { unavailable: true, month: '', checks: [], totalViolations: 0 }; } });
+const health = computed(() => { ver.value; try { return healthSnapshot(); } catch (e) { return { unavailable: true, rows: [] }; } });
+const fixNeedsEmp = computed(() => !!(fixPending.value && (board.value.checks || []).find((c) => c.id === fixPending.value.checkId && c.fix === 'link-row')));
+const empOptions = computed(() => { ver.value; try { return (S.emps || []).map((e) => ({ v: e.id, l: (e.name || '') + ' (' + (e.code || '') + ')' })); } catch (e) { return []; } });
+const fixLabel = (f) => FIX_LABELS[f] || '—';
+const hstate = (s) => (HSTATE[s] || HSTATE.info)[0];
+const hstateLabel = (s) => (HSTATE[s] || HSTATE.info)[1];
+function loadPreview() {
+  fixError.value = '';
+  const p = fixPending.value;
+  if (!p) return;
+  const r = previewQualityFix(p.checkId, p.key, fixTarget.value);
+  if (r && r.ok) fixPreview.value = r;
+  else { fixPreview.value = null; fixError.value = (r && r.error) || 'تعذرت المعاينة'; }
+}
+function openFix(checkId, key) {
+  fixPending.value = { checkId, key };
+  fixTarget.value = '';
+  fixPreview.value = null;
+  fixError.value = '';
+  if (!fixNeedsEmp.value) loadPreview();
+}
+function cancelFix() { fixPending.value = null; fixPreview.value = null; fixTarget.value = ''; fixError.value = ''; }
+function confirmFix() {
+  const p = fixPending.value;
+  if (!p) return;
+  const r = applyQualityFix(p.checkId, p.key, fixTarget.value);
+  if (r && r.ok) { cancelFix(); refresh(); try { toast('تم تطبيق الإصلاح وسُجل في سجل العمليات', 1); } catch (e) { /* لا شيء */ } }
+  else fixError.value = (r && r.error) || 'تعذر التطبيق';
+}
 const companies = computed(() => { ver.value; return S.companies.map((c) => ({ v: c.id, l: c.name })); });
 const rows = computed(() => {
   ver.value;
@@ -58,4 +99,62 @@ defineExpose({ refresh });
     </div>
     <p class="mut">يُحتسب الخصم على الأجر التأميني بين الحد الأدنى والأقصى المحدّدين في الإعدادات، ويشمل المؤمن عليهم الحاليين فقط.</p>
   </div>
+  <template v-if="qualityOn">
+    <div class="card mt aman-ui">
+      <h3><span v-html="icon('shield', 18)"></span> لوحة جودة البيانات</h3>
+      <p class="mut">فحوص التناقض القائمة (C1–C15) على آخر شهر كشوف مرفوع — كل فحص بعدد مخالفاته الحالية. زر «إصلاح» يعرض المعاينة أولاً ثم يطبّق بعد تأكيدك، والإصلاح نفسه عملية Outbox مسجلة في سجل العمليات (لا تعديل صامت).</p>
+      <div v-if="board.unavailable" class="mut">الحزمة غير محدَّثة — أعد بناء التطبيق لتظهر اللوحة.</div>
+      <template v-else>
+        <p>شهر الكشوف: <b>{{ board.month || '—' }}</b> · إجمالي المخالفات: <b>{{ num(board.totalViolations) }}</b></p>
+        <DataTable :value="board.checks" dataKey="id">
+          <template #empty>لا توجد فحوص</template>
+          <Column field="id" header="الفحص" />
+          <Column field="title" header="العنوان" />
+          <Column field="source" header="المصدر" />
+          <Column header="العدد"><template #body="{ data: r }">{{ r.count === null || r.count === undefined ? '—' : num(r.count) }}</template></Column>
+          <Column header="الإصلاح"><template #body="{ data: r }">{{ r.fix === 'none' ? '—' : fixLabel(r.fix) }}</template></Column>
+        </DataTable>
+        <template v-for="ch in board.checks" :key="ch.id">
+          <div v-if="ch.items && ch.items.length" class="mt">
+            <h4>{{ ch.id }} — {{ ch.title }} ({{ num(ch.items.length) }})</h4>
+            <DataTable :value="ch.items" dataKey="key">
+              <Column field="label" header="الموظف / البيان" />
+              <Column field="company" header="الشركة" />
+              <Column field="detail" header="التفاصيل" />
+              <Column header=""><template #body="{ data: it }"><Button v-if="ch.fix !== 'none'" size="small" label="إصلاح" @click="openFix(ch.id, it.key)" /></template></Column>
+            </DataTable>
+          </div>
+        </template>
+        <div v-if="fixPending" class="card mt" style="box-shadow:none">
+          <h4>معاينة الإصلاح — {{ fixPreview ? fixPreview.title : 'اختر الموظف أولاً' }}</h4>
+          <p v-if="fixPreview" class="mut">{{ fixPreview.summary }}</p>
+          <DataTable v-if="fixPreview" :value="fixPreview.changes" dataKey="label">
+            <Column field="label" header="الحقل" />
+            <Column field="from" header="قبل" />
+            <Column field="to" header="بعد" />
+          </DataTable>
+          <div v-if="fixNeedsEmp" style="margin-top:10px">
+            <label class="mut">اختر الموظف للربط</label>
+            <Select v-model="fixTarget" :options="empOptions" optionLabel="l" optionValue="v" placeholder="اختر موظفاً" style="min-width: 16rem" @change="loadPreview" />
+          </div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <Button v-if="fixPreview" label="تأكيد التطبيق" @click="confirmFix" />
+            <Button size="small" text severity="secondary" label="إلغاء" @click="cancelFix" />
+          </div>
+          <p v-if="fixError" class="mut" style="color:var(--bad)">{{ fixError }}</p>
+        </div>
+      </template>
+    </div>
+    <div class="card mt aman-ui">
+      <h3><span v-html="icon('trend', 18)"></span> صحة النظام</h3>
+      <p class="mut">صفحة قراءة واحدة — حجم القاعدة، وآخر نسخة احتياطية، وفحص سلامة المرآة، وحالة المزامنة، وحصة Gemini اليوم، والإصدار المطبَّق. بلا أفعال مؤثرة.</p>
+      <div v-if="health.unavailable" class="mut">الحزمة غير محدَّثة — أعد بناء التطبيق لتظهر الصحة.</div>
+      <DataTable v-else :value="health.rows" dataKey="id">
+        <template #empty>لا توجد بيانات</template>
+        <Column field="label" header="البند" />
+        <Column field="value" header="القيمة" />
+        <Column header="الحالة"><template #body="{ data: r }"><span class="tag" :class="hstate(r.state)">{{ hstateLabel(r.state) }}</span></template></Column>
+      </DataTable>
+    </div>
+  </template>
 </template>
