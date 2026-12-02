@@ -14,6 +14,27 @@ const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { retur
 const dayStr = () => { try { return (typeof today === 'function' ? today() : new Date().toISOString().slice(0, 10)); } catch (e) { return new Date().toISOString().slice(0, 10); } };
 const newId = () => { try { return (typeof uid === 'function' ? uid() : 'q' + Date.now().toString(36)); } catch (e) { return 'q' + Date.now().toString(36); } };
 
+// تخزين مؤقت لنتيجة فحص المرآة (~60 ثانية): اللوحة والصحة
+// تستدعيان verifyLiveNow معاً، والفحص الكامل مكلف فلا يُعاد
+// قبل انقضاء المهلة. يُفضَّل G.verifyLiveCached من المرآة نفسها
+// عند توفرها، وإلا ذاكرة محلية هنا.
+const VERIFY_CACHE_MS = 60000;
+let mirrorCache = { at: 0, val: null };
+function cachedMirror() {
+  try {
+    const R = (typeof window !== 'undefined' && window.__amanRel) || null;
+    if (R && typeof R.verifyLiveCached === 'function') {
+      const c = R.verifyLiveCached(VERIFY_CACHE_MS);
+      if (c) return c;
+    }
+    const now = Date.now();
+    if (mirrorCache.val && (now - mirrorCache.at) < VERIFY_CACHE_MS) return mirrorCache.val;
+    const v = (R && typeof R.verifyLiveNow === 'function') ? R.verifyLiveNow() : null;
+    if (v) mirrorCache = { at: now, val: v };
+    return v;
+  } catch (e) { return null; }
+}
+
 // المفتاح L1: ins_ai_quality افتراضياً مغلق — اللوحة والصحة غائبتان تماماً دونه.
 export function qualityEnabled() { try { return localStorage.getItem('ins_ai_quality') === '1'; } catch (e) { return false; } }
 export function qualityCoreReady() { return !!core(); }
@@ -22,19 +43,22 @@ export function latestPayrollMonth() {
   try { const ms = [...new Set(PY().map((b) => b.month))].sort().reverse(); return ms[0] || ''; } catch (e) { return ''; }
 }
 
-export function qualityBoard() {
+// اللوحة تحسب reconAll مرة واحدة وتمررها لـ audit وmatchReviewState
+// (قبلها كان كل منهما يعيد حسابها منفرداً)؛ وpreRecon نتيجة محسوبة
+// مسبقاً تُعاد استخدامها عند توفرها.
+export function qualityBoard(preRecon) {
   const c = core();
   if (!c) return { unavailable: true, month: '', checks: [], totalViolations: 0 };
   try {
     const month = latestPayrollMonth();
-    const recon = (month && typeof reconAll === 'function') ? reconAll(month) : { it: [], bs: [] };
+    const recon = preRecon || ((month && typeof reconAll === 'function') ? reconAll(month) : { it: [], bs: [] });
     const sheets = month ? PY().filter((b) => b.month === month) : [];
     let groups = [];
-    try { groups = audit().groups || []; } catch (e) { groups = []; }
+    try { groups = audit({ recon, month }).groups || []; } catch (e) { groups = []; }
     let review = null;
-    try { review = (month && typeof matchReviewState === 'function') ? matchReviewState(month).report : null; } catch (e) { review = null; }
+    try { review = (month && typeof matchReviewState === 'function') ? matchReviewState(month, recon).report : null; } catch (e) { review = null; }
     let mirror = null;
-    try { mirror = (window.__amanRel && __amanRel.verifyLiveNow) ? __amanRel.verifyLiveNow() : null; } catch (e) { mirror = null; }
+    try { mirror = cachedMirror(); } catch (e) { mirror = null; }
     return c.buildQualityBoard({ month, recon, companies: S.companies || [], emps: S.emps || [], sheets, auditGroups: groups, reviewReport: review, mirror });
   } catch (e) { return { unavailable: true, month: '', checks: [], totalViolations: 0 }; }
 }
@@ -63,7 +87,7 @@ export function healthSnapshot() {
     };
     const backup = c.parseBackupRecord(lsGet('ins_last_backup'));
     let mirror = null;
-    try { mirror = (window.__amanRel && __amanRel.verifyLiveNow) ? __amanRel.verifyLiveNow() : null; } catch (e) { mirror = null; }
+    try { mirror = cachedMirror(); } catch (e) { mirror = null; }
     const sync = { enabled: false, pending: 0, conflicts: 0, docsPending: 0, docsEnabled: false, protocol: 'v7' };
     try {
       if (window.__amanSync) {

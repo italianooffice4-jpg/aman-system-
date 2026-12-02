@@ -1,6 +1,6 @@
 <script setup>
 // صفحة «التقارير المالية» — Vue 3 + PrimeVue. نفس الحسابات (stats) والنصوص؛ إضافة: فلتر شركات فوري، ترتيب بالضغط على العناوين، ونسبة كل شركة من الإجمالي.
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import Select from 'primevue/select';
@@ -20,8 +20,39 @@ const fixPreview = ref(null);
 const fixTarget = ref('');
 const fixError = ref('');
 const qualityOn = computed(() => { ver.value; try { return qualityEnabled(); } catch (e) { return false; } });
-const board = computed(() => { ver.value; try { return qualityBoard(); } catch (e) { return { unavailable: true, month: '', checks: [], totalViolations: 0 }; } });
-const fixNeedsEmp = computed(() => !!(fixPending.value && (board.value.checks || []).find((c) => c.id === fixPending.value.checkId && c.fix === 'link-row')));
+// الموجة 15.11.1: اللوحة ref تُحسب بعد أول رسم لا معه — فـ reconAll
+// وaudit وmatchReviewState وverifyLive لا تحجب الرسم الأول — عبر
+// requestIdleCallback (أو setTimeout بديلاً)، وتُعاد عند refresh() فقط.
+const board = ref(null);
+const boardLoading = ref(false);
+function computeBoard() {
+  if (boardLoading.value || !qualityOn.value) return;
+  boardLoading.value = true;
+  const run = () => {
+    try { board.value = qualityBoard(); } catch (e) { board.value = { unavailable: true, month: '', checks: [], totalViolations: 0 }; }
+    boardLoading.value = false;
+  };
+  try {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 2000 });
+    else setTimeout(run, 0);
+  } catch (e) { setTimeout(run, 0); }
+}
+onMounted(() => { if (qualityOn.value) computeBoard(); });
+watch(qualityOn, (on) => { if (on && !board.value && !boardLoading.value) computeBoard(); });
+// فحص واحد مفتوح في كل مرة، وجدول عناصره بترقيم 50 صفاً للصفحة.
+const ITEMS_PER_PAGE = 50;
+const openCheck = ref('');
+const openPage = ref(1);
+function toggleCheck(id) { openCheck.value = openCheck.value === id ? '' : id; openPage.value = 1; }
+const openItems = computed(() => {
+  const ch = (board.value && board.value.checks || []).find((c) => c.id === openCheck.value);
+  return ch ? (ch.items || []) : [];
+});
+const openPages = computed(() => Math.max(1, Math.ceil(openItems.value.length / ITEMS_PER_PAGE)));
+const openPageItems = computed(() => openItems.value.slice((openPage.value - 1) * ITEMS_PER_PAGE, openPage.value * ITEMS_PER_PAGE));
+function prevPage() { if (openPage.value > 1) openPage.value--; }
+function nextPage() { if (openPage.value < openPages.value) openPage.value++; }
+const fixNeedsEmp = computed(() => !!(fixPending.value && ((board.value && board.value.checks) || []).find((c) => c.id === fixPending.value.checkId && c.fix === 'link-row')));
 const empOptions = computed(() => { ver.value; try { return (S.emps || []).map((e) => ({ v: e.id, l: (e.name || '') + ' (' + (e.code || '') + ')' })); } catch (e) { return []; } });
 const fixLabel = (f) => FIX_LABELS[f] || '—';
 function loadPreview() {
@@ -66,7 +97,7 @@ const money = (n) => mny(n);
 const num = (n) => fm(n);
 const pct = (n) => fm(Math.round(n)) + '٪';
 const icon = (n) => ic(n, 18);
-function refresh() { ver.value++; }
+function refresh() { ver.value++; computeBoard(); }
 defineExpose({ refresh });
 </script>
 
@@ -100,8 +131,9 @@ defineExpose({ refresh });
     <div class="card mt aman-ui">
       <h3><span v-html="icon('shield', 18)"></span> لوحة جودة البيانات</h3>
       <p class="mut">فحوص التناقض القائمة (C1–C16) على آخر شهر كشوف مرفوع — كل فحص بعدد مخالفاته الحالية. زر «إصلاح» يعرض المعاينة أولاً ثم يطبّق بعد تأكيدك، والإصلاح نفسه عملية Outbox مسجلة في سجل العمليات (لا تعديل صامت).</p>
-      <div v-if="board.unavailable" class="mut">الحزمة غير محدَّثة — أعد بناء التطبيق لتظهر اللوحة.</div>
-      <template v-else>
+      <div v-if="boardLoading && !board" class="mut">جارٍ حساب لوحة جودة البيانات…</div>
+      <div v-else-if="board && board.unavailable" class="mut">الحزمة غير محدَّثة — أعد بناء التطبيق لتظهر اللوحة.</div>
+      <template v-else-if="board">
         <p>شهر الكشوف: <b>{{ board.month || '—' }}</b> · إجمالي المخالفات: <b>{{ num(board.totalViolations) }}</b></p>
         <DataTable :value="board.checks" dataKey="id">
           <template #empty>لا توجد فحوص</template>
@@ -113,13 +145,20 @@ defineExpose({ refresh });
         </DataTable>
         <template v-for="ch in board.checks" :key="ch.id">
           <div v-if="ch.items && ch.items.length" class="mt">
-            <h4>{{ ch.id }} — {{ ch.title }} ({{ num(ch.items.length) }})</h4>
-            <DataTable :value="ch.items" dataKey="key">
-              <Column field="label" header="الموظف / البيان" />
-              <Column field="company" header="الشركة" />
-              <Column field="detail" header="التفاصيل" />
-              <Column header=""><template #body="{ data: it }"><Button v-if="ch.fix !== 'none'" size="small" label="إصلاح" @click="openFix(ch.id, it.key)" /></template></Column>
-            </DataTable>
+            <h4>{{ ch.id }} — {{ ch.title }} ({{ num(ch.items.length) }}) <Button size="small" text :label="openCheck === ch.id ? 'إخفاء' : 'عرض العناصر'" @click="toggleCheck(ch.id)" /></h4>
+            <template v-if="openCheck === ch.id">
+              <DataTable :value="openPageItems" dataKey="key">
+                <Column field="label" header="الموظف / البيان" />
+                <Column field="company" header="الشركة" />
+                <Column field="detail" header="التفاصيل" />
+                <Column header=""><template #body="{ data: it }"><Button v-if="ch.fix !== 'none'" size="small" label="إصلاح" @click="openFix(ch.id, it.key)" /></template></Column>
+              </DataTable>
+              <div v-if="openPages > 1" style="display:flex;gap:8px;align-items:center;margin-top:8px">
+                <Button size="small" text label="السابق" :disabled="openPage <= 1" @click="prevPage" />
+                <span class="mut">صفحة {{ num(openPage) }} من {{ num(openPages) }}</span>
+                <Button size="small" text label="التالي" :disabled="openPage >= openPages" @click="nextPage" />
+              </div>
+            </template>
           </div>
         </template>
         <div v-if="fixPending" class="card mt" style="box-shadow:none">

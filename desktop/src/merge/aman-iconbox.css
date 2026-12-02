@@ -51,6 +51,7 @@
 }
 .fxb-it .ib svg { width: 21px; height: 21px; }
 .fxb-ic { font-size: 11px; font-weight: 800; letter-spacing: .2px; cursor: default; }
+.fxb-it[data-k="ver"], .fxb-it[data-k="ver"] .fxb-ic { cursor: pointer; }
 /* حالة المزامنة (تكتبها paintChips على الزر نفسه): متزامن/تعذّر */
 .fxb-it[data-k="sync"] button.ok { color: var(--tx, #eee); }
 .fxb-it[data-k="sync"] button.bad { color: #ef4444; }
