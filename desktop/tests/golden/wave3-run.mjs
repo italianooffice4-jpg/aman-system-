@@ -212,10 +212,11 @@ console.log('\n— W3-3: الرموز مصدر واحد —');
 console.log('\n— W3-4: التفاعلية بلا localStorage —');
 {
   // W3-4.1: notifySave يرفع dataVersion بلا localStorage أصلاً (node بلا
-  // localStorage). الأداء (التنقل): الرقم يرتفع فوراً عند كل حفظ —
-  // حتى ترى التخزينات المؤقتة المفتاحية بنسخة البيانات النسخة الجديدة
-  // في نفس الدورة (save ثم go)؛ أما الإعلان للمشتركين فيبقى مجمّعاً
-  // (استدعاءان متتاليان ← إعلان واحد).
+  // localStorage). ضمان التجميع: الاستدعاءات المتتالية في نفس الدورة
+  // دفعة واحدة — إعلان واحد وإصدار واحد (+1)؛ لكن dataVersion()
+  // تحسب الدفعة المعلَّقة فوراً، حتى ترى التخزينات المؤقتة المفتاحية
+  // بنسخة البيانات النسخة الجديدة في نفس الدورة (save ثم go) دون
+  // انتظار مهلة الإعلان 30ms.
   const v0 = dataVersion();
   let emits = 0;
   const offData = onData(() => emits++);
@@ -223,12 +224,12 @@ console.log('\n— W3-4: التفاعلية بلا localStorage —');
   check('W3-4.1a: بلا notifySave لا يتقدم dataVersion', dataVersion() === v0, `${dataVersion()} بدل ${v0}`);
   notifySave();
   notifySave();
-  const immediate = dataVersion() === v0 + 2;
+  const immediate = dataVersion() === v0 + 1;
   await sleep(60);
-  check('W3-4.1b: كل notifySave يرفع dataVersion فوراً (استدعاءان ← +2) لكن الإعلان يتجمع في واحد', immediate && dataVersion() === v0 + 2 && emits === 1, `ver=${dataVersion()} بدل ${v0 + 2} emits=${emits}`);
+  check('W3-4.1b: الاستدعاءان المتتاليان يتجمعان في إعلان واحد وإصدار واحد (والرقم يظهر فوراً)', immediate && dataVersion() === v0 + 1 && emits === 1, `ver=${dataVersion()} بدل ${v0 + 1} emits=${emits}`);
   notifySave();
   await sleep(60);
-  check('W3-4.1c: notifySave ثانيةً يرفعه مرة أخرى (+1) ويعلن مرة ثانية', dataVersion() === v0 + 3 && emits === 2, `ver=${dataVersion()} بدل ${v0 + 3} emits=${emits}`);
+  check('W3-4.1c: notifySave ثانيةً (دفعة جديدة) يرفعه مرة أخرى (+1) ويعلن مرة ثانية', dataVersion() === v0 + 2 && emits === 2, `ver=${dataVersion()} بدل ${v0 + 2} emits=${emits}`);
   offData();
 
   // W3-4.2: DataService يطلق 'saved' عند نقاط الخنق الأربع، ولا يطلقه
@@ -1935,6 +1936,10 @@ console.log('\n— W3-11: لوحة التحكم (تحقق فقط) —');
       const k2 = DH.kpis('', 12), b2 = DH.bars(''), c2 = DH.compare('', 12), m2 = DH.monthly('', 12);
       const same = JSON.stringify([k1, b1, c1, m1]) === JSON.stringify([k2, b2, c2, m2]);
       check('W3-11.6b: تحديثان للوحة بلا تغيير ← moData/series مرة واحدة لكل منهما ونفس النتائج', moCount === 1 && srCount === 1 && same, `mo=${moCount} sr=${srCount} same=${same}`);
+      // الحفظ هنا يجب أن يكون دفعة مستقلة: دفعة notifySave في 11.6a
+      // قد تكون ما زالت معلَّقة (مهلة التجميع 30ms)، فتُفرَغ أولاً حتى
+      // يغيّر هذا الحفظ نسخة البيانات فعلاً ويُبطل التخزين.
+      await sleep(60);
       notifySave();
       DH.kpis('', 12);
       check('W3-11.6b2: بعد حفظ ← يُعاد حساب moData/series مرة واحدة', moCount === 2 && srCount === 2, `mo=${moCount} sr=${srCount}`);
@@ -2123,7 +2128,9 @@ console.log('\n— W3-11: لوحة التحكم (تحقق فقط) —');
     const v9A = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-v9.js'), 'utf8');
     check('W3-11.6f4: aman-v9.js متطابق بايتاً ومذكرة الرقم القومي موجودة', v9 === v9A && v9.includes('_nidMemo') && v9.includes('const _nidRaw=function(raw)'));
     const storeSrc = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'core', 'store.js'), 'utf8');
-    check('W3-11.6f5: store.touch() يرفع ver فوراً (قبل مهلة الإعلان)', /export function touch\(\) \{[^}]*ver\+\+;[^}]*if \(timer\) return;/.test(storeSrc));
+    check('W3-11.6f5: store يجمع الحفظات في إصدار واحد لكن dataVersion() تحسب الدفعة المعلَّقة فوراً',
+      /export const dataVersion = \(\) => ver \+ \(timer \? 1 : 0\);/.test(storeSrc) &&
+      /timer = setTimeout\(\(\) => \{ timer = 0; ver\+\+; bus\.emit\(ver\); \}, 30\)/.test(storeSrc));
   }
 }
 
