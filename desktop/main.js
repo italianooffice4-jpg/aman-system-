@@ -213,6 +213,16 @@ const SCRIPT = () => path.join(ROOT, 'scripts', 'scan.ps1');
 let psChild = null;                       // عملية PowerShell الجارية (للإلغاء)
 const scanLog = () => path.join(app.getPath('userData'), 'scan.log');
 const logScan = (m) => { try { fs.appendFileSync(scanLog(), new Date().toISOString() + ' ' + m + '\n'); } catch (e) { /* لا شيء */ } };
+// سجل تشخيص OCR (بجانب scan.log): نجاح/فشل تحميل Paddle وسببه، نصوص
+// الشرائط الخام، مرشحات الرقم وحكمها، الاسم المختار ومصدره — محلي فقط
+// على الجهاز ولا يُرفع أبداً. يُقصَّر إلى آخر 128KB عند تجاوز 256KB.
+const ocrLogPath = () => path.join(app.getPath('userData'), 'ocr.log');
+const OCR_LOG_MAX = 256 * 1024;
+const logOcr = (m) => { try {
+  const p = ocrLogPath();
+  try { const st = fs.statSync(p); if (st.size > OCR_LOG_MAX) { const tail = fs.readFileSync(p, 'utf8').slice(-Math.floor(OCR_LOG_MAX / 2)); fs.writeFileSync(p, tail); } } catch (e) {}
+  fs.appendFileSync(p, new Date().toISOString() + ' ' + String(m == null ? '' : m).replace(/\r?\n/g, ' ') + '\n');
+} catch (e) { /* لا شيء */ } };
 // <runProc>
 // تشغيل عملية خارجية بحيث يرجع الوعد دائمًا: لا ننتظر العمليات الفرعية التي ترث الأنابيب (تعريفات HP تفعل ذلك)،
 // و stdin مغلق حتى لا ينتظر PowerShell مدخلات.
@@ -268,6 +278,7 @@ async function listScanners() {
   try { const j = JSON.parse(r.out || '[]'); return Array.isArray(j) ? j : [j]; } catch (e) { return []; }
 }
 ipcMain.handle('desk:scanners', () => listScanners());
+ipcMain.handle('desk:ocrLog', (_e, m) => { logOcr(m); return true; });
 
 // قفل المسح: عملية واحدة فقط، وتتحرر دائمًا في finally (حتى مع الخطأ/المهلة/الإلغاء) — لا يبقى «جارٍ مسح آخر» للأبد
 let scanning = 0, scanCancelled = false;
