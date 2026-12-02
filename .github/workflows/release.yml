@@ -12,6 +12,9 @@ env:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      # مفتاح ترخيص PrimeUI: حزمة التحديث تُبنى مرخّصة. بلا سر تُبنى كاليوم.
+      PRIMEUI_LICENSE_KEY: ${{ secrets.PRIMEUI_LICENSE_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v7
