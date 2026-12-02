@@ -5,28 +5,25 @@ import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import Select from 'primevue/select';
 import Button from 'primevue/button';
-import { qualityEnabled, qualityBoard, healthSnapshot, previewQualityFix, applyQualityFix } from './core/quality.js';
+import { qualityEnabled, qualityBoard, previewQualityFix, applyQualityFix } from './core/quality.js';
 
 const ver = ref(0);
 const co = ref('');
 const A = { old: () => amanSwitchFin(false) };
-// الموجة 5، المرحلة 5-4: لوحة جودة البيانات + صفحة صحة النظام — قسمان جديدان
-// في شاشة التقارير (لا شاشة جديدة)، خلف مفتاح ins_ai_quality (افتراضياً مغلق).
+// الموجة 5، المرحلة 5-4: لوحة جودة البيانات في شاشة التقارير، خلف مفتاح
+// ins_ai_quality (افتراضياً مغلق). قسم الصحة نُقل من هنا إلى شاشة «البيانات
+// والنسخ الاحتياطي» (aman-v15-data.js) — لا علاقة له بالتقارير المالية.
 // المعاينة إجبارية قبل أي تطبيق، والتطبيق نفسه عملية Outbox مسجلة (save+lg).
 const FIX_LABELS = { task: 'إنشاء مهمة متابعة', 'dedup-rows': 'اعتماد أول خصم وحذف المكرر', 'sync-wage': 'تحديث أجر السجل', 'link-row': 'ربط صف الكشف بموظف', 'raise-wage-min': 'رفع الأجر إلى الحد الأدنى' };
-const HSTATE = { ok: ['a', 'سليم'], warn: ['w', 'يحتاج انتباه'], bad: ['r', 'مشكلة'], off: ['i', 'متوقف'], info: ['i', 'معلومة'] };
 const fixPending = ref(null);
 const fixPreview = ref(null);
 const fixTarget = ref('');
 const fixError = ref('');
 const qualityOn = computed(() => { ver.value; try { return qualityEnabled(); } catch (e) { return false; } });
 const board = computed(() => { ver.value; try { return qualityBoard(); } catch (e) { return { unavailable: true, month: '', checks: [], totalViolations: 0 }; } });
-const health = computed(() => { ver.value; try { return healthSnapshot(); } catch (e) { return { unavailable: true, rows: [] }; } });
 const fixNeedsEmp = computed(() => !!(fixPending.value && (board.value.checks || []).find((c) => c.id === fixPending.value.checkId && c.fix === 'link-row')));
 const empOptions = computed(() => { ver.value; try { return (S.emps || []).map((e) => ({ v: e.id, l: (e.name || '') + ' (' + (e.code || '') + ')' })); } catch (e) { return []; } });
 const fixLabel = (f) => FIX_LABELS[f] || '—';
-const hstate = (s) => (HSTATE[s] || HSTATE.info)[0];
-const hstateLabel = (s) => (HSTATE[s] || HSTATE.info)[1];
 function loadPreview() {
   fixError.value = '';
   const p = fixPending.value;
@@ -144,17 +141,6 @@ defineExpose({ refresh });
           <p v-if="fixError" class="mut" style="color:var(--bad)">{{ fixError }}</p>
         </div>
       </template>
-    </div>
-    <div class="card mt aman-ui">
-      <h3><span v-html="icon('trend', 18)"></span> صحة النظام</h3>
-      <p class="mut">صفحة قراءة واحدة — حجم القاعدة، وآخر نسخة احتياطية، وفحص سلامة المرآة، وحالة المزامنة، وحصة Gemini اليوم، والإصدار المطبَّق. بلا أفعال مؤثرة.</p>
-      <div v-if="health.unavailable" class="mut">الحزمة غير محدَّثة — أعد بناء التطبيق لتظهر الصحة.</div>
-      <DataTable v-else :value="health.rows" dataKey="id">
-        <template #empty>لا توجد بيانات</template>
-        <Column field="label" header="البند" />
-        <Column field="value" header="القيمة" />
-        <Column header="الحالة"><template #body="{ data: r }"><span class="tag" :class="hstate(r.state)">{{ hstateLabel(r.state) }}</span></template></Column>
-      </DataTable>
     </div>
   </template>
 </template>

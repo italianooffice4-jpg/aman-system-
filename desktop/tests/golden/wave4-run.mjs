@@ -1479,7 +1479,9 @@ const e7 = { stagedReached: false, outBlocked: false, autoRollback: false };
   }
   const setD7 = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'SetPage.vue'), 'utf8');
   const setA7 = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'SetPage.vue'), 'utf8');
-  check('W4-7.8f: SetPage.vue متطابق ويحمل بطاقة التدرج (المفتاح + الجهاز الرئيسي)', setD7 === setA7 && setD7.includes('ins_sync_upd') && setD7.includes('ins_upd_owner_device') && setD7.includes('التحديثات المتدرجة'), 'SetPage ناقص/غير متطابق');
+  const dataD7 = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v15-data.js'), 'utf8');
+  const dataA7 = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-v15-data.js'), 'utf8');
+  check('W4-7.8f: شاشة البيانات والنسخ (المنصتان، متطابقتان) تحمل بطاقة التدرج (المفتاح + الجهاز الرئيسي)', dataD7 === dataA7 && dataD7.includes('ins_sync_upd') && dataD7.includes('ins_upd_owner_device') && dataD7.includes('التحديثات المتدرجة') && !setD7.includes('التحديثات المتدرجة'), 'بطاقة التدرج ناقصة/غير متطابقة');
   const auA = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-update-android.js'), 'utf8');
   check('W4-7.8g: محدِّث الأندرويد: تدرج عبر update.json + معرّف جهاز + مالك + تحقق توقيع WebCrypto', auA.includes('rolloutOf') && auA.includes('ins_upd_device_id') && auA.includes('updateEligible') && auA.includes('ins_sync_upd') && auA.includes('verifyManifest') && auA.includes('crypto.subtle') && auA.includes('update-pubkey.json'), 'محدِّث الأندرويد ناقص');
   const mrSrc = readFileSync(path.join(ROOT, 'desktop', 'scripts', 'make-release.mjs'), 'utf8');
@@ -1650,7 +1652,11 @@ console.log('\n— W4-8: PWA بلا ازدواج (الكود المشترك فع
     let src = readFileSync(path.join(ROOT, 'android', rel), 'utf8');
     src = src.replace(/<!--[\s\S]*?-->/g, '');
     const rest = src.split('\n').filter((l) => !/!!\s*window\.Capacitor/.test(l)).join('\n');
-    return rest.includes('Capacitor') && !rest.includes('isNativePlatform');
+    // كلمة Capacitor داخل نص واجهة (سلسلة نصية) ليست استخداماً لـ API —
+    // مثلاً وصف بطاقة PWA في aman-v15-data.js («بلا غلاف Capacitor») —
+    // فتُستبعد السلاسل النصية سطراً بسطر قبل الفحص، كما تُستبعد التعليقات.
+    const noStrings = rest.split('\n').map((l) => l.replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`/g, "''")).join('\n');
+    return noStrings.includes('Capacitor') && !noStrings.includes('isNativePlatform');
   });
   check('W4-8.4a: كل استخدام لـ Capacitor محروس بفحص isNativePlatform', capBad.length === 0 && capFiles.length > 0, `بلا حارس: ${capBad.join(', ')} (ملفات Capacitor: ${capFiles.join(', ')})`);
   for (const side of ['android', 'desktop']) {
@@ -1667,10 +1673,12 @@ console.log('\n— W4-8: PWA بلا ازدواج (الكود المشترك فع
   check('W4-8.4e: أندرويد يربط البيان والغراء؛ وسطح المكتب بلا PWA', htmlA.includes('<link rel="manifest" href="manifest.webmanifest">') && htmlA.includes('<script src="src/merge/aman-pwa.js"></script>') && !htmlD.includes('manifest.webmanifest') && !htmlD.includes('aman-pwa.js'), '');
   const setA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'SetPage.vue'), 'utf8');
   const setD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'SetPage.vue'), 'utf8');
-  check('W4-8.4f: بطاقة PWA في الإعدادات (المنصتان متطابقتان) بمفتاح ins_sync_pwa وزر تثبيت', setA === setD && setA.includes('ins_sync_pwa') && setA.includes('pwaInstall') && setA.includes('تثبيت التطبيق على هذا الجهاز'), '');
+  const dataD8 = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v15-data.js'), 'utf8');
+  const dataA8 = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-v15-data.js'), 'utf8');
+  check('W4-8.4f: بطاقة PWA في شاشة البيانات والنسخ (المنصتان متطابقتان) بمفتاح ins_sync_pwa وزر تثبيت', dataD8 === dataA8 && dataD8.includes('ins_sync_pwa') && dataD8.includes('pwaInstall') && dataD8.includes('تثبيت التطبيق على هذا الجهاز') && !setD.includes('تثبيت التطبيق على هذا الجهاز'), '');
   const uiBundleA = readFileSync(path.join(ROOT, 'android', 'src', 'ui', 'aman-ui.js'), 'utf8');
   const uiBundleD = readFileSync(path.join(ROOT, 'desktop', 'src', 'ui', 'aman-ui.js'), 'utf8');
-  check('W4-8.4g: الحزمتان المبنيتان تحملان مفتاح PWA ومتطابقتان', uiBundleA === uiBundleD && (uiBundleA.match(/ins_sync_pwa/g) || []).length >= 3, `تكرارات ins_sync_pwa: ${(uiBundleA.match(/ins_sync_pwa/g) || []).length}`);
+  check('W4-8.4g: مفتاح PWA في شاشة البيانات والنسخ (≥3 مواضع) والحزمتان المبنيتان متطابقتان', (dataD8.match(/ins_sync_pwa/g) || []).length >= 3 && uiBundleA === uiBundleD, `تكرارات ins_sync_pwa في البيانات والنسخ: ${(dataD8.match(/ins_sync_pwa/g) || []).length}`);
   // المسار الحي للمسح هو scanPages في aman-v10.js (تعريفات scanDoc في
   // index.html مظلَّلة بآخرها) — وحارسه يفحص desk.scan لا window.desk وحده.
   for (const side of ['android', 'desktop']) {

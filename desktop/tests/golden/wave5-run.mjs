@@ -619,7 +619,9 @@ freshQuality = { counts: Object.fromEntries(board.checks.map((c) => [c.id, c.cou
   const updateSrc = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-update.js'), 'utf8');
   const obsDoc = readFileSync(OBSERVABILITY_PATH, 'utf8');
   const runbookDoc = readFileSync(RUNBOOK_PATH, 'utf8');
-  check('التقارير (المنصتان، متطابقتان) تحوي لوحة الجودة وصفحة الصحة والمعاينة', finD === finA && finD.includes('لوحة جودة البيانات') && finD.includes('صحة النظام') && finD.includes('./core/quality.js') && finD.includes('معاينة الإصلاح') && finD.includes('qualityOn'));
+  const [dataD, dataA] = readBoth(path.join('src', 'merge', 'aman-v15-data.js'));
+  check('التقارير (المنصتان، متطابقتان) تحوي لوحة الجودة والمعاينة بلا صفحة الصحة', finD === finA && finD.includes('لوحة جودة البيانات') && !finD.includes('صحة النظام') && finD.includes('./core/quality.js') && finD.includes('معاينة الإصلاح') && finD.includes('qualityOn'));
+  check('البيانات والنسخ (المنصتان، متطابقتان) تحوي صفحة الصحة خلف مفتاح الجودة', dataD === dataA && dataD.includes('صحة النظام') && dataD.includes('buildHealthSnapshot') && dataD.includes('ins_ai_quality') && dataD.includes('secHealth'));
   check('غراء الجودة (المنصتان، متطابق) يقرأ المفتاح واللوحة ويطبّق الإصلاح مسجلاً', glueD === glueA && glueD.includes('ins_ai_quality') && glueD.includes('buildQualityBoard') && glueD.includes('applyFix'));
   check('الإعدادات (المنصتان، متطابقتان) تحوي مبدّل الجودة', setD === setA && setD.includes('ins_ai_quality') && setD.includes('qualityToggle') && setD.includes('qualityOnVal'));
   check('الصفحتان الرئيسيتان تسجّلان النسخة وتعدّان طلبات الذكاء قبل استدعائها', idxD.includes('ins_last_backup') && idxA.includes('ins_last_backup') && idxD.includes('aiBump') && idxA.includes('aiBump') && (idxD.match(/aiBump\(\);/g) || []).length === 2 && (idxA.match(/aiBump\(\);/g) || []).length === 2);
