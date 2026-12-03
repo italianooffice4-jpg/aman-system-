@@ -55,7 +55,7 @@ window.amanGoVue = (v) => {
     setTimeout(() => {
       try { if (window.AmanUI) AmanUI.unmount(); } catch (e) {}
       const view = document.getElementById('view');
-      if (view) { view.innerHTML = legacy(); }
+      if (view) { view.innerHTML = '<div id="vue-emp">' + legacy() + '</div>'; }
       toast('تعذر تحميل الشكل الجديد، تم عرض الشكل القديم');
     }, 0);
   };
@@ -99,7 +99,7 @@ window.amanGoVue = (v) => {
     setTimeout(() => {
       try { if (window.AmanUI) AmanUI.unmount(); } catch (e) {}
       const view = document.getElementById('view');
-      if (view) { view.innerHTML = bar('الشكل القديم', false) + legacy(); }
+      if (view) { view.innerHTML = bar('الشكل القديم', false) + '<div id="vue-dash">' + legacy() + '</div>'; }
       toast('تعذر تحميل الشكل الجديد للشاشة الرئيسية، تم عرض الشكل القديم');
     }, 0);
   };
@@ -190,7 +190,7 @@ window.amanGoVue = (v) => {
         try { if (window.AmanUI) AmanUI.unmount(); } catch (e) {}
         const view = document.getElementById('view');
         if (view) {
-          try { view.innerHTML = legacy(); toast('تعذر تحميل الشكل الجديد لصفحة «' + title + '»، تم عرض الشكل القديم'); }
+          try { view.innerHTML = '<div id="' + boxId + '">' + legacy() + '</div>'; toast('تعذر تحميل الشكل الجديد لصفحة «' + title + '»، تم عرض الشكل القديم'); }
           catch (e) { console.error(e); view.innerHTML = '<div class="card" style="color:var(--bad)">تعذر عرض الشكل القديم لصفحة «' + title + '» — أعد تحميل الصفحة وحاول مجدداً</div>'; toast('تعذر عرض الشكل القديم لصفحة «' + title + '»'); }
         }
       }, 0);

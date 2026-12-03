@@ -2503,7 +2503,7 @@ console.log('\n— W3-15.5: أداء لوحة الجودة —');
   for (const plat of ['desktop', 'android']) {
     const v13 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
     check(`W3-15.5a: الغلاف العام (${plat}) يعيد div فيه نص تحميل بدل الفراغ`, v13.includes("return '<div id=\"' + boxId + '\"><div class=\"mut\"") && v13.includes('جارٍ تحميل صفحة'));
-    check(`W3-15.5b: معالج الفشل المولَّد (${plat}) يغلّف legacy() بـ try/catch مع رسالة خطأ واضحة وتنبيه`, v13.includes("try { view.innerHTML = legacy(); toast('تعذر تحميل الشكل الجديد لصفحة") && v13.includes("catch (e) { console.error(e); view.innerHTML = '<div class=\"card\"") && v13.includes("toast('تعذر عرض الشكل القديم لصفحة"));
+    check(`W3-15.5b: معالج الفشل المولَّد (${plat}) يعرض legacy() داخل صندوق الصفحة مع try/catch ورسالة خطأ واضحة وتنبيه`, v13.includes("try { view.innerHTML = '<div id=\"' + boxId + '\">' + legacy() + '</div>'; toast('تعذر تحميل الشكل الجديد لصفحة") && v13.includes("catch (e) { console.error(e); view.innerHTML = '<div class=\"card\"") && v13.includes("toast('تعذر عرض الشكل القديم لصفحة"));
     const v18 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v18-relational.js'), 'utf8');
     check(`W3-15.5c: المرآة (${plat}) تسجّل وقت آخر تحقق G.lastVerifyAt في verifyNow والبدء وverifyLiveNow`, v18.includes('G.lastVerifyAt = 0') && (v18.match(/G\.lastVerifyAt = Date\.now\(\)/g) || []).length === 4);
     check(`W3-15.5d: المرآة (${plat}) تعرّف verifyLiveCached وتعيد الحديثة أو null`, v18.includes('G.verifyLiveCached = function (maxAgeMs)') && v18.includes('return G.lastVerify;') && v18.includes('return null;'));
@@ -2515,6 +2515,64 @@ console.log('\n— W3-15.5: أداء لوحة الجودة —');
   const v18D = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v18-relational.js'), 'utf8');
   const v18A = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-v18-relational.js'), 'utf8');
   check('W3-15.5g: aman-v18-relational.js متطابق بايتاً بين المنصتين', v18D === v18A);
+}
+
+// ================= W3-16: عمود رقم الملف في تقرير الموظفين =================
+console.log('\n— W3-16: عمود رقم الملف في تقرير الموظفين —');
+{
+  // بيانات اصطناعية تماماً؛ أرقام الملفات محسوبة بنفس قاعدة FNM:
+  // ترتيب تاريخ الالتحاق داخل كل شركة (الأقدم = 1).
+  const F16_CO = [
+    { id: 'c1', name: 'شركة اختبار أولى' },
+    { id: 'c2', name: 'شركة اختبار ثانية' },
+  ];
+  const F16_EMPS = [
+    { id: 'e1', cid: 'c1', name: 'موظف أ اختبار', code: 'C1', job: 'عامل', start: '2020-01-15', wage: 5000, status: 'active' },
+    { id: 'e2', cid: 'c1', name: 'موظف ب اختبار', code: 'C2', job: 'عامل', start: '2022-06-01', wage: 6000, status: 'active' },
+    { id: 'e3', cid: 'c1', name: 'موظف ج اختبار', code: 'C3', job: 'عامل', start: '2019-05-01', wage: 7000, status: 'active' },
+    { id: 'e4', cid: 'c2', name: 'موظف د اختبار', code: 'C4', job: 'عاملة', start: '2021-01-01', wage: 8000, status: 'active' },
+  ];
+  // e3 الأقدم في c1 ← 1، ثم e1 ← 2، ثم e2 ← 3؛ وe4 وحيد في c2 ← 1.
+  const F16_FNO = new Map([['e3', 1], ['e1', 2], ['e2', 3], ['e4', 1]]);
+  const F16_DEF = ['name', 'code', 'fno', 'co', 'job', 'start', 'status', 'wage'];
+  const loadReports = (plat) => {
+    const src = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v15-reports.js'), 'utf8');
+    const S = { emps: F16_EMPS, companies: F16_CO, cfg: {} };
+    const window = {};
+    const ctx = {
+      R: {}, S, NAV: [['التأمينات والمالية', []]],
+      VT: {}, VG: {}, go: () => {},
+      window,
+      FNM: () => F16_FNO,
+      cn: (id) => (F16_CO.find((c) => c.id === id) || {}).name || '—',
+      dmy: (s) => s,
+      esc: (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
+      calc: () => ({ w: 0, a: 0, b: 0 }),
+      fetch: () => Promise.reject(new Error('بلا شبكة في الاختبار')),
+      document: { createElement: () => ({ style: {}, setAttribute: () => {} }), querySelector: () => null, addEventListener: () => {}, head: { appendChild: () => {} } },
+      localStorage: { getItem: () => null, setItem: () => {} },
+    };
+    new Function('ctx', 'with(ctx){\n' + src + '\n}')(ctx);
+    return { src, AmanRpt: window.AmanRpt };
+  };
+  const numAr = (n) => Number(n).toLocaleString('ar-EG', { maximumFractionDigits: 0 });
+  for (const plat of ['desktop', 'android']) {
+    const { src, AmanRpt } = loadReports(plat);
+    check(`W3-16a: EMP_COLS يضم عمود رقم الملف نوعه عدد (n) بعد الكود (${plat})`, src.includes("['fno', 'رقم الملف', 'n'") && src.includes('FNM().get(e.id)') && src.indexOf("'fno'") > src.indexOf("['code', 'الكود'"));
+    check(`W3-16b: الأعمدة الافتراضية لتقرير الموظفين: الاسم، الكود، رقم الملف، الشركة، الوظيفة، … (${plat})`, src.includes("def: ['name', 'code', 'fno', 'co', 'job', 'start', 'status', 'wage']"));
+    const ds = AmanRpt.runSpec({ src: 'emp', cols: F16_DEF, co: '', status: '', q: '', sort: '', dir: 1, group: '' });
+    check(`W3-16c: runSpec: العمود الثالث رقم الملف (n) وصفوف الموظفين تحمل الرقم الصحيح (${plat})`, ds && ds.n === 4 && ds.cols.map((c) => c.k).join(',') === F16_DEF.join(',') && ds.cols[2].l === 'رقم الملف' && ds.cols[2].t === 'n' &&
+      ds.rows.filter((r) => r.k === 'row').map((r) => r.raw[2]).join(',') === '2,3,1,1' &&
+      ds.rows.filter((r) => r.k === 'row').map((r) => r.cells[2]).join(',') === [2, 3, 1, 1].map(numAr).join(','), JSON.stringify(ds && ds.rows.map((r) => ({ k: r.k, raw: r.raw, cells: r.cells }))));
+    const tot = ds.rows.find((r) => r.k === 'tot');
+    const mm26k = (26000).toLocaleString('ar-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    check(`W3-16d: صف الإجمالي لا يجمع رقم الملف (خانته فارغة) ويبقي مجموع الأجر 26000 صحيحاً (${plat})`, !!tot && tot.raw[2] === null && tot.cells[2] === '' && tot.raw[7] === 26000 && tot.cells[7] === mm26k, JSON.stringify(tot));
+    const ds2 = AmanRpt.runSpec({ src: 'emp', cols: ['name', 'fno'], co: '', status: '', q: '', sort: '', dir: 1, group: '' });
+    check(`W3-16e: العمود يعمل أيضاً عند اختياره يدوياً في منشئ التقارير (${plat})`, ds2 && ds2.cols.map((c) => c.k).join(',') === 'name,fno' && ds2.rows[0].raw[1] === 2 && ds2.rows[0].cells[1] === numAr(2), JSON.stringify(ds2 && ds2.cols));
+  }
+  const repD = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v15-reports.js'), 'utf8');
+  const repA = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-v15-reports.js'), 'utf8');
+  check('W3-16f: aman-v15-reports.js متطابق بايتاً بين المنصتين', repD === repA);
 }
 
 // ================= التحديث والخلاصة =================

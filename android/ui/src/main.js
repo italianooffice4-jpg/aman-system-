@@ -1,5 +1,5 @@
 // نقطة الدخول: تُعرّف window.AmanUI التي يستخدمها src/merge/aman-v13-ui.js
-import { createApp, defineComponent, h, markRaw, ref } from 'vue';
+import { createApp, defineComponent, h, markRaw, nextTick, ref } from 'vue';
 import PrimeVue from 'primevue/config';
 import { createPinia, setActivePinia } from 'pinia';
 import { Plum } from './core/theme.js';
@@ -54,12 +54,15 @@ setActivePinia(pinia);
 // وعرض «جارٍ تحميل...»، فتظهر شاشة فاضية ~ثانية.)
 const PAGES = { dash: DashPage, emp: EmpPage, comp: CompPage, req: ReqPage, fin: FinPage, log: LogPage, cars: CarsPage, asst: AsstPage, set: SetPage, frm: FrmPage, rec: RecPage };
 const FAIL = { dash: 'amanDashFail', emp: 'amanUIFail', comp: 'amanCompFail', req: 'amanReqFail', fin: 'amanFinFail', log: 'amanLogFail', cars: 'amanCarsFail', asst: 'amanAsstFail', set: 'amanSetFail', frm: 'amanFrmFail', rec: 'amanRecFail' };
+// معرّفات صناديق التركيب لكل صفحة (نفس شكل التركيب القديم): الاختبارات
+// والكود القديم يبحث عن #vue-<page>؛ التطبيق الدائم يرسم الصفحة داخل صندوقها.
+const PAGE_IDS = { dash: 'vue-dash', emp: 'vue-emp', comp: 'vue-comp', req: 'vue-req', fin: 'vue-fin', log: 'vue-log', cars: 'vue-cars', asst: 'vue-asst', set: 'vue-set', frm: 'vue-frm', rec: 'vue-rec' };
 const pageRef = ref(null);
 const currentPage = ref(null);
 const AmanShell = defineComponent({
   setup(_, { expose }) {
     expose({ refresh: () => { const p = pageRef.value; if (p && typeof p.refresh === 'function') p.refresh(); } });
-    return () => { const c = currentPage.value; return c ? h(c.comp, { ref: pageRef }) : h('div'); };
+    return () => { const c = currentPage.value; return c ? h('div', { id: PAGE_IDS[c.key] }, [h(c.comp, { ref: pageRef })]) : h('div'); };
   }
 });
 
@@ -78,6 +81,10 @@ function unmount() {
   unmountCards();
 }
 
+// بعد كل تبديل صفحة تُعاد مزامنة الصفحة المعروضة مع العموميات (مثل flt)
+// لأن التطبيق الدائم لا يعيد التركيب — وإلا بقيت مرشحات قديمة (phase4 #59).
+function refreshShown() { nextTick(() => { try { if (vm && vm.refresh) vm.refresh(); } catch (e) {} }); }
+
 // تركيب التطبيق الدائم (أول مرة) أو تبديل الصفحة داخله (بعدها).
 // عند أي خطأ وقت العرض يُستدعى معالج الرجوع للشكل القديم الخاص بالصفحة الحالية.
 function mountRoot(page, el) {
@@ -86,7 +93,7 @@ function mountRoot(page, el) {
   if (app) { showPage(page); return; }
   unmountCards();
   curFail = FAIL[page];
-  currentPage.value = { comp: markRaw(comp) };
+  currentPage.value = { comp: markRaw(comp), key: page };
   const me = app = createApp(AmanShell);
   // v15.6: الرجوع للشكل القديم يكون فقط لخطأ في الرسم/التركيب. خطأ داخل ضغطة زر (أو تطبيق حلّ محله غيره) لا يُسقط الصفحة كلها.
   app.config.errorHandler = (err, inst, info) => {
@@ -98,6 +105,7 @@ function mountRoot(page, el) {
   app.use(PrimeVue, { theme: { preset: Plum, options: { darkModeSelector: '[data-theme="dark"]' } }, locale: ar, license: __PRIMEUI_LICENSE_KEY__ || undefined });
   app.use(pinia);
   vm = app.mount(el);
+  refreshShown();
 }
 
 // تبديل الصفحة داخل التطبيق الدائم؛ إن لم يكن مركَّباً بعد يُركَّب في #view.
@@ -107,7 +115,8 @@ function showPage(page) {
   if (!app) { const el = document.getElementById('view'); if (!el) throw new Error('لا يوجد #view'); mountRoot(page, el); return; }
   unmountCards();
   curFail = FAIL[page];
-  currentPage.value = { comp: markRaw(comp) };
+  currentPage.value = { comp: markRaw(comp), key: page };
+  refreshShown();
 }
 const mountEmp = (el) => mountRoot('emp', el);
 const mountDash = (el) => mountRoot('dash', el);
