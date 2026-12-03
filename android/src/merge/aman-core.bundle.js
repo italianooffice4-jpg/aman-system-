@@ -65,8 +65,7 @@ var amanCore = (() => {
     FORM2_AUTHORITY: () => FORM2_AUTHORITY,
     FORM2_DECLARATION_ROLE: () => FORM2_DECLARATION_ROLE,
     FORM2_DEFAULT_MONTH: () => FORM2_DEFAULT_MONTH,
-    FORM2_INSNO_BOXES: () => FORM2_INSNO_BOXES,
-    FORM2_NID_BOXES: () => FORM2_NID_BOXES,
+    FORM2_TITLE: () => FORM2_TITLE,
     FTS_TABLES: () => FTS_TABLES,
     GOOD: () => GOOD,
     IMPACTFUL_KINDS: () => IMPACTFUL_KINDS,
@@ -146,6 +145,7 @@ var amanCore = (() => {
     alertsEnabled: () => alertsEnabled,
     annotateRecon: () => annotateRecon,
     appendAudit: () => appendAudit,
+    applyBulkRaiseMin: () => applyBulkRaiseMin,
     applyFix: () => applyFix,
     applyResolvedRow: () => applyResolvedRow,
     applySyncBatch: () => applySyncBatch,
@@ -160,6 +160,7 @@ var amanCore = (() => {
     buildQualityBoard: () => buildQualityBoard,
     buildResolution: () => buildResolution,
     buildReviewQueue: () => buildReviewQueue,
+    bulkRaiseMinTargets: () => bulkRaiseMinTargets,
     bumpAiQuota: () => bumpAiQuota,
     calc: () => calc,
     calcPiasters: () => calcPiasters,
@@ -201,7 +202,6 @@ var amanCore = (() => {
     deleteUser: () => deleteUser,
     deleteVehicle: () => deleteVehicle,
     deviceBucket: () => deviceBucket,
-    digitBoxes: () => digitBoxes,
     dmy: () => dmy,
     dmyParts: () => dmyParts,
     empFromRow: () => empFromRow,
@@ -270,6 +270,7 @@ var amanCore = (() => {
     parseUpdatePubkey: () => parseUpdatePubkey,
     payAlerts: () => payAlerts,
     previewAlertRule: () => previewAlertRule,
+    previewBulkRaiseMin: () => previewBulkRaiseMin,
     previewFix: () => previewFix,
     qualityEnabled: () => qualityEnabled,
     qualityFixLogToken: () => qualityFixLogToken,
@@ -1430,7 +1431,7 @@ ${canonicalEntry(entry)}`);
     // بعد 2ب (comReg/taxReg لشركتين أثناء اختبار نموذج 2) أو كانت
     // خارج المخطط أصلاً (photo/hist/docs للسيارة، at للكشف) — تُستثنى
     // من المقارنة كما في verify، وتُطبَّق في compareOutputs أيضاً.
-    "companies[]": ["comReg", "taxReg"],
+    "companies[]": ["comReg", "taxReg", "comRegU"],
     "vehicles[]": ["photo", "hist", "docs"],
     "pay[]": ["at"]
   };
@@ -4203,11 +4204,10 @@ ${JSON.stringify(sortDeep(rest))}`);
   }
 
   // src/form2.js
-  var FORM2_INSNO_BOXES = 9;
-  var FORM2_NID_BOXES = 14;
   var FORM2_DEFAULT_MONTH = "2027-01";
-  var FORM2_DECLARATION_ROLE = "\u0627\u0644\u0645\u0641\u0648\u0636";
+  var FORM2_DECLARATION_ROLE = "\u0645\u062F\u064A\u0631 \u0645\u0633\u0626\u0648\u0644";
   var FORM2_AUTHORITY = "\u0627\u0644\u0647\u064A\u0626\u0629 \u0627\u0644\u0642\u0648\u0645\u064A\u0629 \u0644\u0644\u062A\u0623\u0645\u064A\u0646 \u0627\u0644\u0627\u062C\u062A\u0645\u0627\u0639\u064A";
+  var FORM2_TITLE = "\u0637\u0644\u0628 \u0627\u0634\u062A\u0631\u0627\u0643 \u0645\u0646\u0634\u0623\u0629 \u0623\u0648 \u0625\u062E\u0637\u0627\u0631 \u062A\u0639\u062F\u064A\u0644 \u0623\u062C\u0648\u0631 \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645";
   var AR_MONTHS = ["\u064A\u0646\u0627\u064A\u0631", "\u0641\u0628\u0631\u0627\u064A\u0631", "\u0645\u0627\u0631\u0633", "\u0623\u0628\u0631\u064A\u0644", "\u0645\u0627\u064A\u0648", "\u064A\u0648\u0646\u064A\u0648", "\u064A\u0648\u0644\u064A\u0648", "\u0623\u063A\u0633\u0637\u0633", "\u0633\u0628\u062A\u0645\u0628\u0631", "\u0623\u0643\u062A\u0648\u0628\u0631", "\u0646\u0648\u0641\u0645\u0628\u0631", "\u062F\u064A\u0633\u0645\u0628\u0631"];
   var AR_DIGITS = "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669";
   function arDigits(v) {
@@ -4222,12 +4222,6 @@ ${JSON.stringify(sortDeep(rest))}`);
     const w = Number(wage) || 0;
     if (!(w > 0)) return 0;
     return Math.round(w * 1.3 / 10) * 10;
-  }
-  function digitBoxes(value, count) {
-    const d = String(value == null ? "" : value).replace(/\D/g, "").slice(-count);
-    const out = Array(count).fill("");
-    for (let i = 0; i < d.length; i++) out[count - d.length + i] = d[i];
-    return out;
   }
   function parseIso(iso) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
@@ -4266,7 +4260,7 @@ ${JSON.stringify(sortDeep(rest))}`);
   }
   function form2Declaration(appName) {
     const who = String(appName || "").trim() || "....................";
-    return `\u0623\u0642\u0631 \u0623\u0646\u0627 ${who} \u0628\u0635\u0641\u062A\u064A ${FORM2_DECLARATION_ROLE} \u0628\u0623\u0646 \u062C\u0645\u064A\u0639 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0648\u0627\u0631\u062F\u0629 \u0628\u0647\u0630\u0627 \u0627\u0644\u0646\u0645\u0648\u0630\u062C \u0648\u0645\u0644\u062D\u0642\u0627\u062A\u0647 \u0635\u062D\u064A\u062D\u0629 (\u0627\u0644\u0623\u062C\u0631 \u0627\u0644\u0634\u0627\u0645\u0644 \u0644\u062D\u0633\u0627\u0628 \u0627\u0634\u062A\u0631\u0627\u0643\u0627\u062A \u0627\u0644\u062A\u0623\u0645\u064A\u0646 \u0627\u0644\u0635\u062D\u064A \u0627\u0644\u0634\u0627\u0645\u0644) \u0648\u0623\u0646\u064A \u0623\u062A\u062D\u0645\u0644 \u0627\u0644\u0645\u0633\u0626\u0648\u0644\u064A\u0629 \u0627\u0644\u0642\u0627\u0646\u0648\u0646\u064A\u0629 \u0639\u0646 \u0635\u062D\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0648\u0627\u0631\u062F\u0629 \u0628\u0647\u0630\u0647 \u0627\u0644\u0627\u0633\u062A\u0645\u0627\u0631\u0629 \u0648\u0641\u064A \u062D\u0627\u0644\u0629 \u0627\u0644\u0645\u062E\u0627\u0644\u0641\u0629 \u062A\u0637\u0628\u0642 \u0627\u0644\u0639\u0642\u0648\u0628\u0627\u062A \u0627\u0644\u0645\u0646\u0635\u0648\u0635 \u0639\u0644\u064A\u0647\u0627 \u0628\u0627\u0644\u0642\u0627\u0646\u0648\u0646 \u0631\u0642\u0645 \u0664\u0668 \u0644\u0633\u0646\u0629 \u0662\u0660\u0661\u0669 \u0645\u0639 \u0639\u062F\u0645 \u0627\u0644\u0627\u062E\u0644\u0627\u0644 \u0628\u0623\u064A \u0639\u0642\u0648\u0628\u0627\u062A \u0623\u0634\u062F \u0648\u0627\u0631\u062F\u0629 \u0641\u064A \u0642\u0627\u0646\u0648\u0646 \u0627\u0644\u0639\u0642\u0648\u0628\u0627\u062A\u060C \u0648\u0639\u0644\u0649 \u0623\u0646 \u064A\u062A\u0645 \u0645\u0648\u0627\u0641\u0627\u0629 \u0627\u0644\u0647\u064A\u0626\u0629 \u0628\u0623\u064A \u062A\u0639\u062F\u064A\u0644\u0627\u062A \u062A\u0637\u0631\u0623 \u0639\u0644\u0649 \u0623\u062C\u0648\u0631 \u0627\u0644\u0639\u0627\u0645\u0644\u064A\u0646 \u0628\u0627\u0644\u0645\u0646\u0634\u0623\u0629 \u0641\u064A \u0623\u064A \u062A\u0627\u0631\u064A\u062E \u062E\u0644\u0627\u0644 \u0627\u0644\u0639\u0627\u0645 \u064A\u0635\u062F\u0631 \u0641\u064A\u0647 \u0642\u0631\u0627\u0631 \u0623\u0648 \u0642\u0627\u0646\u0648\u0646 \u0628\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0623\u062C\u0648\u0631 \u0648\u0630\u0644\u0643 \u0641\u064A \u064A\u0646\u0627\u064A\u0631 \u0645\u0646 \u0643\u0644 \u0639\u0627\u0645.`;
+    return `\u0623\u0642\u0631 \u0623\u0646\u0627 ${who} \u0628\u0635\u0641\u062A\u064A ${FORM2_DECLARATION_ROLE} \u0628\u0623\u0646 \u062C\u0645\u064A\u0639 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0648\u0627\u0631\u062F\u0629 \u0628\u0647\u0630\u0627 \u0627\u0644\u0646\u0645\u0648\u0630\u062C \u0648\u0645\u0644\u062D\u0642\u0627\u062A\u0647 \u0635\u062D\u064A\u062D\u0629 (\u0627\u0644\u0623\u062C\u0631 \u0627\u0644\u0634\u0627\u0645\u0644 \u0644\u062D\u0633\u0627\u0628 \u0627\u0634\u062A\u0631\u0627\u0643\u0627\u062A \u0627\u0644\u062A\u0623\u0645\u064A\u0646 \u0627\u0644\u0635\u062D\u064A \u0627\u0644\u0634\u0627\u0645\u0644) \u0648\u0623\u0646\u064A \u0623\u062A\u062D\u0645\u0644 \u0627\u0644\u0645\u0633\u0626\u0648\u0644\u064A\u0629 \u0627\u0644\u0642\u0627\u0646\u0648\u0646\u064A\u0629 \u0639\u0646 \u0635\u062D\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0648\u0627\u0631\u062F\u0629 \u0628\u0647\u0630\u0647 \u0627\u0644\u0627\u0633\u062A\u0645\u0627\u0631\u0629 \u0648\u0641\u064A \u062D\u0627\u0644\u0629 \u0627\u0644\u0645\u062E\u0627\u0644\u0641\u0629 \u062A\u0637\u0628\u0642 \u0627\u0644\u0639\u0642\u0648\u0628\u0627\u062A \u0627\u0644\u0645\u0646\u0635\u0648\u0635 \u0639\u0644\u064A\u0647\u0627 \u0628\u0627\u0644\u0642\u0627\u0646\u0648\u0646 \u0631\u0642\u0645 \u0661\u0664\u0668 \u0644\u0633\u0646\u0629 \u0662\u0660\u0661\u0669 \u0645\u0639 \u0639\u062F\u0645 \u0627\u0644\u0625\u062E\u0644\u0627\u0644 \u0628\u0623\u064A \u0639\u0642\u0648\u0628\u0627\u062A \u0623\u0634\u062F \u0648\u0627\u0631\u062F\u0629 \u0641\u064A \u0642\u0627\u0646\u0648\u0646 \u0627\u0644\u0639\u0642\u0648\u0628\u0627\u062A\u060C \u0648\u0639\u0644\u0649 \u0623\u0646 \u064A\u062A\u0645 \u0645\u0648\u0627\u0641\u0627\u0629 \u0627\u0644\u0647\u064A\u0626\u0629 \u0628\u0623\u064A \u062A\u0639\u062F\u064A\u0644\u0627\u062A \u062A\u0637\u0631\u0623 \u0639\u0644\u0649 \u0623\u062C\u0648\u0631 \u0627\u0644\u0639\u0627\u0645\u0644\u064A\u0646 \u0628\u0627\u0644\u0645\u0646\u0634\u0623\u0629 \u0641\u064A \u0623\u064A \u062A\u0627\u0631\u064A\u062E \u062E\u0644\u0627\u0644 \u0627\u0644\u0639\u0627\u0645 \u064A\u0635\u062F\u0631 \u0641\u064A\u0647 \u0642\u0631\u0627\u0631 \u0623\u0648 \u0642\u0627\u0646\u0648\u0646 \u0628\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0623\u062C\u0648\u0631 \u0648\u0643\u0630\u0644\u0643 \u0641\u064A \u064A\u0646\u0627\u064A\u0631 \u0645\u0646 \u0643\u0644 \u0639\u0627\u0645.`;
   }
   function form2Build(input = {}) {
     const emps = input.emps || [];
@@ -4291,18 +4285,12 @@ ${JSON.stringify(sortDeep(rest))}`);
     withIns.sort((a, b) => (numOf(a.insno) || 0) - (numOf(b.insno) || 0));
     const rows = withIns.map((e) => {
       const wage = Number(e.wage) || 0;
-      const parts = dmyParts(e.start);
       return {
         id: e.id,
         name: String(e.name || ""),
         insno: digitsOf(e.insno),
         nid: digitsOf(e.nid),
-        insBoxes: digitBoxes(e.insno, FORM2_INSNO_BOXES),
-        nidBoxes: digitBoxes(e.nid, FORM2_NID_BOXES),
         start: String(e.start || ""),
-        d: parts.d,
-        m: parts.m,
-        y: parts.y,
         wage,
         total: totalWage(wage),
         noWage: !(wage > 0),
@@ -4326,19 +4314,15 @@ ${JSON.stringify(sortDeep(rest))}`);
       authority: FORM2_AUTHORITY,
       office: String(app.office || ""),
       appName: String(app.name || ""),
-      appCap: String(app.cap || ""),
-      appIns: digitsOf(app.insno),
-      appInsBoxes: digitBoxes(app.insno, FORM2_INSNO_BOXES),
-      appPhone: String(app.phone || ""),
-      appNid: digitsOf(app.nid),
-      appNidBoxes: digitBoxes(app.nid, FORM2_NID_BOXES),
       cName: String(co.name || ""),
       cNo: digitsOf(co.no),
-      cNoBoxes: digitBoxes(co.no, FORM2_INSNO_BOXES),
-      cAddr: String(co.addr || ""),
       sector: String(co.sector || ""),
       comReg: String(co.comReg || ""),
       taxReg: String(co.taxReg || ""),
+      // رقم السجل التجاري الموحد (النموذج الرسمي، صفحة 40): يُجمع
+      // مع الشركة مرة واحدة ويُحفظ معها؛ الموكب v2 بلا قسم لبيانات
+      // المنشأة فلا يُطبع ولا يُصدَّر — الحقل محفوظ ومتاح هنا.
+      comRegU: String(co.comRegU || ""),
       month,
       monthLabel: monthLabelAr(month),
       year: month.slice(0, 4)
@@ -4360,101 +4344,84 @@ ${JSON.stringify(sortDeep(rest))}`);
     };
   }
   var escH = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  var boxesHtml = (boxes) => boxes.map((d) => `<span class="dg">${d ? arDigits(d) : ""}</span>`).join("");
-  var F2_CSS = `@page{size:A4 landscape;margin:9mm 9mm 14mm}
-*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-body{font-family:Cairo,'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;color:#000;margin:0;font-size:12px;line-height:1.5}
+  var F2_CSS = `@page{size:A4 landscape;margin:5mm 7mm}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+html,body{font-family:Cairo,'Noto Sans Arabic',Tahoma,Arial,sans-serif;color:#000;background:#fff}
+body{width:283mm;margin:0 auto;font-size:10pt;line-height:1.3}
 .f2-page{width:100%}
-.f2-hd{width:100%;border-collapse:collapse;margin-bottom:2mm}
-.f2-hd td{border:0;vertical-align:top;padding:0}
-.f2-hd .r{text-align:right;width:38%}
-.f2-hd .c{text-align:center;width:24%}
-.f2-hd .l{text-align:left;width:38%}
-.f2-hd .au{font-size:15px;font-weight:800}
-.f2-hd .of{font-size:12px;margin-top:1mm}
-.f2-hd img{height:17mm}
-.f2-hd .fn{font-size:12px;font-weight:700}
-.f2-hd .en{font-size:12px;margin-top:1mm}
-.dg{display:inline-block;width:5mm;height:6.2mm;border:1.2px solid #000;text-align:center;line-height:6.2mm;font-size:12pt;vertical-align:middle;margin-left:.4mm}
-.f2-title{text-align:center;font-size:15px;font-weight:800;margin:1mm 0 3mm}
-.f2-sec{text-align:center;margin:3mm 0 2mm}
-.f2-sec span{display:inline-block;border:1.5px solid #000;border-radius:12px;padding:1mm 8mm;font-weight:800;font-size:13px}
-.f2-app{width:100%;border-collapse:collapse;margin-bottom:2mm}
-.f2-app td{border:0;padding:1.2mm 2mm;vertical-align:bottom;font-size:12px}
-.f2-app .lb{font-weight:700;white-space:nowrap}
-.f2-app .vl{border-bottom:1px dotted #000;display:inline-block;min-width:28mm;padding:0 2mm}
-.f2-app .vl.wide{min-width:52mm}
-.f2-tbl{width:100%;border-collapse:collapse;font-size:11px}
-.f2-tbl th,.f2-tbl td{border:1px solid #000;padding:2px 3px;text-align:center;vertical-align:middle}
-.f2-tbl th{background:#e8e8e8;font-weight:800}
-.f2-tbl thead{display:table-header-group}
-.f2-tbl tr{break-inside:avoid}
-.f2-tbl td.nm{text-align:right;font-size:12px}
-.f2-tbl td.n{white-space:nowrap}
-.f2-tbl td.dg{padding:1px;width:5.4mm}
-.f2-tbl tr.tot td{background:#e8e8e8;font-weight:800}
-.f2-rh td{border:0;border-bottom:2px solid #000;background:#fff;padding:1mm 2mm}
-.f2-rh img{height:11mm;vertical-align:middle}
-.f2-rh b{font-size:12px}
-.f2-dec{margin-top:5mm}
-.f2-dec h3{text-align:center;font-size:14px;margin:0 0 2mm}
-.f2-dec p{text-align:justify;line-height:1.9;font-size:12px;margin:0}
-.f2-sig{display:flex;justify-content:space-between;margin-top:8mm;font-size:12px}
-.f2-sig .s1{border-top:0}
-.f2-foot{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-between;border-top:1px solid #000;padding-top:1mm;font-size:10px;color:#000}
+.hdr{background:#00b0f0;color:#fff;width:100%;border-collapse:collapse}
+.hdr td{border:0;vertical-align:middle;padding:1.8mm 4mm}
+.hdr td.r{text-align:right}
+.hdr td.l{text-align:left}
+.hdr img.logo{height:15mm;display:inline-block;vertical-align:middle}
+.hdr img.eagle{height:15mm;display:inline-block;vertical-align:middle}
+.hdr .txt{display:inline-block;vertical-align:middle;text-align:right}
+.hdr .t1{font-family:'Noto Naskh Arabic',Cairo,'Noto Sans Arabic',serif;font-weight:700;font-size:18pt;line-height:1.2}
+.hdr .t2{font-family:'Noto Naskh Arabic',Cairo,'Noto Sans Arabic',serif;font-weight:700;font-size:12pt;line-height:1.25}
+.hdr td.l .t1{font-size:16pt}
+.hdr td.l .t2{font-size:11pt;text-align:center}
+.hdr .gap{display:inline-block;width:3mm}
+.cofields{margin-top:1.5mm}
+.cofields .row{overflow:hidden}
+.cofields .field{float:right;width:49%;margin:.8mm 0;font-size:10.5pt}
+.cofields .field:nth-child(2){float:left}
+.cofields .lbl{float:right;white-space:nowrap;font-weight:700}
+.cofields .wbox{display:block;overflow:hidden;border:1px solid #000;height:5.5mm;margin-right:2mm}
+.title{text-align:center;font-weight:700;font-size:12pt;margin:1.5mm 0 1mm}
+.rule{border:0;border-top:1.5px solid #000;margin:1mm 0 2mm}
+.totals{font-size:10.5pt;font-weight:700;margin:1mm 0}
+.totals .trow{overflow:hidden}
+.totals .trow .c{float:right}
+.totals .trow .s{float:left}
+.pillrow{position:relative;text-align:center;margin:1.2mm 0 1mm}
+.pillrow:before{content:'';position:absolute;left:0;right:0;top:50%;border-top:1.5px solid #000}
+.pill{position:relative;background:#fff;border:1.5px solid #000;border-radius:6mm;padding:.6mm 7mm;font-weight:700;font-size:11pt;display:inline-block}
+table.emp{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:1mm}
+table.emp th,table.emp td{border:1px solid #000;text-align:center;padding:0;font-size:9.5pt}
+table.emp thead{display:table-header-group}
+table.emp thead th{background:#eee;font-weight:700;height:6mm}
+table.emp thead tr.sub th{height:5mm;font-size:9pt}
+table.emp tr{break-inside:avoid}
+table.emp td{height:6mm}
+table.emp td.name{text-align:center;padding:0 2mm;font-size:10pt}
+table.emp td.num{font-size:9.5pt}
+col.c-ins{width:34mm}col.c-name{width:130mm}col.c-newi{width:60mm}col.c-newt{width:59mm}
+.decl{margin-top:2.5mm}
+.decl h3{text-align:center;font-size:11.5pt;margin-bottom:.8mm}
+.decl p{font-size:9pt;line-height:1.45;text-align:justify}
+.sign{overflow:hidden;margin-top:1.8mm;font-size:10pt}
+.sign .r{float:right}
+.sign .l{float:left}
+.sign .dots{border-bottom:1px dotted #000;display:inline-block;min-width:45mm}
 html.pv{background:#6b6b6b}
-html.pv body{padding:10mm 0}
-html.pv .f2-page{background:#fff;margin:0 auto;padding:9mm;box-shadow:0 2px 14px #0008;width:297mm;min-height:210mm}
-html.pv .f2-foot{position:static;border-top:1px solid #000;margin-top:6mm}`;
-  function form2PrintHtml(data, logoDataUrl, pv) {
+html.pv body{width:auto;padding:10mm 0}
+html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 14px #0008;width:297mm;min-height:210mm}`;
+  function form2PrintHtml(data, logoDataUrl, pv, eagleDataUrl) {
     if (!data || !data.ok) return "";
     const h = data.header;
-    const logo = logoDataUrl ? `<img src="${logoDataUrl}" alt="">` : "";
-    const title = `\u0625\u062E\u0637\u0627\u0631 \u0628\u062A\u0639\u062F\u064A\u0644 / \u062A\u062D\u062F\u064A\u062B \u0628\u064A\u0627\u0646\u0627\u062A \u0623\u062C\u0648\u0631 \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645 \u0641\u064A ${escH(h.monthLabel)}`;
-    const head = `<table class="f2-hd"><tr>
-<td class="r"><div class="au">${escH(h.authority)}</div><div class="of">\u0645\u0643\u062A\u0628: ${escH(h.office) || "...................."}</div></td>
-<td class="c">${logo}</td>
-<td class="l"><div class="fn">\u0646\u0645\u0648\u0630\u062C \u0631\u0642\u0645 (\u0662)</div><div class="en">\u0631\u0642\u0645 \u0627\u0644\u0645\u0646\u0634\u0623\u0629: ${boxesHtml(h.cNoBoxes)}</div></td>
+    const logo = logoDataUrl ? `<img class="logo" src="${logoDataUrl}" alt="\u0634\u0639\u0627\u0631 \u0627\u0644\u0647\u064A\u0626\u0629">` : "";
+    const eagle = eagleDataUrl ? `<img class="eagle" src="${eagleDataUrl}" alt="\u0627\u0644\u0646\u0633\u0631">` : "";
+    const head = `<table class="hdr"><tr>
+<td class="r">${logo}<span class="gap"></span><span class="txt"><span class="t1">${escH(h.authority)}</span><br><span class="t2">\u0635\u0646\u062F\u0648\u0642\u0649 \u0627\u0644\u0639\u0627\u0645\u0644\u064A\u0646 \u0628\u0642\u0637\u0627\u0639 \u0627\u0644\u0627\u0639\u0645\u0627\u0644 \u0627\u0644\u0639\u0627\u0645 \u0648\u0627\u0644\u062E\u0627\u0635 \u0648\u0627\u0644\u062D\u0643\u0648\u0645\u0649</span></span></td>
+<td class="l">${eagle}<span class="gap"></span><span class="txt"><span class="t1">\u062C\u0645\u0647\u0648\u0631\u064A\u0629 \u0645\u0635\u0631 \u0627\u0644\u0639\u0631\u0628\u064A\u0629</span><br><span class="t2">\u0648\u0632\u0627\u0631\u0629 \u0627\u0644\u062A\u0636\u0627\u0645\u0646 \u0627\u0644\u0627\u062C\u062A\u0645\u0627\u0639\u064A</span></span></td>
 </tr></table>`;
-    const appRows = `<table class="f2-app"><tr>
-<td><span class="lb">\u0645\u0642\u062F\u0645 \u0627\u0644\u0637\u0644\u0628:</span> <span class="vl wide">${escH(h.appName)}</span></td>
-<td><span class="lb">\u0635\u0641\u0629 \u0645\u0642\u062F\u0645 \u0627\u0644\u0637\u0644\u0628:</span> <span class="vl wide">${escH(h.appCap)}</span></td></tr><tr>
-<td><span class="lb">\u0631\u0642\u0645 \u062A\u0623\u0645\u064A\u0646\u064A:</span> ${boxesHtml(h.appInsBoxes)}</td>
-<td><span class="lb">\u0631\u0642\u0645 \u0627\u0644\u062A\u0644\u064A\u0641\u0648\u0646:</span> <span class="vl wide">${escH(h.appPhone)}</span></td></tr><tr>
-<td><span class="lb">\u0631\u0642\u0645 \u0642\u0648\u0645\u064A:</span> ${boxesHtml(h.appNidBoxes)}</td>
-<td><span class="lb">\u0627\u0633\u0645 \u0627\u0644\u0645\u0646\u0634\u0623\u0629:</span> <span class="vl wide">${escH(h.cName)}</span></td></tr><tr>
-<td><span class="lb">\u0642\u0637\u0627\u0639 \u0627\u0644\u0645\u0646\u0634\u0623\u0629:</span> <span class="vl wide">${escH(h.sector)}</span></td>
-<td><span class="lb">\u0631\u0642\u0645 \u0627\u0644\u0645\u0646\u0634\u0623\u0629:</span> <span class="vl wide">${escH(h.cNo)}</span></td></tr><tr>
-<td><span class="lb">\u0631\u0642\u0645 \u0627\u0644\u0633\u062C\u0644 \u0627\u0644\u062A\u062C\u0627\u0631\u064A:</span> <span class="vl wide">${escH(h.comReg)}</span></td>
-<td><span class="lb">\u0631\u0642\u0645 \u0627\u0644\u0633\u062C\u0644 \u0627\u0644\u0636\u0631\u064A\u0628\u064A:</span> <span class="vl wide">${escH(h.taxReg)}</span></td></tr></table>`;
-    const bodyRows = data.rows.map((r) => `<tr>
-${r.insBoxes.map((d) => `<td class="dg">${d ? arDigits(d) : ""}</td>`).join("")}
-<td class="nm">${escH(r.name)}</td>
-${r.nidBoxes.map((d) => `<td class="dg">${d ? arDigits(d) : ""}</td>`).join("")}
-<td class="n">${arDigits(r.d)}</td><td class="n">${arDigits(r.m)}</td><td class="n">${arDigits(r.y)}</td>
-<td class="n">${arDigits(r.wage.toLocaleString("en-US"))}</td><td class="n">${arDigits(r.total.toLocaleString("en-US"))}</td>
-</tr>`).join("") || `<tr><td colspan="29" style="text-align:center;padding:6mm">\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645 \u0641\u064A \u0647\u0630\u0647 \u0627\u0644\u0634\u0631\u0643\u0629</td></tr>`;
-    const totRow = data.rows.length ? `<tr class="tot"><td colspan="9"></td><td class="nm">\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A (${arDigits(data.counts.n)})</td><td colspan="14"></td><td colspan="3"></td><td class="n">${arDigits(data.counts.sumW.toLocaleString("en-US"))}</td><td class="n">${arDigits(data.counts.sumT.toLocaleString("en-US"))}</td></tr>` : "";
-    const table = `<table class="f2-tbl"><thead>
-<tr class="f2-rh"><td colspan="29">${logo}<br><b>${escH(title)} \u2014 ${escH(h.cName)}</b></td></tr>
-<tr><th colspan="9">\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A</th><th rowspan="2">\u0627\u0633\u0645 \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647</th><th colspan="14">\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A</th><th colspan="3">\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0644\u062A\u062D\u0627\u0642</th><th rowspan="2">\u0623\u062C\u0631 \u0627\u0644\u0627\u0634\u062A\u0631\u0627\u0643<br>\u062C\u0646\u064A\u0647</th><th rowspan="2">\u0627\u0644\u0623\u062C\u0631 \u0627\u0644\u0634\u0627\u0645\u0644<br>\u062C\u0646\u064A\u0647</th></tr>
-<tr><th colspan="9"></th><th colspan="14"></th><th>\u064A\u0648\u0645</th><th>\u0634\u0647\u0631</th><th>\u0633\u0646\u0629</th></tr>
-</thead><tbody>${bodyRows}${totRow}</tbody></table>`;
-    const dec = `<div class="f2-dec"><h3>\u0625\u0642\u0631\u0627\u0631</h3><p>${escH(data.declaration)}</p>
-<div class="f2-sig"><span>\u062A\u0648\u0642\u064A\u0639 \u0635\u0627\u062D\u0628 \u0627\u0644\u0639\u0645\u0644 \u0623\u0648 \u0627\u0644\u0645\u062F\u064A\u0631 \u0627\u0644\u0645\u0633\u0626\u0648\u0644: ....................</span><span>\u062A\u062D\u0631\u064A\u0631\u0627\u064B \u0641\u064A: ${escH(data.issuedLabel)}</span></div></div>`;
-    const foot = `<div class="f2-foot"><span>${escH(title)} \u2014 ${escH(h.cName)}</span><span>\u062A\u062D\u0631\u064A\u0631\u0627\u064B \u0641\u064A: ${escH(data.issuedLabel)}</span></div>`;
-    return `<!DOCTYPE html><html lang="ar" dir="rtl"${pv ? ' class="pv"' : ""}><head><meta charset="utf-8"><title>${escH(title)} \u2014 ${escH(h.cName)}</title><style>${F2_CSS}</style></head><body><div class="f2-page">${head}<div class="f2-title">${escH(title)}</div><div class="f2-sec"><span>\u0628\u064A\u0627\u0646\u0627\u062A \u0645\u0642\u062F\u0645 \u0627\u0644\u0637\u0644\u0628 / \u0627\u0644\u0645\u0646\u0634\u0623\u0629</span></div>${appRows}<div class="f2-sec"><span>\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645</span></div>${table}${dec}</div>${foot}</body></html>`;
+    const cofields = `<div class="cofields">
+<div class="row"><div class="field"><span class="lbl">\u0627\u0633\u0645 \u0627\u0644\u0645\u0646\u0634\u0623\u0629:</span><span class="wbox"></span></div><div class="field"><span class="lbl">\u0631\u0642\u0645 \u0627\u0644\u0645\u0646\u0634\u0623\u0629:</span><span class="wbox"></span></div></div>
+<div class="row"><div class="field"><span class="lbl">\u0645\u0646\u0637\u0642\u0629:</span><span class="wbox"></span></div><div class="field"><span class="lbl">\u0645\u0643\u062A\u0628:</span><span class="wbox"></span></div></div>
+</div>`;
+    const totals = `<div class="totals"><div class="trow"><span class="c">\u0625\u062C\u0645\u0627\u0644\u064A \u0639\u062F\u062F \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645: ${arDigits(data.counts.n)} \u0639\u0627\u0645\u0644\u0627</span><span class="s">\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0623\u062C\u0648\u0631 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A\u0629 \u0627\u0644\u0634\u0647\u0631\u064A\u0629 \u0628\u0639\u062F \u0627\u0644\u062A\u0639\u062F\u064A\u0644: ${arDigits(data.counts.sumW)}</span></div></div>`;
+    const bodyRows = data.rows.map((r) => `<tr><td class="num">${arDigits(r.insno)}</td><td class="name">${escH(r.name)}</td><td class="num">${arDigits(r.wage)}</td><td class="num">${arDigits(r.total)}</td></tr>`).join("") || `<tr><td colspan="4" style="text-align:center;padding:6mm">\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645 \u0641\u064A \u0647\u0630\u0647 \u0627\u0644\u0634\u0631\u0643\u0629</td></tr>`;
+    const table = `<table class="emp">
+<colgroup><col class="c-ins"><col class="c-name"><col class="c-newi"><col class="c-newt"></colgroup>
+<thead>
+<tr><th rowspan="2">\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A</th><th rowspan="2">\u0625\u0633\u0645 \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0629</th><th colspan="2">\u0627\u0644\u0623\u062C\u0631 \u0627\u0644\u0634\u0647\u0631\u0649 \u0628\u0639\u062F \u0627\u0644\u062A\u0639\u062F\u064A\u0644</th></tr>
+<tr class="sub"><th>\u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A</th><th>\u0627\u0644\u0634\u0627\u0645\u0644</th></tr>
+</thead><tbody>${bodyRows}</tbody></table>`;
+    const dec = `<div class="decl"><h3>\u0625\u0642\u0631\u0627\u0631</h3><p>${escH(data.declaration)}</p>
+<div class="sign"><span class="r">\u062A\u062D\u0631\u064A\u0631\u0627\u064B \u0641\u064A: ${escH(data.issuedLabel)}</span><span class="l">\u062A\u0648\u0642\u064A\u0639 \u0635\u0627\u062D\u0628 \u0627\u0644\u0639\u0645\u0644 \u0623\u0648 \u0627\u0644\u0645\u062F\u064A\u0631 \u0627\u0644\u0645\u0633\u0626\u0648\u0644: <span class="dots"></span></span></div></div>`;
+    return `<!DOCTYPE html><html lang="ar" dir="rtl"${pv ? ' class="pv"' : ""}><head><meta charset="utf-8"><title>${escH(FORM2_TITLE)}</title><style>${F2_CSS}</style></head><body><div class="f2-page">${head}${cofields}<hr class="rule"><div class="title">${escH(FORM2_TITLE)}</div>${totals}<div class="pillrow"><span class="pill">\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645</span></div>${table}${dec}</div></body></html>`;
   }
   var thinBorder = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } };
-  var colLetter = (i) => {
-    let s = "";
-    let n = i;
-    while (n >= 0) {
-      s = String.fromCharCode(65 + n % 26) + s;
-      n = Math.floor(n / 26) - 1;
-    }
-    return s;
-  };
   function xlsxCell(ws, addr, value, style = {}) {
     const c = ws.getCell(addr);
     c.value = value;
@@ -4465,96 +4432,75 @@ ${r.nidBoxes.map((d) => `<td class="dg">${d ? arDigits(d) : ""}</td>`).join("")}
     if (style.numFmt) c.numFmt = style.numFmt;
     return c;
   }
-  function form2Xlsx(ExcelJS, data, logoBase64) {
+  function form2Xlsx(ExcelJS, data, logoBase64, eagleBase64) {
     if (!ExcelJS) throw new Error("ExcelJS \u063A\u064A\u0631 \u0645\u062D\u0645\u0651\u0644\u0629");
     if (!data || !data.ok) throw new Error("\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0646\u0645\u0648\u0630\u062C \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629");
     const h = data.header;
     const wb = new ExcelJS.Workbook();
     wb.creator = "Aman System";
     const ws = wb.addWorksheet("\u0646\u0645\u0648\u0630\u062C 2", { views: [{ rightToLeft: true }] });
-    const widths = [...Array(9).fill(2.4), 30, ...Array(14).fill(2.4), 5, 5, 5, 13, 13];
-    ws.columns = widths.map((w) => ({ width: w }));
+    ws.columns = [{ width: 20 }, { width: 42 }, { width: 20 }, { width: 20 }];
     const B = { name: "Calibri", size: 11, bold: true };
     const N = { name: "Calibri", size: 11 };
     const HDR_FILL = { type: "pattern", pattern: "solid", fgColor: { argb: "FFD9D9D9" } };
-    const TITLE = `\u0625\u062E\u0637\u0627\u0631 \u0628\u062A\u0639\u062F\u064A\u0644 / \u062A\u062D\u062F\u064A\u062B \u0628\u064A\u0627\u0646\u0627\u062A \u0623\u062C\u0648\u0631 \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645 \u0641\u064A ${h.monthLabel}`;
-    ws.mergeCells("A1:I1");
-    xlsxCell(ws, "A1", h.authority, { font: { ...B, size: 14 }, alignment: { horizontal: "right", vertical: "middle" }, border: false });
-    ws.mergeCells("T1:AC1");
-    xlsxCell(ws, "T1", "\u0646\u0645\u0648\u0630\u062C \u0631\u0642\u0645 (\u0662)", { font: B, alignment: { horizontal: "left", vertical: "middle" }, border: false });
-    ws.mergeCells("A2:I2");
-    xlsxCell(ws, "A2", `\u0645\u0643\u062A\u0628: ${h.office || ""}`, { font: N, alignment: { horizontal: "right", vertical: "middle" }, border: false });
-    xlsxCell(ws, "T2", "\u0631\u0642\u0645 \u0627\u0644\u0645\u0646\u0634\u0623\u0629:", { font: N, alignment: { horizontal: "right", vertical: "middle" }, border: false });
-    h.cNoBoxes.forEach((d, i) => xlsxCell(ws, `${colLetter(20 + i)}2`, d === "" ? null : +d, { font: N, alignment: { horizontal: "center", vertical: "middle" } }));
-    ws.mergeCells("A3:AC3");
-    xlsxCell(ws, "A3", TITLE, { font: { ...B, size: 13 }, alignment: { horizontal: "center", vertical: "middle" } });
-    ws.mergeCells("A4:AC4");
-    xlsxCell(ws, "A4", "\u0628\u064A\u0627\u0646\u0627\u062A \u0645\u0642\u062F\u0645 \u0627\u0644\u0637\u0644\u0628 / \u0627\u0644\u0645\u0646\u0634\u0623\u0629", { font: B, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" } });
-    const pair = (row, rLabel, rVal, lLabel, lVal) => {
-      ws.mergeCells(`A${row}:O${row}`);
-      xlsxCell(ws, `A${row}`, `${rLabel} ${rVal}`, { font: N, alignment: { horizontal: "right", vertical: "middle" }, border: false });
-      ws.mergeCells(`P${row}:AC${row}`);
-      xlsxCell(ws, `P${row}`, `${lLabel} ${lVal}`, { font: N, alignment: { horizontal: "right", vertical: "middle" }, border: false });
-    };
-    pair(5, "\u0645\u0642\u062F\u0645 \u0627\u0644\u0637\u0644\u0628:", h.appName, "\u0635\u0641\u0629 \u0645\u0642\u062F\u0645 \u0627\u0644\u0637\u0644\u0628:", h.appCap);
-    ws.mergeCells("A6:E6");
-    xlsxCell(ws, "A6", "\u0631\u0642\u0645 \u062A\u0623\u0645\u064A\u0646\u064A:", { font: N, alignment: { horizontal: "right", vertical: "middle" }, border: false });
-    h.appInsBoxes.forEach((d, i) => xlsxCell(ws, `${colLetter(5 + i)}6`, d === "" ? null : +d, { font: N, alignment: { horizontal: "center", vertical: "middle" } }));
-    ws.mergeCells("P6:AC6");
-    xlsxCell(ws, "P6", `\u0631\u0642\u0645 \u0627\u0644\u062A\u0644\u064A\u0641\u0648\u0646: ${h.appPhone}`, { font: N, alignment: { horizontal: "right", vertical: "middle" }, border: false });
-    ws.mergeCells("A7:C7");
-    xlsxCell(ws, "A7", "\u0631\u0642\u0645 \u0642\u0648\u0645\u064A:", { font: N, alignment: { horizontal: "right", vertical: "middle" }, border: false });
-    h.appNidBoxes.forEach((d, i) => xlsxCell(ws, `${colLetter(3 + i)}7`, d === "" ? null : +d, { font: N, alignment: { horizontal: "center", vertical: "middle" } }));
-    ws.mergeCells("R7:AC7");
-    xlsxCell(ws, "R7", `\u0627\u0633\u0645 \u0627\u0644\u0645\u0646\u0634\u0623\u0629: ${h.cName}`, { font: N, alignment: { horizontal: "right", vertical: "middle" }, border: false });
-    pair(8, "\u0642\u0637\u0627\u0639 \u0627\u0644\u0645\u0646\u0634\u0623\u0629:", h.sector, "\u0631\u0642\u0645 \u0627\u0644\u0645\u0646\u0634\u0623\u0629:", h.cNo);
-    pair(9, "\u0631\u0642\u0645 \u0627\u0644\u0633\u062C\u0644 \u0627\u0644\u062A\u062C\u0627\u0631\u064A:", h.comReg, "\u0631\u0642\u0645 \u0627\u0644\u0633\u062C\u0644 \u0627\u0644\u0636\u0631\u064A\u0628\u064A:", h.taxReg);
-    ws.mergeCells("A10:AC10");
-    xlsxCell(ws, "A10", "\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645", { font: B, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" } });
-    ws.mergeCells("A11:I11");
-    xlsxCell(ws, "A11", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A", { font: B, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" } });
-    xlsxCell(ws, "J11", "\u0627\u0633\u0645 \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647", { font: B, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" } });
-    ws.mergeCells("K11:X11");
-    xlsxCell(ws, "K11", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A", { font: B, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" } });
-    ws.mergeCells("Y11:AA11");
-    xlsxCell(ws, "Y11", "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0644\u062A\u062D\u0627\u0642", { font: B, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" } });
-    xlsxCell(ws, "AB11", "\u0623\u062C\u0631 \u0627\u0644\u0627\u0634\u062A\u0631\u0627\u0643", { font: B, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" } });
-    xlsxCell(ws, "AC11", "\u0627\u0644\u0623\u062C\u0631 \u0627\u0644\u0634\u0627\u0645\u0644", { font: B, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" } });
-    for (const [addr, v] of [["Y12", "\u064A\u0648\u0645"], ["Z12", "\u0634\u0647\u0631"], ["AA12", "\u0633\u0646\u0629"], ["AB12", "\u062C\u0646\u064A\u0647"], ["AC12", "\u062C\u0646\u064A\u0647"]]) {
-      xlsxCell(ws, addr, v, { font: B, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" } });
-    }
-    let r = 13;
+    ws.getRow(1).height = 48;
+    ws.mergeCells("B1:D1");
+    xlsxCell(ws, "B1", h.authority, { font: { ...B, size: 14 }, alignment: { horizontal: "right", vertical: "middle" }, border: false });
+    ws.mergeCells("A2:D2");
+    xlsxCell(ws, "A2", "\u0635\u0646\u062F\u0648\u0642\u0649 \u0627\u0644\u0639\u0627\u0645\u0644\u064A\u0646 \u0628\u0642\u0637\u0627\u0639 \u0627\u0644\u0627\u0639\u0645\u0627\u0644 \u0627\u0644\u0639\u0627\u0645 \u0648\u0627\u0644\u062E\u0627\u0635 \u0648\u0627\u0644\u062D\u0643\u0648\u0645\u0649", { font: { ...B, size: 11 }, alignment: { horizontal: "right", vertical: "middle" }, border: false });
+    ws.mergeCells("A3:B3");
+    xlsxCell(ws, "A3", `\u0627\u0633\u0645 \u0627\u0644\u0645\u0646\u0634\u0623\u0629: ${h.cName}`, { font: N, alignment: { horizontal: "right", vertical: "middle" }, border: false });
+    ws.mergeCells("C3:D3");
+    xlsxCell(ws, "C3", `\u0631\u0642\u0645 \u0627\u0644\u0645\u0646\u0634\u0623\u0629: ${h.cNo}`, { font: N, alignment: { horizontal: "right", vertical: "middle" }, border: false });
+    ws.mergeCells("A4:B4");
+    xlsxCell(ws, "A4", "\u0645\u0646\u0637\u0642\u0629: ", { font: N, alignment: { horizontal: "right", vertical: "middle" }, border: false });
+    ws.mergeCells("C4:D4");
+    xlsxCell(ws, "C4", `\u0645\u0643\u062A\u0628: ${h.office}`, { font: N, alignment: { horizontal: "right", vertical: "middle" }, border: false });
+    ws.mergeCells("A5:D5");
+    xlsxCell(ws, "A5", FORM2_TITLE, { font: { ...B, size: 13 }, alignment: { horizontal: "center", vertical: "middle" } });
+    ws.mergeCells("A6:B6");
+    xlsxCell(ws, "A6", `\u0625\u062C\u0645\u0627\u0644\u064A \u0639\u062F\u062F \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645: ${data.counts.n} \u0639\u0627\u0645\u0644\u0627`, { font: B, alignment: { horizontal: "right", vertical: "middle" }, border: false });
+    ws.mergeCells("C6:D6");
+    xlsxCell(ws, "C6", `\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0623\u062C\u0648\u0631 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A\u0629 \u0627\u0644\u0634\u0647\u0631\u064A\u0629 \u0628\u0639\u062F \u0627\u0644\u062A\u0639\u062F\u064A\u0644: ${data.counts.sumW}`, { font: B, alignment: { horizontal: "right", vertical: "middle" }, border: false });
+    ws.mergeCells("A7:D7");
+    xlsxCell(ws, "A7", "\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645", { font: B, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" } });
+    xlsxCell(ws, "A8", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A", { font: B, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" } });
+    xlsxCell(ws, "B8", "\u0625\u0633\u0645 \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0629", { font: B, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" } });
+    ws.mergeCells("C8:D8");
+    xlsxCell(ws, "C8", "\u0627\u0644\u0623\u062C\u0631 \u0627\u0644\u0634\u0647\u0631\u0649 \u0628\u0639\u062F \u0627\u0644\u062A\u0639\u062F\u064A\u0644", { font: B, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" } });
+    xlsxCell(ws, "A9", null, { font: B, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" } });
+    xlsxCell(ws, "B9", null, { font: B, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" } });
+    xlsxCell(ws, "C9", "\u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A", { font: B, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" } });
+    xlsxCell(ws, "D9", "\u0627\u0644\u0634\u0627\u0645\u0644", { font: B, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" } });
+    let r = 10;
     for (const row of data.rows) {
-      row.insBoxes.forEach((d, i) => xlsxCell(ws, `${colLetter(i)}${r}`, d === "" ? null : +d, { font: N, alignment: { horizontal: "center", vertical: "middle" } }));
-      xlsxCell(ws, `J${r}`, row.name, { font: N, alignment: { horizontal: "right", vertical: "middle" } });
-      row.nidBoxes.forEach((d, i) => xlsxCell(ws, `${colLetter(10 + i)}${r}`, d === "" ? null : +d, { font: N, alignment: { horizontal: "center", vertical: "middle" } }));
-      xlsxCell(ws, `Y${r}`, row.d === "" ? null : +row.d, { font: N, alignment: { horizontal: "center", vertical: "middle" } });
-      xlsxCell(ws, `Z${r}`, row.m === "" ? null : +row.m, { font: N, alignment: { horizontal: "center", vertical: "middle" } });
-      xlsxCell(ws, `AA${r}`, row.y === "" ? null : +row.y, { font: N, alignment: { horizontal: "center", vertical: "middle" } });
-      xlsxCell(ws, `AB${r}`, row.wage, { font: N, alignment: { horizontal: "center", vertical: "middle" }, numFmt: "#,##0" });
-      xlsxCell(ws, `AC${r}`, row.total, { font: N, alignment: { horizontal: "center", vertical: "middle" }, numFmt: "#,##0" });
+      xlsxCell(ws, `A${r}`, row.insno, { font: N, alignment: { horizontal: "center", vertical: "middle" } });
+      xlsxCell(ws, `B${r}`, row.name, { font: N, alignment: { horizontal: "center", vertical: "middle" } });
+      xlsxCell(ws, `C${r}`, row.wage, { font: N, alignment: { horizontal: "center", vertical: "middle" }, numFmt: "#,##0" });
+      xlsxCell(ws, `D${r}`, row.total, { font: N, alignment: { horizontal: "center", vertical: "middle" }, numFmt: "#,##0" });
       r++;
     }
-    if (data.rows.length) {
-      xlsxCell(ws, `J${r}`, `\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A (${data.counts.n})`, { font: B, fill: HDR_FILL, alignment: { horizontal: "right", vertical: "middle" } });
-      xlsxCell(ws, `AB${r}`, data.counts.sumW, { font: B, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" }, numFmt: "#,##0" });
-      xlsxCell(ws, `AC${r}`, data.counts.sumT, { font: B, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" }, numFmt: "#,##0" });
-      for (let i = 0; i < 29; i++) {
-        const addr = `${colLetter(i)}${r}`;
-        if (!["J", "AB", "AC"].includes(colLetter(i))) xlsxCell(ws, addr, null, { font: B, fill: HDR_FILL });
-      }
+    if (!data.rows.length) {
+      ws.mergeCells(`A${r}:D${r}`);
+      xlsxCell(ws, `A${r}`, "\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645 \u0641\u064A \u0647\u0630\u0647 \u0627\u0644\u0634\u0631\u0643\u0629", { font: N, alignment: { horizontal: "center", vertical: "middle" } });
     }
     if (logoBase64) {
       try {
         const imageId = wb.addImage({ base64: logoBase64, extension: "png" });
-        ws.addImage(imageId, { tl: { col: 11, row: 0 }, ext: { width: 96, height: 61 } });
+        ws.addImage(imageId, { tl: { col: 0, row: 0 }, ext: { width: 64, height: 64 } });
       } catch (e) {
       }
     }
-    ws.pageSetup = { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+    if (eagleBase64) {
+      try {
+        const imageId = wb.addImage({ base64: eagleBase64, extension: "png" });
+        ws.addImage(imageId, { tl: { col: 3, row: 0 }, ext: { width: 47, height: 64 } });
+      } catch (e) {
+      }
+    }
+    ws.pageSetup = { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "1:9" };
     ws.pageMargins = { left: 0.25, right: 0.25, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 };
-    ws.printTitleRows = "1:12";
-    ws.oddFooter = `\u062A\u062D\u0631\u064A\u0631\u0627\u064B \u0641\u064A: ${data.issuedLabel || ""}`;
+    ws.headerFooter.oddFooter = `\u062A\u062D\u0631\u064A\u0631\u0627\u064B \u0641\u064A: ${data.issuedLabel || ""}`;
     return wb;
   }
 
@@ -4972,6 +4918,41 @@ ${r.nidBoxes.map((d) => `<td class="dg">${d ? arDigits(d) : ""}</td>`).join("")}
     }
     const detail = `${pv.title} \u2014 ${item.label || ""} (${checkId}): ${pv.summary} ${qualityFixLogToken(checkId, item.key, op.kind)}`;
     return { ok: true, checkId, title: pv.title, applied: op, log: { action: QUALITY_LOG_ACTION, detail, eid: item.empId || "" } };
+  }
+  function bulkRaiseMinTargets(emps, cfgMin) {
+    const min = Number(cfgMin) || 0;
+    if (!(min > 0)) return [];
+    return (emps || []).filter((e) => e && e.status === "active" && +e.wage > 0 && +e.wage < min).map((e) => ({ id: e.id, name: e.name || "\u2014", wage: Number(e.wage) || 0 }));
+  }
+  function previewBulkRaiseMin(emps, cfgMin) {
+    const min = Number(cfgMin) || 0;
+    if (!(min > 0)) return { ok: false, error: "\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u063A\u064A\u0631 \u0645\u0636\u0628\u0648\u0637 \u0641\u064A \u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A" };
+    const targets = bulkRaiseMinTargets(emps, min);
+    if (!targets.length) return { ok: false, error: "\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0648\u0638\u0641\u0648\u0646 \u0646\u0634\u0637\u0648\u0646 \u0623\u062C\u0631\u0647\u0645 \u0623\u0642\u0644 \u0645\u0646 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649" };
+    return {
+      ok: true,
+      checkId: "C13",
+      title: QUALITY_FIX_LABELS["raise-wage-min"],
+      summary: `\u064A\u064F\u0631\u0641\u0639 \u0623\u062C\u0631 ${targets.length} \u0645\u0648\u0638\u0641\u0627\u064B \u0646\u0634\u0637\u0627\u064B \u0625\u0644\u0649 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A (${min}) \u2014 \u0648\u064A\u064F\u0639\u0627\u062F \u062D\u0633\u0627\u0628 \u0627\u0644\u0645\u0633\u062A\u062D\u0642 \u0641\u064A \u0627\u0644\u0645\u0637\u0627\u0628\u0642\u0629 \u0627\u0644\u062A\u0627\u0644\u064A\u0629.`,
+      count: targets.length,
+      min,
+      changes: targets.map((t) => ({ label: t.name, from: String(t.wage), to: String(min) })),
+      ops: targets.map((t) => ({ kind: "raise-wage-min", empId: t.id, from: t.wage, to: min }))
+    };
+  }
+  function applyBulkRaiseMin(emps, cfgMin) {
+    const pv = previewBulkRaiseMin(emps, cfgMin);
+    if (!pv.ok) return pv;
+    let applied = 0;
+    for (const op of pv.ops) {
+      const emp = findEmp2(emps, op.empId);
+      if (!emp || Number(emp.wage) >= pv.min) continue;
+      emp.wage = op.to;
+      applied++;
+    }
+    if (!applied) return { ok: false, error: "\u0627\u0646\u062A\u0647\u062A \u0635\u0644\u0627\u062D\u064A\u0629 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u2014 \u0627\u0644\u0623\u062C\u0648\u0631 \u0641\u0648\u0642 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0627\u0644\u0622\u0646" };
+    const detail = `${pv.title} \u2014 \u0631\u0641\u0639 \u062C\u0645\u0627\u0639\u064A (C13): \u0631\u064F\u0641\u0639 \u0623\u062C\u0631 ${applied} \u0645\u0648\u0638\u0641\u0627\u064B \u0646\u0634\u0637\u0627\u064B \u0625\u0644\u0649 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 ${pv.min}. ${qualityFixLogToken("C13", "bulk", "raise-wage-min")}`;
+    return { ok: true, checkId: "C13", title: pv.title, applied, count: applied, log: { action: QUALITY_LOG_ACTION, detail, eid: "" } };
   }
   var fmtDate = (iso) => String(iso || "").slice(0, 10) + " " + String(iso || "").slice(11, 16);
   var fmtSize = (bytes) => {
