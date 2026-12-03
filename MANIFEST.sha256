@@ -208,7 +208,7 @@ a04af1f0b709e2e128e804022dc930a96edf5646329520881fa4c1d206806083  ./AmanSystem_v
 dfebc8a114873b2f95770acd9487ed2f1ce89d1287b2915a1122b5c17cf2c838  ./BUILD_AND_RUN.md
 87f8a32817d5304fbd40282e32136686e7006dd316e3129acda4146870e6b9e7  ./FX_NOTES.md
 ab91b8d2131e9767a369bc925f23d377f9431b5848ce8746c9e682dfd9644744  ./HANDOFF.md
-80afd128ce50149be50a698e49361eef55a3a307cee8d114da4178b1e4032c74  ./MANIFEST.sha256
+6311b5d9cde0953281c33599305c26943d26f0eb49b2097859041d2fcc523cdd  ./MANIFEST.sha256
 bbc5547b71c0d79ef2cb8b400bc5274569229628de9432f07e6797f10427a9d5  ./NEXT_STEPS.md
 c206f18e93eed85f4b05505b4b83f3412c1700d062d21354aef443dc150564ec  ./PHASE1_NOTES.md
 84cc1c9ad5e80f840b7ea6e8df7992fb4f9c24ca01ecc25ca8e1376710cac0ef  ./PHASE2_NOTES.md
@@ -465,7 +465,7 @@ ced44a37ceaeee74e55e509987902346f11038434bf900b1784a10d7103e7b26  ./desktop/src/
 edff4322759ffa2d90fa63af6704e94a02173a9268c054d86b2e56caab2dad51  ./desktop/src/merge/aman-navbar.css
 7084bf63f36d9350e9e5c5ab34e542a88a730ed9da20f114a906f48acb70fe77  ./desktop/src/merge/aman-navbar.js
 e8a4d3844f99d5a3107673a12eca45a09eef606443450b15b8a71d6ad3271b4f  ./desktop/src/merge/aman-ocr-parse.js
-e2931fac25ac522d4351065c36c6f2ea3c58432b23b4b86f6d22b479e2a3aaad  ./desktop/src/merge/aman-update.js
+bf274d72f7117906bc4b37e4a0a50cd217b8ae34c67ed851f003c3e599530e33  ./desktop/src/merge/aman-update.js
 c9e0e44ab0991a30ed47de3ac24effe9d0d330fae06bab9efd80a0b44d56ccad  ./desktop/src/merge/aman-v10.js
 0c5d5ba215a3d290aa3969b646db6e06451f41bef5863f005d77ffa105d3ca4b  ./desktop/src/merge/aman-v12-library.js
 3cd129a4dd0396ab344697c1db9ef4e237fd8b823f31dc729428e2f3a9ec5402  ./desktop/src/merge/aman-v13-ui.js
@@ -515,7 +515,7 @@ ef0f3f039de087a82a654527e0eb7dbdaf0db5bca4e4172aee769bdc8b0dda92  ./desktop/test
 eb90f7c69b658faa76ec7e2e358f978b47b6a2e4bb15993ca234faad7a791db9  ./desktop/tests/golden/wave3-run.mjs
 477441e7da9f5b779edffb94edd4916d51fead44379cbd875f927123ba9785a4  ./desktop/tests/golden/wave4-cases.json
 aa4482796edef1af848c069c894cda54bccf71ab42cc83af8d5c4fc9f3b64c7a  ./desktop/tests/golden/wave4-expected.json
-c71bb6cbfa3b9c9f27956b0861bd925c1c197801f6ae90beae69fd059fb93ad9  ./desktop/tests/golden/wave4-run.mjs
+2ecbd11b178cc9348c498b6133b83462e0540193d1ed2219b6ec4685b08fa898  ./desktop/tests/golden/wave4-run.mjs
 60efb2f294ed23861ae8354dfbb7a9ba9b41540de801092e3f1b692f8d743d4f  ./desktop/tests/golden/wave5-cases.json
 6418027d93a3fdbe004d9a16867590e2ef159a035c64a7b2aec2c2b0a738704f  ./desktop/tests/golden/wave5-docs-cases.json
 28f7dce8336605525cf09b4261100350ad37fc5b7aff3ee0f7abcc3d2e14f03d  ./desktop/tests/golden/wave5-docs-expected.json
@@ -564,7 +564,7 @@ b0ea60f29920d5deba2e0d1e0e383fcbeda1cddf62c4fee2f83ddcdf2b14eb96  ./desktop/test
 9a39fe74d19a043dc368db26317cd213e2e633a33582e6693834c2d6c71dd4a8  ./desktop/tests/sec/gemini.test.mjs
 01e49759ed1b48588b3fb73da70acf8df5dc635ad798d6207a14fe054109d625  ./desktop/tests/sec/secrets.test.mjs
 80bb67773f8c5804fdc53fcd4a36e3c568f4d75cf9cd19ae47de7e51b2550cb8  ./desktop/tests/sec/security.test.mjs
-87488108829b3f4a91ad8614df7fc6c43de9a920c4942737f51fcd5ae4905607  ./desktop/tests/update/ui.py
+aa17e5914150274e29b8993b665f52c1b00cabba0f741512d6a0252dfc208b4a  ./desktop/tests/update/ui.py
 866fa6dc98bd838e0ddb2b1ca29d0e228631f61050ac8c1cb666fe46190e1f3d  ./desktop/tests/update/updater.test.mjs
 db62f583b8e7f18cc50df0614b72c43e3c76bac412d6094c3f6f9b297c24778b  ./desktop/tools/recover-old/index.html
 2afef1dc748a9b7f2fec68ae35720e105a9cd6041b2892561438a5cce08c707c  ./desktop/tools/recover-old/main.js
