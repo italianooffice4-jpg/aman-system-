@@ -259,10 +259,10 @@ defineExpose({ refresh });
     </div>
 
     <!-- عمليات + مساعد -->
-    <div class="dv-row dv-r3 dv-row3">
+    <div class="dv-row dv-r3 dv-row3 dv-eq">
       <div class="dvp dv-ops">
         <h4><span v-html="ico('history')"></span> آخر العمليات</h4>
-        <div v-for="(l, i) in K.ops" :key="i" class="op"><b>{{ l.a }}</b> {{ l.d }}<small>{{ l.when }}</small></div>
+        <div v-for="(l, i) in K.ops" :key="i" class="op" :title="l.a + ' — ' + l.d + ' (' + l.when + ')'"><span class="op-t"><b>{{ l.a }}</b> {{ l.d }}</span><small>{{ l.when }}</small></div>
         <p v-if="!K.ops.length" class="mut">لا توجد عمليات بعد</p>
       </div>
 
