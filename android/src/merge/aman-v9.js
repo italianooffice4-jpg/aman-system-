@@ -287,6 +287,7 @@ prof=function(id){
   if(e.reqOut)ev.push([e.reqOutDate,'طلب '+(e.rtype||'استقالة')+' رقم '+e.reqOut]);if(e.status=='resigned')ev.push([e.end,'انتهاء الخدمة: '+(e.rtype||'استقالة')]);
   S.log.filter(l=>l.eid==id).forEach(l=>ev.push([new Date(l.t).toISOString().slice(0,10),l.a]));ev.sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
   let fno='—';try{fno=fm(FNM().get(e.id))+' من '+fm(fnTot(e))+' في '+cn(e.cid)}catch(x){}
+  let fnoN='';try{fnoN=FNM().get(e.id)||''}catch(x){}
   let cf='—';try{cf=(e.status=='resigned'?'خروج: ':'دخول: ')+(cfOf(e).st||'غير محدد')}catch(x){}
   const f=(l,v,mono)=>`<div><small>${l}</small><b class='${mono?'a9n':''}'>${esc(v==null||v===''?'—':v)}</b></div>`;
   const notes=[];
@@ -296,7 +297,7 @@ prof=function(id){
   else if(n.valid&&e.status=='active'&&n.monthsLeft<=12)notes.push('يبلغ سن المعاش بتاريخ '+dmy(n.retire)+' (بعد نحو '+fm(Math.max(n.monthsLeft,0))+' شهر).');
   const dl=e.docs||[];
   openM(`<div class=ec data-id='${e.id}'>
-<div class=ec-head><div class=av>${esc(ini(e.name))}</div><div><h3>${esc(e.name)}</h3><span class=mut>${esc(e.job||'—')} · ${esc(cn(e.cid))}</span><br>${e.status=='active'?`<span class='tag a'>مؤمن عليه</span>`:`<span class='tag r'>${esc(e.rtype||'مستقيل')}</span>`}</div>
+<div class=ec-head><div class=av>${esc(fnoN||ini(e.name))}</div><div><h3>${esc(e.name)}</h3><span class=mut>${esc(e.job||'—')} · ${esc(cn(e.cid))}</span><br>${e.status=='active'?`<span class='tag a'>مؤمن عليه</span>`:`<span class='tag r'>${esc(e.rtype||'مستقيل')}</span>`}</div>
 <div class=sp><button class='ib' onclick=a9.toggleMask() title='إظهار/إخفاء الأرقام'>${ic(A.masked()?'eyeoff':'eye',18)}</button><button class=ib onclick=closeM() title=إغلاق>${ic('x',18)}</button></div></div>
 <div class=ec-tabs><button class='ec-tab on' onclick="a9.tab(this,'info')">البيانات</button><button class=ec-tab onclick="a9.tab(this,'ins')">التأمينات</button><button class=ec-tab onclick="a9.tab(this,'docs')">المستندات (${fm(dl.length)})</button><button class=ec-tab onclick="a9.tab(this,'log')">السجل</button></div>
 <div class='ec-pane on' data-p=info><div class=ec-grid>${f('رقم الملف',fno)}${f('رسالة التأكيد',cf)}${f('الكود',e.code,1)}${f('الرقم التأميني',A.mv(e.insno),1)}${f('الرقم القومي',A.mv(e.nid),1)}${f('تاريخ الالتحاق',dmy(e.start))}${n.valid?f('تاريخ الميلاد والسن',dmy(n.birth)+' ('+n.age+' سنة)')+f('النوع · محافظة الميلاد',n.gender+' · '+n.gov):''}</div></div>

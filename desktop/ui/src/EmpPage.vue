@@ -233,7 +233,7 @@ defineExpose({ refresh });
             <span v-if="k === 'fno'" class="fnb2" :title="'رقم الملف في ' + r.company">{{ r.fno }}</span>
             <template v-else-if="k === 'code'">{{ r.code }}</template>
             <div v-else-if="k === 'name'" class="who2" @click="L.prof(r.id)">
-              <div class="av">{{ initials(r.name) }}</div>
+              <div class="av">{{ r.fno || initials(r.name) }}</div>
               <div><b>{{ r.name }}</b><div class="mut2">{{ r.job }}</div></div>
             </div>
             <template v-else-if="k === 'company'">{{ r.company }}</template>

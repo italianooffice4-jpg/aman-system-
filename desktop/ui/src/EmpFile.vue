@@ -52,6 +52,11 @@ const initials = n => ini(n);
 
 const cfg = computed(() => { lv.value; return S.cfg || {}; });
 const info = computed(() => (e.value ? fileInfo(e.value) : { fno: '—', cf: '—' }));
+/* شارة رقم الملف (مربع مستدير): رقم الملف من FNM، والأحرف الأولى احتياطاً فقط */
+const fnoBadge = computed(() => {
+  if (!e.value) return '';
+  try { const n = (typeof FNM === 'function' ? FNM().get(e.value.id) : ''); return n || ini(e.value.name); } catch (x) { return ini(e.value.name); }
+});
 const cal = computed(() => (e.value ? calc(e.value) : { w: 0, a: 0, b: 0 }));
 const nid = computed(() => (e.value ? nidState(e.value.nid) : { state: 'empty' }));
 const active = computed(() => !!e.value && e.value.status === 'active');
@@ -120,7 +125,7 @@ const printForm = () => { const id = e.value.id; emit('close'); try { frmFor(id)
     <div v-if="open && e" class="aman-ui ef-ov" @mousedown.self="emit('close')">
       <div class="ef-box ef-wide" role="dialog" aria-modal="true" :aria-label="'ملف ' + e.name">
         <div class="ef-h ff-head">
-          <div class="av">{{ initials(e.name) }}</div>
+          <div class="av">{{ fnoBadge }}</div>
           <div class="ff-who">
             <b>{{ e.name }}</b>
             <span class="ef-mut">{{ e.job || '—' }} · {{ cname(e.cid) }}</span>
