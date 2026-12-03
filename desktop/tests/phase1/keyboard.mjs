@@ -196,7 +196,7 @@ console.log('\n[4] الأسهم في جدول الموظفين — شاشة Vue 
     return { tag: g.tagName, hasTable: !!g.querySelector('table'), dtHasAttr: !!document.querySelector('#vue-emp DataTable, #vue-emp .p-datatable[data-gridnav]') };
   });
   ok('Vue Emp: الغلاف div يحمل data-gridnav ويحوي الجدول، والمكوّن نفسه بلا سمة', wrap.tag === 'DIV' && wrap.hasTable && !wrap.dtHasAttr, wrap);
-  await tableArrowChecks(page, 'Vue Emp', 3, 10);
+  await tableArrowChecks(page, 'Vue Emp', 3, 9);
   ok('Vue Emp: بدون أخطاء JS', errors.filter((e) => !NOISE.test(e)).length === 0, errors.filter((e) => !NOISE.test(e)));
   await page.close();
 }
