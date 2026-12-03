@@ -77,10 +77,13 @@ function extractFilings(js, file) {
     inScope: mustFind(js, /export const inScope = \(e, kind\) =>[^\n]*\n/, 'inScope', file),
     stateOf: mustFind(js, /export function stateOf\(e, kind\) \{[\s\S]*?\n\}/, 'stateOf', file),
     hasProblem: mustFind(js, /export const hasProblem = \(e, kind\) =>[^\n]*\n/, 'hasProblem', file),
+    recent: mustFind(js, /const recent = \(e, kind, days\) => \{[\s\S]*?\n\};/, 'recent', file),
+    board: mustFind(js, /export function board\(kind, \{[\s\S]*?\n\}/, 'board', file),
   };
   const src = Object.values(parts).map(strip).join('\n');
   const factory = new Function('CFS', `${src}\n;return { COLS, stateOf, hasProblem, inScope };`);
-  return { factory, src };
+  const boardSrc = [parts.f, parts.inScope, parts.stateOf, parts.hasProblem, parts.recent, parts.board].map(strip).join('\n');
+  return { factory, src, boardSrc };
 }
 
 // ---------- بناء الحالة من الحالات الثابتة ----------
@@ -262,6 +265,36 @@ const gotA = runRecon(engA);
     if (got !== c.expected) out.push(`inScope[${i}]: ${got} بدل ${c.expected}`);
   });
   check('stateOf/hasProblem/inScope من حقول CFS فقط (R-C6/R-C7)', out.length === 0, out.slice(0, 3).join(' | '));
+}
+
+// ---------- 7) ترقيم لوحة متابعة التقديم (board) — 50 بطاقة لكل عمود ----------
+// (التنقل: اللوحة كانت ترسم كل البطاقات دفعة واحدة — 406 بطاقات و6807 عقدة DOM
+// في تبويب «متابعة التقديم» — فتجمّد التركيب ~0.5–0.9 ثانية.)
+{
+  const boardFn = new Function('S', 'CFS', 'cn', 'nz', 'hay', `${deskF.boardSrc}\n;return { board };`);
+  const dmy = (d) => d.toISOString().slice(0, 10);
+  const now = new Date();
+  const old = new Date(Date.now() - 60 * 864e5);
+  const emps = [];
+  for (let i = 0; i < 120; i++) emps.push({ id: 'd' + i, status: 'active', cid: 'c1', name: 'م' + String(i).padStart(3, '0'), code: 'E' + i, job: 'عامل', start: '2026-01-' + String((i % 28) + 1).padStart(2, '0') });
+  for (let i = 0; i < 60; i++) emps.push({ id: 's' + i, status: 'active', cid: 'c1', name: 'ق' + String(i).padStart(3, '0'), code: 'S' + i, job: 'عامل', start: '2026-02-' + String((i % 28) + 1).padStart(2, '0'), reqIn: '100' + i, inSt: CFS[0] });
+  for (let i = 0; i < 5; i++) emps.push({ id: 'c' + i, status: 'active', cid: 'c1', name: 'ك' + i, code: 'C' + i, job: 'عامل', start: '2025-12-0' + (i + 1), reqIn: '200' + i, inSt: CFS[1], inDt: dmy(now) });
+  for (let i = 0; i < 10; i++) emps.push({ id: 'o' + i, status: 'active', cid: 'c1', name: 'و' + i, code: 'O' + i, job: 'عامل', start: '2025-06-0' + (i + 1), reqIn: '300' + i, inSt: CFS[1], inDt: dmy(old) });
+  const st = { companies: [{ id: 'c1', name: 'شركة' }], emps };
+  const b = boardFn(st, CFS, () => 'شركة', (s) => String(s ?? ''), (o) => JSON.stringify(o)).board;
+  const out = [];
+  const b0 = b('in', {});
+  if (b0.cols.draft.length !== 50) out.push(`draft: ${b0.cols.draft.length} بدل 50`);
+  if (b0.cols.submitted.length !== 50) out.push(`submitted: ${b0.cols.submitted.length} بدل 50`);
+  if (b0.cols.confirmed.length !== 5) out.push(`confirmed: ${b0.cols.confirmed.length} بدل 5`);
+  if (b0.total.draft !== 120 || b0.total.submitted !== 60 || b0.total.confirmed !== 15) out.push(`total: ${JSON.stringify(b0.total)} بدل 120/60/15`);
+  if (b0.avail.draft !== 120 || b0.avail.submitted !== 60 || b0.avail.confirmed !== 5) out.push(`avail: ${JSON.stringify(b0.avail)} بدل 120/60/5`);
+  const b1 = b('in', { limits: { draft: 120, submitted: 60 } });
+  if (b1.cols.draft.length !== 120 || b1.cols.submitted.length !== 60) out.push(`رفع الحد: ${b1.cols.draft.length}/${b1.cols.submitted.length} بدل 120/60`);
+  const b2 = b('in', { all: true });
+  if (b2.cols.confirmed.length !== 15 || b2.avail.confirmed !== 15) out.push(`all: مؤكد ${b2.cols.confirmed.length}/${b2.avail.confirmed} بدل 15/15`);
+  if (b0.cols.draft[0].since !== '2026-01-28') out.push(`أول مسودة: ${b0.cols.draft[0].since} بدل 2026-01-28`);
+  check('لوحة المتابعة ترسم 50 بطاقة كحد أقصى لكل عمود (والحد يُرفع، والمؤكد القديم مستثنى من avail)', out.length === 0, out.slice(0, 3).join(' | '));
 }
 
 // ---------- وضع التحديث ----------

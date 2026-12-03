@@ -1504,6 +1504,31 @@ const e7 = { stagedReached: false, outBlocked: false, autoRollback: false };
   // قائمة الإصدارات جاءت من كاش WebView.
   check('W4-7.8k: محدِّث الأندرويد يطلب نتيجة طازة كل مرة (بلا كاش): قائمة الإصدارات + update.json', (auA.match(/cache: 'no-store'/g) || []).length === 2 && auA.includes("releases?per_page=30&_ts=' + Date.now()"), 'fetch بلا no-store أو بلا كاش-باستر');
 
+  // W4-7.10: التنقل الدائم + ترقيم لوحة المتابعة (التنقل).
+  // السبب: كل تنقلة كانت تنشئ تطبيق Vue جديداً (createApp + PrimeVue +
+  // الثيم) بعد إفراغ #view وعرض «جارٍ تحميل...» فتظهر شاشة فاضية ~ثانية؛
+  // وتبويب «متابعة التقديم» كان يرسم 406 بطاقات دفعة واحدة (مسودة 343 +
+  // قُدِّم 60 + مؤكَّد 3) فيركّب في 490–870ms.
+  {
+    const mainD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'main.js'), 'utf8');
+    const mainA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'main.js'), 'utf8');
+    const glueD = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
+    const glueA = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
+    const reqD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'ReqPage.vue'), 'utf8');
+    const reqA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'ReqPage.vue'), 'utf8');
+    const htmlD = readFileSync(path.join(ROOT, 'desktop', 'index.html'), 'utf8');
+    const htmlA = readFileSync(path.join(ROOT, 'android', 'index.html'), 'utf8');
+    const fnOf = (src, name) => { const m = src.match(new RegExp('function ' + name + '\\([^{]*\\{[\\s\\S]*?\\n\\}')); return m ? m[0] : ''; };
+    const goOf = (html) => { const m = html.match(/function go\(v\)\{[\s\S]*?anim\(\)\}/); return m ? m[0] : ''; };
+    const showD = fnOf(mainD, 'showPage');
+    check('W4-7.10a: main.js متطابق بين المنصتين ويحمل التطبيق الدائم (غلاف + showPage بلا createApp)', mainD === mainA && mainD.includes('AmanShell') && showD.length > 0 && !showD.includes('createApp(') && !showD.includes('PrimeVue'), `showPage: ${showD.length} حرف`);
+    check('W4-7.10b: createApp ثلاث مرات فقط في main.js (الدائم + بطاقات الإعدادات + العام)', (mainD.match(/createApp\(/g) || []).length === 3, `تكرارات createApp: ${(mainD.match(/createApp\(/g) || []).length}`);
+    check('W4-7.10c: الغراء متطابق بين المنصتين ويحمل amanGoVue ويعيد الفشل إلى #view', glueD === glueA && glueD.includes('window.amanGoVue') && glueD.includes("document.getElementById('view')") && !glueD.includes('el.innerHTML = legacy()'), 'الغراء ناقص/غير متطابق');
+    check('W4-7.10d: go() متطابق بين المنصتين ويمرّر التنقل للتطبيق الدائم بلا إفراغ #view أولاً', goOf(htmlD) === goOf(htmlA) && goOf(htmlD).includes("amanGoVue(v)") && goOf(htmlD).includes('navGo(v)') && !goOf(htmlD).includes("$('nav').innerHTML"), 'go() ناقص/غير متطابق');
+    check('W4-7.10e: الشريط الجانبي يُبنى مرة واحدة (navGo + dataset.built) في المنصتين', htmlD.includes('function navGo') && htmlA.includes('function navGo') && htmlD.includes('dataset.built') && htmlA.includes('dataset.built'), 'navGo ناقص');
+    check('W4-7.10f: ReqPage.vue متطابق ويمرّر حد 50 لكل عمود مع زر «عرض المزيد»', reqD === reqA && reqD.includes('limits: lim.value') && reqD.includes('عرض المزيد') && reqD.includes('fb.avail'), 'ReqPage ناقص/غير متطابق');
+  }
+
   // W4-7.9: توقيع البيان (4-5ب — ADR-042). كل المفاتيح هنا مولَّدة
   // داخل الاختبار فقط (اختبارية خالصة) — أبداً مفاتيح حقيقية.
   const { publicKey: sigPub, privateKey: sigPriv } = generateKeyPairSync('ed25519');

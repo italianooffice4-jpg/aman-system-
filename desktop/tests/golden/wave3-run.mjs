@@ -377,14 +377,14 @@ console.log('\n— W3-6: شاشة السيارات —');
     const v13 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
     check(`W3-6.3a: التغليف (${plat}) يضم cars في amanVuePages`, /amanVuePages = \[[^\]]*'cars'[^\]]*\]/.test(v13));
     check(`W3-6.3b: التغليف (${plat}) يعرّف cars بمفتاح افتراضي مغلق (false)`, /cars: \['Cars', 'mountCars', 'تراخيص السيارات', false\]/.test(v13));
-    check(`W3-6.3c: التغليف (${plat}) يفرّق الافتراضي (مغلق ← '1' فقط)`, /defOn \? v !== '0' : v === '1'/.test(v13));
+    check(`W3-6.3c: التغليف (${plat}) يفرّق الافتراضي (مغلق ← '1' فقط)`, /d\.defOn \? val !== '0' : val === '1'/.test(v13) && /defOn: true/.test(v13) && /defOn: false/.test(v13));
     check(`W3-6.3d: التغليف (${plat}) يعرّف معالج الفشل وزر التبديل لكل صفحة`, /window\['aman' \+ N \+ 'Fail'\]/.test(v13) && /window\['amanSwitch' \+ N\]/.test(v13));
   }
 
   // W3-6.4: main.js يصدّر mountCars (المنصتان).
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-6.4: main.js (${plat}) يستورد CarsPage ويصدّر mountCars`, main.includes("import CarsPage from './CarsPage.vue';") && main.includes("const mountCars = (el) => mount(CarsPage, el, 'amanCarsFail');") && main.includes('mountCars, mountAsst, mountSet, mountFrm, mountRec, mountGlobal'));
+    check(`W3-6.4: main.js (${plat}) يستورد CarsPage ويصدّر mountCars`, main.includes("import CarsPage from './CarsPage.vue';") && main.includes("const mountCars = (el) => mountRoot('cars', el);") && main.includes('cars: CarsPage') && main.includes("cars: 'amanCarsFail'") && main.includes('mountCars, mountAsst, mountSet, mountFrm, mountRec, mountGlobal'));
   }
 
   // W3-6.5: CarsPage.vue — الوجود والتطابق والمحتوى.
@@ -479,7 +479,7 @@ console.log('\n— W3-7: شاشة المساعد الشخصي —');
   // W3-7.4: main.js يصدّر mountAsst (المنصتان).
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-7.4: main.js (${plat}) يستورد AsstPage ويصدّر mountAsst`, main.includes("import AsstPage from './AsstPage.vue';") && main.includes("const mountAsst = (el) => mount(AsstPage, el, 'amanAsstFail');") && main.includes('mountAsst, mountSet, mountFrm, mountRec, mountGlobal'));
+    check(`W3-7.4: main.js (${plat}) يستورد AsstPage ويصدّر mountAsst`, main.includes("import AsstPage from './AsstPage.vue';") && main.includes("const mountAsst = (el) => mountRoot('asst', el);") && main.includes('asst: AsstPage') && main.includes("asst: 'amanAsstFail'") && main.includes('mountAsst, mountSet, mountFrm, mountRec, mountGlobal'));
   }
 
   // W3-7.5: AsstPage.vue — الوجود والتطابق والمحتوى.
@@ -695,8 +695,8 @@ console.log('\n— W3-8: شاشة الإعدادات —');
   // W3-8.3: main.js يصدّر mountSet (المنصتان).
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-8.3a: main.js (${plat}) يستورد SetPage ويصدّر mountSet`, main.includes("import SetPage from './SetPage.vue';") && main.includes("const mountSet = (el) => mount(SetPage, el, 'amanSetFail');") && main.includes('mountAsst, mountSet, mountFrm, mountRec, mountGlobal'));
-    check(`W3-8.3b: main.js (${plat}) يفصل معالج بطاقات القديم (amanSetCardsFail) عن معالج الصفحة`, main.includes("const mountSettings = (el) => mount(SettingsExtra, el, 'amanSetCardsFail');") && main.includes('window.amanSetCardsFail = () =>'));
+    check(`W3-8.3a: main.js (${plat}) يستورد SetPage ويصدّر mountSet`, main.includes("import SetPage from './SetPage.vue';") && main.includes("const mountSet = (el) => mountRoot('set', el);") && main.includes('set: SetPage') && main.includes("set: 'amanSetFail'") && main.includes('mountAsst, mountSet, mountFrm, mountRec, mountGlobal'));
+    check(`W3-8.3b: main.js (${plat}) يفصل معالج بطاقات القديم (amanSetCardsFail) عن معالج الصفحة`, main.includes('const mountSettings = (el) => {') && main.includes('createApp(SettingsExtra)') && main.includes('window.amanSetCardsFail()') && main.includes('window.amanSetCardsFail = () =>') && !main.includes("mountSettings = (el) => mountRoot"));
   }
 
   // W3-8.4: SetPage.vue — الوجود والتطابق والمحتوى.
@@ -1202,7 +1202,7 @@ console.log('\n— W3-9: شاشة استمارات التأمينات —');
   // W3-9.6: main.js يصدّر mountFrm (المنصتان).
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-9.6: main.js (${plat}) يستورد FrmPage ويصدّر mountFrm`, main.includes("import FrmPage from './FrmPage.vue';") && main.includes("const mountFrm = (el) => mount(FrmPage, el, 'amanFrmFail');") && main.includes('mountSet, mountFrm, mountRec, mountGlobal'));
+    check(`W3-9.6: main.js (${plat}) يستورد FrmPage ويصدّر mountFrm`, main.includes("import FrmPage from './FrmPage.vue';") && main.includes("const mountFrm = (el) => mountRoot('frm', el);") && main.includes('frm: FrmPage') && main.includes("frm: 'amanFrmFail'") && main.includes('mountSet, mountFrm, mountRec, mountGlobal'));
   }
 
   // W3-9.7: FrmPage.vue — الوجود والتطابق والمحتوى.
@@ -1531,7 +1531,7 @@ console.log('\n— W3-10: شاشة مطابقة كشوف المرتبات —');
   // W3-10.4: main.js يصدّر mountRec (المنصتان).
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-10.4: main.js (${plat}) يستورد RecPage ويصدّر mountRec`, main.includes("import RecPage from './RecPage.vue';") && main.includes("const mountRec = (el) => mount(RecPage, el, 'amanRecFail');") && main.includes('mountFrm, mountRec, mountGlobal'));
+    check(`W3-10.4: main.js (${plat}) يستورد RecPage ويصدّر mountRec`, main.includes("import RecPage from './RecPage.vue';") && main.includes("const mountRec = (el) => mountRoot('rec', el);") && main.includes('rec: RecPage') && main.includes("rec: 'amanRecFail'") && main.includes('mountFrm, mountRec, mountGlobal'));
   }
 
   // W3-10.5: RecPage.vue — الوجود والتطابق والمحتوى.
@@ -2043,7 +2043,7 @@ console.log('\n— W3-11: لوحة التحكم (تحقق فقط) —');
   // W3-11.3: عقد v14 — يختلف عن نمط defs: المفتاح افتراضياً مفتوح.
   for (const plat of ['desktop', 'android']) {
     const v13 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
-    check(`W3-11.3a: عقد v14 (${plat}) — ins_ui_dash افتراضياً مفتوح (!== '0' لا '1' فقط)`, /localStorage\.getItem\('ins_ui_dash'\) !== '0'/.test(v13));
+    check(`W3-11.3a: عقد v14 (${plat}) — ins_ui_dash افتراضياً مفتوح (!== '0' لا '1' فقط)`, /dash: \{ key: 'ins_ui_dash', defOn: true \}/.test(v13) && /d\.defOn \? val !== '0' : val === '1'/.test(v13));
     check(`W3-11.3b: عقد v14 (${plat}) — amanDashFail يعيد رسم القديم داخل vue-dash + toast`, v13.includes('window.amanDashFail') && v13.includes("document.getElementById('vue-dash')") && v13.includes('تعذر تحميل الشكل الجديد للشاشة الرئيسية'));
     check(`W3-11.3c: عقد v14 (${plat}) — amanSwitchDash يكتب المفتاح ويعيد go('dash')`, v13.includes('window.amanSwitchDash') && /localStorage\.setItem\('ins_ui_dash', v \? '1' : '0'\)/.test(v13));
     check(`W3-11.3d: عقد v14 (${plat}) — بلا حزمة أو بلا mountDash ← الشكل القديم`, /if \(!window\.AmanUI \|\| !AmanUI\.mountDash\) return legacy\.apply\(this, arguments\);/.test(v13));
@@ -2053,18 +2053,19 @@ console.log('\n— W3-11: لوحة التحكم (تحقق فقط) —');
     check(`W3-11.3h: dash ليس في defs العامة (عقد v14 مستقل لا نمط defs)`, !/defs = \{[^}]*dash:/.test(v13));
   }
   {
-    // سلوك on() المستخرج من عقد v14 نفسه: غائب ← مفتوح، '0' ← مغلق،
-    // '1' ← مفتوح، وخطأ التخزين ← مفتوح.
+    // سلوك amanVuePageOn('dash') نفسه (الشكل الجديد بعد التطبيق الدائم — كان on()
+    // مضمّناً في عقد v14): غائب ← مفتوح، '0' ← مغلق، '1' ← مفتوح، وخطأ التخزين ← مفتوح.
     const v13d = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
-    const onLine = mustFindDash(v13d, /const on = \(\) => \{ try \{ return localStorage\.getItem\('ins_ui_dash'\) !== '0'; \} catch \(e\) \{ return true; \} \};/, 'on() في عقد v14');
-    const runOn = (ls) => new Function('localStorage', onLine + '\nreturn on();')(ls);
+    const defsSrc = mustFindDash(v13d, /window\.amanVuePageDefs = \{[\s\S]*?\n\};/, 'amanVuePageDefs');
+    const onFnSrc = mustFindDash(v13d, /window\.amanVuePageOn = \(v\) => \{[\s\S]*?\n\};/, 'amanVuePageOn');
+    const runOn = (ls) => new Function('window', 'localStorage', defsSrc + '\n' + onFnSrc + '\nreturn window.amanVuePageOn("dash");')({}, ls);
     const memLs = (v) => ({ getItem: () => v });
     const throwingLs = { getItem: () => { throw new Error('مغلق'); } };
     check("W3-11.3i: on() — غائب ← مفتوح، '0' ← مغلق، '1' ← مفتوح، وخطأ التخزين ← مفتوح", runOn(memLs(null)) === true && runOn(memLs('0')) === false && runOn(memLs('1')) === true && runOn(throwingLs) === true);
   }
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-11.3j: main.js (${plat}) يستورد DashPage ويصدّر mountDash`, main.includes("import DashPage from './DashPage.vue';") && main.includes("const mountDash = (el) => mount(DashPage, el, 'amanDashFail');") && main.includes('mountDash,'));
+    check(`W3-11.3j: main.js (${plat}) يستورد DashPage ويصدّر mountDash`, main.includes("import DashPage from './DashPage.vue';") && main.includes("const mountDash = (el) => mountRoot('dash', el);") && main.includes('dash: DashPage') && main.includes("dash: 'amanDashFail'") && main.includes('mountDash,'));
   }
 
   // W3-11.4: عقد النافذة + sumDay (ثابت).
@@ -2502,7 +2503,7 @@ console.log('\n— W3-15.5: أداء لوحة الجودة —');
   for (const plat of ['desktop', 'android']) {
     const v13 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
     check(`W3-15.5a: الغلاف العام (${plat}) يعيد div فيه نص تحميل بدل الفراغ`, v13.includes("return '<div id=\"' + boxId + '\"><div class=\"mut\"") && v13.includes('جارٍ تحميل صفحة'));
-    check(`W3-15.5b: معالج الفشل المولَّد (${plat}) يغلّف legacy() بـ try/catch مع رسالة خطأ واضحة وتنبيه`, v13.includes("try { el.innerHTML = legacy(); toast('تعذر تحميل الشكل الجديد لصفحة") && v13.includes("catch (e) { console.error(e); el.innerHTML = '<div class=\"card\"") && v13.includes("toast('تعذر عرض الشكل القديم لصفحة"));
+    check(`W3-15.5b: معالج الفشل المولَّد (${plat}) يغلّف legacy() بـ try/catch مع رسالة خطأ واضحة وتنبيه`, v13.includes("try { view.innerHTML = legacy(); toast('تعذر تحميل الشكل الجديد لصفحة") && v13.includes("catch (e) { console.error(e); view.innerHTML = '<div class=\"card\"") && v13.includes("toast('تعذر عرض الشكل القديم لصفحة"));
     const v18 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v18-relational.js'), 'utf8');
     check(`W3-15.5c: المرآة (${plat}) تسجّل وقت آخر تحقق G.lastVerifyAt في verifyNow والبدء وverifyLiveNow`, v18.includes('G.lastVerifyAt = 0') && (v18.match(/G\.lastVerifyAt = Date\.now\(\)/g) || []).length === 4);
     check(`W3-15.5d: المرآة (${plat}) تعرّف verifyLiveCached وتعيد الحديثة أو null`, v18.includes('G.verifyLiveCached = function (maxAgeMs)') && v18.includes('return G.lastVerify;') && v18.includes('return null;'));
