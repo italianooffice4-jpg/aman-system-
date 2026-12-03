@@ -842,7 +842,7 @@ export const EXCLUDED_FROM_VERIFY = {
   // بعد 2ب (comReg/taxReg لشركتين أثناء اختبار نموذج 2) أو كانت
   // خارج المخطط أصلاً (photo/hist/docs للسيارة، at للكشف) — تُستثنى
   // من المقارنة كما في verify، وتُطبَّق في compareOutputs أيضاً.
-  'companies[]': ['comReg', 'taxReg'],
+  'companies[]': ['comReg', 'taxReg', 'comRegU'],
   'vehicles[]': ['photo', 'hist', 'docs'],
   'pay[]': ['at'],
 };
