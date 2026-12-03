@@ -212,9 +212,13 @@ export function createSqlReader(getDb, opts = {}) {
       const needsJsSort = eopts.sort && eopts.sort !== '_u';
       // فرز _u في SQL (ترحيل حقيقي LIMIT/OFFSET)؛ وغيره في JS.
       // مع JOIN (بحث FTS5) يُقيَّد الترتيب بالاسم المستعار (rowid غامض).
+      // الموجة 2ج — إصلاح الظل: order:'store' يعيد ترتيب الإدخال
+      // (rowid ASC) بدل byRecent — لأن dx.moData وreconAll يتبعان
+      // ترتيب مصفوفة الموظفين المُدخلة لا الأحدث أولاً.
+      const storeOrder = eopts.order === 'store';
       const order = sc.join
         ? needsJsSort ? sOrder('e') : byRecentOrder('e')
-        : needsJsSort ? S_ORDER : BY_RECENT_ORDER;
+        : needsJsSort ? S_ORDER : (storeOrder ? S_ORDER : BY_RECENT_ORDER);
       let sql = `SELECT e.${EMP_COLS} FROM employees e ${sc.join} WHERE ${where.join(' AND ')} ORDER BY ${order}`;
       const page = Math.max(0, eopts.page || 0);
       const pageSize = eopts.pageSize || 0;
@@ -378,7 +382,9 @@ export function createSqlReader(getDb, opts = {}) {
     match(month, companyId) {
       const d = db();
       const rule = calcRulesAt(today());
-      const emps = employees.list({ companyId, pageSize: 0 });
+      // الموجة 2ج — إصلاح الظل: موظفون بترتيب الإدخال (order:'store')
+      // لأن reconAll يدفع عناصر it بترتيب data.emps المُدخلة.
+      const emps = employees.list({ companyId, pageSize: 0, order: 'store' });
       let pay = this.runs(month);
       if (companyId) {
         // scoped() حرفياً (dash.js:18): صفوف موظفي الشركة فقط.
@@ -542,7 +548,9 @@ export function createSqlReader(getDb, opts = {}) {
     adapter(companyId) {
       const d = db();
       const rule = calcRulesAt(today());
-      const emps = employees.list({ companyId, pageSize: 0 });
+      // الموجة 2ج — إصلاح الظل: موظفون بترتيب الإدخال (order:'store')
+      // لأن dx.moData يرشّح S.emps بترتيب الإدخال (hires/leaves).
+      const emps = employees.list({ companyId, pageSize: 0, order: 'store' });
       let pay = payroll.runs();
       if (companyId) {
         const nids = new Set(emps.map((e) => String(e.nid || '')).filter(Boolean));

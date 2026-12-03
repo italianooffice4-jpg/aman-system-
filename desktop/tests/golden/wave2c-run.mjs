@@ -2,13 +2,16 @@
 // اختبارات ذهبية للقراءة من الجديد بوضع ظل — الموجة 2ج.
 // تُختبر هنا في node فقط، بلا متصفح، على sql.js الحقيقية (الرسمية +
 // البناء المخصص بفتس5) + الحزمة الملتزمة window.amanCore (تُحمَّل في vm).
-// المجموعات الثماني (C-1..C-8) من مسودة التصميم §8:
+// المجموعات التسع (C-1..C-9) من مسودة التصميم §8:
 //   C-1 تكافؤ القراءة (قارئ SQL مقابل سطح JSON — EL/byRecent/tsort/qc/
 //       cworst + المطابقة + السجل + القواعد)، C-2 المُطبِّع + search_text،
 //   C-3 لوحة التحكم (dx حرفياً + G1)، C-4 فتس5 ⊇ hay() + مسار LIKE،
 //   C-5 وضع الظل (compareOutputs + مفاتيح القلب + التقارير)،
 //   C-6 الحزمة والهجرات (بوابة فتس5)، C-7 العقد (لقطة التوافق +
-//       التراجع)، C-8 الأداء والترحيل الكسول (بيانات اصطناعية فقط).
+//       التراجع)، C-8 الأداء والترحيل الكسول (بيانات اصطناعية فقط)،
+//   C-9 حراس إصلاح انحراف الظل (بيانات drift المسبّبة — dep كائن،
+//       notes مصفوفة، comReg/taxReg، photo/hist، nf/doneAt، pay.at،
+//       و_u مخلوطة الترتيب).
 // الاستخدام (من مجلد desktop):  node tests/golden/wave2c-run.mjs [--root <جذر المستودع>] [--update]
 // --update يعيد توليد الأجزاء المحسوبة في wave2c-expected.json من الكود
 // الحالي — راجع الفروق قبل تثبيتها.
@@ -285,7 +288,7 @@ function makeService(S0, SQL, opts = {}) {
   const ds = core.createDataService({
     getStore: () => { order.push('store-read'); return cur; },
     getUsers: () => users,
-    SQL, migrations, hashFn: sha256Hex, now, device: 'test',
+    SQL, migrations, hashFn: sha256Hex, now: opts.now || now, device: 'test',
     storage: { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) },
     hooks: {
       save: () => {
@@ -393,10 +396,10 @@ const upd = (key, value) => { computed[key] = value; };
   eqCheck('C-1.5g مهام اليوم', TSOld(S).filter((x) => x.due === TODAY && !x.done), sql.tasks.today(TODAY), 2);
   const ruleCfg = { emp: S.cfg.emp, er: S.cfg.er, min: S.cfg.min, max: S.cfg.max };
   for (const mo of ['2026-09', '2026-10']) {
-    const o = core.reconAll({ emps: byRecent(S.emps.slice()), pay: S.pay, companies: S.companies }, mo, ruleCfg);
+    const o = core.reconAll({ emps: S.emps.slice(), pay: S.pay, companies: S.companies }, mo, ruleCfg);
     const n = sql.payroll.match(mo);
     eqCheck(`C-1.6a مطابقة ${mo} = reconAll`, matchNorm(o), matchNorm(n));
-    const scopedEmps = byRecent(S.emps.filter((e) => e.cid === 'c1'));
+    const scopedEmps = S.emps.filter((e) => e.cid === 'c1');
     const nids = new Set(scopedEmps.map((e) => String(e.nid || '')).filter(Boolean));
     const codes = new Set(scopedEmps.map((e) => String(e.code || '')).filter(Boolean));
     const scopedPay = S.pay.map((b) => ({ ...b, rows: (b.rows || []).filter((r) => (r.nid && nids.has(String(r.nid))) || (r.code && codes.has(String(r.code)))) }));
@@ -693,6 +696,100 @@ const upd = (key, value) => { computed[key] = value; };
   check('C-8.3a الترحيل الكسول: صفحتان مختلفتان', p0.length === 50 && p1.length === 50 && p0[0].id !== p1[0].id, `${p0.length}/${p1.length}`);
   check('C-8.3b العدد الإجمالي 555', total === 555, String(total));
   check('C-8.4 إجراء القياس M1–M9 موجود كملفات', existsSync(path.join(ROOT, 'docs', 'wave-2', 'measure-m1-m9.md')) && existsSync(path.join(ROOT, 'desktop', 'scripts', 'measure-device.mjs')), 'ملفات القياس غائبة');
+}
+
+// ===== C-9: حراس إصلاح انحراف الظل (الموجة 2ج) =====
+// بيانات drift تحمل كل الحقول المسبّبة لانحراف الظل الحي (dep كائن،
+// notes مصفوفة، comReg/taxReg، photo/hist، nf/doneAt، pay.at، و_u
+// مخلوطة الترتيب عكس الإدخال) — فكل حارس هنا يفشل على الكود القديم
+// وينجح على الجديد. (C-1.6a/C-1.6b صُحّح طرفهما القديم لترتيب
+// الإدخال مع الإصلاح — انظر أعلاه.)
+{
+  const D = clone(cases.drift);
+  const ruleCfg = { emp: D.cfg.emp, er: D.cfg.er, min: D.cfg.min, max: D.cfg.max };
+  const rows = core.toRows(D);
+  // C-9.1: _u يُحفظ للطلبات/المهام/السيارات ويعود في fromRow.
+  check('C-9.1a toRows يحفظ _u للطلبات', rows.entry_requests.every((r) => r.updated_at_ms !== null), JSON.stringify(rows.entry_requests.map((r) => r.updated_at_ms)));
+  check('C-9.1b toRows يحفظ _u للمهام', rows.tasks.every((r) => r.updated_at_ms !== null), JSON.stringify(rows.tasks.map((r) => r.updated_at_ms)));
+  check('C-9.1c toRows يحفظ _u للسيارات', rows.vehicles.every((r) => r.updated_at_ms !== null), JSON.stringify(rows.vehicles.map((r) => r.updated_at_ms)));
+  const rt = core.toJSON(rows);
+  check('C-9.1d fromRow يعيد _u للطلبات/المهام/السيارات', rt.reqs.every((q) => q._u !== undefined) && rt.tasks.every((x) => x._u !== undefined) && rt.cars.every((c) => c._u !== undefined), JSON.stringify({ reqs: rt.reqs.map((q) => q._u), tasks: rt.tasks.map((x) => x._u), cars: rt.cars.map((c) => c._u) }));
+  const svc = makeService(clone(D), SQLFts5);
+  openFresh(svc);
+  const sql = svc.ds.sql;
+  const cmpD = (name, oldOut, newOut, label) => {
+    const r = core.compareOutputs(oldOut, newOut, label);
+    return check(name, r.ok, r.diffs.slice(0, 2).map((d) => `${d.path}: ${JSON.stringify(d.old)} ≠ ${JSON.stringify(d.new)} (${d.kind})`).join(' | '));
+  };
+  cmpD('C-9.1e قائمة الطلبات = byRecent', byRecent(D.reqs.slice()), sql.requests.list({}), 'req');
+  cmpD('C-9.1f قائمة السيارات = byRecent', CSOld(D, ''), sql.vehicles.list({}), 'cars');
+  cmpD('C-9.1g قائمة المهام = tsort', TSOld(D), sql.tasks.list(), 'tasks');
+  // C-9.2: dep الكائن وnotes المصفوفة في ذهاب وإياب دون "[object Object]".
+  const e1rt = rt.emps.find((e) => e.id === 'e1');
+  const e2rt = rt.emps.find((e) => e.id === 'e2');
+  check('C-9.2a dep الكائن يعود كما هو', JSON.stringify(e1rt.dep) === JSON.stringify(D.emps.find((e) => e.id === 'e1').dep), JSON.stringify(e1rt.dep));
+  check('C-9.2b notes المصفوفة تعود كما هي', JSON.stringify(e2rt.notes) === JSON.stringify(D.emps.find((e) => e.id === 'e2').notes), JSON.stringify(e2rt.notes));
+  const db = svc.ds.getDb();
+  const st1 = db.exec("SELECT search_text FROM employees WHERE id = 'e1'")[0]?.values[0][0] || '';
+  const st2 = db.exec("SELECT search_text FROM employees WHERE id = 'e2'")[0]?.values[0][0] || '';
+  check('C-9.2c search_text بلا "[object Object]"', !st1.toLowerCase().includes('[object object]') && !st2.toLowerCase().includes('[object object]'), st1 + ' / ' + st2);
+  // C-9.3: normalizeS يكشف فساد مرآة قديمة خزّنت "[object Object]".
+  const rowsOld = core.toRows(D);
+  rowsOld.employees.find((r) => r.id === 'e1').dep = '[object Object]';
+  const vOld = core.verify(D, rowsOld);
+  check('C-9.3a verify يكشف فساد "[object Object]" في مرآة قديمة', vOld.ok === false, JSON.stringify(vOld.problems.slice(0, 2)));
+  const vClean = core.verify(D, core.toRows(D));
+  check('C-9.3b verify يمر على بيانات drift السليمة', vClean.ok === true, JSON.stringify(vClean.problems.slice(0, 2)));
+  // C-9.4: compareOutputs يستثني الحقول الموثقة خارج المخطط.
+  const cmp = core.compareOutputs;
+  check('C-9.4a comReg/taxReg يُستثنيان (comp)', cmp([{ id: 'c1', comReg: '1', taxReg: '2' }], [{ id: 'c1' }], 'comp').ok === true, '');
+  check('C-9.4b nf/doneAt يُستثنيان (tasks)', cmp([{ id: 't1', nf: {}, doneAt: 1 }], [{ id: 't1' }], 'tasks').ok === true, '');
+  check('C-9.4c photo/hist يُستثنيان (cars)', cmp([{ id: 'v1', photo: 'data:x', hist: [] }], [{ id: 'v1' }], 'cars').ok === true, '');
+  check('C-9.4d docs تُستثنى (emp)', cmp([{ id: 'e1', docs: [{ a: 1 }] }], [{ id: 'e1' }], 'emp').ok === true, '');
+  check('C-9.4e at تُستثنى (rec)', cmp({ runs: [{ id: 'p1', at: '2026-12-01' }] }, { runs: [{ id: 'p1' }] }, 'rec').ok === true, '');
+  check('C-9.4f فرق حقيقي ما زال مرفوضاً', cmp({ a: 1 }, { a: 2 }, 'comp').ok === false, '');
+  check('C-9.4g الاستثناء لا يسري بلا label', cmp([{ id: 'c1', comReg: '1' }], [{ id: 'c1' }], '').ok === false, '');
+  // C-9.5: لوحة ومطابقة على _u مخلوطة الترتيب (عكس الإدخال).
+  const oldDx = loadOldDx(D);
+  const months = ['2026-09', '2026-10', '2026-11'];
+  eqCheck('C-9.5a monthData على _u مخلوطة = dx القديم', moDataNorm(oldDx.moData(months)), moDataNorm(sql.dashboard.monthData(months)));
+  eqCheck('C-9.5b مطابقة 2026-09 على _u مخلوطة = reconAll', matchNorm(core.reconAll({ emps: D.emps.slice(), pay: D.pay, companies: D.companies }, '2026-09', ruleCfg)), matchNorm(sql.payroll.match('2026-09')));
+  // C-9.6: السجل — طابع زمني واحد، وتدقيق مدخلات الانحراف.
+  // ساعة متقدمة (1ms لكل استدعاء) حتى يفشل الحارس على الكود القديم
+  // الذي يستدعي now() مرتين (الساعة الحتمية المجمدة لا تفرّق بينهما).
+  let tick = 1796000100000;
+  const svc6 = makeService(clone(D), SQLFts5, { now: () => tick++ });
+  openFresh(svc6);
+  const entry = svc6.ds.log('تعديل موظف', 'تفصيل اختبار', 'e1');
+  check('C-9.6a log() ينتج t === ts', entry.ts === svc6.store.log[0].t, `${entry.ts} vs ${svc6.store.log[0].t}`);
+  svc6.ds.flushAudit();
+  const auditList = svc6.ds.sql.audit.list({ pageSize: 50 });
+  check('C-9.6b مدخل log يظهر في sql.audit.list', auditList.some((a) => a.t === entry.ts && a.a === 'employee.update'), JSON.stringify(auditList.slice(0, 2)));
+  // حدث انحراف حقيقي: ترحيل أولي بحركة بلا id يفشل تحققه فيسجَّل الانحراف.
+  const SBad = clone(D);
+  SBad.emps[0].moves = [{ t: 1796000000000, date: '2023-05-01', from: 'c1', to: 'c2', fromName: 'ايطاليانو اتش تى', toName: 'ابو ستة', note: '', u: 'المدير' }];
+  svc6.replaceStore(SBad);
+  const bfBad = svc6.ds.backfill();
+  check('C-9.6c ترحيل بحركة بلا id يفشل تحققه', bfBad.ok === false, JSON.stringify(bfBad).slice(0, 200));
+  svc6.ds.flushAudit();
+  const auditList2 = svc6.ds.sql.audit.list({ pageSize: 50 });
+  check('C-9.6d حدث انحراف يُدقَّق في audit_log', auditList2.some((a) => a.a === 'mirror.drift'), JSON.stringify(auditList2.map((a) => a.a).slice(0, 6)));
+  check('C-9.6e حدث انحراف يُسجَّل في S.log', svc6.store.log.some((l) => l.a === 'انحراف المرآة'), JSON.stringify(svc6.store.log.slice(0, 2)));
+  // C-9.7: formatShadowDiffs — أول 3 فروق لكل شاشة فاشلة فقط.
+  // (الحارس الدفاعي: على الكود القديم الدالة غائبة أصلاً فيفشل
+  // الفحص بدل أن يُسقط تشغيل الحزمة كلها.)
+  const rep = core.createShadowReport();
+  rep.record('emp', 'list', { ok: false, diffs: [
+    { path: 'emp[0].name', old: 'أ', new: 'ب', kind: 'value' },
+    { path: 'emp[1].name', old: 'ج', new: 'د', kind: 'value' },
+    { path: 'emp[2].name', old: 'هـ', new: 'و', kind: 'value' },
+    { path: 'emp[3].name', old: 'ز', new: 'ح', kind: 'value' },
+  ] });
+  rep.record('comp', 'list', { ok: true, diffs: [] });
+  const f = typeof core.formatShadowDiffs === 'function' ? core.formatShadowDiffs(rep) : null;
+  check('C-9.7a أول 3 فروق فقط لكل شاشة', f !== null && f.includes('emp[0]') && f.includes('emp[2]') && !f.includes('emp[3]'), f || 'formatShadowDiffs غائبة');
+  check('C-9.7b الشاشة السليمة بلا تفصيل', f !== null && !f.includes('comp:'), f || 'formatShadowDiffs غائبة');
+  check('C-9.7c تقرير فارغ يعيد سلسلة فارغة', typeof core.formatShadowDiffs === 'function' && core.formatShadowDiffs(core.createShadowReport()) === '', typeof core.formatShadowDiffs);
 }
 
 // ---------- الملخص ----------

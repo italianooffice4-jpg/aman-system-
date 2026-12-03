@@ -219,6 +219,7 @@ var amanCore = (() => {
     form2FileName: () => form2FileName,
     form2PrintHtml: () => form2PrintHtml,
     form2Xlsx: () => form2Xlsx,
+    formatShadowDiffs: () => formatShadowDiffs,
     fts5Available: () => fts5Available,
     fts5MatchExpr: () => fts5MatchExpr,
     gateImpactful: () => gateImpactful,
@@ -663,6 +664,17 @@ ${canonicalEntry(entry)}`);
 
   // src/convert.js
   var str = (v) => v === null || v === void 0 || v === "" ? null : String(v);
+  var jsonOrStr = (v) => v === null || v === void 0 ? null : typeof v === "object" ? JSON.stringify(v) : str(v);
+  var parseJsonOrOrig = (v) => {
+    if (typeof v !== "string" || v === "") return v;
+    const c = v[0];
+    if (c !== "{" && c !== "[") return v;
+    try {
+      return JSON.parse(v);
+    } catch {
+      return v;
+    }
+  };
   var num = (v) => {
     const n = +v;
     return Number.isFinite(n) ? n : 0;
@@ -700,14 +712,14 @@ ${canonicalEntry(entry)}`);
       addr_v: str(e.addr_v),
       sector: str(e.sector),
       subcode: str(e.subcode),
-      dep: str(e.dep),
+      dep: jsonOrStr(e.dep),
       in_st: str(e.inSt),
       in_dt: str(e.inDt),
       in_note: str(e.inNote),
       out_st: str(e.outSt),
       out_dt: str(e.outDt),
       out_note: str(e.outNote),
-      notes: str(e.notes),
+      notes: jsonOrStr(e.notes),
       nid_exp: str(e.nidExp),
       deleted_at: null,
       version: verOf(e),
@@ -744,14 +756,14 @@ ${canonicalEntry(entry)}`);
       addr_v: r.addr_v ?? "",
       sector: r.sector ?? "",
       subcode: r.subcode ?? "",
-      dep: r.dep ?? "",
+      dep: parseJsonOrOrig(r.dep) ?? "",
       inSt: r.in_st ?? "",
       inDt: r.in_dt ?? "",
       inNote: r.in_note ?? "",
       outSt: r.out_st ?? "",
       outDt: r.out_dt ?? "",
       outNote: r.out_note ?? "",
-      notes: r.notes ?? "",
+      notes: parseJsonOrOrig(r.notes) ?? "",
       nidExp: r.nid_exp ?? ""
     };
     if (r.updated_at_ms !== null && r.updated_at_ms !== void 0) e._u = r.updated_at_ms;
@@ -950,7 +962,7 @@ ${canonicalEntry(entry)}`);
       deleted_at: null,
       version: verOf(q),
       created_at_ms: null,
-      updated_at_ms: null
+      updated_at_ms: msOrNull(q._u)
     }));
     const payroll_runs = [];
     const payroll_items = [];
@@ -994,7 +1006,7 @@ ${canonicalEntry(entry)}`);
       deleted_at: null,
       version: verOf(x),
       created_at_ms: null,
-      updated_at_ms: null
+      updated_at_ms: msOrNull(x._u)
     }));
     const vehicles = (S.cars || []).map((c) => ({
       id: c.id,
@@ -1014,7 +1026,7 @@ ${canonicalEntry(entry)}`);
       deleted_at: null,
       version: verOf(c),
       created_at_ms: null,
-      updated_at_ms: null
+      updated_at_ms: msOrNull(c._u)
     }));
     const insurance_rules = [ruleFromCfg(S.cfg || {})];
     const users = (extra.users || []).map((u) => ({
@@ -1091,7 +1103,9 @@ ${canonicalEntry(entry)}`);
     out.companies = (out.companies || []).map((c) => ({ id: c.id, name: c.name ?? "", no: c.no ?? "", sector: c.sector ?? "", addr: c.addr ?? "" }));
     out.emps = (out.emps || []).map((e) => {
       const n = { id: e.id };
-      for (const k of EMP_STR) n[k] = e[k] === null || e[k] === void 0 ? "" : String(e[k]);
+      for (const k of EMP_STR) {
+        n[k] = (k === "dep" || k === "notes") && e[k] !== null && typeof e[k] === "object" ? e[k] : e[k] === null || e[k] === void 0 ? "" : String(e[k]);
+      }
       n.wage = num(e.wage);
       if (e._u !== void 0 && e._u !== null) n._u = e._u;
       if (Array.isArray(e.moves) && e.moves.length) {
@@ -1411,7 +1425,14 @@ ${canonicalEntry(entry)}`);
   var EXCLUDED_FROM_VERIFY = {
     top: ["app", "fm"],
     "tasks[]": ["nf", "sn", "doneAt"],
-    "emps[]": ["docs"]
+    "emps[]": ["docs"],
+    // الموجة 2ج — إصلاح الظل: حقول موثقة خارج المخطط دخلت البيانات
+    // بعد 2ب (comReg/taxReg لشركتين أثناء اختبار نموذج 2) أو كانت
+    // خارج المخطط أصلاً (photo/hist/docs للسيارة، at للكشف) — تُستثنى
+    // من المقارنة كما في verify، وتُطبَّق في compareOutputs أيضاً.
+    "companies[]": ["comReg", "taxReg"],
+    "vehicles[]": ["photo", "hist", "docs"],
+    "pay[]": ["at"]
   };
   function inventoryS(S) {
     const topKeys = Object.keys(S || {});
@@ -3349,6 +3370,24 @@ ${JSON.stringify(sortDeep(rest))}`);
   }
   var MONEY_TOL = 0.01;
   var MAX_DIFFS = 20;
+  var SHADOW_EXCLUDED = (() => {
+    const pick = (...groups) => {
+      const s = /* @__PURE__ */ new Set();
+      for (const g of groups) for (const k of EXCLUDED_FROM_VERIFY[g] || []) s.add(k);
+      return s;
+    };
+    return {
+      dash: pick("emps[]"),
+      comp: pick("companies[]"),
+      emp: pick("emps[]"),
+      req: /* @__PURE__ */ new Set(),
+      rec: pick("pay[]", "emps[]"),
+      fin: /* @__PURE__ */ new Set(),
+      cars: pick("vehicles[]"),
+      tasks: pick("tasks[]"),
+      log: /* @__PURE__ */ new Set()
+    };
+  })();
   function isMoneyKey(path) {
     return /(^|\.)(w|a|b|t|wage|ded|tot|exp|act)(\[\d+\])?$/.test(path) || /\.rows\[\d+\]\.(wage|ded)$/.test(path);
   }
@@ -3359,6 +3398,7 @@ ${JSON.stringify(sortDeep(rest))}`);
   }
   function compareOutputs(oldOut, newOut, label) {
     const diffs = [];
+    const excluded = SHADOW_EXCLUDED[label] || null;
     const push = (path, oldV, newV, kind) => {
       if (diffs.length < MAX_DIFFS) diffs.push({ path, old: oldV, new: newV, kind });
     };
@@ -3385,6 +3425,7 @@ ${JSON.stringify(sortDeep(rest))}`);
       if (typeof o === "object") {
         const keys = /* @__PURE__ */ new Set([...Object.keys(o), ...Object.keys(n)]);
         for (const k of keys) {
+          if (excluded && excluded.has(k)) continue;
           if (!(k in o) && (n[k] === "" || n[k] === null || n[k] === void 0)) continue;
           if (!(k in n) && (o[k] === "" || o[k] === null || o[k] === void 0)) continue;
           if (!(k in o)) push(path ? `${path}.${k}` : k, void 0, n[k], "extra");
@@ -3397,6 +3438,29 @@ ${JSON.stringify(sortDeep(rest))}`);
     };
     walk(oldOut, newOut, label || "");
     return { ok: diffs.length === 0, diffs };
+  }
+  function formatShadowDiffs(report) {
+    const entries = report && typeof report.entries === "function" ? report.entries() : [];
+    const fmt = (v) => {
+      let s;
+      try {
+        s = typeof v === "string" ? v : JSON.stringify(v);
+      } catch {
+        s = String(v);
+      }
+      if (s === void 0) s = "undefined";
+      return s.length > 120 ? s.slice(0, 120) + "\u2026" : s;
+    };
+    const parts = [];
+    let total = 0;
+    for (const e of entries) {
+      if (!e || e.ok || !Array.isArray(e.diffs) || !e.diffs.length) continue;
+      const line = `${e.screen}: ` + e.diffs.slice(0, 3).map((d) => `${d.path}: ${fmt(d.old)} \u2192 ${fmt(d.new)} (${d.kind})`).join("\u061B ");
+      parts.push(line);
+      total += line.length;
+      if (total >= 2e3) break;
+    }
+    return parts.join(" | ").slice(0, 2e3);
   }
   function createShadowReport() {
     const entries = [];
@@ -3733,7 +3797,8 @@ ${JSON.stringify(sortDeep(rest))}`);
           params.push(...sc.params);
         }
         const needsJsSort = eopts.sort && eopts.sort !== "_u";
-        const order = sc.join ? needsJsSort ? sOrder("e") : byRecentOrder("e") : needsJsSort ? S_ORDER : BY_RECENT_ORDER;
+        const storeOrder = eopts.order === "store";
+        const order = sc.join ? needsJsSort ? sOrder("e") : byRecentOrder("e") : needsJsSort ? S_ORDER : storeOrder ? S_ORDER : BY_RECENT_ORDER;
         let sql = `SELECT e.${EMP_COLS} FROM employees e ${sc.join} WHERE ${where.join(" AND ")} ORDER BY ${order}`;
         const page = Math.max(0, eopts.page || 0);
         const pageSize = eopts.pageSize || 0;
@@ -3911,7 +3976,7 @@ ${JSON.stringify(sortDeep(rest))}`);
       match(month, companyId) {
         const d = db();
         const rule = calcRulesAt(today());
-        const emps = employees.list({ companyId, pageSize: 0 });
+        const emps = employees.list({ companyId, pageSize: 0, order: "store" });
         let pay = this.runs(month);
         if (companyId) {
           const nids = new Set(emps.map((e) => String(e.nid || "")).filter(Boolean));
@@ -4073,7 +4138,7 @@ ${JSON.stringify(sortDeep(rest))}`);
       adapter(companyId) {
         const d = db();
         const rule = calcRulesAt(today());
-        const emps = employees.list({ companyId, pageSize: 0 });
+        const emps = employees.list({ companyId, pageSize: 0, order: "store" });
         let pay = payroll.runs();
         if (companyId) {
           const nids = new Set(emps.map((e) => String(e.nid || "")).filter(Boolean));
@@ -5034,10 +5099,15 @@ ${r.nidBoxes.map((d) => `<td class="dg">${d ? arDigits(d) : ""}</td>`).join("")}
         },
         onEvent: (ev) => {
           if (ev.type === "drift" || ev.type === "auto-disabled") {
+            const ts = now();
             try {
               const S2 = getStore();
-              (S2.log || (S2.log = [])).unshift({ t: now(), a: "\u0627\u0646\u062D\u0631\u0627\u0641 \u0627\u0644\u0645\u0631\u0622\u0629", d: `${ev.group || ""}: ${ev.reason || ""}`.trim(), u: getActor().name || "" });
+              (S2.log || (S2.log = [])).unshift({ t: ts, a: "\u0627\u0646\u062D\u0631\u0627\u0641 \u0627\u0644\u0645\u0631\u0622\u0629", d: `${ev.group || ""}: ${ev.reason || ""}`.trim(), u: getActor().name || "" });
               if (S2.log.length > 400) S2.log.length = 400;
+            } catch {
+            }
+            try {
+              if (mirror) mirror.stageAudit(buildAuditEntry("\u0627\u0646\u062D\u0631\u0627\u0641 \u0627\u0644\u0645\u0631\u0622\u0629", `${ev.group || ""}: ${ev.reason || ""}`.trim(), null, getActor(), { device, idFn, ts }));
             } catch {
             }
           }
@@ -5079,13 +5149,14 @@ ${r.nidBoxes.map((d) => `<td class="dg">${d ? arDigits(d) : ""}</td>`).join("")}
       return { json: true, mirror: m };
     }
     function log(action, detail, eid, extra = {}) {
+      const ts = now();
       const S2 = getStore();
-      (S2.log || (S2.log = [])).unshift({ t: now(), a: action, d: detail ?? "", eid, u: getActor().name || "" });
+      (S2.log || (S2.log = [])).unshift({ t: ts, a: action, d: detail ?? "", eid, u: getActor().name || "" });
       if (S2.log.length > 400) S2.log.length = 400;
       const entry = buildAuditEntry(action, detail, eid, getActor(), {
         device,
         idFn,
-        ts: now(),
+        ts,
         before: extra.before ?? null,
         after: extra.after ?? null,
         companyId: extra.companyId ?? null

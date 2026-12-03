@@ -126,11 +126,19 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
         // ويُحفظ في الحفظة التالية؛ لا استدعاء save() هنا أبدًا
         // (وإلا تداخلت الحفظات).
         if (ev.type === 'drift' || ev.type === 'auto-disabled') {
+          // الموجة 2ج — إصلاح الظل: طابع زمني واحد للمدخلين (S.log
+          // والتدقيق) حتى يطابق فحص السجل t مع ts؛ والمدخل يُدقَّق
+          // أيضاً في audit_log (كان في S.log فقط فيغيب عن
+          // sql.audit.list فيفسد فحص log).
+          const ts = now();
           try {
             const S = getStore();
-            (S.log || (S.log = [])).unshift({ t: now(), a: 'انحراف المرآة', d: `${ev.group || ''}: ${ev.reason || ''}`.trim(), u: getActor().name || '' });
+            (S.log || (S.log = [])).unshift({ t: ts, a: 'انحراف المرآة', d: `${ev.group || ''}: ${ev.reason || ''}`.trim(), u: getActor().name || '' });
             if (S.log.length > 400) S.log.length = 400;
           } catch { /* الانحراف نفسه مسجَّل في app_meta — لا يُسقط شيئًا */ }
+          try {
+            if (mirror) mirror.stageAudit(buildAuditEntry('انحراف المرآة', `${ev.group || ''}: ${ev.reason || ''}`.trim(), null, getActor(), { device, idFn, ts }));
+          } catch { /* التدقيق لا يُسقط تسجيل الانحراف */ }
         }
         emit(ev);
       },
@@ -178,12 +186,15 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
     return { json: true, mirror: m };
   }
   // lg(): السجل القديم كما هو (S.log في الذاكرة) + تجميع التدقيق الجديد.
+  // الموجة 2ج — إصلاح الظل: طابع زمني واحد للمدخلين (t وts) — كانا
+  // استدعاءين منفصلين لـ now() فينحرفان 1ms أحياناً فيفسد فحص log.
   function log(action, detail, eid, extra = {}) {
+    const ts = now();
     const S = getStore();
-    (S.log || (S.log = [])).unshift({ t: now(), a: action, d: detail ?? '', eid, u: getActor().name || '' });
+    (S.log || (S.log = [])).unshift({ t: ts, a: action, d: detail ?? '', eid, u: getActor().name || '' });
     if (S.log.length > 400) S.log.length = 400;
     const entry = buildAuditEntry(action, detail, eid, getActor(), {
-      device, idFn, ts: now(),
+      device, idFn, ts,
       before: extra.before ?? null,
       after: extra.after ?? null,
       companyId: extra.companyId ?? null,

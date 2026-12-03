@@ -5,7 +5,7 @@
 // وقابلًا للاختبار في Node بلا DOM وبلا localStorage حقيقي.
 // الشاشات (§4.1) — لوحة التحكم أخيرة عمداً:
 //   dash, comp, emp, req, rec, fin, cars, tasks, log
-import { toJSON, verify } from './convert.js';
+import { toJSON, verify, EXCLUDED_FROM_VERIFY } from './convert.js';
 import { canonicalRowsHash } from './mirror.js';
 export const SHADOW_SCREENS = ['dash', 'comp', 'emp', 'req', 'rec', 'fin', 'cars', 'tasks', 'log'];
 
@@ -39,6 +39,31 @@ export function setFlip(storage, screen, value) {
 const MONEY_TOL = 0.01;
 const MAX_DIFFS = 20;
 
+// الموجة 2ج — إصلاح الظل: حقول موثقة خارج المخطط (EXCLUDED_FROM_VERIFY)
+// لا يخزّنها التحويل أصلاً، فظهورها في الطرف القديم فقط ليس فرقاً.
+// تُسقَط من المقارنة حسب شاشة المقارنة (label) أينما ظهرت في العمق —
+// فمخرجات كل شاشة تحمل كائنات مجموعاتها (موظفون في hires/leaves
+// وit، وشركات/كشوف في المطابقة). بلا label لا استثناء (اختبارات
+// المقارنة العامة تمر بـ '').
+const SHADOW_EXCLUDED = (() => {
+  const pick = (...groups) => {
+    const s = new Set();
+    for (const g of groups) for (const k of (EXCLUDED_FROM_VERIFY[g] || [])) s.add(k);
+    return s;
+  };
+  return {
+    dash: pick('emps[]'),
+    comp: pick('companies[]'),
+    emp: pick('emps[]'),
+    req: new Set(),
+    rec: pick('pay[]', 'emps[]'),
+    fin: new Set(),
+    cars: pick('vehicles[]'),
+    tasks: pick('tasks[]'),
+    log: new Set(),
+  };
+})();
+
 function isMoneyKey(path) {
   // يشمل عناصر المصفوفات (wage[0] في series/moData) — فغبار الجمع
   // العائم يختلف بترتيب الجمع، والتسامح قرش واحد.
@@ -53,6 +78,7 @@ function numEq(a, b, path) {
 }
 export function compareOutputs(oldOut, newOut, label) {
   const diffs = [];
+  const excluded = SHADOW_EXCLUDED[label] || null;
   const push = (path, oldV, newV, kind) => {
     if (diffs.length < MAX_DIFFS) diffs.push({ path, old: oldV, new: newV, kind });
   };
@@ -83,6 +109,8 @@ export function compareOutputs(oldOut, newOut, label) {
     if (typeof o === 'object') {
       const keys = new Set([...Object.keys(o), ...Object.keys(n)]);
       for (const k of keys) {
+        // حقل موثق خارج المخطط لهذه الشاشة — يُسقَط من الطرفين.
+        if (excluded && excluded.has(k)) continue;
         // مفتاح غائب مقابل قيمة فارغة (''/null): تساوٍ شكلي (انظر أعلاه).
         if (!(k in o) && (n[k] === '' || n[k] === null || n[k] === undefined)) continue;
         if (!(k in n) && (o[k] === '' || o[k] === null || o[k] === undefined)) continue;
@@ -96,6 +124,33 @@ export function compareOutputs(oldOut, newOut, label) {
   };
   walk(oldOut, newOut, label || '');
   return { ok: diffs.length === 0, diffs };
+}
+
+// ---------- تفصيل الفروق (§4.2 — الموجة 2ج، إصلاح الظل) ----------
+// تنسيق أول 3 فروق لكل شاشة فاشلة بصيغة `path: old → new (kind)`
+// (كل فرق مقتطع ~120 حرفاً، والإجمالي بسقف ~2000 حرف) — للصقها في
+// رسالة «فحص الظل (2ج)» في سجل العمليات وسجل الكونسول؛ فالتقرير
+// نفسه يسجّل العدد فقط. دالة نقية تُختبر ذهبياً (C-9.7).
+export function formatShadowDiffs(report) {
+  const entries = report && typeof report.entries === 'function' ? report.entries() : [];
+  const fmt = (v) => {
+    let s;
+    try { s = typeof v === 'string' ? v : JSON.stringify(v); } catch { s = String(v); }
+    if (s === undefined) s = 'undefined';
+    return s.length > 120 ? s.slice(0, 120) + '…' : s;
+  };
+  const parts = [];
+  let total = 0;
+  for (const e of entries) {
+    if (!e || e.ok || !Array.isArray(e.diffs) || !e.diffs.length) continue;
+    const line = `${e.screen}: ` + e.diffs.slice(0, 3)
+      .map((d) => `${d.path}: ${fmt(d.old)} → ${fmt(d.new)} (${d.kind})`)
+      .join('؛ ');
+    parts.push(line);
+    total += line.length;
+    if (total >= 2000) break;
+  }
+  return parts.join(' | ').slice(0, 2000);
 }
 
 // ---------- تقرير الظل (§4.2) ----------
