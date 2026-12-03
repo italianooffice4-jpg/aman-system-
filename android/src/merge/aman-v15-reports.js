@@ -58,6 +58,7 @@
   const EMP_COLS = [
     ['name', 'الاسم', 't', (e) => e.name],
     ['code', 'الكود', 't', (e) => e.code],
+    ['fno', 'رقم الملف', 'n', (e) => (typeof FNM === 'function' ? FNM().get(e.id) : '') || ''],
     ['co', 'الشركة', 't', (e) => cnm(e.cid), 1],
     ['job', 'الوظيفة', 't', (e) => e.job, 1],
     ['insno', 'الرقم التأميني', 't', (e) => e.insno],
@@ -89,7 +90,7 @@
     ['insExp', 'انتهاء التأمين', 'd', (c) => c.insExp], ['inspExp', 'انتهاء الفحص', 'd', (c) => c.inspExp]
   ];
   const SRC = {
-    emp: { label: 'الموظفون المؤمن عليهم', cols: EMP_COLS, rows: () => S.emps || [], flt: ['co', 'status', 'q'], def: ['name', 'code', 'co', 'job', 'start', 'status', 'wage'] },
+    emp: { label: 'الموظفون المؤمن عليهم', cols: EMP_COLS, rows: () => S.emps || [], flt: ['co', 'status', 'q'], def: ['name', 'code', 'fno', 'co', 'job', 'start', 'status', 'wage'] },
     req: { label: 'طلبات الدخول', cols: REQ_COLS, rows: () => (typeof Q === 'function' ? Q() : S.reqs || []), flt: ['co', 'status', 'q'], def: ['name', 'job', 'cname', 'hdate', 'status'] },
     comp: { label: 'الشركات (ملخص مالي)', cols: COMP_COLS, rows: () => (S.companies || []).map((c) => ({ id: c.id, name: c.name, s: stats(c.id) })), flt: [], def: ['name', 'act', 'res', 'w', 'a', 'b', 't', 'y'] },
     cars: { label: 'السيارات والتراخيص', cols: CAR_COLS, rows: () => (typeof CS === 'function' ? CS() : S.cars || []), flt: ['q'], def: ['plate', 'type', 'licExp', 'insExp', 'inspExp'] }
@@ -118,7 +119,8 @@
     rows = rows.slice();
     if (sk) rows.sort(cmp(sk));
     if (gk) { const keep = new Map(rows.map((r, i) => [r, i])); rows.sort((a, b) => String(gk[3](a) || '').localeCompare(String(gk[3](b) || ''), 'ar') || keep.get(a) - keep.get(b)); }
-    const sums = (list) => cols.map((c) => (c[2] == 'm' || c[2] == 'n') ? list.reduce((s, r) => s + (+c[3](r) || 0), 0) : null);
+    // رقم الملف ترتيب لا مبلغ: لا يُجمع في صف الإجمالي (خلاف الأجر وعدد المستندات).
+    const sums = (list) => cols.map((c) => (c[2] == 'm' || c[2] == 'n') && c[0] != 'fno' ? list.reduce((s, r) => s + (+c[3](r) || 0), 0) : null);
     const out = [];
     const line = (kind, list, label) => { const s = sums(list); out.push({ k: kind, raw: cols.map((c, i) => (i == 0 && s[i] == null ? label : s[i])), cells: cols.map((c, i) => (i == 0 && s[i] == null ? label : s[i] == null ? '' : showV(c[2], s[i]))) }); };
     const body = (r) => out.push({ k: 'row', raw: cols.map((c) => { const v = c[3](r); return (c[2] == 'm' || c[2] == 'n') ? (+v || 0) : (c[2] == 'd' ? dd(v) : (v == null ? '' : String(v))); }), cells: cols.map((c) => showV(c[2], c[3](r))) });
