@@ -36,7 +36,7 @@ const xLabel = computed(() => { ver.value; return (flt.x ? XL[flt.x] : ''); });
 
 /* ---------- الأعمدة ---------- */
 const ALL = [['fno', 'رقم الملف'], ['code', 'الكود'], ['name', 'الموظف'], ['company', 'الشركة'], ['insno', 'الرقم التأميني'], ['nid', 'الرقم القومي'], ['start', 'تاريخ الالتحاق'], ['reqIn', 'طلب الالتحاق'], ['wage', 'الأجر'], ['ded', 'خصم العامل'], ['status', 'الحالة'], ['cf', 'رسالة التأكيد'], ['reqOut', 'طلب الاستقالة'], ['upd', 'آخر تحديث']].map(x => ({ k: x[0], l: x[1] }));
-const DEF = ['fno', 'name', 'company', 'insno', 'nid', 'wage', 'status', 'cf', 'upd'];
+const DEF = ['name', 'company', 'insno', 'nid', 'wage', 'status', 'cf', 'upd'];
 const HEAD = Object.fromEntries(ALL.map(a => [a.k, a.l]));
 const FIELD = { fno: 'fno', code: 'code', name: 'name', company: 'company', insno: 'insno', nid: 'nid', start: 'start', reqIn: 'reqIn', wage: 'wage', ded: 'ded', status: 'active', cf: 'cf', reqOut: 'reqOut', upd: 'upd' };
 const NOSORT = ['reqIn', 'reqOut'];
@@ -46,6 +46,8 @@ const loadCols = () => {
     const j = JSON.parse(localStorage.getItem('ins_ui_cols'));
     if (Array.isArray(j) && j.every(k => ALL.some(a => a.k === k))) {
       const u = [...new Set(j)];
+      // رقم الملف بقى في المربع نفسه، فالعمود القديم يتشال من أي اختيار محفوظ
+      const fi = u.indexOf('fno'); if (fi >= 0) u.splice(fi, 1);
       if (!u.includes('name')) { const at = u.findIndex(k => k !== 'fno' && k !== 'code'); u.splice(at < 0 ? u.length : at, 0, 'name'); }
       return u;
     }
