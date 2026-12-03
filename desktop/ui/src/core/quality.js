@@ -145,3 +145,24 @@ export function applyQualityFix(checkId, itemKey, targetEmpId) {
   try { if (typeof save === 'function') save(); } catch (e) { /* لا شيء */ }
   return res;
 }
+
+// ---------- الرفع الجماعي للحد الأدنى (C13 — زرار الإعدادات) ----------
+// نفس مسار الإصلاح الفردي (معاينة من النواة، ثم تطبيق + lg + save)
+// بلا منطق جديد هنا؛ والموافقة (معاينة + تأكيد ثانٍ بكتابة «تأكيد»)
+// تتم في الواجهة عبر __amanRules.requestApproval قبل الاستدعاء.
+export function previewBulkRaiseMin() {
+  const c = core();
+  if (!c) return { ok: false, error: 'الحزمة غير محدَّثة — أعد بناء التطبيق' };
+  try { return c.previewBulkRaiseMin(S.emps || [], (S.cfg && +S.cfg.min) || 0); } catch (e) { return { ok: false, error: 'تعذرت المعاينة' }; }
+}
+
+export function applyBulkRaiseMin() {
+  const c = core();
+  if (!c) return { ok: false, error: 'الحزمة غير محدَّثة — أعد بناء التطبيق' };
+  let res;
+  try { res = c.applyBulkRaiseMin(S.emps || [], (S.cfg && +S.cfg.min) || 0); } catch (e) { return { ok: false, error: 'تعذر التطبيق' }; }
+  if (!res || !res.ok) return res || { ok: false, error: 'تعذر التطبيق' };
+  try { if (typeof lg === 'function') lg(res.log.action, res.log.detail, res.log.eid); } catch (e) { /* لا شيء */ }
+  try { if (typeof save === 'function') save(); } catch (e) { /* لا شيء */ }
+  return res;
+}

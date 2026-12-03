@@ -2624,6 +2624,37 @@ console.log('\n— W3-18: بطاقتا لوحة التحكم «عمليات + م
   check('W3-18f: ملفات التساوي متطابقة بايتاً بين المنصتين', eqBad.length === 0, eqBad.join(', '));
 }
 
+// ================= W3-19: زرار «رفع الكل للحد الأدنى» في بطاقة الحد الأدنى (الإعدادات) =================
+console.log('\n— W3-19: زرار «رفع الكل للحد الأدنى» في بطاقة الحد الأدنى (الإعدادات) —');
+{
+  const EMPS19 = [
+    { id: 'e1', name: 'أحمد', status: 'active', wage: 2000 },
+    { id: 'e2', name: 'منى', status: 'active', wage: 2700 },
+    { id: 'e3', name: 'سعيد', status: 'active', wage: 5000 },
+    { id: 'e4', name: 'مستقيل', status: 'resigned', wage: 1500 },
+    { id: 'e5', name: 'صفر', status: 'active', wage: 0 },
+    { id: 'e6', name: 'ليلى', status: 'active', wage: 2699 },
+  ];
+  const pv19 = core.previewBulkRaiseMin(EMPS19, 2700);
+  check('W3-19a: المعاينة تستهدف النشطين تحت الحد فقط (2 من 6)', pv19 && pv19.ok && pv19.count === 2 && pv19.min === 2700 && pv19.changes.map((c) => c.label).join(',') === 'أحمد,ليلى' && pv19.changes.map((c) => c.from).join(',') === '2000,2699' && pv19.changes.every((c) => c.to === '2700'), JSON.stringify(pv19 && pv19.changes));
+  const work19 = EMPS19.map((e) => ({ ...e }));
+  const ap19 = core.applyBulkRaiseMin(work19, 2700);
+  check('W3-19b: التطبيق يرفع المستهدفين فقط ويترك الباقي (مستقيل/عند الحد/فوق/صفر)', ap19 && ap19.ok && ap19.applied === 2 && work19.map((e) => e.wage).join(',') === '2700,2700,5000,1500,0,2700', JSON.stringify(work19.map((e) => e.wage)));
+  check('W3-19c: إعادة التطبيق بعد الرفع مرفوضة (المعاينة انتهت صلاحيتها)', core.applyBulkRaiseMin(work19, 2700).ok === false && core.previewBulkRaiseMin(work19, 2700).ok === false);
+  check('W3-19d: حد غير مضبوط أو بلا موظفين — المعاينة مرفوضة', core.previewBulkRaiseMin(EMPS19, 0).ok === false && core.previewBulkRaiseMin([], 2700).ok === false);
+  const ap19x = core.buildApproval({ kind: 'bulk-edit', target: 'bulk-raise-min', targetLabel: 'رفع أجر 2 موظفاً', changes: [{ label: 'الموظفون المتأثرون', from: '2', to: '2700' }] });
+  check('W3-19e: فعل الرفع الجماعي bulk-edit يلزم تأكيداً ثانياً بكتابة «تأكيد»', !!(ap19x && ap19x.needsSecond));
+  for (const plat of ['desktop', 'android']) {
+    const sp = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'SetPage.vue'), 'utf8');
+    check(`W3-19f: بطاقة الحد الأدنى في الإعدادات فيها زرار «رفع الكل للحد الأدنى» بالعدد (${plat})`, sp.includes('رفع الكل للحد الأدنى ({{ num(bulkCount) }})') && sp.includes("kind: 'bulk-edit'") && sp.includes('requestApproval') && sp.includes("import { previewBulkRaiseMin, applyBulkRaiseMin } from './core/quality.js'"));
+    const gl = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'core', 'quality.js'), 'utf8');
+    check(`W3-19g: غراء الجودة يصدّر معاينة وتطبيق الرفع الجماعي (${plat})`, gl.includes('export function previewBulkRaiseMin()') && gl.includes('export function applyBulkRaiseMin()'));
+  }
+  const bulkFiles = ['ui/src/SetPage.vue', 'ui/src/core/quality.js'];
+  const bulkBad = bulkFiles.filter((f) => readFileSync(path.join(ROOT, 'desktop', f), 'utf8') !== readFileSync(path.join(ROOT, 'android', f), 'utf8'));
+  check('W3-19h: ملفات الزرار متطابقة بايتاً بين المنصتين', bulkBad.length === 0, bulkBad.join(', '));
+}
+
 // ================= التحديث والخلاصة =================
 if (updateMode) {
   const merged = { ...expected, ...freshExpected };

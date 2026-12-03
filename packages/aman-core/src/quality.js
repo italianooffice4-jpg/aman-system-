@@ -385,6 +385,46 @@ export function applyFix(checkId, item, ctx = {}) {
   return { ok: true, checkId, title: pv.title, applied: op, log: { action: QUALITY_LOG_ACTION, detail, eid: item.empId || '' } };
 }
 
+// ---------- الرفع الجماعي للحد الأدنى (C13 — زرار «رفع الكل للحد الأدنى») ----------
+// نفس شرط مجموعة wage_min في contra.audit: نشط + أجر موجب + تحت الحد
+// الأدنى المحفوظ في الإعدادات (S.cfg.min — لا رقم ثابت في الكود).
+// المعاينة قراءة فقط؛ والتطبيق يعيد حساب المستهدفين من البيانات
+// الحية نفسها أولاً فيتخطى من تغيّر أجره تحته — لا تطبيق على بيانات قديمة.
+export function bulkRaiseMinTargets(emps, cfgMin) {
+  const min = Number(cfgMin) || 0;
+  if (!(min > 0)) return [];
+  return (emps || [])
+    .filter((e) => e && e.status === 'active' && +e.wage > 0 && +e.wage < min)
+    .map((e) => ({ id: e.id, name: e.name || '—', wage: Number(e.wage) || 0 }));
+}
+export function previewBulkRaiseMin(emps, cfgMin) {
+  const min = Number(cfgMin) || 0;
+  if (!(min > 0)) return { ok: false, error: 'الحد الأدنى غير مضبوط في الإعدادات' };
+  const targets = bulkRaiseMinTargets(emps, min);
+  if (!targets.length) return { ok: false, error: 'لا يوجد موظفون نشطون أجرهم أقل من الحد الأدنى' };
+  return {
+    ok: true, checkId: 'C13', title: QUALITY_FIX_LABELS['raise-wage-min'],
+    summary: `يُرفع أجر ${targets.length} موظفاً نشطاً إلى الحد الأدنى التأميني (${min}) — ويُعاد حساب المستحق في المطابقة التالية.`,
+    count: targets.length, min,
+    changes: targets.map((t) => ({ label: t.name, from: String(t.wage), to: String(min) })),
+    ops: targets.map((t) => ({ kind: 'raise-wage-min', empId: t.id, from: t.wage, to: min })),
+  };
+}
+export function applyBulkRaiseMin(emps, cfgMin) {
+  const pv = previewBulkRaiseMin(emps, cfgMin);
+  if (!pv.ok) return pv;
+  let applied = 0;
+  for (const op of pv.ops) {
+    const emp = findEmp(emps, op.empId);
+    if (!emp || Number(emp.wage) >= pv.min) continue;
+    emp.wage = op.to;
+    applied++;
+  }
+  if (!applied) return { ok: false, error: 'انتهت صلاحية المعاينة — الأجور فوق الحد الأدنى الآن' };
+  const detail = `${pv.title} — رفع جماعي (C13): رُفع أجر ${applied} موظفاً نشطاً إلى الحد الأدنى ${pv.min}. ${qualityFixLogToken('C13', 'bulk', 'raise-wage-min')}`;
+  return { ok: true, checkId: 'C13', title: pv.title, applied, count: applied, log: { action: QUALITY_LOG_ACTION, detail, eid: '' } };
+}
+
 // ---------- صفحة صحة النظام (قراءة واحدة — بلا أفعال مؤثرة) ----------
 const fmtDate = (iso) => String(iso || '').slice(0, 10) + ' ' + String(iso || '').slice(11, 16);
 const fmtSize = (bytes) => {

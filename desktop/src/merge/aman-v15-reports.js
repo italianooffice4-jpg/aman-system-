@@ -29,11 +29,12 @@
   try { fetch('new-logo-mark-transparent.png').then((r) => r.blob()).then((b) => { const fr = new FileReader(); fr.onload = () => { LOGO64 = String(fr.result || ''); }; fr.readAsDataURL(b); }).catch(() => {}); } catch (e) { /* لا شيء */ }
   const logoImg = () => (LOGO64 ? '<img src="' + LOGO64 + '" alt="">' : '');
 
-  /* نموذج 2 — وصول النواة + تحميل ExcelJS كسولاً + شعار الهيئة.
+  /* نموذج 2 — وصول النواة + تحميل ExcelJS كسولاً + شعارا الهيئة.
      (كانت المراجع الثلاثة F2/loadExcelJS/NOSI64 غير معرّفة؛
      النمط هنا هو نفسه نمط LOGO64 أعلاه وغراء ai-rules: النواة من
-     window.amanCore، وExcelJS سكربت كسول من node_modules، والشعار
-     fetch لنفس ملف PNG في المنصتين.) */
+     window.amanCore، وExcelJS سكربت كسول من src/vendor (مضمَّنة
+     في حزمة الويب — الإصلاح الدائم: لا node_modules في الحزمة)،
+     والشعاران fetch لنفس ملفي PNG في المنصتين.) */
   const F2 = () => { try { return window.amanCore || null; } catch (e) { return null; } };
   let _ejP = null;
   function loadExcelJS() {
@@ -41,7 +42,7 @@
     if (_ejP) return _ejP;
     _ejP = new Promise((res, rej) => {
       const s = document.createElement('script');
-      s.src = 'node_modules/exceljs/dist/exceljs.min.js';
+      s.src = 'src/vendor/exceljs/exceljs.min.js';
       s.onload = () => (window.ExcelJS ? res(window.ExcelJS) : rej(new Error('ExcelJS لم تُحمَّل')));
       s.onerror = () => rej(new Error('ExcelJS لم تُحمَّل'));
       document.head.appendChild(s);
@@ -49,8 +50,11 @@
     return _ejP;
   }
   let NOSI64 = '';
-  try { fetch('src/forms/nosi-logo.png').then((r) => r.blob()).then((b) => { const fr = new FileReader(); fr.onload = () => { NOSI64 = String(fr.result || ''); }; fr.readAsDataURL(b); }).catch(() => {}); } catch (e) { /* لا شيء */ }
+  try { fetch('src/forms/nosi-logo-round.png').then((r) => r.blob()).then((b) => { const fr = new FileReader(); fr.onload = () => { NOSI64 = String(fr.result || ''); }; fr.readAsDataURL(b); }).catch(() => {}); } catch (e) { /* لا شيء */ }
   const nosiB64 = () => (NOSI64 ? String(NOSI64.split(',')[1] || '') : '');
+  let EAGLE64 = '';
+  try { fetch('src/forms/eagle.png').then((r) => r.blob()).then((b) => { const fr = new FileReader(); fr.onload = () => { EAGLE64 = String(fr.result || ''); }; fr.readAsDataURL(b); }).catch(() => {}); } catch (e) { /* لا شيء */ }
+  const eagleB64 = () => (EAGLE64 ? String(EAGLE64.split(',')[1] || '') : '');
 
   /* ============================ مصادر البيانات والأعمدة (70) ============================ */
   // عمود: [مفتاح, عنوان, نوع (t نص/d تاريخ/m مبلغ/n عدد), دالة القيمة, قابل للتجميع]
@@ -313,11 +317,12 @@
     return [{ label: 'الوجه — ' + e.name, html: front }, { label: 'الظهر — ' + e.name, html: back }];
   }
   /* ---------- نموذج 2 — تحديث بيانات أجور المؤمن عليهم ---------- */
-  // يُسلَّم للتأمينات في يناير كملف Excel. الرأس كاملاً من الإعدادات
-  // (بيانات مقدم الطلب) والشركة؛ الخانات الجديدة الوحيدة هي الثلاث
-  // الخاصة بالشركة (قطاع المنشأة، السجل التجاري، السجل الضريبي) وتُحفظ
-  // مرة واحدة مع الشركة. لا استبعاد صامت لمن بلا رقم تأميني أبداً:
-  // التنبيه أولاً، والتصدير/الطباعة يعرضان تأكيداً يسرد من لم يُحسم.
+  // يُسلَّم للتأمينات في يناير كملف Excel. حقول الشركة (قطاع المنشأة،
+  // السجل التجاري، السجل التجاري الموحد، السجل الضريبي) تُحفظ مرة
+  // واحدة مع الشركة. الطباعة على الموكب v2: بلا قسم «بيانات مقدم
+  // الطلب / المنشأة» — الإقرار باسم مقدم الطلب (من الإعدادات) فقط.
+  // لا استبعاد صامت لمن بلا رقم تأميني أبداً: التنبيه أولاً،
+  // والتصدير/الطباعة يعرضان تأكيداً يسرد من لم يُحسم.
   function f2Data() {
     const core = F2();
     if (!core || typeof core.form2Build !== 'function') return null;
@@ -331,7 +336,7 @@
     const cos = S.companies || [];
     const co = cos.find((c) => c.id === f.co) || null;
     // تهيئة حقول رأس الشركة عند تغيير الشركة المختارة
-    if (co && f._co !== co.id) { f._co = co.id; f.sector = co.sector || ''; f.comReg = co.comReg || ''; f.taxReg = co.taxReg || ''; f.excl = []; }
+    if (co && f._co !== co.id) { f._co = co.id; f.sector = co.sector || ''; f.comReg = co.comReg || ''; f.comRegU = co.comRegU || ''; f.taxReg = co.taxReg || ''; f.excl = []; }
     if (!co && f._co) { f._co = ''; }
     const d = f2Data();
     const opts = '<option value="">— اختر الشركة —</option>' + cos.map((c) => '<option value="' + E(c.id) + '"' + (f.co === c.id ? ' selected' : '') + '>' + E(c.name) + '</option>').join('');
@@ -344,6 +349,7 @@
       h += '<p style="margin:12px 0 4px"><b>بيانات الشركة</b> <span class="mut">(تُحفظ مرة واحدة مع الشركة)</span></p>'
         + '<div class="rpx-r"><div><label>قطاع المنشأة</label><input data-f="f2.sector" value="' + E(f.sector || '') + '" placeholder="مثال: خاص"></div>'
         + '<div><label>رقم السجل التجاري</label><input data-f="f2.comReg" value="' + E(f.comReg || '') + '"></div>'
+        + '<div><label>رقم السجل التجاري الموحد</label><input data-f="f2.comRegU" value="' + E(f.comRegU || '') + '"></div>'
         + '<div><label>رقم السجل الضريبي</label><input data-f="f2.taxReg" value="' + E(f.taxReg || '') + '"></div></div>'
         + '<div class="row" style="margin-top:6px"><button type="button" class="btn s" data-a="f2saveco">حفظ بيانات الشركة</button></div>';
     }
@@ -374,9 +380,9 @@
   async function form2XlsxAction(d) {
     if (!NOSI64) { toastX('شعار الهيئة لم يُحمَّل بعد — انتظر لحظة وأعد المحاولة'); return; }
     let EJ;
-    try { EJ = await loadExcelJS(); } catch (e) { toastX('تعذّر تحميل مكتبة Excel (ExcelJS) — تحقق من وجود node_modules/exceljs'); return; }
+    try { EJ = await loadExcelJS(); } catch (e) { toastX('تعذّر تحميل مكتبة Excel (ExcelJS)'); return; }
     let wb;
-    try { wb = F2().form2Xlsx(EJ, d, nosiB64()); } catch (e) { toastX('تعذّر بناء ملف Excel'); return; }
+    try { wb = F2().form2Xlsx(EJ, d, nosiB64(), eagleB64()); } catch (e) { toastX('تعذّر بناء ملف Excel'); return; }
     try {
       const buf = await wb.xlsx.writeBuffer();
       const dl = await getDL();
@@ -528,7 +534,7 @@
       else previewDoc(adminDoc(ST.tco), 'portrait');
     },
     epreview: () => { const e = (S.emps || []).find((x) => x.id == ST.ee); if (!e) return toastX('اختر الموظف أولًا'); previewDoc(empFullDoc(e), 'portrait'); },
-    f2preview: () => form2Guarded((d) => preview({ title: 'نموذج 2 — تحديث أجور المؤمن عليهم — ' + cnm(ST.f2.co), orient: 'landscape', xlsx: () => form2XlsxAction(d), build: (or, pv) => F2().form2PrintHtml(d, NOSI64 || '', pv) })),
+    f2preview: () => form2Guarded((d) => preview({ title: 'نموذج 2 — تحديث أجور المؤمن عليهم — ' + cnm(ST.f2.co), orient: 'landscape', xlsx: () => form2XlsxAction(d), build: (or, pv) => F2().form2PrintHtml(d, NOSI64 || '', pv, EAGLE64 || '') })),
     f2xlsx: () => form2Guarded((d) => form2XlsxAction(d)),
     f2excl: (v) => { const f = ST.f2; if (!f.excl.includes(v)) f.excl.push(v); paintBody(); },
     f2open: (v) => { try { if (typeof prof === 'function') prof(v); } catch (e) { /* لا شيء */ } },
@@ -537,7 +543,7 @@
     f2saveco: () => {
       const f = ST.f2, co = (S.companies || []).find((c) => c.id === f.co);
       if (!co) return;
-      co.sector = (f.sector || '').trim(); co.comReg = (f.comReg || '').trim(); co.taxReg = (f.taxReg || '').trim();
+      co.sector = (f.sector || '').trim(); co.comReg = (f.comReg || '').trim(); co.comRegU = (f.comRegU || '').trim(); co.taxReg = (f.taxReg || '').trim();
       save(); toastX('تم حفظ بيانات الشركة', 1);
     }
   };
@@ -549,7 +555,7 @@
       const k = f.slice(3);
       if (k === 'co') { ST.f2.co = v; ST.f2.excl = []; paintBody(); return; }
       if (k === 'mo' || k === 'issued') { ST.f2[k] = v; paintBody(); return; }
-      if (k === 'sector' || k === 'comReg' || k === 'taxReg') { ST.f2[k] = v; return; }
+      if (k === 'sector' || k === 'comReg' || k === 'comRegU' || k === 'taxReg') { ST.f2[k] = v; return; }
       return;
     }
     if (f.startsWith('fc.')) {

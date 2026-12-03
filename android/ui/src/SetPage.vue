@@ -28,6 +28,7 @@
 // يفحص سكربت SFCs كـ JS؛ تعليقات الأنواع تحتاج تحديث الفاحص أولاً.
 import { ref, computed, onMounted } from 'vue';
 import SettingsExtra from './SettingsExtra.vue';
+import { previewBulkRaiseMin, applyBulkRaiseMin } from './core/quality.js';
 
 const ver = ref(0);
 const icon = (n, s) => ic(n, s || 16);
@@ -187,10 +188,46 @@ async function loadPc() {
     pcLoaded.value = true;
   } catch (e) { /* يبقى نص «جارٍ التحميل…» كما في القديم عند الفشل */ }
 }
-onMounted(() => { if (hasLib.value) { loadLib(); loadPc(); } });
+onMounted(() => { if (hasLib.value) { loadLib(); loadPc(); } loadBulkPreview(); });
+
+// زرار «رفع الكل للحد الأدنى» (C13 جماعي): العدد من معاينة النواة
+// على الحد الأدنى المحفوظ في الإعدادات؛ والتنفيذ عبر بوابة الموافقة
+// (bulk-edit) بمعاينة + تأكيد ثانٍ بكتابة «تأكيد»؛ بلا تنفيذ صامت.
+const bulkPreview = ref(null);
+const bulkError = ref('');
+const bulkMin = computed(() => { ver.value; const m = (cfgVal.value && +cfgVal.value.min) || 0; return m > 0 ? m : 0; });
+const bulkCount = computed(() => (bulkPreview.value && bulkPreview.value.ok ? bulkPreview.value.count : 0));
+function loadBulkPreview() {
+  bulkError.value = '';
+  try {
+    const p = previewBulkRaiseMin();
+    bulkPreview.value = (p && p.ok) ? p : null;
+  } catch (e) { bulkPreview.value = null; }
+}
 
 const A = {
   saveCfg: () => saveCfg(),
+  bulkRaise: () => {
+    const p = bulkPreview.value;
+    if (!p || !p.ok || !p.count) return toast('لا يوجد موظفون نشطون أجرهم أقل من الحد الأدنى');
+    const rules = (typeof window !== 'undefined' && window.__amanRules) || null;
+    if (!rules || typeof rules.requestApproval !== 'function') return toast('نافذة الموافقة غير متاحة — أعد تحميل الصفحة');
+    const action = {
+      kind: 'bulk-edit',
+      target: 'bulk-raise-min',
+      targetLabel: `رفع أجر ${p.count} موظفاً نشطاً إلى الحد الأدنى ${p.min}`,
+      changes: [
+        { label: 'الموظفون المتأثرون', from: `${p.count} موظفاً نشطاً أجرهم أقل من الحد الأدنى`, to: `الأجر = الحد الأدنى ${p.min}` },
+        { label: 'المستقيلون ومن هم عند الحد الأدنى أو فوقه', from: '—', to: 'بلا تغيير' },
+      ],
+    };
+    rules.requestApproval(action, () => {
+      const r = applyBulkRaiseMin();
+      if (r && r.ok) { toast(`تم رفع أجر ${r.applied} موظفاً إلى الحد الأدنى وسُجل في سجل العمليات`, 1); loadBulkPreview(); refresh(); }
+      else { bulkError.value = (r && r.error) || 'تعذر التطبيق'; refresh(); }
+      return !!(r && r.ok);
+    });
+  },
   th: () => th(),
   addU: () => addU(),
   delU: (u) => delU(u),
@@ -273,7 +310,7 @@ const A = {
   pcSave: () => window.A12.pcSave(),
   pcScanners: () => window.A12.pcScanners(),
 };
-function refresh() { ver.value++; }
+function refresh() { ver.value++; loadBulkPreview(); }
 defineExpose({ refresh });
 </script>
 
@@ -288,6 +325,15 @@ defineExpose({ refresh });
         <label class="mut">الحد الأقصى للأجر التأميني</label><input type="number" step="0.01" id="s_max" :value="cfgVal.max">
         <p class="mut">القيم الافتراضية تقريبية، راجع أحدث قرارات الهيئة القومية للتأمين الاجتماعي وعدّلها بما يناسبك.</p>
         <button class="btn" @click="A.saveCfg"><span v-html="icon('check', 15)"></span> حفظ</button>
+        <div style="margin-top:12px;border-top:1px solid var(--bd);padding-top:12px">
+          <h4 style="margin:0 0 6px">رفع أجور من هم تحت الحد الأدنى</h4>
+          <p class="mut">الحد الأدنى الحالي (المحفوظ): <b>{{ num(bulkMin) }}</b> · الموظفون النشطون اللي أجرهم المخزّن أقل منه: <b>{{ num(bulkCount) }}</b> موظف.</p>
+          <p class="mut">الزرار ده بيرفع أجرهم المخزّن للحد الأدنى دفعة واحدة — المستقيلون ومن هم عند الحد الأدنى أو فوقه مش هيتأثروا. التنفيذ بيعرض معاينة وبيحتاج تأكيد بكتابة كلمة «تأكيد».</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn" :disabled="!bulkCount" @click="A.bulkRaise"><span v-html="icon('up', 15)"></span> رفع الكل للحد الأدنى ({{ num(bulkCount) }})</button>
+          </div>
+          <p v-if="bulkError" class="mut" style="color:var(--bad)">{{ bulkError }}</p>
+        </div>
       </div>
       <div class="card">
         <h3><span v-html="icon('moon', 18)"></span> المظهر</h3>
