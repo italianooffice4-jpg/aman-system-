@@ -109,7 +109,7 @@ input,select,textarea{background:var(--surface)}
 
 /* ---------- 7) بطاقة الموظف المنبثقة (ec) ---------- */
 .ec-head{display:flex;gap:14px;align-items:center;margin-bottom:14px}
-.ec-head .av{width:62px;height:62px;font-size:22px;font-family:Cairo,sans-serif}
+.ec-head .av{width:62px;height:62px;border-radius:18px;font-size:22px;font-family:Cairo,sans-serif}
 .ec-head h3{margin:0;font-size:19px}
 .ec-head .sp{margin-inline-start:auto;display:flex;gap:8px}
 .ec-tabs{display:flex;gap:4px;border-bottom:1px solid var(--bd);margin-bottom:14px;overflow-x:auto}

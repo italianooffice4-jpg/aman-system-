@@ -65,7 +65,7 @@ const fq = ref(''), fco = ref(''), fall = ref(false);
 // يُصفَّر الحد عند تغيير النوع أو الفلاتر حتى لا يبقى عمود مفتوحًا على بيانات قديمة.
 const lim = ref({ draft: 50, submitted: 50, confirmed: 50 });
 const companies = computed(() => { ver.value; return S.companies.map((c) => ({ v: c.id, l: c.name })); });
-const fb = computed(() => { ver.value; return FL.board(kind.value, { co: fco.value, q: fq.value, all: fall.value, limits: lim.value }); });
+const fb = computed(() => { ver.value; const m = FNM(); const b = FL.board(kind.value, { co: fco.value, q: fq.value, all: fall.value, limits: lim.value }); Object.values(b.cols).forEach((col) => col.forEach((x) => { x.fno = m.get(x.id) || 0; })); return b; });
 watch([kind, fq, fco, fall], () => { lim.value = { draft: 50, submitted: 50, confirmed: 50 }; });
 const fdrag = ref(''), fover = ref('');
 const dlg = ref({ open: false, id: '', to: '', num: '', date: '', err: '' });
@@ -178,7 +178,7 @@ defineExpose({ refresh });
       <div v-for="c in FL.COLS" :key="c[0]" class="kc" :class="{ ov: fover === c[0] }" @dragover.prevent="fover = c[0]" @dragleave="fover = ''" @drop.prevent="fDrop(c[0])">
         <div class="kh"><span><Tag :severity="c[0] === 'confirmed' ? 'success' : c[0] === 'submitted' ? 'info' : 'secondary'" :value="c[1]" /> <small class="mut">{{ CAP[c[0]] }}</small></span><span class="mut">{{ fb.cols[c[0]].length }}<template v-if="fb.cols[c[0]].length !== fb.total[c[0]]"> من {{ fb.total[c[0]] }}</template></span></div>
         <div v-for="x in fb.cols[c[0]]" :key="x.id" class="kcard" draggable="true" @dragstart="fdrag = x.id; $event.dataTransfer.setData('text/plain', x.id)">
-          <div style="display:flex;gap:10px;align-items:center;cursor:pointer" @click="openFile(x.id)"><div class="av">{{ initials(x.name) }}</div><div><b>{{ x.name }}</b><div class="mut">{{ x.job }} · {{ x.code }}</div></div></div>
+          <div style="display:flex;gap:10px;align-items:center;cursor:pointer" @click="openFile(x.id)"><div class="av">{{ x.fno || initials(x.name) }}</div><div><b>{{ x.name }}</b><div class="mut">{{ x.job }} · {{ x.code }}</div></div></div>
           <div class="mut" style="margin:8px 0">{{ x.company }}<template v-if="x.since"> · {{ kind === 'out' ? 'الاستقالة' : 'الالتحاق' }}: <span v-html="dateH(x.since)"></span></template><template v-if="x.rtype"> · {{ x.rtype }}</template></div>
           <div v-if="x.num" class="mut">رقم الطلب: <b>{{ x.num }}</b> <span v-html="dateH(x.date)"></span></div>
           <div v-if="x.confirmedOn" class="mut">تأكيد: <span v-html="dateH(x.confirmedOn)"></span></div>

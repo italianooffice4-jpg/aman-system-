@@ -2575,6 +2575,33 @@ console.log('\n— W3-16: عمود رقم الملف في تقرير الموظ�
   check('W3-16f: aman-v15-reports.js متطابق بايتاً بين المنصتين', repD === repA);
 }
 
+// ================= W3-17: شارة الموظف مربع مستدير برقم الملف =================
+console.log('\n— W3-17: شارة الموظف مربع مستدير برقم الملف —');
+{
+  const AV_RULE = '.av{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px;flex-shrink:0;background:linear-gradient(135deg,var(--pri),var(--pri2))}';
+  for (const plat of ['desktop', 'android']) {
+    const html = readFileSync(path.join(ROOT, plat, 'index.html'), 'utf8');
+    check(`W3-17a: ‎.av مربع مستدير 42px برقم الملف (${plat})`, html.includes(AV_RULE));
+    const css9 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v9.css'), 'utf8');
+    check(`W3-17b: ‎.ec-head .av مربع مستدير 62px (${plat})`, css9.includes('.ec-head .av{width:62px;height:62px;border-radius:18px;font-size:22px;'));
+    const emp = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'EmpPage.vue'), 'utf8');
+    check(`W3-17c: شارة صف الموظف تعرض رقم الملف (${plat})`, emp.includes('{{ r.fno || initials(r.name) }}'));
+    const ef = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'EmpFile.vue'), 'utf8');
+    check(`W3-17d: شارة ملف الموظف تعرض رقم الملف من FNM (${plat})`, ef.includes('{{ fnoBadge }}') && ef.includes('FNM().get(e.value.id)'));
+    const req = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'ReqPage.vue'), 'utf8');
+    check(`W3-17e: شارة لوحة المتابعة تعرض رقم الملف، وبطاقة طلب الدخول تبقى بالأحرف (لا ملف له) (${plat})`, req.includes('{{ x.fno || initials(x.name) }}') && req.includes('{{ initials(q.name) }}'));
+    check(`W3-17f: الشكل القديم (جدول الموظفين ونافذة الملف) يعرض رقم الملف (${plat})`, html.includes("FNM().get(e.id)||ini(e.name)"));
+    const v9 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v9.js'), 'utf8');
+    check(`W3-17g: بطاقة الموظف المنبثقة القديمة تعرض رقم الملف (${plat})`, v9.includes('fnoN||ini(e.name)'));
+  }
+  const avFiles = ['ui/src/EmpPage.vue', 'ui/src/ReqPage.vue', 'ui/src/EmpFile.vue', 'src/merge/aman-v9.css', 'src/merge/aman-v9.js'];
+  const avBad = avFiles.filter((f) => readFileSync(path.join(ROOT, 'desktop', f), 'utf8') !== readFileSync(path.join(ROOT, 'android', f), 'utf8'));
+  check('W3-17h: ملفات الشارة متطابقة بايتاً بين المنصتين', avBad.length === 0, avBad.join(', '));
+  const avRuleD = readFileSync(path.join(ROOT, 'desktop', 'index.html'), 'utf8').includes(AV_RULE);
+  const avRuleA = readFileSync(path.join(ROOT, 'android', 'index.html'), 'utf8').includes(AV_RULE);
+  check('W3-17i: قاعدة ‎.av نفسها في index.html للمنصتين', avRuleD && avRuleA);
+}
+
 // ================= التحديث والخلاصة =================
 if (updateMode) {
   const merged = { ...expected, ...freshExpected };
