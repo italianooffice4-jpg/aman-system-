@@ -376,7 +376,16 @@ check('W5-5.5i: ADR-046 في adrs.md', adrsDoc.includes('## ADR-046') && adrsDoc
 
 // W5-5.6: الغراء حياً في صندوق vm (على نمط wave3 — بلا متصفح):
 // localStorage وهمي + S/CS/PY/reconAll وهمية + openM/$ وهمية.
+// الساعة مجمّدة على «اليوم» الوهمي للمجموعة (2026-12-01): حساب
+// القواعد يستخدم Date.now() الحقيقي، فبدون التجميد يتحرك عدد
+// المطابقات مع التقويم — e4 بلغ حد الـ 7 أيام في 2026-12-03
+// ففشل W5-5.6c/d رغم أن الكود لم يتغير (فشل مسبق على main نفسه).
 {
+  const FIXED_NOW_55 = Date.parse('2026-12-01T12:00:00Z');
+  class FixedDate55 extends Date {
+    constructor(...a) { super(...(a.length ? a : [FIXED_NOW_55])); }
+    static now() { return FIXED_NOW_55; }
+  }
   const store55 = new Map();
   const lsStub = { getItem: (k) => (store55.has(k) ? store55.get(k) : null), setItem: (k, v) => store55.set(k, String(v)) };
   const tasks55 = [];
@@ -387,7 +396,7 @@ check('W5-5.5i: ADR-046 في adrs.md', adrsDoc.includes('## ADR-046') && adrsDoc
   const yesBtn = { onclick: null };
   const secondInp = { value: '' };
   const ctx55 = {
-    console, Date, JSON, Math, Object, Array, String, Number, Boolean,
+    console, Date: FixedDate55, JSON, Math, Object, Array, String, Number, Boolean,
     setInterval: () => 0,
     localStorage: lsStub,
     amanCore: core,

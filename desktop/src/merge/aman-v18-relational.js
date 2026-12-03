@@ -25,7 +25,7 @@
   var log = function () { try { console.log.apply(console, ['[rel]'].concat([].slice.call(arguments))); } catch (e) {} };
   var isDesktop = !!(window.desk && typeof window.desk.dbStatus === 'function');
   var isAndroid = !!window.Capacitor;
-  var ds = null, ready = false, pendingMirror = false, fileDirty = false, writeTimer = null;
+  var ds = null, ready = false, pendingMirror = false, fileDirty = false, writeTimer = null, pendingStageLogs = [];
   G.lastVerify = null;
   G.lastVerifyAt = 0;
   G.lastEvent = null;
@@ -97,8 +97,10 @@
     } catch (e) { log('mirrorSave failed (JSON سليم):', e && e.message); return { ok: false, error: String(e && e.message || e) }; }
   };
   // بعد lg() — تجميع مدخل التدقيق فقط (S.log كُتبت قبلها).
+  // الموجة 2ج — إصلاح الظل: قبل الجاهزية تُجمَّع المدخلات في طابور
+  // بدل إسقاطها صامتاً (على نمط pendingMirror)، وتُفرَّغ عند الجاهزية.
   G.stageLog = function (a, d, eid) {
-    if (!ds || !ready) return;
+    if (!ds || !ready) { pendingStageLogs.push([a, d, eid]); return; }
     try { ds.stageLog(a, d, eid); scheduleFlush(); } catch (e) { log('stageLog failed:', e && e.message); }
   };
   function scheduleFlush() {
@@ -235,7 +237,15 @@
       var s = rep.summary();
       G.lastShadow = s;
       try {
-        if (window.lg) lg('فحص الظل (2ج)', s.allOk ? ('مطابق — ' + s.total + ' مقارنة') : ('انحراف في ' + (s.total - s.ok) + ' من ' + s.total + ' مقارنة'), null);
+        // الموجة 2ج — إصلاح الظل: أول 3 فروق لكل شاشة فاشلة تُلحق
+        // برسالة السجل (عبر formatShadowDiffs النقية في النواة) حتى
+        // يظهر السبب في «آخر العمليات» بلا إعادة إنتاج.
+        var detail = '';
+        try { detail = (window.amanCore && typeof window.amanCore.formatShadowDiffs === 'function') ? window.amanCore.formatShadowDiffs(rep) : ''; } catch (e) { detail = ''; }
+        var msg = s.allOk ? ('مطابق — ' + s.total + ' مقارنة') : ('انحراف في ' + (s.total - s.ok) + ' من ' + s.total + ' مقارنة');
+        if (detail) msg += ' — ' + detail;
+        if (window.lg) lg('فحص الظل (2ج)', msg, null);
+        if (detail) log('shadow diffs:', detail);
       } catch (e) {}
       log('shadow:', JSON.stringify(s));
       return s;
@@ -482,6 +492,7 @@
       }
       ready = true;
       if (pendingMirror) { pendingMirror = false; G.mirrorSave(); }
+      if (pendingStageLogs.length) { var slq = pendingStageLogs.splice(0); slq.forEach(function (e) { try { G.stageLog(e[0], e[1], e[2]); } catch (err) { log('stageLog flush failed:', err && err.message); } }); }
       // الموجة 4 — الخطوة 4-2: مصالحة المستندات مرة واحدة عند البدء
       // (ترحيل أي مستند ببصمة فاته التسجيل — لا شيء إن كان المفتاح مغلقاً).
       try { var rc = G.reconcileDocsOnce(); if (rc && rc.staged) log('reconcileDocs:', rc.staged, 'عملية مستند رُحّلت'); } catch (e) { log('reconcileDocs error:', e && e.message); }

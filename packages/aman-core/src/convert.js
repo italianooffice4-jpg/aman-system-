@@ -18,6 +18,16 @@ import { appendAudit, maskNid } from './audit.js';
 // (أرقام فقط) وcode/name (اقتطاع).
 
 const str = (v) => (v === null || v === undefined || v === '' ? null : String(v));
+// الموجة 2ج — إصلاح الظل: حقول كائنية (dep/notes) تُرمَّز JSON بدل
+// String() الذي يحوّلها لنص "[object Object]" فيفسد المرآة
+// (4 موظفين dep كائن و3 notes مصفوفة في البيانات الحية).
+const jsonOrStr = (v) => (v === null || v === undefined ? null : (typeof v === 'object' ? JSON.stringify(v) : str(v)));
+const parseJsonOrOrig = (v) => {
+  if (typeof v !== 'string' || v === '') return v;
+  const c = v[0];
+  if (c !== '{' && c !== '[') return v;
+  try { return JSON.parse(v); } catch { return v; }
+};
 const num = (v) => {
   const n = +v;
   return Number.isFinite(n) ? n : 0;
@@ -61,14 +71,14 @@ function empToRow(e) {
     addr_v: str(e.addr_v),
     sector: str(e.sector),
     subcode: str(e.subcode),
-    dep: str(e.dep),
+    dep: jsonOrStr(e.dep),
     in_st: str(e.inSt),
     in_dt: str(e.inDt),
     in_note: str(e.inNote),
     out_st: str(e.outSt),
     out_dt: str(e.outDt),
     out_note: str(e.outNote),
-    notes: str(e.notes),
+    notes: jsonOrStr(e.notes),
     nid_exp: str(e.nidExp),
     deleted_at: null,
     version: verOf(e),
@@ -112,14 +122,14 @@ export function empFromRow(r) {
     addr_v: r.addr_v ?? '',
     sector: r.sector ?? '',
     subcode: r.subcode ?? '',
-    dep: r.dep ?? '',
+    dep: parseJsonOrOrig(r.dep) ?? '',
     inSt: r.in_st ?? '',
     inDt: r.in_dt ?? '',
     inNote: r.in_note ?? '',
     outSt: r.out_st ?? '',
     outDt: r.out_dt ?? '',
     outNote: r.out_note ?? '',
-    notes: r.notes ?? '',
+    notes: parseJsonOrOrig(r.notes) ?? '',
     nidExp: r.nid_exp ?? '',
   };
   if (r.updated_at_ms !== null && r.updated_at_ms !== undefined) e._u = r.updated_at_ms;
@@ -339,7 +349,7 @@ export function toRows(S, extra = {}) {
     deleted_at: null,
     version: verOf(q),
     created_at_ms: null,
-    updated_at_ms: null,
+    updated_at_ms: msOrNull(q._u),
   }));
   const payroll_runs = [];
   const payroll_items = [];
@@ -383,7 +393,7 @@ export function toRows(S, extra = {}) {
     deleted_at: null,
     version: verOf(x),
     created_at_ms: null,
-    updated_at_ms: null,
+    updated_at_ms: msOrNull(x._u),
   }));
   const vehicles = (S.cars || []).map((c) => ({
     id: c.id,
@@ -403,7 +413,7 @@ export function toRows(S, extra = {}) {
     deleted_at: null,
     version: verOf(c),
     created_at_ms: null,
-    updated_at_ms: null,
+    updated_at_ms: msOrNull(c._u),
   }));
   const insurance_rules = [ruleFromCfg(S.cfg || {})];
   const users = (extra.users || []).map((u) => ({
@@ -502,7 +512,14 @@ export function normalizeS(S, extra = {}) {
   out.companies = (out.companies || []).map((c) => ({ id: c.id, name: c.name ?? '', no: c.no ?? '', sector: c.sector ?? '', addr: c.addr ?? '' }));
   out.emps = (out.emps || []).map((e) => {
     const n = { id: e.id };
-    for (const k of EMP_STR) n[k] = e[k] === null || e[k] === undefined ? '' : String(e[k]);
+    for (const k of EMP_STR) {
+      // الموجة 2ج — إصلاح الظل: dep/notes قد يكونان كائناً/مصفوفة
+      // (مستندات/ملاحظات) — يُبقيان كما هما ليقارن deepEq كائناً بكائن؛
+      // فـ String() كان يحوّلهما لـ "[object Object]" فيخفي الفساد.
+      n[k] = (k === 'dep' || k === 'notes') && e[k] !== null && typeof e[k] === 'object'
+        ? e[k]
+        : (e[k] === null || e[k] === undefined ? '' : String(e[k]));
+    }
     n.wage = num(e.wage);
     if (e._u !== undefined && e._u !== null) n._u = e._u;
     if (Array.isArray(e.moves) && e.moves.length) {
@@ -821,6 +838,13 @@ export const EXCLUDED_FROM_VERIFY = {
   top: ['app', 'fm'],
   'tasks[]': ['nf', 'sn', 'doneAt'],
   'emps[]': ['docs'],
+  // الموجة 2ج — إصلاح الظل: حقول موثقة خارج المخطط دخلت البيانات
+  // بعد 2ب (comReg/taxReg لشركتين أثناء اختبار نموذج 2) أو كانت
+  // خارج المخطط أصلاً (photo/hist/docs للسيارة، at للكشف) — تُستثنى
+  // من المقارنة كما في verify، وتُطبَّق في compareOutputs أيضاً.
+  'companies[]': ['comReg', 'taxReg'],
+  'vehicles[]': ['photo', 'hist', 'docs'],
+  'pay[]': ['at'],
 };
 export function inventoryS(S) {
   const topKeys = Object.keys(S || {});
