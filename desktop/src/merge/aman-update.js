@@ -23,13 +23,36 @@
   function updOpts() { return { upd: lsGet('ins_sync_upd') === '1', ownerDeviceId: lsGet('ins_upd_owner_device') || '' }; }
   // فحص السلامة الموسَّع بعد التحديث (4-5أ): أخطاء غير ملتقطة +
   // الواجهة مرسومة فعلاً + المرآة سليمة (verifyLive) — بدل عدّ
-  // الأخطاء فقط. يُشغَّل بعد 4 ثوانٍ فقط إن كان هناك تحديث بانتظار
-  // التأكيد؛ والفشل = تراجع فوري عبر updFail (لا انتظار التشغيل
+  // الأخطاء فقط. والفشل = تراجع فوري عبر updFail (لا انتظار التشغيل
   // القادم)؛ والنجاح = updOk كما كان. النواة غير متاحة = السلوك
   // القديم (عدّ الأخطاء فقط) — لا يُفشِل تحديثاً سليماً لسبب تقني.
+  // (2026-12-03 — إصلاح التراجع المتكرر boot-timeout في 15.10.0 و15.11.1
+  // و15.11.3: المحاولة الواحدة بعد 4 ثوانٍ كانت تموت بصمت لو رفض
+  // استدعاء IPC لحظيًا، أو لو ظهر خطأ مبكر قبل اكتمال النواة، أو لو
+  // رفض updOk نفسه — فيبقى التحديث pending ويتراجع عند الفتحة
+  // التالية رغم سلامته، بلا أي أثر في السجل. صار التأكيد حلقة إعادة
+  // محاولة: أول محاولة بعد 4 ثوانٍ، ثم كل 15 ثانية حتى 12 محاولة
+  // (~3 دقائق)، تتوقف فور صدور حكم (تأكيد أو تراجع) أو زوال الـ pending؛
+  // وإن استُنفدت المحاولات بلا حكم يُسجَّل سطر واحد في S.log حتى لا
+  // يتكرر الفشل الصامت. التراجع نفسه وفئات الفشل كما هي بلا تغيير.)
+  const CONFIRM_FIRST_MS = 4000, CONFIRM_RETRY_MS = 15000, CONFIRM_MAX_ATTEMPTS = 12;
+  let confirmAttempts = 0, confirmDone = false, confirmGiveUpLogged = false, lastErrs = -1;
+  function scheduleConfirm() {
+    if (confirmDone) return;
+    if (confirmAttempts >= CONFIRM_MAX_ATTEMPTS) {
+      if (!confirmGiveUpLogged) {
+        confirmGiveUpLogged = true;
+        try { if (typeof lg === 'function') lg('تأكيد التحديث', 'لم يكتمل تأكيد التحديث بعد ' + CONFIRM_MAX_ATTEMPTS + ' محاولة؛ سيبقى معلّقًا حتى الفتحة التالية'); } catch (e) {}
+      }
+      return;
+    }
+    setTimeout(healthCheck, confirmAttempts === 0 ? CONFIRM_FIRST_MS : CONFIRM_RETRY_MS);
+  }
   function healthCheck() {
+    if (confirmDone) return;
+    confirmAttempts++;
     D.updInfo(updOpts()).then((i) => {
-      if (!i || !i.pending) return;
+      if (!i || !i.pending) { confirmDone = true; return; }
       let failures = null;
       try {
         const c = window.amanCore;
@@ -50,12 +73,24 @@
           failures = c.runUpdateHealthCheck({ errors: errs, uiOk, mirror }).failures;
         }
       } catch (e) { failures = null; }
-      if (failures === null) { if (!errs) D.updOk().catch(() => {}); return; }
-      if (!failures.length) { D.updOk().catch(() => {}); return; }
-      D.updFail(failures[0], failures.join(',')).catch(() => {});
-    }).catch(() => {});
+      if (failures === null) {
+        // النواة غير متاحة: لا نؤكد إلا لو الواجهة قائمة وعدد الأخطاء
+        // مستقر — صفر يؤكَّد فورًا (كما كان)، وأخطاء مبكرة لا تؤكَّد
+        // إلا إذا لم يزد عددها بين محاولتين متتاليتين (استقرار لا
+        // يعني سلامة فورية). بلا استقرار: أعد المحاولة.
+        let uiOk = false;
+        try { uiOk = !!(document.body && document.body.textContent && document.body.textContent.trim().length > 50); } catch (e) { uiOk = false; }
+        const stable = errs === 0 || (lastErrs !== -1 && errs === lastErrs);
+        lastErrs = errs;
+        if (uiOk && stable) { confirmDone = true; D.updOk().catch(() => { confirmDone = false; scheduleConfirm(); }); return; }
+        scheduleConfirm();
+        return;
+      }
+      if (!failures.length) { confirmDone = true; D.updOk().catch(() => { confirmDone = false; scheduleConfirm(); }); return; }
+      confirmDone = true; D.updFail(failures[0], failures.join(',')).catch(() => { confirmDone = false; scheduleConfirm(); });
+    }).catch(() => { scheduleConfirm(); });
   }
-  setTimeout(healthCheck, 4000);
+  scheduleConfirm();
   // سبب التراجع في S.log مرة واحدة عند التشغيل التالي (السجل الدائم
   // هو state.json في العملية الرئيسية؛ وهذا المدخل يظهر في «آخر
   // العمليات» ويُحفَظ مع أول save() تالٍ).
