@@ -12,12 +12,15 @@ def chk(n, c, x=''):
     if c: ok += 1; print('✔', n)
     else: bad += 1; print('✘', n, x)
 SEED = "localStorage.setItem('ins_sys_v1',JSON.stringify({cfg:{emp:11,er:18.75,min:2700,max:16700},companies:[{id:'c1',name:'ش'}],emps:[],reqs:[],pay:[],log:[],cars:[],tasks:[]}));localStorage.setItem('ins_users',JSON.stringify([{u:'t',n:'T',name:'T',p:'x',r:'admin',role:'admin'}]));sessionStorage.setItem('ins_sess','t');"
+# المُحاكي يمثّل التشغيل بعد تحديث: pending:true (تحديث بانتظار التأكيد)؛
+# وupdFail موجود كما في desk الحقيقي؛ و__failInfoOnce يرفض استدعاء
+# updInfo مرة واحدة لمحاكاة فشل IPC لحظي.
 MOCK = """
 window.__calls=[]; let avail=null, prog=null;
-window.desk={ updInfo:async()=>({version:'15.2.0',bundled:'15.2.0',repo:'o/r',override:false,auto:true,justUpdated:window.__just||'',justNotes:'ملاحظات سابقة',rolledBack:window.__rb||null,lastCheck:Date.now()}),
+window.desk={ updInfo:async()=>{window.__infoCalls=(window.__infoCalls||0)+1;if(window.__failInfoOnce){window.__failInfoOnce=false;throw new Error('ipc لحظي');}return {version:'15.2.0',bundled:'15.2.0',repo:'o/r',override:false,auto:true,justUpdated:window.__just||'',justNotes:'ملاحظات سابقة',rolledBack:window.__rb||null,lastCheck:Date.now(),pending:true}},
  updCheck:async()=>{__calls.push('check');return window.__next||{status:'uptodate',current:'15.2.0'}},
  updInstall:async(o)=>{__calls.push('install:'+o.when);if(prog)prog({pct:50});return window.__inst||{ok:true,when:o.when,version:'15.3.0'}},
- updOk:async()=>{__calls.push('ok');return true},updAck:async()=>{__calls.push('ack')},updSkip:async(v)=>{__calls.push('skip:'+v)},updAuto:async(b)=>{__calls.push('auto:'+b)},
+ updOk:async()=>{__calls.push('ok');return true},updFail:async(r,d)=>{__calls.push('fail:'+r);return true},updAck:async()=>{__calls.push('ack')},updSkip:async(v)=>{__calls.push('skip:'+v)},updAuto:async(b)=>{__calls.push('auto:'+b)},
  onUpdAvail:(cb)=>{window.__avail=cb},onUpdProgress:(cb)=>{prog=cb}};
 """
 AV = {'status': 'available', 'current': '15.2.0', 'latest': '15.3.0', 'notes': 'المرحلة 4: التنبيهات', 'size': 2097152, 'releaseUrl': 'http://r'}
@@ -61,5 +64,23 @@ with sync_playwright() as p:
     pg3 = b.new_context().new_page(); e3 = []; pg3.on('pageerror', lambda e: e3.append(str(e))); pg3.add_init_script(SEED)
     pg3.goto(f'http://localhost:{PORT}/index.html'); pg3.wait_for_timeout(1200)
     chk('بدون desk (متصفح): لا شارة ولا أخطاء', pg3.locator('#au-chip').count() == 0 and not e3, e3)
+    # (2026-12-03 — إصلاح التراجع المتكرر boot-timeout: التأكيد حلقة
+    # إعادة محاولة من مسار التشغيل العادي، بلا نافذة تحديثات.)
+    # فشل IPC لحظي في المحاولة الأولى ⇒ إعادة المحاولة تؤكد (المحاولة
+    # الثانية بعد 15 ثانية).
+    pg4 = b.new_context().new_page(); pg4.add_init_script(SEED + MOCK)
+    pg4.goto(f'http://localhost:{PORT}/index.html'); pg4.wait_for_timeout(1500)
+    pg4.evaluate("window.__failInfoOnce=true"); pg4.wait_for_timeout(20000)
+    chk('فشل IPC لحظي ⇒ إعادة المحاولة تؤكد التحديث', 'ok' in pg4.evaluate('__calls') and pg4.evaluate('window.__infoCalls||0') >= 3, pg4.evaluate('__calls'))
+    # النواة غير متاحة + لا أخطاء ⇒ تأكيد عبر بديل الاستقرار.
+    pg5 = b.new_context().new_page(); pg5.add_init_script(SEED + MOCK)
+    pg5.goto(f'http://localhost:{PORT}/index.html'); pg5.wait_for_timeout(1500)
+    pg5.evaluate("window.amanCore = undefined"); pg5.wait_for_timeout(4300)
+    chk('النواة غير متاحة + لا أخطاء ⇒ تأكيد عبر بديل الاستقرار', 'ok' in pg5.evaluate('__calls'), pg5.evaluate('__calls'))
+    # فشل حقيقي (خطأ نافذة قبل الفحص) ⇒ تراجع عبر updFail وبلا تأكيد.
+    pg6 = b.new_context().new_page(); pg6.add_init_script(SEED + MOCK)
+    pg6.goto(f'http://localhost:{PORT}/index.html'); pg6.wait_for_timeout(1500)
+    pg6.evaluate("setTimeout(()=>{ throw new Error('boom-test'); }, 50)"); pg6.wait_for_timeout(4300)
+    chk('فشل حقيقي (خطأ نافذة) ⇒ updFail بـ ui-errors وبلا updOk', 'fail:ui-errors' in pg6.evaluate('__calls') and 'ok' not in pg6.evaluate('__calls'), pg6.evaluate('__calls'))
     b.close()
 print(f'\n{ok} نجح • {bad} فشل'); sys.exit(1 if bad else 0)

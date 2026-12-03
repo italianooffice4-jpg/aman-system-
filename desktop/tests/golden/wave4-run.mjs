@@ -1503,6 +1503,14 @@ const e7 = { stagedReached: false, outBlocked: false, autoRollback: false };
   // خطأً رغم نشر android-v15.11.2، وبعد إعادة فتح التطبيق شاف التحديث —
   // قائمة الإصدارات جاءت من كاش WebView.
   check('W4-7.8k: محدِّث الأندرويد يطلب نتيجة طازة كل مرة (بلا كاش): قائمة الإصدارات + update.json', (auA.match(/cache: 'no-store'/g) || []).length === 2 && auA.includes("releases?per_page=30&_ts=' + Date.now()"), 'fetch بلا no-store أو بلا كاش-باستر');
+  // (2026-12-03 — إصلاح التراجع المتكرر boot-timeout في 15.10.0 و15.11.1
+  // و15.11.3: محاولة التأكيد الواحدة بعد 4 ثوانٍ كانت تموت بصمت لو رفض
+  // استدعاء IPC لحظيًا أو ظهر خطأ مبكر قبل اكتمال النواة، فيبقى التحديث
+  // pending ويتراجع عند الفتحة التالية رغم سلامته. صار التأكيد حلقة
+  // إعادة محاولة من مسار التشغيل العادي — بلا نافذة تحديثات.)
+  check('W4-7.8l: aman-update.js: التأكيد حلقة إعادة محاولة (أول محاولة 4 ثوانٍ ثم كل 15 ثانية حتى 12 محاولة) بدل setTimeout واحد', auD.includes('CONFIRM_FIRST_MS') && auD.includes('CONFIRM_RETRY_MS') && auD.includes('CONFIRM_MAX_ATTEMPTS') && auD.includes('scheduleConfirm') && !auD.includes('setTimeout(healthCheck, 4000)'), 'حلقة التأكيد ناقصة أو المحاولة الواحدة باقية');
+  check('W4-7.8m: aman-update.js: فشل IPC لحظي أو رفض updOk/updFail يعيد المحاولة بدل الموت الصامت', auD.includes('.catch(() => { confirmDone = false; scheduleConfirm(); })') && auD.includes('.catch(() => { scheduleConfirm(); })'), 'إعادة المحاولة بعد فشل IPC ناقصة');
+  check('W4-7.8n: aman-update.js: بديل استقرار عند غياب النواة (تأكيد عند استقرار عدد الأخطاء) + سطر سجل عند استنفاد المحاولات', auD.includes('lastErrs') && auD.includes('لم يكتمل تأكيد التحديث بعد') && auD.includes("lg('تأكيد التحديث'"), 'بديل الاستقرار أو سطر السجل ناقص');
 
   // W4-7.10: التنقل الدائم + ترقيم لوحة المتابعة (التنقل).
   // السبب: كل تنقلة كانت تنشئ تطبيق Vue جديداً (createApp + PrimeVue +
