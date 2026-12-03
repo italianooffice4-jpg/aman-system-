@@ -61,8 +61,12 @@ function bulk(s) {
 /* ---------- 2) متابعة التقديم (50) ---------- */
 const kind = ref('in');
 const fq = ref(''), fco = ref(''), fall = ref(false);
+// الترقيم (الأداء — التنقل): أول 50 بطاقة في كل عمود، و«عرض المزيد» يرفع حد العمود 50 كل مرة.
+// يُصفَّر الحد عند تغيير النوع أو الفلاتر حتى لا يبقى عمود مفتوحًا على بيانات قديمة.
+const lim = ref({ draft: 50, submitted: 50, confirmed: 50 });
 const companies = computed(() => { ver.value; return S.companies.map((c) => ({ v: c.id, l: c.name })); });
-const fb = computed(() => { ver.value; return FL.board(kind.value, { co: fco.value, q: fq.value, all: fall.value }); });
+const fb = computed(() => { ver.value; return FL.board(kind.value, { co: fco.value, q: fq.value, all: fall.value, limits: lim.value }); });
+watch([kind, fq, fco, fall], () => { lim.value = { draft: 50, submitted: 50, confirmed: 50 }; });
 const fdrag = ref(''), fover = ref('');
 const dlg = ref({ open: false, id: '', to: '', num: '', date: '', err: '' });
 const CAP = { draft: 'لا رقم طلب بعد', submitted: 'رقم الطلب مسجَّل ولم يصل التأكيد', confirmed: 'وصلت رسالة التأكيد' };
@@ -187,6 +191,9 @@ defineExpose({ refresh });
           </div>
         </div>
         <p v-if="!fb.cols[c[0]].length" class="mut" style="text-align:center;margin-top:30px">لا توجد طلبات {{ kindLabel }} هنا</p>
+        <div v-if="fb.avail[c[0]] > fb.cols[c[0]].length" style="text-align:center;margin:10px 0 4px">
+          <Button size="small" severity="secondary" outlined :label="'عرض المزيد (' + (fb.avail[c[0]] - fb.cols[c[0]].length) + ' متبقية)'" @click="lim[c[0]] += 50" />
+        </div>
       </div>
     </div>
     <p class="mut">الحالة مشتقة من بيانات الموظف نفسها: «مسودة» بلا رقم طلب، «قُدِّم» برقم طلب بلا تأكيد، «مؤكَّد» حين تكون رسالة التأكيد «تم التأكيد». سحب بطاقة من «مسودة» يطلب رقم الطلب وتاريخه. لا يمكن الرجوع إلى «مسودة» من هنا حتى لا يضيع رقم الطلب.</p>

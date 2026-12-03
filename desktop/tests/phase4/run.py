@@ -208,7 +208,7 @@ with sync_playwright() as p:
     V("amanReqFail()"); pg.wait_for_timeout(500)
     chk('شبكة الأمان: خطأ وقت العرض ⇒ الشكل القديم داخل نفس الصفحة', V("!!document.querySelector('#vue-req .kcard, #vue-req .kb')"))
     V("go('comp');go('dash')"); pg.wait_for_timeout(600)
-    chk('مغادرة صفحة Vue تفكّ التركيب (لا تطبيق يتيم)', V("AmanUI.active()") is True and V("!!document.getElementById('vue-dash')"))
+    chk('التنقل بين صفحات Vue يُبقي التطبيق الدائم مركّباً (لا تطبيق يتيم)', V("AmanUI.active()") is True and V("!!document.getElementById('vue-dash')"))
 
     chk('لا أخطاء JS أثناء الاختبار', not errs, errs[:5])
     b.close()

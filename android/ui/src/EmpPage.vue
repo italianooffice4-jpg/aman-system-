@@ -32,7 +32,7 @@ const chips = computed(() => {
   const rel = S.emps.map(cfOf);
   return [{ v: '', l: 'كل الحالات' }, ...CFS.map(x => ({ v: x, l: 'رسالة التأكيد: ' + x + ' (' + fm(rel.filter(c => c.st == x).length) + ')' }))];
 });
-const xLabel = computed(() => (flt.x ? XL[flt.x] : ''));
+const xLabel = computed(() => { ver.value; return (flt.x ? XL[flt.x] : ''); });
 
 /* ---------- الأعمدة ---------- */
 const ALL = [['fno', 'رقم الملف'], ['code', 'الكود'], ['name', 'الموظف'], ['company', 'الشركة'], ['insno', 'الرقم التأميني'], ['nid', 'الرقم القومي'], ['start', 'تاريخ الالتحاق'], ['reqIn', 'طلب الالتحاق'], ['wage', 'الأجر'], ['ded', 'خصم العامل'], ['status', 'الحالة'], ['cf', 'رسالة التأكيد'], ['reqOut', 'طلب الاستقالة'], ['upd', 'آخر تحديث']].map(x => ({ k: x[0], l: x[1] }));
@@ -147,6 +147,10 @@ const updTxt = t => upd({ _u: t });
 const initials = n => ini(n);
 
 function refresh() {
+  // مزامنة المرشحات المحلية مع flt العام: التطبيق الدائم لا يعيد التركيب،
+  // وaGo يستبدل flt كاملاً ثم ينتقل لنفس الصفحة — بلا هذه المزامنة تبقى
+  // المرشحات القديمة (phase4 #59). المراقب يجعلها بلا أثر إن لم يتغيّر flt.
+  q.value = flt.q || ''; comp.value = flt.c || ''; st.value = flt.s || ''; fn.value = flt.fn || ''; cfk.value = flt.k || '';
   ver.value++;
   // الطباعة القديمة تنسخ #rows: نملؤه (مخفياً) فقط عند وضع «اطبع الكل»
   if (typeof PRALL !== 'undefined' && PRALL) { const h = document.getElementById('rows'); if (h) { h.innerHTML = empTable(EL()); try { window.a9.pass(); } catch (e) {} } }

@@ -1,4 +1,44 @@
 /* ======================================================================
+   التوجيه الدائم (إصلاح الفراغ عند كل تنقلة — التنقل):
+   تطبيق Vue واحد دائم يُركَّب مرة واحدة (انظر ui/src/main.js)، والتنقل
+   يبدّل الصفحة داخله بلا إفراغ #view وبلا «جارٍ تحميل...». go() في
+   index.html يستدعي amanGoVue(v) قبل مسار R[v] القديم؛ إن تولّى العرض
+   يعيد true، وإلا يكمل go() المسار القديم (الشكل القديم أو التحميل
+   الكسول للاستمارات أو غياب الحزمة).
+   سجل الصفحات أدناه هو المرجع الواحد لمفاتيح التبديل (يستخدمه on() في
+   كل غلاف أدناه وفي amanGoVue)؛ حارس FSPEC هنا مطابق لحارس defs في
+   المرحلة 4 — غيّرهما معاً.
+   ====================================================================== */
+window.amanVuePageDefs = {
+  dash: { key: 'ins_ui_dash', defOn: true },
+  emp: { key: 'ins_ui_new', defOn: true },
+  comp: { key: 'ins_ui_comp', defOn: true },
+  req: { key: 'ins_ui_req', defOn: true },
+  fin: { key: 'ins_ui_fin', defOn: true },
+  log: { key: 'ins_ui_log', defOn: true },
+  cars: { key: 'ins_ui_cars', defOn: false },
+  asst: { key: 'ins_ui_asst', defOn: false },
+  set: { key: 'ins_ui_set', defOn: false },
+  frm: { key: 'ins_ui_frm', defOn: false, guard: () => typeof FSPEC !== 'undefined' && !!FSPEC },
+  rec: { key: 'ins_ui_rec', defOn: false }
+};
+window.amanVuePageOn = (v) => {
+  const d = window.amanVuePageDefs[v]; if (!d) return false;
+  try { const val = localStorage.getItem(d.key); return d.defOn ? val !== '0' : val === '1'; } catch (e) { return d.defOn; }
+};
+window.amanVueFailReset = {};
+window.amanGoVue = (v) => {
+  if (!window.AmanUI || typeof AmanUI.showPage !== 'function') return false;
+  if (!(window.amanVuePages || []).includes(v)) return false;
+  const d = window.amanVuePageDefs[v];
+  if (d && d.guard && !d.guard()) return false;   // مثال: FSPEC لم تُحمَّل — R.frm يغلّف التحميل ثم يعيد go('frm')
+  if (!window.amanVuePageOn(v)) return false;     // المفتاح مغلق — الشكل القديم عبر R[v]
+  try { if (window.amanVueFailReset[v]) window.amanVueFailReset[v](); } catch (e) {}
+  try { AmanUI.showPage(v); return true; }
+  catch (e) { console.error(e); return false; }
+};
+
+/* ======================================================================
    v13 (تجربة) — صفحة «الموظفون المؤمن عليهم» بواجهة Vue 3 + PrimeVue
    - لو ملف src/ui/aman-ui.js غير موجود أو حدث خطأ: تظهر الصفحة القديمة تلقائياً.
    - زر «الشكل القديم» / «جرّب الشكل الجديد» للتبديل في أي وقت.
@@ -6,7 +46,7 @@
    ====================================================================== */
 (function () {
   const legacy = R.emp;
-  const on = () => { try { return localStorage.getItem('ins_ui_new') !== '0'; } catch (e) { return true; } };
+  const on = () => window.amanVuePageOn('emp');
   window.amanSwitchUI = (v) => { try { localStorage.setItem('ins_ui_new', v ? '1' : '0'); } catch (e) {} go('emp'); };
 
   let failed = 0;
@@ -14,11 +54,12 @@
     if (failed) return; failed = 1;
     setTimeout(() => {
       try { if (window.AmanUI) AmanUI.unmount(); } catch (e) {}
-      const el = document.getElementById('vue-emp');
-      if (el) { el.innerHTML = legacy(); }
+      const view = document.getElementById('view');
+      if (view) { view.innerHTML = '<div id="vue-emp">' + legacy() + '</div>'; }
       toast('تعذر تحميل الشكل الجديد، تم عرض الشكل القديم');
     }, 0);
   };
+  window.amanVueFailReset.emp = () => { failed = 0; };
 
   const tryBtn = `<div style="text-align:left;margin:0 0 10px"><button class="btn s sm noprint" onclick="amanSwitchUI(true)">جرّب الشكل الجديد (تجريبي)</button></div>`;
 
@@ -37,7 +78,7 @@
   // الدوال القديمة تستدعي rows() لإعادة الرسم: نوجّهها للواجهة الجديدة إذا كانت هي المعروضة
   const _rows = rows;
   rows = function () {
-    if (window.AmanUI && AmanUI.active() && document.getElementById('vue-emp')) AmanUI.refresh();
+    if (window.AmanUI && AmanUI.active() && typeof cur !== 'undefined' && cur === 'emp') AmanUI.refresh();
     else _rows.apply(this, arguments);
   };
 })();
@@ -49,7 +90,7 @@
    ====================================================================== */
 (function () {
   const legacy = R.dash;
-  const on = () => { try { return localStorage.getItem('ins_ui_dash') !== '0'; } catch (e) { return true; } };
+  const on = () => window.amanVuePageOn('dash');
   window.amanSwitchDash = (v) => { try { localStorage.setItem('ins_ui_dash', v ? '1' : '0'); } catch (e) {} go('dash'); };
 
   let failed = 0;
@@ -57,11 +98,12 @@
     if (failed) return; failed = 1;
     setTimeout(() => {
       try { if (window.AmanUI) AmanUI.unmount(); } catch (e) {}
-      const el = document.getElementById('vue-dash');
-      if (el) { el.innerHTML = legacy(); }
+      const view = document.getElementById('view');
+      if (view) { view.innerHTML = bar('الشكل القديم', false) + '<div id="vue-dash">' + legacy() + '</div>'; }
       toast('تعذر تحميل الشكل الجديد للشاشة الرئيسية، تم عرض الشكل القديم');
     }, 0);
   };
+  window.amanVueFailReset.dash = () => { failed = 0; };
 
   const bar = (label, v) => `<div style="text-align:left;margin:0 0 10px"><button class="btn s sm noprint" onclick="amanSwitchDash(${v})">${label}</button></div>`;
 
@@ -139,20 +181,21 @@
   const defs = { comp: ['Comp', 'mountComp', 'الشركات'], req: ['Req', 'mountReq', 'طلبات الدخول'], fin: ['Fin', 'mountFin', 'التقارير المالية'], log: ['Log', 'mountLog', 'سجل العمليات'], cars: ['Cars', 'mountCars', 'تراخيص السيارات', false], asst: ['Asst', 'mountAsst', 'المساعد الشخصي', false], set: ['Set', 'mountSet', 'الإعدادات', false], frm: ['Frm', 'mountFrm', 'استمارات التأمينات', false, () => typeof FSPEC !== 'undefined' && !!FSPEC], rec: ['Rec', 'mountRec', 'مطابقة كشوف المرتبات', false] };
   Object.keys(defs).forEach((page) => {
     const [N, mountFn, title, defOn = true, guard] = defs[page], legacy = R[page], boxId = 'vue-' + page, key = 'ins_ui_' + page;
-    const on = () => { try { const v = localStorage.getItem(key); return defOn ? v !== '0' : v === '1'; } catch (e) { return defOn; } };
+    const on = () => window.amanVuePageOn(page);
     window['amanSwitch' + N] = (v) => { try { localStorage.setItem(key, v ? '1' : '0'); } catch (e) {} go(page); };
     let failed = 0;
     window['aman' + N + 'Fail'] = () => {
       if (failed) return; failed = 1;
       setTimeout(() => {
         try { if (window.AmanUI) AmanUI.unmount(); } catch (e) {}
-        const el = document.getElementById(boxId);
-        if (el) {
-          try { el.innerHTML = legacy(); toast('تعذر تحميل الشكل الجديد لصفحة «' + title + '»، تم عرض الشكل القديم'); }
-          catch (e) { console.error(e); el.innerHTML = '<div class="card" style="color:var(--bad)">تعذر عرض الشكل القديم لصفحة «' + title + '» — أعد تحميل الصفحة وحاول مجدداً</div>'; toast('تعذر عرض الشكل القديم لصفحة «' + title + '»'); }
+        const view = document.getElementById('view');
+        if (view) {
+          try { view.innerHTML = '<div id="' + boxId + '">' + legacy() + '</div>'; toast('تعذر تحميل الشكل الجديد لصفحة «' + title + '»، تم عرض الشكل القديم'); }
+          catch (e) { console.error(e); view.innerHTML = '<div class="card" style="color:var(--bad)">تعذر عرض الشكل القديم لصفحة «' + title + '» — أعد تحميل الصفحة وحاول مجدداً</div>'; toast('تعذر عرض الشكل القديم لصفحة «' + title + '»'); }
         }
       }, 0);
     };
+    window.amanVueFailReset[page] = () => { failed = 0; };
     const tryBtn = '<div style="text-align:left;margin:0 0 10px"><button class="btn s sm noprint" onclick="amanSwitch' + N + '(true)">جرّب الشكل الجديد (تجريبي)</button></div>';
     R[page] = function () {
       failed = 0;

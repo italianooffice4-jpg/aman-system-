@@ -232,13 +232,19 @@ const alH=()=>{AL=alerts();return AL.map((a,i)=>`<button class='al ${a.s}' oncli
 function aGo(i){closeM();const a=AL[i];if(a.g=='emp'){flt={c:'',s:'',q:'',x:a.x||''};ep=0}nv(a.g)}
 function bellM(){openM(`<h3>${ic('bell',20)} التنبيهات</h3>${alH()}<div class=row><button class='btn s' onclick=closeM()>إغلاق</button></div>`,460)}
 function nv(v){RC=null;go(v);$('side').classList.remove('show');document.body.classList.remove('sbo')}
+// الشريط الجانبي يُبنى مرة واحدة؛ كل تنقلة تحدّث زر الحالة وشارة طلبات الدخول فقط (بلا إعادة بناء كاملة).
+function navGo(v){const n=$('nav');
+if(!n.dataset.built){n.innerHTML=NAV.map(g=>`<h6>${g[0]}</h6>`+g[1].map(x=>{const b=x[0]=='req'?Q().filter(q=>q.status==QS[0]).length:0;return`<button class='ni ${x[0]==v?'on':''}' data-v='${x[0]}' onclick=nv('${x[0]}')>${ic(x[1],19)}<span class=t>${x[2]}</span>${b?`<span class=bd>${b}</span>`:''}</button>`}).join('')).join('');n.dataset.built='1';return}
+n.querySelectorAll('.ni').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+const r=n.querySelector('.ni[data-v="req"]'),c=Q().filter(q=>q.status==QS[0]).length,b=r&&r.querySelector('.bd');
+if(c){if(b)b.textContent=c;else if(r)r.insertAdjacentHTML('beforeend',`<span class=bd>${c}</span>`)}else if(b)b.remove()}
 function go(v){cur=v;if(v!='rec')RC=null;
-$('nav').innerHTML=NAV.map(g=>`<h6>${g[0]}</h6>`+g[1].map(x=>{const b=x[0]=='req'?Q().filter(q=>q.status==QS[0]).length:0;return`<button class='ni ${x[0]==v?'on':''}' onclick=nv('${x[0]}')>${ic(x[1],19)}<span class=t>${x[2]}</span>${b?`<span class=bd>${b}</span>`:''}</button>`}).join('')).join('');
+navGo(v);
 $('crumb').innerHTML=`${VT[v]}<small>${VG[v]} / ${VT[v]}</small>`;
 const A={...ACTX,comp:`<button class=btn onclick=editC()>${ic('plus',16)} شركة جديدة</button>`,emp:`<button class=btn onclick=editE()>${ic('uplus',16)} موظف جديد</button><button class='btn s' onclick=impX()>${ic('sheet',16)} استيراد Excel</button>`,req:`<button class=btn onclick=editQ()>${ic('plus',16)} طلب دخول</button><button class='btn s' onclick=impQ()>${ic('sheet',16)} استيراد Excel</button>`,rec:`<button class=btn onclick=impP()>${ic('up',16)} رفع كشوف المرتبات</button>`};
 $('act').innerHTML=(A[v]||'')+(v=='set'?'':`<button class='btn s' onclick=prt()>${ic('print',16)} طباعة / تصدير</button>`);
 const n=alerts().length;$('bell').innerHTML=ic('bell',18)+(n?`<span class=dot>${n}</span>`:'');
-$('view').style.animation='none';$('view').offsetHeight;$('view').style.animation='';$('view').innerHTML=R[v]();anim()}
+if(typeof amanGoVue==='function'&&amanGoVue(v))return;try{if(window.AmanUI)AmanUI.unmount()}catch(e){}$('view').style.animation='none';$('view').offsetHeight;$('view').style.animation='';$('view').innerHTML=R[v]();anim()}
 function tgs(){const s=$('side');if(innerWidth<=900){s.classList.toggle('show');document.body.classList.toggle('sbo',s.classList.contains('show'))}else s.classList.toggle('col')}
 document.addEventListener('click',e=>{if(e.target===document.body&&document.body.classList.contains('sbo')){$('side').classList.remove('show');document.body.classList.remove('sbo')}});
 function th(){const r=document.documentElement,d=r.dataset.theme?r.dataset.theme=='dark':matchMedia('(prefers-color-scheme:dark)').matches,n=d?'light':'dark';r.dataset.theme=n;try{localStorage.setItem('ins_theme',n)}catch(x){}$('thb').innerHTML=ic(n=='dark'?'sun':'moon',18)}
