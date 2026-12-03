@@ -89,7 +89,7 @@ export function kpis(co, per) {
       cntDelta: dx.dtxt(sr.cnt, 'عن الشهر الماضي') || (added ? '+' + fm(added) + ' هذا الشهر' : ''),
       totDelta: dMoney ? (dMoney > 0 ? '▲ +' : '▼ −') + mny(Math.abs(dMoney)) + ' عن الشهر الماضي' : 'بدون تغيير عن الشهر الماضي',
       hires: D.reduce((s, x) => s + x.hires.length, 0), leaves: D.reduce((s, x) => s + x.leaves.length, 0),
-      ops: S.log.slice(0, 4).map(l => ({ a: l.a, d: l.d, when: new Date(l.t).toLocaleString('ar-EG') })),
+      ops: S.log.slice(0, 5).map(l => ({ a: l.a, d: l.d, when: new Date(l.t).toLocaleString('ar-EG') })),
       coRows: (co ? S.companies.filter(c => c.id == co) : S.companies).map(c => { const s = stats(c.id); return { id: c.id, name: c.name, act: s.act, res: s.res, a: s.a, b: s.b, t: s.t }; })
     };
   });

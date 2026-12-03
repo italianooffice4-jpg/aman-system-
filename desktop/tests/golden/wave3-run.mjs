@@ -2602,6 +2602,28 @@ console.log('\n— W3-17: شارة الموظف مربع مستدير برقم �
   check('W3-17i: قاعدة ‎.av نفسها في index.html للمنصتين', avRuleD && avRuleA);
 }
 
+// ================= W3-18: بطاقتا لوحة التحكم «عمليات + مساعد» بنفس الطول =================
+console.log('\n— W3-18: بطاقتا لوحة التحكم «عمليات + مساعد» بنفس الطول —');
+{
+  for (const plat of ['desktop', 'android']) {
+    const dj = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'core', 'dash.js'), 'utf8');
+    check(`W3-18a: قائمة آخر العمليات 5 لا 4 (${plat})`, dj.includes('ops: S.log.slice(0, 5)') && !dj.includes('ops: S.log.slice(0, 4)'));
+    const dp = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'DashPage.vue'), 'utf8');
+    const eqRows = (dp.match(/dv-row dv-r3 dv-row3 dv-eq/g) || []).length;
+    const plainRows = (dp.match(/dv-row dv-r3 dv-row3">/g) || []).length;
+    check(`W3-18b: صف «عمليات + مساعد» وحده فيه dv-eq والصفان الآخران بلا (${plat})`, eqRows === 1 && plainRows === 2 && dp.indexOf('<!-- عمليات + مساعد -->') < dp.indexOf('dv-row dv-r3 dv-row3 dv-eq'));
+    check(`W3-18c: سطر العملية سطر واحد مختصر مع tooltip بالنص الكامل (${plat})`, dp.includes('class="op" :title="l.a + \' — \' + l.d + \' (\' + l.when + \')\'') && dp.includes('<span class="op-t"><b>{{ l.a }}</b> {{ l.d }}</span>') && !dp.includes('class="op"><b>{{ l.a }}</b> {{ l.d }}<small>'));
+    const css9 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v9.css'), 'utf8');
+    check(`W3-18d: قاعدتا التساوي موجودتان (${plat})`, css9.includes('.dv-r3.dv-eq{align-items:stretch}') && css9.includes('.dv-eq .dv-ai .am{max-height:none}'));
+    const opRule = (css9.match(/\.dv-ops \.op\{[^}]*\}/) || [''])[0];
+    const opSmall = (css9.match(/\.dv-ops \.op small\{[^}]*\}/) || [''])[0];
+    check(`W3-18e: شبكة أمان الفيضان — .dv-ops و.op و.op-t (${plat})`, css9.includes('.dv-ops{overflow:hidden}') && opRule.includes('display:flex') && opRule.includes('overflow:hidden') && opSmall.includes('display:inline;flex:none') && css9.includes('.dv-ops .op-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'));
+  }
+  const eqFiles = ['ui/src/core/dash.js', 'ui/src/DashPage.vue', 'src/merge/aman-v9.css'];
+  const eqBad = eqFiles.filter((f) => readFileSync(path.join(ROOT, 'desktop', f), 'utf8') !== readFileSync(path.join(ROOT, 'android', f), 'utf8'));
+  check('W3-18f: ملفات التساوي متطابقة بايتاً بين المنصتين', eqBad.length === 0, eqBad.join(', '));
+}
+
 // ================= التحديث والخلاصة =================
 if (updateMode) {
   const merged = { ...expected, ...freshExpected };
