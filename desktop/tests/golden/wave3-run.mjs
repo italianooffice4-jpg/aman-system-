@@ -2655,6 +2655,28 @@ console.log('\n— W3-19: زرار «رفع الكل للحد الأدنى» ف�
   check('W3-19h: ملفات الزرار متطابقة بايتاً بين المنصتين', bulkBad.length === 0, bulkBad.join(', '));
 }
 
+// ================= W3-20: الدرج الجانبي على اليمين (RTL) بلا فيضان أفقي على أندرويد =================
+console.log('\n— W3-20: الدرج الجانبي على اليمين (RTL) بلا فيضان أفقي على أندرويد —');
+{
+  for (const plat of ['desktop', 'android']) {
+    const html = readFileSync(path.join(ROOT, plat, 'index.html'), 'utf8');
+    check(`W3-20a: الدرج أساساً طبقة ثابتة على اليمين مخفية (fixed + right:0 + translateX(105%)) (${plat})`, html.includes('position:fixed;inset-block:0;inset-inline-start:0;right:0;left:auto;top:0;height:100vh;transform:translateX(105%);visibility:hidden;'));
+    check(`W3-20b: الدرج المفتوح يظهر بلا إزاحة (${plat})`, html.includes('aside.show{transform:none;visibility:visible;transition:width .25s,transform .25s,visibility 0s}'));
+    check(`W3-20c: الديسكتوب (>900px) يستعيد السايدبار الثابت داخل الصفحة (${plat})`, html.includes('@media(min-width:901px){aside{position:sticky;inset-block:auto;inset-inline-start:auto;right:auto;left:auto;top:0;transform:none;visibility:visible;width:254px}}'));
+    check(`W3-20d: لا قاعدة قديمة تُثبّت الدرج على الشمال أو داخل الصفحة (${plat})`, !html.includes('inset-inline-start:0;transform:translateX(100%)') && !html.includes('aside{right:0;left:auto;visibility:hidden;transform:translateX(105%);transition:transform .25s,visibility 0s linear .25s}'));
+    check(`W3-20e: منع الفيضان الأفقي — html/body و.app و.mainw بـ overflow-x:clip (${plat})`, html.includes('html,body{overflow-x:hidden;overflow-x:clip}') && html.includes('.app{display:flex;min-height:100vh;max-width:100vw;overflow-x:clip}') && html.includes('.mainw{flex:1;min-width:0;display:flex;flex-direction:column;overflow-x:clip}'));
+    const css9 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v9.css'), 'utf8');
+    check(`W3-20f: .card تنكمش وعناصر شبكة لوحة التحكم تنكمش بدل دفع الصفحة (${plat})`, css9.includes('.card{background:var(--card);border-radius:18px;box-shadow:var(--sh);min-width:0}') && css9.includes('.aman-dash .dv-kpis>*,.aman-dash .dv-r2>*,.aman-dash .dv-r3>*,.aman-dash .dv-bar>*{min-width:0}'));
+  }
+  const css9Files = ['src/merge/aman-v9.css'];
+  const css9Bad = css9Files.filter((f) => readFileSync(path.join(ROOT, 'desktop', f), 'utf8') !== readFileSync(path.join(ROOT, 'android', f), 'utf8'));
+  check('W3-20g: ملف aman-v9.css متطابق بايتاً بين المنصتين', css9Bad.length === 0, css9Bad.join(', '));
+  const frags = ['position:fixed;inset-block:0;inset-inline-start:0;right:0;left:auto;top:0;height:100vh;transform:translateX(105%);visibility:hidden;', '@media(min-width:901px){aside{position:sticky;inset-block:auto;inset-inline-start:auto;right:auto;left:auto;top:0;transform:none;visibility:visible;width:254px}}', 'html,body{overflow-x:hidden;overflow-x:clip}'];
+  const htmlD = readFileSync(path.join(ROOT, 'desktop', 'index.html'), 'utf8');
+  const htmlA = readFileSync(path.join(ROOT, 'android', 'index.html'), 'utf8');
+  check('W3-20h: قواعد الدرج والفيضان نفسها في index.html للمنصتين', frags.every((f) => htmlD.includes(f) && htmlA.includes(f)));
+}
+
 // ================= التحديث والخلاصة =================
 if (updateMode) {
   const merged = { ...expected, ...freshExpected };
