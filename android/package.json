@@ -1,6 +1,6 @@
 {
   "name": "aman-system-android",
-  "version": "15.11.6",
+  "version": "15.11.5",
   "private": true,
   "scripts": {
     "setup-ocr": "node scripts/setup-ocr.mjs",
@@ -11,11 +11,11 @@
     "ui:build": "node ../packages/aman-ui/scripts/gen-theme.mjs && node scripts/lint-vue.mjs && vite build --config ui/vite.config.js"
   },
   "dependencies": {
-    "@capacitor/android": "^7.0.0",
-    "@capacitor/app": "^7.0.0",
-    "@capacitor/core": "^7.0.0",
-    "@capacitor/filesystem": "^7.0.0",
-    "@capacitor/share": "^7.0.0",
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/filesystem": "^8.0.0",
+    "@capacitor/share": "^8.0.0",
     "chart.js": "^4.6.2",
     "exceljs": "4.4.0",
     "onnxruntime-web": "1.31.1",
@@ -26,7 +26,7 @@
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",
-    "@capacitor/cli": "^7.0.0",
+    "@capacitor/cli": "^8.0.0",
     "@primeuix/themes": "^3.1.1",
     "@vitejs/plugin-vue": "^6.0.11",
     "pinia": "^2.3.1",
