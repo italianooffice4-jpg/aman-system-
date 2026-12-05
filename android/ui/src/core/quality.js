@@ -166,3 +166,33 @@ export function applyBulkRaiseMin() {
   try { if (typeof save === 'function') save(); } catch (e) { /* لا شيء */ }
   return res;
 }
+
+// ---------- التصحيح الجماعي لتواريخ آخر الشهر (C16) ----------
+// نفس مسار الرفع الجماعي (C13): معاينة من النواة، ثم تطبيق + lg + save؛
+// والموافقة (معاينة + تأكيد ثانٍ بكتابة «تأكيد») تتم في الواجهة عبر
+// __amanRules.requestApproval قبل الاستدعاء.
+export function previewBulkShiftStart(companyId, from) {
+  const c = core();
+  if (!c) return { ok: false, error: 'الحزمة غير محدَّثة — أعد بناء التطبيق' };
+  try { return c.previewBulkShiftStart(S.emps || [], companyId, from); } catch (e) { return { ok: false, error: 'تعذرت المعاينة' }; }
+}
+
+export function applyBulkShiftStart(companyId, from, selectedIds) {
+  const c = core();
+  if (!c) return { ok: false, error: 'الحزمة غير محدَّثة — أعد بناء التطبيق' };
+  let res;
+  try { res = c.applyBulkShiftStart(S.emps || [], companyId, from, selectedIds); } catch (e) { return { ok: false, error: 'تعذر التطبيق' }; }
+  if (!res || !res.ok) return res || { ok: false, error: 'تعذر التطبيق' };
+  try { if (typeof lg === 'function') lg(res.log.action, res.log.detail, res.log.eid); } catch (e) { /* لا شيء */ }
+  try { if (typeof save === 'function') save(); } catch (e) { /* لا شيء */ }
+  return res;
+}
+
+// جرد مجموعات تواريخ آخر الشهر بلا لوحة جودة: يُحسب عند الطلب من
+// سجلات الموظفين أنفسهم — الإعدادات تعرض زر التصحيح الجماعي دون
+// تشغيل اللوحة.
+export function listMonthEndStartGroups() {
+  const c = core();
+  if (!c) return { ok: false, error: 'الحزمة غير محدَّثة — أعد بناء التطبيق' };
+  try { return { ok: true, groups: c.listMonthEndStartGroups(S.emps || [], S.companies || []) }; } catch (e) { return { ok: false, error: 'تعذر حساب المجموعات' }; }
+}

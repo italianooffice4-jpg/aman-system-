@@ -568,6 +568,59 @@ const fixResults = {};
   check('C16: إعادة التطبيق تفشل (المخالفة زالت بعد النقل)', !quality.applyFix('C16', it16, st).ok);
 }
 {
+  // C16 جماعي: نفس المجموعة المؤكدة (شركة + تاريخ) تُصحَّح دفعة واحدة؛
+  // المعاينة قراءة فقط، والتطبيق يعيد الحساب فيتخطى من تغيّر تحته،
+  // والمستقيلون مشمولون (تاريخ الالتحاق سجل تاريخي)، وشركة/تاريخ
+  // آخران مستبعدان.
+  const st = freshState();
+  st.emps.find((e) => e.id === 'e1').start = '2024-12-31';
+  st.emps.find((e) => e.id === 'e2').start = '2024-12-31';
+  st.emps.find((e) => e.id === 'e3').start = '2024-12-31';
+  st.emps.find((e) => e.id === 'e9').start = '2024-12-31'; // مستقيل — مشمول
+  st.emps.find((e) => e.id === 'e4').start = '2024-12-31'; // شركة أخرى — مستبعد
+  st.emps.find((e) => e.id === 'e5').start = '2025-10-31'; // تاريخ آخر — مستبعد
+  const snap = JSON.stringify(st.emps);
+  const targets = quality.bulkShiftStartTargets(st.emps, 'c1', '2024-12-31');
+  const pv = quality.previewBulkShiftStart(st.emps, 'c1', '2024-12-31');
+  check('C16 جماعي: الأهداف 4 في الشركة والتاريخ (3 نشط + مستقيل) دون شركة/تاريخ آخرين', targets.length === 4 && targets.map((t) => t.id).sort().join(',') === 'e1,e2,e3,e9', targets.map((t) => t.id).join(','));
+  check('C16 جماعي: المعاينة لا تغيّر الحالة', JSON.stringify(st.emps) === snap);
+  check('C16 جماعي: المعاينة 4 موظفين 2024-12-31 ← 2025-01-01 والمستقيل موسوم', pv.ok && pv.count === 4 && pv.to === '2025-01-01' && pv.changes.length === 4 && pv.changes.every((c) => c.from === '2024-12-31' && c.to === '2025-01-01') && pv.changes.find((c) => c.label.includes('يوسف أحمد حسن')).label.includes('(مستقيل)'), pv.ok ? pv.changes.map((c) => c.label).join(' | ') : pv.error);
+  const res = quality.applyBulkShiftStart(st.emps, 'c1', '2024-12-31');
+  const logged = res.ok ? quality.parseQualityFixLog([{ a: res.log.action, d: res.log.detail, t: 1796000000000, u: 'test' }]) : {};
+  check('C16 جماعي: التطبيق ينقل الأربعة ويسجّل العملية، وشركة/تاريخ آخران بلا تغيير', res.ok && res.applied === 4 && ['e1', 'e2', 'e3', 'e9'].every((id) => st.emps.find((e) => e.id === id).start === '2025-01-01') && st.emps.find((e) => e.id === 'e4').start === '2024-12-31' && st.emps.find((e) => e.id === 'e5').start === '2025-10-31' && res.log.action === 'إصلاح جودة' && logged.bulk && logged.bulk.checkId === 'C16');
+  check('C16 جماعي: إعادة التطبيق تفشل (لا أهداف بعد النقل)', !quality.applyBulkShiftStart(st.emps, 'c1', '2024-12-31').ok);
+}
+{
+  // حدود المعاينة الجماعية + تخطّي من تغيّر تحت المعاينة.
+  const st = freshState();
+  check('C16 جماعي: بلا شركة أو بتاريخ ليس آخر شهر أو بلا أهداف تفشل المعاينة', !quality.previewBulkShiftStart(st.emps, '', '2024-12-31').ok && !quality.previewBulkShiftStart(st.emps, 'c1', '2024-12-15').ok && !quality.previewBulkShiftStart(st.emps, 'c1', '2024-12-31').ok);
+  st.emps.find((e) => e.id === 'e1').start = '2024-12-31';
+  st.emps.find((e) => e.id === 'e2').start = '2024-12-31';
+  const pv = quality.previewBulkShiftStart(st.emps, 'c1', '2024-12-31');
+  st.emps.find((e) => e.id === 'e1').start = '2024-12-30'; // تغيّر تحت المعاينة
+  const res = quality.applyBulkShiftStart(st.emps, 'c1', '2024-12-31');
+  check('C16 جماعي: التطبيق يتخطى من تغيّر تحته ويطبّق الباقي', pv.ok && pv.count === 2 && res.ok && res.applied === 1 && st.emps.find((e) => e.id === 'e2').start === '2025-01-01' && st.emps.find((e) => e.id === 'e1').start === '2024-12-30');
+}
+{
+  // C16 جماعي: قائمة اختيار — المعاينة تحمل رقم كل موظف، والتطبيق
+  // يشمل المحددين فقط؛ وجرد المجموعات بلا لوحة يرتّب بالأكثر عدداً.
+  const st = freshState();
+  st.emps.find((e) => e.id === 'e1').start = '2024-12-31';
+  st.emps.find((e) => e.id === 'e2').start = '2024-12-31';
+  st.emps.find((e) => e.id === 'e3').start = '2024-12-31';
+  st.emps.find((e) => e.id === 'e9').start = '2024-12-31'; // مستقيل — مشمول
+  st.emps.find((e) => e.id === 'e4').start = '2024-12-31'; // شركة أخرى
+  st.emps.find((e) => e.id === 'e5').start = '2025-10-31'; // تاريخ آخر
+  const pv = quality.previewBulkShiftStart(st.emps, 'c1', '2024-12-31');
+  check('C16 جماعي: المعاينة تحمل رقم كل موظف (للقائمة)', pv.ok && pv.changes.length === 4 && pv.changes.every((c) => typeof c.empId === 'string' && c.empId) && pv.changes.map((c) => c.empId).sort().join(',') === 'e1,e2,e3,e9', pv.ok ? pv.changes.map((c) => c.empId).join(',') : pv.error);
+  const res = quality.applyBulkShiftStart(st.emps, 'c1', '2024-12-31', ['e1', 'e9']);
+  check('C16 جماعي: التطبيق بالمحددين فقط ينقل e1 وe9 ويترك e2 وe3', res.ok && res.applied === 2 && st.emps.find((e) => e.id === 'e1').start === '2025-01-01' && st.emps.find((e) => e.id === 'e9').start === '2025-01-01' && st.emps.find((e) => e.id === 'e2').start === '2024-12-31' && st.emps.find((e) => e.id === 'e3').start === '2024-12-31');
+  check('C16 جماعي: التطبيق بلا تحديد يفشل', !quality.applyBulkShiftStart(st.emps, 'c1', '2024-12-31', []).ok);
+  const groups = quality.listMonthEndStartGroups(st.emps, ds.companies);
+  check('C16 جماعي: جرد المجموعات بلا لوحة — الأكثر عدداً أولاً', groups.length === 3 && groups[0].companyId === 'c1' && groups[0].from === '2024-12-31' && groups[0].count === 2 && groups[0].active === 2 && groups[0].resigned === 0 && groups[0].to === '2025-01-01' && groups[1].companyId === 'c2' && groups[1].from === '2024-12-31' && groups[1].count === 1 && groups[2].companyId === 'c2' && groups[2].from === '2025-10-31' && groups[2].count === 1 && groups[2].to === '2025-11-01', JSON.stringify(groups));
+  check('C16 جماعي: جرد المجموعات على بيانات بلا تواريخ آخر شهر فارغ', quality.listMonthEndStartGroups(ds.emps, ds.companies).length === 0);
+}
+{
   const st = freshState();
   const it = boardItem('C5');
   quality.applyFix('C5', it, st);
@@ -648,10 +701,10 @@ freshQuality = { counts: Object.fromEntries(board.checks.map((c) => [c.id, c.cou
   const obsDoc = readFileSync(OBSERVABILITY_PATH, 'utf8');
   const runbookDoc = readFileSync(RUNBOOK_PATH, 'utf8');
   const [dataD, dataA] = readBoth(path.join('src', 'merge', 'aman-v15-data.js'));
-  check('التقارير (المنصتان، متطابقتان) تحوي لوحة الجودة والمعاينة بلا صفحة الصحة', finD === finA && finD.includes('لوحة جودة البيانات') && !finD.includes('صحة النظام') && finD.includes('./core/quality.js') && finD.includes('معاينة الإصلاح') && finD.includes('qualityOn'));
+  check('التقارير (المنصتان، متطابقتان) تحوي لوحة الجودة والمعاينة بلا صفحة الصحة', finD === finA && finD.includes('لوحة جودة البيانات') && !finD.includes('صحة النظام') && finD.includes('./core/quality.js') && finD.includes('معاينة الإصلاح') && finD.includes('qualityOn') && finD.includes('معاينة وتصحيح جماعي') && finD.includes('bulkSelected'));
   check('البيانات والنسخ (المنصتان، متطابقتان) تحوي صفحة الصحة خلف مفتاح الجودة', dataD === dataA && dataD.includes('صحة النظام') && dataD.includes('buildHealthSnapshot') && dataD.includes('ins_ai_quality') && dataD.includes('secHealth'));
-  check('غراء الجودة (المنصتان، متطابق) يقرأ المفتاح واللوحة ويطبّق الإصلاح مسجلاً', glueD === glueA && glueD.includes('ins_ai_quality') && glueD.includes('buildQualityBoard') && glueD.includes('applyFix'));
-  check('الإعدادات (المنصتان، متطابقتان) تحوي مبدّل الجودة', setD === setA && setD.includes('ins_ai_quality') && setD.includes('qualityToggle') && setD.includes('qualityOnVal'));
+  check('غراء الجودة (المنصتان، متطابق) يقرأ المفتاح واللوحة ويطبّق الإصلاح مسجلاً', glueD === glueA && glueD.includes('ins_ai_quality') && glueD.includes('buildQualityBoard') && glueD.includes('applyFix') && glueD.includes('previewBulkShiftStart') && glueD.includes('listMonthEndStartGroups'));
+  check('الإعدادات (المنصتان، متطابقتان) تحوي مبدّل الجودة', setD === setA && setD.includes('ins_ai_quality') && setD.includes('qualityToggle') && setD.includes('qualityOnVal') && setD.includes('تصحيح جماعي') && setD.includes('listMonthEndStartGroups'));
   check('الصفحتان الرئيسيتان تسجّلان النسخة وتعدّان طلبات الذكاء قبل استدعائها', idxD.includes('ins_last_backup') && idxA.includes('ins_last_backup') && idxD.includes('aiBump') && idxA.includes('aiBump') && (idxD.match(/aiBump\(\);/g) || []).length === 2 && (idxA.match(/aiBump\(\);/g) || []).length === 2);
   check('سطح المكتب يصدّر إصداراً للتحديثات والإصلاح يُترجم إلى quality.fix في السجل', updateSrc.includes('version: () =>') && convertSrc.includes("'إصلاح جودة': 'quality.fix'"));
   check('التوثيق: R-Q1..R-Q8 و86 قاعدة، وملحق المراقبة، وقسم 11 في دليل التشغيل', rulesDoc.includes('R-Q1') && rulesDoc.includes('R-Q8') && rulesDoc.includes('86 قاعدة') && obsDoc.includes('لوحة الجودة') && runbookDoc.includes('## 11 — لوحة جودة البيانات'));

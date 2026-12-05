@@ -29,6 +29,7 @@
 import { ref, computed, onMounted } from 'vue';
 import SettingsExtra from './SettingsExtra.vue';
 import { previewBulkRaiseMin, applyBulkRaiseMin } from './core/quality.js';
+import { listMonthEndStartGroups, previewBulkShiftStart, applyBulkShiftStart } from './core/quality.js';
 
 const ver = ref(0);
 const icon = (n, s) => ic(n, s || 16);
@@ -188,7 +189,7 @@ async function loadPc() {
     pcLoaded.value = true;
   } catch (e) { /* يبقى نص «جارٍ التحميل…» كما في القديم عند الفشل */ }
 }
-onMounted(() => { if (hasLib.value) { loadLib(); loadPc(); } loadBulkPreview(); });
+onMounted(() => { if (hasLib.value) { loadLib(); loadPc(); } loadBulkPreview(); loadC16Groups(); });
 
 // زرار «رفع الكل للحد الأدنى» (C13 جماعي): العدد من معاينة النواة
 // على الحد الأدنى المحفوظ في الإعدادات؛ والتنفيذ عبر بوابة الموافقة
@@ -203,6 +204,22 @@ function loadBulkPreview() {
     const p = previewBulkRaiseMin();
     bulkPreview.value = (p && p.ok) ? p : null;
   } catch (e) { bulkPreview.value = null; }
+}
+
+// التصحيح الجماعي C16 (بلا لوحة جودة): المجموعات تُحسب عند الطلب من
+// سجلات الموظفين أنفسهم، والمعاينة قائمة اختيار (كلها محددة افتراضياً)،
+// والتنفيذ عبر بوابة الموافقة (bulk-edit مع كتابة «تأكيد»).
+const c16Groups = ref([]);
+const c16Pending = ref(null);
+const c16Preview = ref(null);
+const c16Selected = ref([]);
+const c16Error = ref('');
+function loadC16Groups() {
+  c16Groups.value = [];
+  try {
+    const r = listMonthEndStartGroups();
+    if (r && r.ok && Array.isArray(r.groups)) c16Groups.value = r.groups;
+  } catch (e) { c16Groups.value = []; }
 }
 
 const A = {
@@ -225,6 +242,41 @@ const A = {
       const r = applyBulkRaiseMin();
       if (r && r.ok) { toast(`تم رفع أجر ${r.applied} موظفاً إلى الحد الأدنى وسُجل في سجل العمليات`, 1); loadBulkPreview(); refresh(); }
       else { bulkError.value = (r && r.error) || 'تعذر التطبيق'; refresh(); }
+      return !!(r && r.ok);
+    });
+  },
+  c16Open: (g) => {
+    c16Pending.value = { companyId: g.companyId, from: g.from, company: g.company };
+    c16Preview.value = null;
+    c16Selected.value = [];
+    c16Error.value = '';
+    const r = previewBulkShiftStart(g.companyId, g.from);
+    if (r && r.ok) { c16Preview.value = r; c16Selected.value = r.changes.map((c) => c.empId); }
+    else c16Error.value = (r && r.error) || 'تعذرت المعاينة';
+  },
+  c16Cancel: () => { c16Pending.value = null; c16Preview.value = null; c16Selected.value = []; c16Error.value = ''; },
+  c16SelectAll: () => { c16Selected.value = c16Preview.value ? c16Preview.value.changes.map((c) => c.empId) : []; },
+  c16DeselectAll: () => { c16Selected.value = []; },
+  c16Confirm: () => {
+    const p = c16Pending.value;
+    const pv = c16Preview.value;
+    const sel = c16Selected.value || [];
+    if (!p || !pv || !pv.ok || !sel.length) return;
+    const rules = (typeof window !== 'undefined' && window.__amanRules) || null;
+    if (!rules || typeof rules.requestApproval !== 'function') { c16Error.value = 'نافذة الموافقة غير متاحة — أعد تحميل الصفحة'; return; }
+    const action = {
+      kind: 'bulk-edit',
+      target: 'bulk-shift-start',
+      targetLabel: `نقل تاريخ التحاق ${sel.length} موظفاً في ${p.company} من ${pv.from} إلى ${pv.to}`,
+      changes: [
+        { label: 'الموظفون المتأثرون', from: `${sel.length} موظفاً محدداً من أصل ${pv.count} في ${p.company} تاريخ التحاقهم ${pv.from}`, to: `تاريخ الالتحاق = ${pv.to}` },
+        { label: 'باقي الموظفين', from: '—', to: 'بلا تغيير' },
+      ],
+    };
+    rules.requestApproval(action, () => {
+      const r = applyBulkShiftStart(p.companyId, p.from, sel);
+      if (r && r.ok) { toast(`تم نقل تاريخ التحاق ${r.applied} موظفاً إلى ${pv.to} وسُجل في سجل العمليات`, 1); A.c16Cancel(); refresh(); }
+      else { c16Error.value = (r && r.error) || 'تعذر التطبيق'; refresh(); }
       return !!(r && r.ok);
     });
   },
@@ -310,7 +362,7 @@ const A = {
   pcSave: () => window.A12.pcSave(),
   pcScanners: () => window.A12.pcScanners(),
 };
-function refresh() { ver.value++; loadBulkPreview(); }
+function refresh() { ver.value++; loadBulkPreview(); loadC16Groups(); }
 defineExpose({ refresh });
 </script>
 
@@ -333,6 +385,37 @@ defineExpose({ refresh });
             <button class="btn" :disabled="!bulkCount" @click="A.bulkRaise"><span v-html="icon('up', 15)"></span> رفع الكل للحد الأدنى ({{ num(bulkCount) }})</button>
           </div>
           <p v-if="bulkError" class="mut" style="color:var(--bad)">{{ bulkError }}</p>
+        </div>
+        <div style="margin-top:12px;border-top:1px solid var(--bd);padding-top:12px">
+          <h4 style="margin:0 0 6px">تصحيح جماعي لتواريخ الالتحاق في آخر الشهر (C16)</h4>
+          <p class="mut">تواريخ الالتحاق اللي واقعة في آخر يوم من الشهر غالباً غلط — المفروض أول الشهر التالي. المجموعات هنا محسوبة من الموظفين على طول، مش محتاجة تشغّل لوحة جودة البيانات. اختر مجموعة وعاين القائمة كاملة قبل التصحيح؛ تقدر تلغي علامة أي اسم مش محتاج تصحيح. التنفيذ بيعرض معاينة وبيحتاج تأكيد بكتابة كلمة «تأكيد».</p>
+          <div v-if="!c16Groups.length" class="mut">لا توجد تواريخ التحاق في آخر الشهر حالياً.</div>
+          <div v-for="g in c16Groups" :key="g.key" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">
+            <span>{{ g.company }} — {{ g.from }} ← {{ g.to }} ({{ num(g.count) }} موظفاً: {{ num(g.active) }} نشط، {{ num(g.resigned) }} مستقيل)</span>
+            <button class="btn s" @click="A.c16Open(g)">معاينة وتصحيح جماعي</button>
+          </div>
+          <div v-if="c16Pending" style="margin-top:12px">
+            <h4 style="margin:0 0 6px">معاينة التصحيح الجماعي — {{ c16Preview ? c16Preview.title : '…' }}</h4>
+            <p v-if="c16Preview" class="mut">{{ c16Preview.summary }}</p>
+            <p class="mut">علّم أو ألغِ علامة أي اسم — التصحيح يشمل المحددين فقط.</p>
+            <div v-if="c16Preview" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">
+              <span class="mut">المحدد: <b>{{ num(c16Selected.length) }} من {{ num(c16Preview.changes.length) }}</b></span>
+              <button class="btn s" @click="A.c16SelectAll">تحديد الكل</button>
+              <button class="btn s" @click="A.c16DeselectAll">إلغاء تحديد الكل</button>
+            </div>
+            <div v-if="c16Preview" style="max-height:300px;overflow:auto;border:1px solid var(--bd)">
+              <label v-for="ch in c16Preview.changes" :key="ch.empId" style="display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--bd)">
+                <input type="checkbox" :value="ch.empId" v-model="c16Selected">
+                <span>{{ ch.label }}</span>
+                <span class="mut" style="margin-inline-start:auto">{{ ch.from }} ← {{ ch.to }}</span>
+              </label>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px">
+              <button v-if="c16Preview" class="btn" :disabled="!c16Selected.length" @click="A.c16Confirm">تأكيد التطبيق</button>
+              <button class="btn s" @click="A.c16Cancel">إلغاء</button>
+            </div>
+            <p v-if="c16Error" class="mut" style="color:var(--bad)">{{ c16Error }}</p>
+          </div>
         </div>
       </div>
       <div class="card">

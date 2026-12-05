@@ -192,7 +192,8 @@ export function buildQualityBoard(input = {}) {
       key: `C16#${e.id}`, checkId: 'C16', label: e.name || '—',
       detail: `تاريخ الالتحاق ${e.start} هو آخر يوم في الشهر — المقترح ${proposed} (أول الشهر التالي)`,
       empId: e.id || '', empName: e.name || '', company: co ? String(co.name || '') : '',
-      payload: { t: 'month-end-start', empId: e.id || '', start: String(e.start), proposed },
+      status: e.status || '',
+      payload: { t: 'month-end-start', empId: e.id || '', start: String(e.start), proposed, companyId: e.cid || '' },
     });
   }
   const byCheck = (id) => items.filter((i) => i.checkId === id);
@@ -423,6 +424,80 @@ export function applyBulkRaiseMin(emps, cfgMin) {
   if (!applied) return { ok: false, error: 'انتهت صلاحية المعاينة — الأجور فوق الحد الأدنى الآن' };
   const detail = `${pv.title} — رفع جماعي (C13): رُفع أجر ${applied} موظفاً نشطاً إلى الحد الأدنى ${pv.min}. ${qualityFixLogToken('C13', 'bulk', 'raise-wage-min')}`;
   return { ok: true, checkId: 'C13', title: pv.title, applied, count: applied, log: { action: QUALITY_LOG_ACTION, detail, eid: '' } };
+}
+
+// ---------- التصحيح الجماعي لتواريخ آخر الشهر (C16) ----------
+// نفس نمط «رفع الكل للحد الأدنى» (C13): أهداف + معاينة قراءة فقط +
+// تطبيق يعيد الحساب من البيانات الحية فيتخطى من تغيّر تحته.
+// الفرق عن C13: المجموعة تُحدَّد بالشركة + التاريخ (لا بالحد الأدنى)،
+// وتشمل المستقيلين أيضاً — تاريخ الالتحاق سجل تاريخي يصحَّح للجميع،
+// والإصلاح الفردي (shift-start) نفسه لا يفرّق بالحالة. المقترح أول
+// الشهر التالي دائماً (firstOfNextMonth)؛ بلا تاريخ مكتوب في الكود.
+export function bulkShiftStartTargets(emps, companyId, from) {
+  const cid = String(companyId || '');
+  const f = String(from || '');
+  if (!cid || !isMonthEnd(f)) return [];
+  return (emps || [])
+    .filter((e) => e && e.cid === cid && String(e.start || '') === f)
+    .map((e) => ({ id: e.id, name: e.name || '—', status: e.status || '', start: f }));
+}
+// جرد مجموعات تواريخ آخر الشهر (C16 — بلا لوحة): تُحسب عند الطلب من
+// سجلات الموظفين أنفسهم، لا تعتمد على مفتاح لوحة الجودة ولا على شهر
+// كشوف. كل مجموعة = شركة + تاريخ آخر شهر، مرتبة بالأكثر عدداً أولاً؛
+// تستعملها الإعدادات لعرض زر التصحيح الجماعي دون تشغيل اللوحة.
+export function listMonthEndStartGroups(emps, companies) {
+  const byKey = new Map();
+  for (const e of (emps || [])) {
+    if (!e || !e.start || !isMonthEnd(e.start)) continue;
+    const cid = e.cid || '';
+    const key = `${cid}|${e.start}`;
+    let g = byKey.get(key);
+    if (!g) {
+      const co = (companies || []).find((x) => x && x.id === cid);
+      g = { key, companyId: cid, company: co ? String(co.name || '') : '', from: String(e.start), to: firstOfNextMonth(e.start), count: 0, active: 0, resigned: 0 };
+      byKey.set(key, g);
+    }
+    g.count++;
+    if (e.status && e.status !== 'active') g.resigned++;
+    else g.active++;
+  }
+  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  return [...byKey.values()].sort((a, b) => b.count - a.count || cmp(a.company, b.company) || cmp(a.from, b.from));
+}
+export function previewBulkShiftStart(emps, companyId, from) {
+  const cid = String(companyId || '');
+  const f = String(from || '');
+  if (!cid) return { ok: false, error: 'اختر شركة أولاً' };
+  if (!isMonthEnd(f)) return { ok: false, error: 'التاريخ ليس آخر يوم في الشهر' };
+  const targets = bulkShiftStartTargets(emps, cid, f);
+  if (!targets.length) return { ok: false, error: 'لا يوجد موظفون بهذا التاريخ في هذه الشركة' };
+  const to = firstOfNextMonth(f);
+  return {
+    ok: true, checkId: 'C16', title: QUALITY_FIX_LABELS['shift-start'],
+    summary: `يُنقل تاريخ التحاق ${targets.length} موظفاً من ${f} (آخر يوم في الشهر) إلى ${to} (أول الشهر التالي).`,
+    count: targets.length, companyId: cid, from: f, to,
+    changes: targets.map((t) => ({ label: t.name + (t.status && t.status !== 'active' ? ' (مستقيل)' : ''), from: f, to, empId: t.id })),
+    ops: targets.map((t) => ({ kind: 'shift-start', empId: t.id, from: f, to })),
+  };
+}
+export function applyBulkShiftStart(emps, companyId, from, selectedIds) {
+  const pv = previewBulkShiftStart(emps, companyId, from);
+  if (!pv.ok) return pv;
+  // قائمة الاختيار من المعاينة: إن مُررت تُصحَّح المحددة فقط؛ وقائمة
+  // فارغة تُرفض (لا تطبيق بلا تحديد)؛ وبلا قائمة تُصحَّح كل الأهداف.
+  const sel = Array.isArray(selectedIds) ? new Set(selectedIds.map(String)) : null;
+  if (sel && sel.size === 0) return { ok: false, error: 'لم تختر أي موظف — حدّد موظفاً واحداً على الأقل' };
+  let applied = 0;
+  for (const op of pv.ops) {
+    if (sel && !sel.has(String(op.empId))) continue;
+    const emp = findEmp(emps, op.empId);
+    if (!emp || String(emp.start || '') !== pv.from) continue;
+    emp.start = op.to;
+    applied++;
+  }
+  if (!applied) return { ok: false, error: 'انتهت صلاحية المعاينة — تغيّرت التواريخ تحتها' };
+  const detail = `${pv.title} — تصحيح جماعي (C16): نُقل تاريخ التحاق ${applied} موظفاً من ${pv.from} إلى ${pv.to}. ${qualityFixLogToken('C16', 'bulk', 'shift-start')}`;
+  return { ok: true, checkId: 'C16', title: pv.title, applied, count: applied, log: { action: QUALITY_LOG_ACTION, detail, eid: '' } };
 }
 
 // ---------- صفحة صحة النظام (قراءة واحدة — بلا أفعال مؤثرة) ----------
