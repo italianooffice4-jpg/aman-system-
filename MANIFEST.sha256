@@ -208,7 +208,7 @@ a04af1f0b709e2e128e804022dc930a96edf5646329520881fa4c1d206806083  ./AmanSystem_v
 dfebc8a114873b2f95770acd9487ed2f1ce89d1287b2915a1122b5c17cf2c838  ./BUILD_AND_RUN.md
 87f8a32817d5304fbd40282e32136686e7006dd316e3129acda4146870e6b9e7  ./FX_NOTES.md
 ab91b8d2131e9767a369bc925f23d377f9431b5848ce8746c9e682dfd9644744  ./HANDOFF.md
-2244d53c0f5cdf7eaf8acad61c8773ab01f22bc3e46fde1036b82823966170c9  ./MANIFEST.sha256
+e8228e3526195be45cf15c9e10e11a1e4f6d85a9c2f06da7623eecd98ca2a535  ./MANIFEST.sha256
 bbc5547b71c0d79ef2cb8b400bc5274569229628de9432f07e6797f10427a9d5  ./NEXT_STEPS.md
 c206f18e93eed85f4b05505b4b83f3412c1700d062d21354aef443dc150564ec  ./PHASE1_NOTES.md
 84cc1c9ad5e80f840b7ea6e8df7992fb4f9c24ca01ecc25ca8e1376710cac0ef  ./PHASE2_NOTES.md
@@ -291,7 +291,7 @@ d19cebbf946e75d409486db636491b86acff05206581b86486be0cf4e97269db  ./android/src/
 acba564358ecf7b7fe4f6a5dec7f7efe2c377ac6b0c5097dc3edbd8289309331  ./android/src/forms/nosi-logo.png
 bcc58b44da5f483d0b7d2e0a1cc656cef024ab163e65559ce9914b765822856b  ./android/src/merge/aman-ai-hard.js
 80c8c2bd499ccd7ef53e9b8c08cfafe3f19d0a6630da1f00cdbbc679c89c5655  ./android/src/merge/aman-android-back.js
-66af4ce9f0c789d892bb351ccc5197be3a14a378351773660c87ed6b138befbe  ./android/src/merge/aman-core.bundle.js
+22f78e5fe860d25b8d807dc60c665bfc88052da7860396ed928c3b26758289de  ./android/src/merge/aman-core.bundle.js
 a298b015ef4ea3a000f46357b9d94a7c1c3d345f2eb9f3de03a813fbeffa22a2  ./android/src/merge/aman-iconbox.css
 ced44a37ceaeee74e55e509987902346f11038434bf900b1784a10d7103e7b26  ./android/src/merge/aman-iconbox.js
 edff4322759ffa2d90fa63af6704e94a02173a9268c054d86b2e56caab2dad51  ./android/src/merge/aman-navbar.css
@@ -468,7 +468,7 @@ a6000dd955d4744b945870dcb793457fc3c5e0603256c86c0fe557875255e747  ./desktop/src/
 d19cebbf946e75d409486db636491b86acff05206581b86486be0cf4e97269db  ./desktop/src/forms/nosi-logo-round.png
 acba564358ecf7b7fe4f6a5dec7f7efe2c377ac6b0c5097dc3edbd8289309331  ./desktop/src/forms/nosi-logo.png
 bcc58b44da5f483d0b7d2e0a1cc656cef024ab163e65559ce9914b765822856b  ./desktop/src/merge/aman-ai-hard.js
-66af4ce9f0c789d892bb351ccc5197be3a14a378351773660c87ed6b138befbe  ./desktop/src/merge/aman-core.bundle.js
+22f78e5fe860d25b8d807dc60c665bfc88052da7860396ed928c3b26758289de  ./desktop/src/merge/aman-core.bundle.js
 a298b015ef4ea3a000f46357b9d94a7c1c3d345f2eb9f3de03a813fbeffa22a2  ./desktop/src/merge/aman-iconbox.css
 ced44a37ceaeee74e55e509987902346f11038434bf900b1784a10d7103e7b26  ./desktop/src/merge/aman-iconbox.js
 edff4322759ffa2d90fa63af6704e94a02173a9268c054d86b2e56caab2dad51  ./desktop/src/merge/aman-navbar.css
@@ -505,7 +505,7 @@ d264a846fcd7463ad6a03bc80abeb6c536a9379acd360858057d0c6671b3ade5  ./desktop/src/
 3fb311ddb949b2acc77d0682f5f4f8634e935120d31dea42ce487bf9514f31e5  ./desktop/tests/golden/README.md
 c3756e4836a2728d1bdb94f9039a476a9f363397ed8beec39940bd8443effeae  ./desktop/tests/golden/cases.json
 5355b3291c8320ae60102993f65444f2b87de2eaf5d484a74b66b2c959465a4c  ./desktop/tests/golden/expected.json
-2f2d22ef013349cb642ef8045367b3303abfb4c98f773af9e997b4096f86dfce  ./desktop/tests/golden/form2-run.mjs
+d4330816376a07d62496523871c6e6efc862ef727a973c0d970840d1b311a232  ./desktop/tests/golden/form2-run.mjs
 9635a28c91032ee9a016df1b0c790818123161df3690d85bd9f768a7c779bcea  ./desktop/tests/golden/packaging-run.mjs
 8d716a266900ef9a145d03538a47c28876e7f82ce675a74f708952fbb6564f2f  ./desktop/tests/golden/run.mjs
 677d7e76c9a707f9171479c14e4c746802de123bbd7a99e52e3cb0b649dde3a1  ./desktop/tests/golden/wave1-cases.json
@@ -707,7 +707,7 @@ f7290ca0a9b740da936fc6b02a836c2c6b8831e65ceedafc052b6abdf4ee16cd  ./packages/ama
 73d1040ff397c745507535e93f04e564c29e7986b8cbaaab9f127c3ad9c02d55  ./packages/aman-core/src/data-service.js
 53fc0e0f6c2fc5d3a98d0a0837a778fe0784baaa3e6e35ca7cb1a9e308c5d6b4  ./packages/aman-core/src/dx.js
 e61ddb589dce25640a8189af45abff8445c59094a3da58eab6dcdd97d191293b  ./packages/aman-core/src/fileno.js
-7ba0548c1523b2d24d5350e921890b14706ea82f5b66e348fea717eef186bd75  ./packages/aman-core/src/form2.js
+88ab84ba775d062250338dffc099100f5135b0b031cb609752f6fe30c5c7bca8  ./packages/aman-core/src/form2.js
 ed1d07bf96dae4709f1f50673d6ea5769077c29e35d90e89b7571e64063f57c6  ./packages/aman-core/src/index.js
 e11819a9030997639fc9947e46f3a2c370814bbe636a93e9a185c4b44136e27d  ./packages/aman-core/src/matching.js
 c25e0be6d4b8cf3e60f82a0f3f2b377a2964a6e302f36edf41b8fd59c7da48a0  ./packages/aman-core/src/mirror.js
