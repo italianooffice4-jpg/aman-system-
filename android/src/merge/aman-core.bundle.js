@@ -146,6 +146,7 @@ var amanCore = (() => {
     annotateRecon: () => annotateRecon,
     appendAudit: () => appendAudit,
     applyBulkRaiseMin: () => applyBulkRaiseMin,
+    applyBulkShiftStart: () => applyBulkShiftStart,
     applyFix: () => applyFix,
     applyResolvedRow: () => applyResolvedRow,
     applySyncBatch: () => applySyncBatch,
@@ -161,6 +162,7 @@ var amanCore = (() => {
     buildResolution: () => buildResolution,
     buildReviewQueue: () => buildReviewQueue,
     bulkRaiseMinTargets: () => bulkRaiseMinTargets,
+    bulkShiftStartTargets: () => bulkShiftStartTargets,
     bumpAiQuota: () => bumpAiQuota,
     calc: () => calc,
     calcPiasters: () => calcPiasters,
@@ -238,6 +240,7 @@ var amanCore = (() => {
     itemMatchConfidence: () => itemMatchConfidence,
     latestPayrollMonth: () => latestPayrollMonth,
     licenseAlerts: () => licenseAlerts,
+    listMonthEndStartGroups: () => listMonthEndStartGroups,
     makeEnvelope: () => makeEnvelope,
     makeRunReport: () => makeRunReport,
     mapAction: () => mapAction,
@@ -271,6 +274,7 @@ var amanCore = (() => {
     payAlerts: () => payAlerts,
     previewAlertRule: () => previewAlertRule,
     previewBulkRaiseMin: () => previewBulkRaiseMin,
+    previewBulkShiftStart: () => previewBulkShiftStart,
     previewFix: () => previewFix,
     qualityEnabled: () => qualityEnabled,
     qualityFixLogToken: () => qualityFixLogToken,
@@ -4713,7 +4717,8 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
         empId: e.id || "",
         empName: e.name || "",
         company: co ? String(co.name || "") : "",
-        payload: { t: "month-end-start", empId: e.id || "", start: String(e.start), proposed }
+        status: e.status || "",
+        payload: { t: "month-end-start", empId: e.id || "", start: String(e.start), proposed, companyId: e.cid || "" }
       });
     }
     const byCheck = (id) => items.filter((i) => i.checkId === id);
@@ -4955,6 +4960,69 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     if (!applied) return { ok: false, error: "\u0627\u0646\u062A\u0647\u062A \u0635\u0644\u0627\u062D\u064A\u0629 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u2014 \u0627\u0644\u0623\u062C\u0648\u0631 \u0641\u0648\u0642 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0627\u0644\u0622\u0646" };
     const detail = `${pv.title} \u2014 \u0631\u0641\u0639 \u062C\u0645\u0627\u0639\u064A (C13): \u0631\u064F\u0641\u0639 \u0623\u062C\u0631 ${applied} \u0645\u0648\u0638\u0641\u0627\u064B \u0646\u0634\u0637\u0627\u064B \u0625\u0644\u0649 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 ${pv.min}. ${qualityFixLogToken("C13", "bulk", "raise-wage-min")}`;
     return { ok: true, checkId: "C13", title: pv.title, applied, count: applied, log: { action: QUALITY_LOG_ACTION, detail, eid: "" } };
+  }
+  function bulkShiftStartTargets(emps, companyId, from) {
+    const cid = String(companyId || "");
+    const f = String(from || "");
+    if (!cid || !isMonthEnd(f)) return [];
+    return (emps || []).filter((e) => e && e.cid === cid && String(e.start || "") === f).map((e) => ({ id: e.id, name: e.name || "\u2014", status: e.status || "", start: f }));
+  }
+  function listMonthEndStartGroups(emps, companies) {
+    const byKey = /* @__PURE__ */ new Map();
+    for (const e of emps || []) {
+      if (!e || !e.start || !isMonthEnd(e.start)) continue;
+      const cid = e.cid || "";
+      const key = `${cid}|${e.start}`;
+      let g = byKey.get(key);
+      if (!g) {
+        const co = (companies || []).find((x) => x && x.id === cid);
+        g = { key, companyId: cid, company: co ? String(co.name || "") : "", from: String(e.start), to: firstOfNextMonth(e.start), count: 0, active: 0, resigned: 0 };
+        byKey.set(key, g);
+      }
+      g.count++;
+      if (e.status && e.status !== "active") g.resigned++;
+      else g.active++;
+    }
+    const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+    return [...byKey.values()].sort((a, b) => b.count - a.count || cmp(a.company, b.company) || cmp(a.from, b.from));
+  }
+  function previewBulkShiftStart(emps, companyId, from) {
+    const cid = String(companyId || "");
+    const f = String(from || "");
+    if (!cid) return { ok: false, error: "\u0627\u062E\u062A\u0631 \u0634\u0631\u0643\u0629 \u0623\u0648\u0644\u0627\u064B" };
+    if (!isMonthEnd(f)) return { ok: false, error: "\u0627\u0644\u062A\u0627\u0631\u064A\u062E \u0644\u064A\u0633 \u0622\u062E\u0631 \u064A\u0648\u0645 \u0641\u064A \u0627\u0644\u0634\u0647\u0631" };
+    const targets = bulkShiftStartTargets(emps, cid, f);
+    if (!targets.length) return { ok: false, error: "\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0648\u0638\u0641\u0648\u0646 \u0628\u0647\u0630\u0627 \u0627\u0644\u062A\u0627\u0631\u064A\u062E \u0641\u064A \u0647\u0630\u0647 \u0627\u0644\u0634\u0631\u0643\u0629" };
+    const to = firstOfNextMonth(f);
+    return {
+      ok: true,
+      checkId: "C16",
+      title: QUALITY_FIX_LABELS["shift-start"],
+      summary: `\u064A\u064F\u0646\u0642\u0644 \u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062A\u062D\u0627\u0642 ${targets.length} \u0645\u0648\u0638\u0641\u0627\u064B \u0645\u0646 ${f} (\u0622\u062E\u0631 \u064A\u0648\u0645 \u0641\u064A \u0627\u0644\u0634\u0647\u0631) \u0625\u0644\u0649 ${to} (\u0623\u0648\u0644 \u0627\u0644\u0634\u0647\u0631 \u0627\u0644\u062A\u0627\u0644\u064A).`,
+      count: targets.length,
+      companyId: cid,
+      from: f,
+      to,
+      changes: targets.map((t) => ({ label: t.name + (t.status && t.status !== "active" ? " (\u0645\u0633\u062A\u0642\u064A\u0644)" : ""), from: f, to, empId: t.id })),
+      ops: targets.map((t) => ({ kind: "shift-start", empId: t.id, from: f, to }))
+    };
+  }
+  function applyBulkShiftStart(emps, companyId, from, selectedIds) {
+    const pv = previewBulkShiftStart(emps, companyId, from);
+    if (!pv.ok) return pv;
+    const sel = Array.isArray(selectedIds) ? new Set(selectedIds.map(String)) : null;
+    if (sel && sel.size === 0) return { ok: false, error: "\u0644\u0645 \u062A\u062E\u062A\u0631 \u0623\u064A \u0645\u0648\u0638\u0641 \u2014 \u062D\u062F\u0651\u062F \u0645\u0648\u0638\u0641\u0627\u064B \u0648\u0627\u062D\u062F\u0627\u064B \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644" };
+    let applied = 0;
+    for (const op of pv.ops) {
+      if (sel && !sel.has(String(op.empId))) continue;
+      const emp = findEmp2(emps, op.empId);
+      if (!emp || String(emp.start || "") !== pv.from) continue;
+      emp.start = op.to;
+      applied++;
+    }
+    if (!applied) return { ok: false, error: "\u0627\u0646\u062A\u0647\u062A \u0635\u0644\u0627\u062D\u064A\u0629 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u2014 \u062A\u063A\u064A\u0651\u0631\u062A \u0627\u0644\u062A\u0648\u0627\u0631\u064A\u062E \u062A\u062D\u062A\u0647\u0627" };
+    const detail = `${pv.title} \u2014 \u062A\u0635\u062D\u064A\u062D \u062C\u0645\u0627\u0639\u064A (C16): \u0646\u064F\u0642\u0644 \u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062A\u062D\u0627\u0642 ${applied} \u0645\u0648\u0638\u0641\u0627\u064B \u0645\u0646 ${pv.from} \u0625\u0644\u0649 ${pv.to}. ${qualityFixLogToken("C16", "bulk", "shift-start")}`;
+    return { ok: true, checkId: "C16", title: pv.title, applied, count: applied, log: { action: QUALITY_LOG_ACTION, detail, eid: "" } };
   }
   var fmtDate = (iso) => String(iso || "").slice(0, 10) + " " + String(iso || "").slice(11, 16);
   var fmtSize = (bytes) => {

@@ -5,7 +5,7 @@ import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import Select from 'primevue/select';
 import Button from 'primevue/button';
-import { qualityEnabled, qualityBoard, previewQualityFix, applyQualityFix } from './core/quality.js';
+import { qualityEnabled, qualityBoard, previewQualityFix, applyQualityFix, previewBulkShiftStart, applyBulkShiftStart } from './core/quality.js';
 
 const ver = ref(0);
 const co = ref('');
@@ -78,6 +78,62 @@ function confirmFix() {
   if (r && r.ok) { cancelFix(); refresh(); try { toast('تم تطبيق الإصلاح وسُجل في سجل العمليات', 1); } catch (e) { /* لا شيء */ } }
   else fixError.value = (r && r.error) || 'تعذر التطبيق';
 }
+// التصحيح الجماعي C16: تجميع عناصر الفحص حسب الشركة + التاريخ، ومعاينة
+// القائمة الكاملة أولاً، ثم بوابة الموافقة (bulk-edit مع كتابة «تأكيد»)
+// قبل التطبيق — بلا تنفيذ صامت، وبإعادة حساب من النواة عند التطبيق.
+const bulkPending = ref(null);
+const bulkPreview = ref(null);
+const bulkSelected = ref([]);
+const bulkError = ref('');
+const c16Groups = computed(() => {
+  const ch = (board.value && board.value.checks || []).find((c) => c.id === 'C16');
+  const map = new Map();
+  for (const it of (ch && ch.items) || []) {
+    const cid = (it.payload && it.payload.companyId) || '';
+    const start = (it.payload && it.payload.start) || '';
+    const key = cid + '|' + start;
+    let g = map.get(key);
+    if (!g) { g = { key, companyId: cid, company: it.company || '', start, proposed: (it.payload && it.payload.proposed) || '', count: 0, active: 0, resigned: 0 }; map.set(key, g); }
+    g.count++;
+    if (it.status && it.status !== 'active') g.resigned++;
+    else g.active++;
+  }
+  return [...map.values()];
+});
+function openBulkShift(g) {
+  bulkPending.value = { companyId: g.companyId, from: g.start, company: g.company };
+  bulkPreview.value = null;
+  bulkError.value = '';
+  const r = previewBulkShiftStart(g.companyId, g.start);
+  if (r && r.ok) { bulkPreview.value = r; bulkSelected.value = r.changes.map((c) => c.empId); }
+  else bulkError.value = (r && r.error) || 'تعذرت المعاينة';
+}
+function cancelBulk() { bulkPending.value = null; bulkPreview.value = null; bulkSelected.value = []; bulkError.value = ''; }
+function bulkSelectAll() { bulkSelected.value = bulkPreview.value ? bulkPreview.value.changes.map((c) => c.empId) : []; }
+function bulkDeselectAll() { bulkSelected.value = []; }
+function confirmBulkShift() {
+  const p = bulkPending.value;
+  const pv = bulkPreview.value;
+  const sel = bulkSelected.value || [];
+  if (!p || !pv || !pv.ok || !sel.length) return;
+  const rules = (typeof window !== 'undefined' && window.__amanRules) || null;
+  if (!rules || typeof rules.requestApproval !== 'function') { bulkError.value = 'نافذة الموافقة غير متاحة — أعد تحميل الصفحة'; return; }
+  const action = {
+    kind: 'bulk-edit',
+    target: 'bulk-shift-start',
+    targetLabel: `نقل تاريخ التحاق ${sel.length} موظفاً في ${p.company} من ${pv.from} إلى ${pv.to}`,
+    changes: [
+      { label: 'الموظفون المتأثرون', from: `${sel.length} موظفاً محدداً من أصل ${pv.count} في ${p.company} تاريخ التحاقهم ${pv.from}`, to: `تاريخ الالتحاق = ${pv.to}` },
+      { label: 'باقي الموظفين', from: '—', to: 'بلا تغيير' },
+    ],
+  };
+  rules.requestApproval(action, () => {
+    const r = applyBulkShiftStart(p.companyId, p.from, sel);
+    if (r && r.ok) { cancelBulk(); refresh(); try { toast(`تم نقل تاريخ التحاق ${r.applied} موظفاً إلى ${pv.to} وسُجل في سجل العمليات`, 1); } catch (e) { /* لا شيء */ } }
+    else { bulkError.value = (r && r.error) || 'تعذر التطبيق'; refresh(); }
+    return !!(r && r.ok);
+  });
+}
 const companies = computed(() => { ver.value; return S.companies.map((c) => ({ v: c.id, l: c.name })); });
 const rows = computed(() => {
   ver.value;
@@ -147,6 +203,13 @@ defineExpose({ refresh });
           <div v-if="ch.items && ch.items.length" class="mt">
             <h4>{{ ch.id }} — {{ ch.title }} ({{ num(ch.items.length) }}) <Button size="small" text :label="openCheck === ch.id ? 'إخفاء' : 'عرض العناصر'" @click="toggleCheck(ch.id)" /></h4>
             <template v-if="openCheck === ch.id">
+              <div v-if="ch.id === 'C16' && c16Groups.length" class="mt">
+                <h5>تصحيح جماعي حسب الشركة والتاريخ — المعاينة تعرض القائمة الكاملة أولاً</h5>
+                <div v-for="g in c16Groups" :key="g.key" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">
+                  <span>{{ g.company }} — {{ g.start }} ← {{ g.proposed }} ({{ num(g.count) }} موظفاً: {{ num(g.active) }} نشط، {{ num(g.resigned) }} مستقيل)</span>
+                  <Button size="small" label="معاينة وتصحيح جماعي" @click="openBulkShift(g)" />
+                </div>
+              </div>
               <DataTable :value="openPageItems" dataKey="key">
                 <Column field="label" header="الموظف / البيان" />
                 <Column field="company" header="الشركة" />
@@ -178,6 +241,28 @@ defineExpose({ refresh });
             <Button size="small" text severity="secondary" label="إلغاء" @click="cancelFix" />
           </div>
           <p v-if="fixError" class="mut" style="color:var(--bad)">{{ fixError }}</p>
+        </div>
+        <div v-if="bulkPending" class="card mt" style="box-shadow:none">
+          <h4>معاينة التصحيح الجماعي — {{ bulkPreview ? bulkPreview.title : '…' }}</h4>
+          <p v-if="bulkPreview" class="mut">{{ bulkPreview.summary }}</p>
+          <p class="mut">علّم أو ألغِ علامة أي اسم — التصحيح يشمل المحددين فقط.</p>
+          <div v-if="bulkPreview" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">
+            <span class="mut">المحدد: <b>{{ num(bulkSelected.length) }} من {{ num(bulkPreview.changes.length) }}</b></span>
+            <Button size="small" text label="تحديد الكل" @click="bulkSelectAll" />
+            <Button size="small" text label="إلغاء تحديد الكل" @click="bulkDeselectAll" />
+          </div>
+          <div v-if="bulkPreview" style="max-height:300px;overflow:auto;border:1px solid var(--bd)">
+            <label v-for="ch in bulkPreview.changes" :key="ch.empId" style="display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--bd)">
+              <input type="checkbox" :value="ch.empId" v-model="bulkSelected">
+              <span>{{ ch.label }}</span>
+              <span class="mut" style="margin-inline-start:auto">{{ ch.from }} ← {{ ch.to }}</span>
+            </label>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <Button v-if="bulkPreview" label="تأكيد التطبيق" :disabled="!bulkSelected.length" @click="confirmBulkShift" />
+            <Button size="small" text severity="secondary" label="إلغاء" @click="cancelBulk" />
+          </div>
+          <p v-if="bulkError" class="mut" style="color:var(--bad)">{{ bulkError }}</p>
         </div>
       </template>
     </div>
