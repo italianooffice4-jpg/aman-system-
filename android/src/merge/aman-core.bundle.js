@@ -4366,7 +4366,7 @@ body{width:283mm;margin:0 auto;font-size:10pt;line-height:1.3}
 .cofields .field{float:right;width:49%;margin:.8mm 0;font-size:10.5pt}
 .cofields .field:nth-child(2){float:left}
 .cofields .lbl{float:right;white-space:nowrap;font-weight:700}
-.cofields .wbox{display:block;overflow:hidden;border:1px solid #000;height:5.5mm;margin-right:2mm}
+.cofields .wbox{display:block;overflow:hidden;border:1px solid #000;height:5.5mm;margin-right:2mm;text-align:center;line-height:5.5mm}
 .title{text-align:center;font-weight:700;font-size:12pt;margin:1.5mm 0 1mm}
 .rule{border:0;border-top:1.5px solid #000;margin:1mm 0 2mm}
 .totals{font-size:10.5pt;font-weight:700;margin:1mm 0}
@@ -4406,7 +4406,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
 <td class="l">${eagle}<span class="gap"></span><span class="txt"><span class="t1">\u062C\u0645\u0647\u0648\u0631\u064A\u0629 \u0645\u0635\u0631 \u0627\u0644\u0639\u0631\u0628\u064A\u0629</span><br><span class="t2">\u0648\u0632\u0627\u0631\u0629 \u0627\u0644\u062A\u0636\u0627\u0645\u0646 \u0627\u0644\u0627\u062C\u062A\u0645\u0627\u0639\u064A</span></span></td>
 </tr></table>`;
     const cofields = `<div class="cofields">
-<div class="row"><div class="field"><span class="lbl">\u0627\u0633\u0645 \u0627\u0644\u0645\u0646\u0634\u0623\u0629:</span><span class="wbox"></span></div><div class="field"><span class="lbl">\u0631\u0642\u0645 \u0627\u0644\u0645\u0646\u0634\u0623\u0629:</span><span class="wbox"></span></div></div>
+<div class="row"><div class="field"><span class="lbl">\u0627\u0633\u0645 \u0627\u0644\u0645\u0646\u0634\u0623\u0629:</span><span class="wbox">${escH(h.cName)}</span></div><div class="field"><span class="lbl">\u0631\u0642\u0645 \u0627\u0644\u0645\u0646\u0634\u0623\u0629:</span><span class="wbox">${escH(h.cNo)}</span></div></div>
 <div class="row"><div class="field"><span class="lbl">\u0645\u0646\u0637\u0642\u0629:</span><span class="wbox"></span></div><div class="field"><span class="lbl">\u0645\u0643\u062A\u0628:</span><span class="wbox"></span></div></div>
 </div>`;
     const totals = `<div class="totals"><div class="trow"><span class="c">\u0625\u062C\u0645\u0627\u0644\u064A \u0639\u062F\u062F \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645: ${arDigits(data.counts.n)} \u0639\u0627\u0645\u0644\u0627</span><span class="s">\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0623\u062C\u0648\u0631 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A\u0629 \u0627\u0644\u0634\u0647\u0631\u064A\u0629 \u0628\u0639\u062F \u0627\u0644\u062A\u0639\u062F\u064A\u0644: ${arDigits(data.counts.sumW)}</span></div></div>`;
@@ -4439,15 +4439,17 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     const wb = new ExcelJS.Workbook();
     wb.creator = "Aman System";
     const ws = wb.addWorksheet("\u0646\u0645\u0648\u0630\u062C 2", { views: [{ rightToLeft: true }] });
-    ws.columns = [{ width: 20 }, { width: 42 }, { width: 20 }, { width: 20 }];
+    ws.columns = [{ width: 20 }, { width: 48 }, { width: 20 }, { width: 20 }];
     const B = { name: "Calibri", size: 11, bold: true };
     const N = { name: "Calibri", size: 11 };
     const HDR_FILL = { type: "pattern", pattern: "solid", fgColor: { argb: "FFD9D9D9" } };
     ws.getRow(1).height = 48;
-    ws.mergeCells("B1:D1");
     xlsxCell(ws, "B1", h.authority, { font: { ...B, size: 14 }, alignment: { horizontal: "right", vertical: "middle" }, border: false });
-    ws.mergeCells("A2:D2");
-    xlsxCell(ws, "A2", "\u0635\u0646\u062F\u0648\u0642\u0649 \u0627\u0644\u0639\u0627\u0645\u0644\u064A\u0646 \u0628\u0642\u0637\u0627\u0639 \u0627\u0644\u0627\u0639\u0645\u0627\u0644 \u0627\u0644\u0639\u0627\u0645 \u0648\u0627\u0644\u062E\u0627\u0635 \u0648\u0627\u0644\u062D\u0643\u0648\u0645\u0649", { font: { ...B, size: 11 }, alignment: { horizontal: "right", vertical: "middle" }, border: false });
+    ws.mergeCells("C1:D1");
+    xlsxCell(ws, "C1", "\u062C\u0645\u0647\u0648\u0631\u064A\u0629 \u0645\u0635\u0631 \u0627\u0644\u0639\u0631\u0628\u064A\u0629", { font: { ...B, size: 12 }, alignment: { horizontal: "center", vertical: "middle" }, border: false });
+    xlsxCell(ws, "B2", "\u0635\u0646\u062F\u0648\u0642\u0649 \u0627\u0644\u0639\u0627\u0645\u0644\u064A\u0646 \u0628\u0642\u0637\u0627\u0639 \u0627\u0644\u0627\u0639\u0645\u0627\u0644 \u0627\u0644\u0639\u0627\u0645 \u0648\u0627\u0644\u062E\u0627\u0635 \u0648\u0627\u0644\u062D\u0643\u0648\u0645\u0649", { font: { ...B, size: 11 }, alignment: { horizontal: "center", vertical: "middle" }, border: false });
+    ws.mergeCells("C2:D2");
+    xlsxCell(ws, "C2", "\u0648\u0632\u0627\u0631\u0629 \u0627\u0644\u062A\u0636\u0627\u0645\u0646 \u0627\u0644\u0627\u062C\u062A\u0645\u0627\u0639\u064A", { font: { ...B, size: 11 }, alignment: { horizontal: "center", vertical: "middle" }, border: false });
     ws.mergeCells("A3:B3");
     xlsxCell(ws, "A3", `\u0627\u0633\u0645 \u0627\u0644\u0645\u0646\u0634\u0623\u0629: ${h.cName}`, { font: N, alignment: { horizontal: "right", vertical: "middle" }, border: false });
     ws.mergeCells("C3:D3");
@@ -4494,7 +4496,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     if (eagleBase64) {
       try {
         const imageId = wb.addImage({ base64: eagleBase64, extension: "png" });
-        ws.addImage(imageId, { tl: { col: 3, row: 0 }, ext: { width: 47, height: 64 } });
+        ws.addImage(imageId, { tl: { col: 2, row: 0 }, ext: { width: 47, height: 64 } });
       } catch (e) {
       }
     }

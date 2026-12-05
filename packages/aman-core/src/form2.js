@@ -160,7 +160,8 @@ export function form2Build(input = {}) {
 // للموكب v2 حرفياً: شريط أزرق #00B0F0 (يمين: اللوجو الدائري +
 // الهيئة + الصندوقان؛ يسار: النسر على يمين «جمهورية مصر العربية»
 // و«وزارة التضامن الاجتماعي» موسّطة تحتها)، ثم حقول المنشأة
-// (اسم المنشأة/رقم المنشأة/منطقة/مكتب — مربعات فاضية للكتابة)،
+// (اسم المنشأة/رقم المنشأة مملوءان من الشركة المختارة؛ منطقة/مكتب
+// مربعات فاضية للكتابة)،
 // ثم العنوان، ثم سطرا الإجماليات، ثم الجدول (4 أعمدة فقط،
 // الأرقام كاملة في خلية واحدة، الأسماء موسّطة)، ثم الإقرار
 // والتوقيع و"تحريراً في". بلا قسم «بيانات مقدم الطلب / المنشأة»
@@ -192,7 +193,7 @@ body{width:283mm;margin:0 auto;font-size:10pt;line-height:1.3}
 .cofields .field{float:right;width:49%;margin:.8mm 0;font-size:10.5pt}
 .cofields .field:nth-child(2){float:left}
 .cofields .lbl{float:right;white-space:nowrap;font-weight:700}
-.cofields .wbox{display:block;overflow:hidden;border:1px solid #000;height:5.5mm;margin-right:2mm}
+.cofields .wbox{display:block;overflow:hidden;border:1px solid #000;height:5.5mm;margin-right:2mm;text-align:center;line-height:5.5mm}
 .title{text-align:center;font-weight:700;font-size:12pt;margin:1.5mm 0 1mm}
 .rule{border:0;border-top:1.5px solid #000;margin:1mm 0 2mm}
 .totals{font-size:10.5pt;font-weight:700;margin:1mm 0}
@@ -233,7 +234,7 @@ export function form2PrintHtml(data, logoDataUrl, pv, eagleDataUrl) {
 <td class="l">${eagle}<span class="gap"></span><span class="txt"><span class="t1">جمهورية مصر العربية</span><br><span class="t2">وزارة التضامن الاجتماعي</span></span></td>
 </tr></table>`;
   const cofields = `<div class="cofields">
-<div class="row"><div class="field"><span class="lbl">اسم المنشأة:</span><span class="wbox"></span></div><div class="field"><span class="lbl">رقم المنشأة:</span><span class="wbox"></span></div></div>
+<div class="row"><div class="field"><span class="lbl">اسم المنشأة:</span><span class="wbox">${escH(h.cName)}</span></div><div class="field"><span class="lbl">رقم المنشأة:</span><span class="wbox">${escH(h.cNo)}</span></div></div>
 <div class="row"><div class="field"><span class="lbl">منطقة:</span><span class="wbox"></span></div><div class="field"><span class="lbl">مكتب:</span><span class="wbox"></span></div></div>
 </div>`;
   const totals = `<div class="totals"><div class="trow"><span class="c">إجمالي عدد المؤمن عليهم: ${arDigits(data.counts.n)} عاملا</span><span class="s">إجمالي الأجور التأمينية الشهرية بعد التعديل: ${arDigits(data.counts.sumW)}</span></div></div>`;
@@ -255,8 +256,9 @@ export function form2PrintHtml(data, logoDataUrl, pv, eagleDataUrl) {
 // C/D الأجر الشهري بعد التعديل (تأميني + شامل، أرقام).
 // العمودان المخفيان في القالب (الحد الأدنى للأجر / الأجر السابق)
 // لا يظهران أصلاً — لا أعمدة مخفية ولا قيم.
-// الترويسة (صفوف 1–6) على نمط القالب: الهيئة + الصورتان،
-// اسم المنشأة/رقم المنشأة، منطقة/مكتب، العنوان، سطرا
+// الترويسة (صفوف 1–6) على نمط القالب: الهيئة + جمهورية مصر العربية
+// + وزارة التضامن الاجتماعي + الصورتان، اسم المنشأة/رقم المنشأة،
+// منطقة/مكتب، العنوان، سطرا
 // الإجماليات (عدد + مجموع الأجور — إجمالي عام واحد للنموذج
 // كله)؛ ثم عنوان القسم وصفا عناوين الأعمدة (8–9)؛ ثم الصفوف.
 // الطباعة من Excel: أفقي A4، تكرار صفوف الرأس 1:9، وتذييل
@@ -279,15 +281,17 @@ export function form2Xlsx(ExcelJS, data, logoBase64, eagleBase64) {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Aman System';
   const ws = wb.addWorksheet('نموذج 2', { views: [{ rightToLeft: true }] });
-  ws.columns = [{ width: 20 }, { width: 42 }, { width: 20 }, { width: 20 }];
+  ws.columns = [{ width: 20 }, { width: 48 }, { width: 20 }, { width: 20 }];
   const B = { name: 'Calibri', size: 11, bold: true };
   const N = { name: 'Calibri', size: 11 };
   const HDR_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9D9D9' } };
   ws.getRow(1).height = 48;
-  // الصف 1: الهيئة (يمين، بجانب اللوجو) + الصورتان (لوجو يميناً، نسر يساراً)
-  ws.mergeCells('B1:D1'); xlsxCell(ws, 'B1', h.authority, { font: { ...B, size: 14 }, alignment: { horizontal: 'right', vertical: 'middle' }, border: false });
-  // الصف 2: الصندوقان
-  ws.mergeCells('A2:D2'); xlsxCell(ws, 'A2', 'صندوقى العاملين بقطاع الاعمال العام والخاص والحكومى', { font: { ...B, size: 11 }, alignment: { horizontal: 'right', vertical: 'middle' }, border: false });
+  // الصف 1: الهيئة (يمين، بجانب اللوجو) + جمهورية مصر العربية (يسار، بجانب النسر)
+  xlsxCell(ws, 'B1', h.authority, { font: { ...B, size: 14 }, alignment: { horizontal: 'right', vertical: 'middle' }, border: false });
+  ws.mergeCells('C1:D1'); xlsxCell(ws, 'C1', 'جمهورية مصر العربية', { font: { ...B, size: 12 }, alignment: { horizontal: 'center', vertical: 'middle' }, border: false });
+  // الصف 2: الصندوقان (موسّطة تحت الهيئة) + وزارة التضامن الاجتماعي (موسّطة تحت جمهورية)
+  xlsxCell(ws, 'B2', 'صندوقى العاملين بقطاع الاعمال العام والخاص والحكومى', { font: { ...B, size: 11 }, alignment: { horizontal: 'center', vertical: 'middle' }, border: false });
+  ws.mergeCells('C2:D2'); xlsxCell(ws, 'C2', 'وزارة التضامن الاجتماعي', { font: { ...B, size: 11 }, alignment: { horizontal: 'center', vertical: 'middle' }, border: false });
   // الصفان 3–4: المنشأة (من البيانات؛ منطقة بلا حقل في التطبيق فتُترك فارغة)
   ws.mergeCells('A3:B3'); xlsxCell(ws, 'A3', `اسم المنشأة: ${h.cName}`, { font: N, alignment: { horizontal: 'right', vertical: 'middle' }, border: false });
   ws.mergeCells('C3:D3'); xlsxCell(ws, 'C3', `رقم المنشأة: ${h.cNo}`, { font: N, alignment: { horizontal: 'right', vertical: 'middle' }, border: false });
@@ -331,7 +335,10 @@ export function form2Xlsx(ExcelJS, data, logoBase64, eagleBase64) {
   if (eagleBase64) {
     try {
       const imageId = wb.addImage({ base64: eagleBase64, extension: 'png' });
-      ws.addImage(imageId, { tl: { col: 3, row: 0 }, ext: { width: 47, height: 64 } });
+      // النسر عند العمود C (لا D): في ورقة RTL تنعكس الصور أفقياً
+      // فيقع النسر يمين «جمهورية مصر العربية» مباشرة كما في الموكب
+      // v2؛ ولو بقي عند D لغطّى نص جمهورية الموسّط في C1:D1.
+      ws.addImage(imageId, { tl: { col: 2, row: 0 }, ext: { width: 47, height: 64 } });
     } catch (e) { /* يبقى الرأس نصاً إن تعذّر تضمين الصورة */ }
   }
   // الطباعة من Excel: أفقي A4، تكرار صفوف الرأس، وتذييل "تحريراً في".
