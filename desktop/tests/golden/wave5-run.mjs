@@ -342,6 +342,12 @@ check('W5-5.4g: الموافقة على حذف بلا كلمة ثانية تُر
 check('W5-5.4h: كلمة ثانية خاطئة لا تصرّح', core.executeImpactful(ap55[0], { verdict: 'approved', second: 'yes' }, spy55).reason === 'needs-second' && execCount55 === 1);
 const okDel55 = core.executeImpactful(ap55[0], { verdict: 'approved', second: 'تأكيد' }, spy55);
 check('W5-5.4i: كلمة «تأكيد» الثانية تصرّح بالحذف', okDel55.ok === true && okDel55.executed === true && execCount55 === 2, JSON.stringify(okDel55));
+check('W5-5.4m: كلمة «تاكيد» من غير همزة تصرّح بالحذف (تخفيف 15.11.12)', core.executeImpactful(ap55[0], { verdict: 'approved', second: 'تاكيد' }, spy55).ok === true && execCount55 === 3);
+check('W5-5.4n: كلمة «تاكيد» من غير همزة تصرّح بالتعديل الجماعي (bulk-edit)', core.executeImpactful(ap55[2], { verdict: 'approved', second: 'تاكيد' }, spy55).ok === true && execCount55 === 4);
+check('W5-5.4o: كلمة «تَأكِيد» بالتشكيل و«  تاكيد  » بمسافات تصرّحان', core.executeImpactful(ap55[0], { verdict: 'approved', second: 'تَأكِيد' }, spy55).ok === true && core.executeImpactful(ap55[0], { verdict: 'approved', second: '  تاكيد  ' }, spy55).ok === true && execCount55 === 6, 'execCount=' + execCount55);
+check('W5-5.4p: كلمة عربية غلط («موافق») تُرفض ولا تنفّذ', core.executeImpactful(ap55[0], { verdict: 'approved', second: 'موافق' }, spy55).reason === 'needs-second' && execCount55 === 6, 'execCount=' + execCount55);
+check('W5-5.4q: matchesConfirmWord: «تأكيد» و«تاكيد» و«تَأكِيد» مقبولة و«موافق» و«» مرفوضتان', typeof core.matchesConfirmWord === 'function' && core.matchesConfirmWord('تأكيد') === true && core.matchesConfirmWord('تاكيد') === true && core.matchesConfirmWord('تَأكِيد') === true && core.matchesConfirmWord('موافق') === false && core.matchesConfirmWord('') === false && core.matchesConfirmWord(null) === false, '');
+check('W5-5.4r: تفاصيل سجل الموافقة تسجّل تأكيداً ثانياً مع «تاكيد» من غير همزة', core.approvalLogDetail(ap55[0], { verdict: 'approved', second: 'تاكيد' }).includes('تأكيد ثانٍ: نعم'), core.approvalLogDetail(ap55[0], { verdict: 'approved', second: 'تاكيد' }));
 check('W5-5.4j: الأنواع الخمسة كلها محظورة بلا قرار', R.approvals.every((a, i) => core.gateImpactful(ap55[i], undefined).authorized === false));
 const entryOk55 = core.approvalAuditEntry(ap55[1], { verdict: 'approved' }, NOW55);
 const entryNo55 = core.approvalAuditEntry(ap55[0], { verdict: 'rejected' }, NOW55);
@@ -453,6 +459,14 @@ check('W5-5.5i: ADR-046 في adrs.md', adrsDoc.includes('## ADR-046') && adrsDoc
   check('W5-5.6m: requestApproval (تعديل أجر) نافذته بلا حقل ثانٍ، والنقر ينفّذ فوراً', reqWage === true && !capturedHtml.includes('w5apSecond') && (yesBtn.onclick(), execd55 === 4));
   check('W5-5.6n: requestApproval لفعل مجهول يرجع false بلا نافذة', GR.requestApproval({ kind: 'fly', target: 'e1', changes: [{ label: 'x', from: '', to: '' }] }, () => {}) === false);
   check('W5-5.6o: بلا openM ترفض آمناً (لا تنفيذ بلا عرض معاينة)', (() => { const saved = ctx55.openM; delete ctx55.openM; const r = GR.requestApproval(R.approvals[1], () => { execd55++; }); ctx55.openM = saved; return r === false && execd55 === 4; })());
+  const reqDel2 = GR.requestApproval(R.approvals[0], () => { execd55++; return 'ok'; });
+  secondInp.value = 'تاكيد';
+  yesBtn.onclick();
+  check('W5-5.6p: النقر بكلمة «تاكيد» من غير همزة ينفّذ من النافذة (تخفيف 15.11.12)', reqDel2 === true && execd55 === 5);
+  const reqDel3 = GR.requestApproval(R.approvals[0], () => { execd55++; return 'ok'; });
+  secondInp.value = 'موافق';
+  yesBtn.onclick();
+  check('W5-5.6q: النقر بكلمة غلط («موافق») ينبّه ولا ينفّذ', reqDel3 === true && execd55 === 5 && toastCalls.some((t) => String(t[0]).includes('للتأكيد الثاني')), JSON.stringify(toastCalls.map((t) => t[0])));
 }
 
 const WORK_PHONE = '01201087984';

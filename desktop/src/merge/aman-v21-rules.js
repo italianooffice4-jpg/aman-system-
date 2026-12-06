@@ -29,6 +29,20 @@
   function lsSet(k, v) { try { if (window.localStorage) window.localStorage.setItem(k, String(v)); } catch (e) {} }
   var KEYS = { rules: 'ins_ai_rules', store: 'ins_alert_rules', lastCheck: 'ins_ai_rules_last_check' };
   var CONFIRM_WORD = 'تأكيد';
+  // مطابقة كلمة التأكيد الثانية (تخفيف 15.11.12): الهمزة والتشكيل
+  // لا يفرّقان — «تاكيد» و«تأكيد» و«تَأكِيد» كلها مقبولة. النواة
+  // (window.amanCore.matchesConfirmWord) هي المرجع عند توفرها؛
+  // وإلا نسخة محلية بنفس المنطق (لنواة قديمة). نص العرض للمستخدم
+  // يفضل «تأكيد» — الترخية في المطابقة فقط.
+  function confirmWordMatches(word) {
+    try {
+      var c = core();
+      if (c && typeof c.matchesConfirmWord === 'function') return c.matchesConfirmWord(word);
+    } catch (e) {}
+    if (typeof word !== 'string') return false;
+    var n = word.replace(/[ًٌٍَُِّْٰ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
+    return n !== '' && n === 'تاكيد';
+  }
 
   // مفعّلة؟ (ins_ai_rules='1' — افتراضياً مغلق).
   G.enabled = function () {
@@ -216,7 +230,7 @@
         if (approval.needsSecond) {
           var inp = (typeof $ === 'function') ? $('w5apSecond') : null;
           decision.second = inp ? inp.value : '';
-          if (decision.second !== CONFIRM_WORD) {
+          if (!confirmWordMatches(decision.second)) {
             try { if (typeof toast === 'function') toast('للتأكيد الثاني اكتب كلمة «' + CONFIRM_WORD + '» بالضبط'); } catch (e) {}
             return;
           }

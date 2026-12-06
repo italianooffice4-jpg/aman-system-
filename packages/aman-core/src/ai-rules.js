@@ -158,6 +158,27 @@ export const IMPACTFUL_KIND_LABELS = {
 export const SECOND_CONFIRM_KINDS = ['delete-emp', 'bulk-edit'];
 export const APPROVAL_CONFIRM_WORD = 'تأكيد';
 
+// تطبيع كلمة التأكيد الثانية قبل المقارنة (تخفيف 15.11.12):
+// المستخدم لا يركز في همزة وتشكيل — فـ «تاكيد» (ألف عادية) و«تأكيد»
+// (ألف بهمزة) و«تَأكِيد» (بالتشكيل) كلها كلمة واحدة. التطبيع يشيل
+// التشكيل ويوحّد صور الهمزة (أ إ آ ← ا) و(ى ← ي، ة ← ه) ويشيل
+// المسافات الزيادة. الأمان لا يضعف: لازم يكتب الكلمة قصداً —
+// الترخية في الهمزة والتشكيل فقط، وكلمة غلط تُرفض.
+export function normalizeConfirmWord(word) {
+  if (typeof word !== 'string') return '';
+  return word
+    .replace(/[ًٌٍَُِّْٰ]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .trim();
+}
+export function matchesConfirmWord(word) {
+  if (typeof word !== 'string') return false;
+  const n = normalizeConfirmWord(word);
+  return n !== '' && n === normalizeConfirmWord(APPROVAL_CONFIRM_WORD);
+}
+
 export function requiresSecondConfirm(kind) {
   return SECOND_CONFIRM_KINDS.includes(kind);
 }
@@ -199,7 +220,7 @@ export function gateImpactful(approval, decision) {
   if (!decision || typeof decision !== 'object') return { authorized: false, reason: 'needs-confirmation' };
   if (decision.verdict === 'rejected') return { authorized: false, reason: 'rejected' };
   if (decision.verdict !== 'approved') return { authorized: false, reason: 'needs-confirmation' };
-  if (approval.needsSecond && decision.second !== APPROVAL_CONFIRM_WORD) {
+  if (approval.needsSecond && !matchesConfirmWord(decision.second)) {
     return { authorized: false, reason: 'needs-second' };
   }
   return { authorized: true, reason: 'ok' };
@@ -221,7 +242,7 @@ export function executeImpactful(approval, decision, executor) {
 export function approvalLogDetail(approval, decision) {
   if (!approval || typeof approval !== 'object') return '';
   const verdict = decision && decision.verdict === 'approved' ? 'موافقة' : 'رفض';
-  const second = approval.needsSecond ? (decision && decision.second === APPROVAL_CONFIRM_WORD ? ' — تأكيد ثانٍ: نعم' : ' — تأكيد ثانٍ: لا') : '';
+  const second = approval.needsSecond ? (decision && matchesConfirmWord(decision.second) ? ' — تأكيد ثانٍ: نعم' : ' — تأكيد ثانٍ: لا') : '';
   return `${verdict} على ${approval.kindLabel || approval.kind} (${approval.targetLabel || approval.target})${second} — المعاينة: ${approval.previewLines ? approval.previewLines.join('؛ ') : ''}`;
 }
 

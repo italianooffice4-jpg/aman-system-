@@ -594,6 +594,22 @@ console.log('\n— W-8: الديمومة والشفاء الذاتي —');
   const missingInBundle = coreNames.filter((n) => typeof bundleCore[n] === 'undefined');
   check('W-8.3b: صادرات الحزمة تغطي كل صادرات index.js (بلا دالة ناقصة)', missingInBundle.length === 0, `names=${coreNames.length} missing=${missingInBundle.join(',') || '—'}`);
 
+  // W-8.3c: تسجيل plugin رسايل الهيئة (NOSI) واكتشافه (درس 15.11.11:
+  // الشاشة اترسمت بس زرار الفحص كان مخفي لأن الـ plugin متسجلش أصلاً
+  // في خريطة الـ Bridge — Capacitor 8 مفيهوش اكتشاف تلقائي، وcap sync
+  // بيملا capacitor.plugins.json من حزم npm بس، وNosiSms مش حزمة npm).
+  const initMjs = readFileSync(path.join(ROOT, 'android', 'scripts', 'android-init.mjs'), 'utf8');
+  const initReg = initMjs.includes('MainActivity.java') && initMjs.includes('import com.aman.system.NosiSmsPlugin') && initMjs.includes('registerPlugin(NosiSmsPlugin.class)') && initMjs.includes('super.onCreate');
+  const nosiGlueD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'core', 'nosi.js'), 'utf8');
+  const nosiGlueA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'core', 'nosi.js'), 'utf8');
+  const availIdxD = nosiGlueD.indexOf("isPluginAvailable('NosiSms')");
+  const regIdxD = nosiGlueD.indexOf("registerPlugin('NosiSms')");
+  const glueOk = nosiGlueD === nosiGlueA && availIdxD >= 0 && regIdxD > availIdxD;
+  const nosiPageD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'NosiPage.vue'), 'utf8');
+  const nosiPageA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'NosiPage.vue'), 'utf8');
+  const pageOk = nosiPageD === nosiPageA && nosiPageD.includes('refreshPerm()') && nosiPageD.includes('setTimeout');
+  check('W-8.3c: plugin رسايل الهيئة مسجّل في MainActivity والاكتشاف بـ isPluginAvailable قبل registerPlugin + إعادة فحص Capacitor', initReg && glueOk && pageOk, `init=${initReg} glue=${glueOk} page=${pageOk}`);
+
   // W-8.4: الحزمة تعمل حرفيًا عبر window.amanCore (backfill + verifyLive).
   const svc4 = sandbox.window.amanCore.createDataService({
     getStore: () => clone(cases.small), getUsers: () => [], SQL,
