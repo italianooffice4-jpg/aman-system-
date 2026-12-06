@@ -586,6 +586,14 @@ console.log('\n— W-8: الديمومة والشفاء الذاتي —');
   check('W-8.3: بصمة مصدر الحزمة = بصمة الهجرات الحالية + متطابقة بين المنصتين', embeddedHash === bundleSourceHash && bundleD === bundleA && out83.length === 0, `embedded=${embeddedHash} computed=${bundleSourceHash} identical=${bundleD === bundleA}`);
   freshExpected.bundleSourceHash = bundleSourceHash;
 
+  // W-8.3b: تغطية صادرات الحزمة — كل تصدير في packages/aman-core/src/index.js
+  // موجود في الحزمة الملتزمة (درس 15.11.10: الحزمة كانت قديمة بلا دوال NOSI
+  // وبصمة الهجرات لم تلتقط ذلك لأن nosi.js إضافة JS خالصة بلا migration).
+  const coreNames = Object.keys(core);
+  const bundleCore = sandbox.window.amanCore;
+  const missingInBundle = coreNames.filter((n) => typeof bundleCore[n] === 'undefined');
+  check('W-8.3b: صادرات الحزمة تغطي كل صادرات index.js (بلا دالة ناقصة)', missingInBundle.length === 0, `names=${coreNames.length} missing=${missingInBundle.join(',') || '—'}`);
+
   // W-8.4: الحزمة تعمل حرفيًا عبر window.amanCore (backfill + verifyLive).
   const svc4 = sandbox.window.amanCore.createDataService({
     getStore: () => clone(cases.small), getUsers: () => [], SQL,
