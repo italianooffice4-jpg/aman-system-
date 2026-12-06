@@ -56,6 +56,49 @@ try {
     console.warn('تحذير: لم يُعثر على MainActivity.java — تُخطَّى تسجيل الـ plugin');
   }
 } catch (e) { console.warn('تعذر تسجيل plugin رسايل الهيئة في MainActivity:', e.message); }
+// receiver رسايل الهيئة (NosiSmsReceiver): يُنسخ من مسار ملتزم به
+// (native/) إلى المشروع المولَّد في كل تشغيل — idempotent.
+try {
+  const recvSrc = 'native/NosiSmsReceiver.java';
+  const recvDst = 'android/app/src/main/java/com/aman/system/NosiSmsReceiver.java';
+  if (existsSync(recvSrc)) {
+    mkdirSync('android/app/src/main/java/com/aman/system', { recursive: true });
+    let needCopy = true;
+    try { needCopy = readFileSync(recvDst, 'utf8') !== readFileSync(recvSrc, 'utf8'); } catch (e) { needCopy = true; }
+    if (needCopy) { copyFileSync(recvSrc, recvDst); console.log('نُسخ receiver رسايل الهيئة (NosiSmsReceiver)'); }
+  } else {
+    console.warn('تحذير: لم يُعثر على native/NosiSmsReceiver.java — تُخطَّى نسخة الـ receiver');
+  }
+} catch (e) { console.warn('تعذرت نسخة receiver رسايل الهيئة:', e.message); }
+// receiver رسايل الهيئة في الـ manifest: يستقبل SMS الواصلة حتى
+// والتطبيق مقفول تماماً فيخزّن رسايل الهيئة، فيفرّغها الغراء عند
+// التشغيل (15.11.13 — الاستقبال التلقائي الكامل: مفتوح/خلفية/مقفول).
+// android:exported=true إجباري (API 31+) لمستقبِل فيه intent-filter،
+// وandroid:permission=BROADCAST_SMS يقصر البث على النظام فقط.
+// idempotent: يُحقن مرة واحدة فقط.
+try {
+  const mf2 = 'android/app/src/main/AndroidManifest.xml';
+  let m2 = readFileSync(mf2, 'utf8');
+  const m2Orig = m2;
+  if (!m2.includes('NosiSmsReceiver')) {
+    const recv = `        <receiver
+            android:name="com.aman.system.NosiSmsReceiver"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter android:priority="999">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+`;
+    if (m2.includes('</application>')) {
+      m2 = m2.replace('</application>', recv + '    </application>');
+    } else {
+      console.warn('تحذير: لم يُعثر على </application> في AndroidManifest.xml — تُخطَّى حقن الـ receiver');
+    }
+  }
+  if (m2 !== m2Orig) { writeFileSync(mf2, m2); console.log('حُقن receiver رسايل الهيئة (NosiSmsReceiver) في AndroidManifest.xml'); }
+} catch (e) { console.warn('تعذر حقن receiver رسايل الهيئة في AndroidManifest.xml:', e.message); }
 // رقم الإصدار: لازم يزيد مع كل تحديث وإلا يرفض أندرويد التثبيت فوق القديم
 try {
   const ver = JSON.parse(readFileSync('package.json', 'utf8')).version;

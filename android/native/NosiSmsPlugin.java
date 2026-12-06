@@ -53,7 +53,8 @@ public class NosiSmsPlugin extends Plugin {
 
     private static final String NOSI_MARKER = "CS-";
     private static final String NOSI_SENDER = "NOSI";
-    private static final int INBOX_LIMIT = 500;
+    // (15.11.13) بلا سقف عددي: الفحص يرجّع كل رسايل الهيئة (التاريخ الكامل
+    // حسب طلب المستخدم) — السقف القديم 500 كان يقطع الرسايل الأقدم.
 
     private BroadcastReceiver smsReceiver;
 
@@ -155,20 +156,21 @@ public class NosiSmsPlugin extends Plugin {
     }
 
     // ---------- فحص صندوق الرسايل (backfill) ----------
-    // يرجع رسايل الهيئة القديمة (نصها فيه CS-) مرتبة من الأقدم
-    // للأحدث (الأحدث يكسب لنفس الطلب). days = نطاق الأيام (افتراضي 180).
+    // يرجع كل رسايل الهيئة القديمة (نصها فيه CS-) مرتبة من الأقدم
+    // للأحدث (الأحدث يكسب لنفس الطلب). بلا حد زمني وبلا سقف عددي
+    // (15.11.13 — طلب المستخدم: التاريخ الكامل)؛ وسيط days الاختياري
+    // (> 0) يقيّد النطاق إن طُلب صراحةً، وغيابه/صفر = بلا حد.
     @PluginMethod
     public void getInboxNosiMessages(PluginCall call) {
         if (!"granted".equals(permissionState(Manifest.permission.READ_SMS))) {
             call.reject("إذن قراءة الرسايل غير ممنوح");
             return;
         }
-        int days = 180;
+        int days = 0;
         try {
             Integer d = call.getInt("days");
             if (d != null && d > 0) days = d;
-        } catch (Exception ignored) { /* الافتراضي */ }
-        long since = System.currentTimeMillis() - (long) days * 24L * 60L * 60L * 1000L;
+        } catch (Exception ignored) { /* بلا حد */ }
         List<JSObject> out = new ArrayList<>();
         Cursor cursor = null;
         try {
@@ -176,8 +178,16 @@ public class NosiSmsPlugin extends Plugin {
             if (ctx == null) { call.reject("لا يوجد سياق"); return; }
             Uri uri = Uri.parse("content://sms/inbox");
             String[] projection = new String[] { "_id", "address", "body", "date" };
-            String selection = "date >= ? AND body LIKE ?";
-            String[] selectionArgs = new String[] { String.valueOf(since), "%" + NOSI_MARKER + "%" };
+            String selection;
+            String[] selectionArgs;
+            if (days > 0) {
+                long since = System.currentTimeMillis() - (long) days * 24L * 60L * 60L * 1000L;
+                selection = "date >= ? AND body LIKE ?";
+                selectionArgs = new String[] { String.valueOf(since), "%" + NOSI_MARKER + "%" };
+            } else {
+                selection = "body LIKE ?";
+                selectionArgs = new String[] { "%" + NOSI_MARKER + "%" };
+            }
             String sortOrder = "date ASC";
             cursor = ctx.getContentResolver().query(uri, projection, selection, selectionArgs, sortOrder);
             if (cursor == null) { call.reject("تعذرت قراءة صندوق الرسايل"); return; }
@@ -185,8 +195,7 @@ public class NosiSmsPlugin extends Plugin {
             int addrIdx = cursor.getColumnIndex("address");
             int bodyIdx = cursor.getColumnIndex("body");
             int dateIdx = cursor.getColumnIndex("date");
-            int count = 0;
-            while (cursor.moveToNext() && count < INBOX_LIMIT) {
+            while (cursor.moveToNext()) {
                 String body = bodyIdx >= 0 ? cursor.getString(bodyIdx) : "";
                 if (body == null || !body.contains(NOSI_MARKER)) continue;
                 String sender = addrIdx >= 0 ? cursor.getString(addrIdx) : "";
@@ -200,7 +209,6 @@ public class NosiSmsPlugin extends Plugin {
                 long ms = dateIdx >= 0 ? cursor.getLong(dateIdx) : 0;
                 m.put("at", ms > 0 ? isoOf(new Date(ms)) : isoNow());
                 out.add(m);
-                count++;
             }
         } catch (Exception e) {
             call.reject("تعذرت قراءة صندوق الرسايل");
@@ -211,6 +219,43 @@ public class NosiSmsPlugin extends Plugin {
         JSObject ret = new JSObject();
         JSONArray arr = new JSONArray();
         for (JSObject m : out) arr.put(m);
+        ret.put("messages", arr);
+        call.resolve(ret);
+    }
+
+    // ---------- تفريغ الرسايل المخزّنة من الـ receiver (التطبيق كان مقفولاً) ----------
+    // NosiSmsReceiver (المسجَّل في الـ manifest) يخزّن رسايل الهيئة الواصلة
+    // والتطبيق مقفول في SharedPreferences؛ عند تشغيل التطبيق يفرّغها الغراء
+    // من هنا (قراءة + مسح) فيعالجها كرسايل واردة عادية. إرجاعها بنفس شكل
+    // الـ plugin ({sender, body, at}) فيحوّلها الغراء لشكل النواة.
+    private static final String STORED_PREFS = "nosi_sms";
+    private static final String STORED_KEY = "stored";
+    @PluginMethod
+    public void drainStoredMessages(PluginCall call) {
+        JSObject ret = new JSObject();
+        JSONArray arr = new JSONArray();
+        try {
+            Context ctx = getContext();
+            if (ctx != null) {
+                android.content.SharedPreferences sp = ctx.getSharedPreferences(STORED_PREFS, Context.MODE_PRIVATE);
+                String raw = sp.getString(STORED_KEY, "");
+                if (raw != null && !raw.isEmpty()) {
+                    try {
+                        org.json.JSONArray stored = new org.json.JSONArray(raw);
+                        for (int i = 0; i < stored.length(); i++) {
+                            org.json.JSONObject o = stored.optJSONObject(i);
+                            if (o == null) continue;
+                            JSObject m = new JSObject();
+                            m.put("sender", o.optString("sender", ""));
+                            m.put("body", o.optString("body", ""));
+                            m.put("at", o.optString("at", isoNow()));
+                            arr.put(m);
+                        }
+                    } catch (Exception ignored) { /* مخزن تالف — يُمسح أدناه */ }
+                }
+                sp.edit().remove(STORED_KEY).apply();
+            }
+        } catch (Exception ignored) { /* لا شيء */ }
         ret.put("messages", arr);
         call.resolve(ret);
     }
