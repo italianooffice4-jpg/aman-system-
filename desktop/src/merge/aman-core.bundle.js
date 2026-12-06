@@ -255,6 +255,7 @@ var amanCore = (() => {
     mapAction: () => mapAction,
     maskNid: () => maskNid,
     maskNidInText: () => maskNidInText,
+    matchesConfirmWord: () => matchesConfirmWord,
     mirrorRowToJson: () => mirrorRowToJson,
     missingSheetCompanies: () => missingSheetCompanies,
     mny: () => mnyDefault,
@@ -262,6 +263,7 @@ var amanCore = (() => {
     moveFromRow: () => moveFromRow,
     nm: () => nm,
     normalizeAr: () => normalizeAr,
+    normalizeConfirmWord: () => normalizeConfirmWord,
     normalizeMatchName: () => normalizeMatchName,
     normalizeS: () => normalizeS,
     normalizeSearchText: () => normalizeSearchText,
@@ -6490,6 +6492,15 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
   };
   var SECOND_CONFIRM_KINDS = ["delete-emp", "bulk-edit"];
   var APPROVAL_CONFIRM_WORD = "\u062A\u0623\u0643\u064A\u062F";
+  function normalizeConfirmWord(word) {
+    if (typeof word !== "string") return "";
+    return word.replace(/[ًٌٍَُِّْٰ]/g, "").replace(/[أإآٱ]/g, "\u0627").replace(/ى/g, "\u064A").replace(/ة/g, "\u0647").trim();
+  }
+  function matchesConfirmWord(word) {
+    if (typeof word !== "string") return false;
+    const n = normalizeConfirmWord(word);
+    return n !== "" && n === normalizeConfirmWord(APPROVAL_CONFIRM_WORD);
+  }
   function requiresSecondConfirm(kind) {
     return SECOND_CONFIRM_KINDS.includes(kind);
   }
@@ -6521,7 +6532,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     if (!decision || typeof decision !== "object") return { authorized: false, reason: "needs-confirmation" };
     if (decision.verdict === "rejected") return { authorized: false, reason: "rejected" };
     if (decision.verdict !== "approved") return { authorized: false, reason: "needs-confirmation" };
-    if (approval.needsSecond && decision.second !== APPROVAL_CONFIRM_WORD) {
+    if (approval.needsSecond && !matchesConfirmWord(decision.second)) {
       return { authorized: false, reason: "needs-second" };
     }
     return { authorized: true, reason: "ok" };
@@ -6536,7 +6547,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
   function approvalLogDetail(approval, decision) {
     if (!approval || typeof approval !== "object") return "";
     const verdict = decision && decision.verdict === "approved" ? "\u0645\u0648\u0627\u0641\u0642\u0629" : "\u0631\u0641\u0636";
-    const second = approval.needsSecond ? decision && decision.second === APPROVAL_CONFIRM_WORD ? " \u2014 \u062A\u0623\u0643\u064A\u062F \u062B\u0627\u0646\u064D: \u0646\u0639\u0645" : " \u2014 \u062A\u0623\u0643\u064A\u062F \u062B\u0627\u0646\u064D: \u0644\u0627" : "";
+    const second = approval.needsSecond ? decision && matchesConfirmWord(decision.second) ? " \u2014 \u062A\u0623\u0643\u064A\u062F \u062B\u0627\u0646\u064D: \u0646\u0639\u0645" : " \u2014 \u062A\u0623\u0643\u064A\u062F \u062B\u0627\u0646\u064D: \u0644\u0627" : "";
     return `${verdict} \u0639\u0644\u0649 ${approval.kindLabel || approval.kind} (${approval.targetLabel || approval.target})${second} \u2014 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629: ${approval.previewLines ? approval.previewLines.join("\u061B ") : ""}`;
   }
   function approvalAuditEntry(approval, decision, atMs) {
