@@ -79,6 +79,10 @@ var amanCore = (() => {
     MIGRATIONS: () => MIGRATIONS,
     MIGRATIONS_SOURCE_HASH: () => MIGRATIONS_SOURCE_HASH,
     MIRROR_GROUPS: () => MIRROR_GROUPS,
+    NOSI_CS_RE: () => NOSI_CS_RE,
+    NOSI_LOG_ACTION: () => NOSI_LOG_ACTION,
+    NOSI_STATUS: () => NOSI_STATUS,
+    NOSI_STATUS_AR: () => NOSI_STATUS_AR,
     QUALITY_CHECKS: () => QUALITY_CHECKS,
     QUALITY_FIX_LABELS: () => QUALITY_FIX_LABELS,
     QUALITY_GATE_KEY: () => QUALITY_GATE_KEY,
@@ -148,6 +152,7 @@ var amanCore = (() => {
     applyBulkRaiseMin: () => applyBulkRaiseMin,
     applyBulkShiftStart: () => applyBulkShiftStart,
     applyFix: () => applyFix,
+    applyNosiMessages: () => applyNosiMessages,
     applyResolvedRow: () => applyResolvedRow,
     applySyncBatch: () => applySyncBatch,
     approvalAuditEntry: () => approvalAuditEntry,
@@ -175,6 +180,7 @@ var amanCore = (() => {
     chk: () => chk,
     clampW: () => clampW,
     classifyConfidence: () => classifyConfidence,
+    classifyNosiMessage: () => classifyNosiMessage,
     clearPayrollMonth: () => clearPayrollMonth,
     companyFromRow: () => companyFromRow,
     companyName: () => companyName,
@@ -203,10 +209,12 @@ var amanCore = (() => {
     deleteTask: () => deleteTask,
     deleteUser: () => deleteUser,
     deleteVehicle: () => deleteVehicle,
+    detectNosiStatus: () => detectNosiStatus,
     deviceBucket: () => deviceBucket,
     dmy: () => dmy,
     dmyParts: () => dmyParts,
     empFromRow: () => empFromRow,
+    ensureNosiStore: () => ensureNosiStore,
     evaluateAlertRules: () => evaluateAlertRules,
     executeImpactful: () => executeImpactful,
     fileNumberMap: () => fileNumberMap,
@@ -231,6 +239,7 @@ var amanCore = (() => {
     inScope: () => inScope,
     inferEntityType: () => inferEntityType,
     insIn: () => insIn,
+    inspectNosiMessage: () => inspectNosiMessage,
     inventoryS: () => inventoryS,
     isMonthEnd: () => isMonthEnd,
     isOwnerDevice: () => isOwnerDevice,
@@ -252,19 +261,26 @@ var amanCore = (() => {
     monthLabelAr: () => monthLabelAr,
     moveFromRow: () => moveFromRow,
     nm: () => nm,
+    normalizeAr: () => normalizeAr,
     normalizeMatchName: () => normalizeMatchName,
     normalizeS: () => normalizeS,
     normalizeSearchText: () => normalizeSearchText,
+    nosiConfirmValue: () => nosiConfirmValue,
+    nosiLists: () => nosiLists,
+    nosiLogToken: () => nosiLogToken,
+    nosiProblemValue: () => nosiProblemValue,
     parseAiDailyCap: () => parseAiDailyCap,
     parseAlertDays: () => parseAlertDays,
     parseAlertRule: () => parseAlertRule,
     parseAlertRules: () => parseAlertRules,
     parseAlertSettings: () => parseAlertSettings,
     parseBackupRecord: () => parseBackupRecord,
+    parseCsNumber: () => parseCsNumber,
     parseFileQuery: () => parseFileQuery,
     parseIso: () => parseIso,
     parseManifestRollout: () => parseManifestRollout,
     parseMatchConf: () => parseMatchConf,
+    parseNosiMessage: () => parseNosiMessage,
     parseQualityFixLog: () => parseQualityFixLog,
     parseReportFreq: () => parseReportFreq,
     parseReviewLog: () => parseReviewLog,
@@ -276,6 +292,7 @@ var amanCore = (() => {
     previewBulkRaiseMin: () => previewBulkRaiseMin,
     previewBulkShiftStart: () => previewBulkShiftStart,
     previewFix: () => previewFix,
+    previewNosiMessages: () => previewNosiMessages,
     qualityEnabled: () => qualityEnabled,
     qualityFixLogToken: () => qualityFixLogToken,
     readAiQuota: () => readAiQuota,
@@ -1105,6 +1122,7 @@ ${canonicalEntry(entry)}`);
     const out = JSON.parse(JSON.stringify(S));
     delete out.app;
     delete out.fm;
+    delete out.nosi;
     out.companies = (out.companies || []).map((c) => ({ id: c.id, name: c.name ?? "", no: c.no ?? "", sector: c.sector ?? "", addr: c.addr ?? "" }));
     out.emps = (out.emps || []).map((e) => {
       const n = { id: e.id };
@@ -5059,6 +5077,321 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     if (update.version) rows.push({ id: "update", label: "\u0627\u0644\u0625\u0635\u062F\u0627\u0631 \u0627\u0644\u0645\u0637\u0628\u064E\u0651\u0642", value: `v${update.version}`, state: "ok" });
     else rows.push({ id: "update", label: "\u0627\u0644\u0625\u0635\u062F\u0627\u0631 \u0627\u0644\u0645\u0637\u0628\u064E\u0651\u0642", value: "\u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641", state: "warn" });
     return { rows };
+  }
+
+  // src/nosi.js
+  var NOSI_LOG_ACTION = "\u0631\u0633\u0627\u064A\u0644 \u0627\u0644\u0647\u064A\u0626\u0629";
+  var NOSI_CS_RE = /CS-(\d{8})-(\d{1,12})/;
+  var NOSI_STATUS = {
+    added: "added",
+    // «تم إضافة المؤمن عليه»
+    completed: "completed",
+    // «تم اكتمال الطلب» (استقالة — أو أي طلب اكتمل)
+    review: "review",
+    // «قيد المراجعة»
+    cancelled: "cancelled"
+    // «تم الغاء الطلب»
+  };
+  var NOSI_STATUS_AR = {
+    added: "\u062A\u0645 \u0625\u0636\u0627\u0641\u0629 \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647",
+    completed: "\u062A\u0645 \u0627\u0643\u062A\u0645\u0627\u0644 \u0627\u0644\u0637\u0644\u0628",
+    review: "\u0642\u064A\u062F \u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0629",
+    cancelled: "\u062A\u0645 \u0627\u0644\u063A\u0627\u0621 \u0627\u0644\u0637\u0644\u0628"
+  };
+  function normalizeAr(s) {
+    return String(s || "").replace(/[\s\u064B-\u065F]/g, "").replace(/[أإآ]/g, "\u0627").replace(/ى/g, "\u064A").replace(/ة/g, "\u0647");
+  }
+  function validCsDate(yyyymmdd) {
+    if (!/^\d{8}$/.test(yyyymmdd)) return "";
+    const y = +yyyymmdd.slice(0, 4);
+    const m = +yyyymmdd.slice(4, 6);
+    const d = +yyyymmdd.slice(6, 8);
+    if (y < 2e3 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return "";
+    return `${yyyymmdd.slice(0, 4)}-${yyyymmdd.slice(4, 6)}-${yyyymmdd.slice(6, 8)}`;
+  }
+  function parseCsNumber(text) {
+    const m = NOSI_CS_RE.exec(String(text || ""));
+    if (!m) return null;
+    const reqDate = validCsDate(m[1]);
+    if (!reqDate) return null;
+    return { cs: `CS-${m[1]}-${m[2]}`, reqNo: String(m[2]), reqDate };
+  }
+  function detectNosiStatus(text) {
+    const n = normalizeAr(text);
+    if (!n) return "";
+    if (n.includes(normalizeAr("\u062A\u0645 \u0627\u0644\u063A\u0627\u0621 \u0627\u0644\u0637\u0644\u0628")) || n.includes(normalizeAr("\u062A\u0645 \u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u0637\u0644\u0628"))) return NOSI_STATUS.cancelled;
+    if (n.includes(normalizeAr("\u062A\u0645 \u0625\u0636\u0627\u0641\u0629 \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647"))) return NOSI_STATUS.added;
+    if (n.includes(normalizeAr("\u062A\u0645 \u0627\u0643\u062A\u0645\u0627\u0644 \u0627\u0644\u0637\u0644\u0628"))) return NOSI_STATUS.completed;
+    if (n.includes(normalizeAr("\u0642\u064A\u062F \u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0629"))) return NOSI_STATUS.review;
+    return "";
+  }
+  function parseNosiMessage(text) {
+    const raw = String(text || "");
+    const cs = parseCsNumber(raw);
+    if (!cs) return { ok: false, error: "\u0644\u0627 \u064A\u0648\u062C\u062F \u0631\u0642\u0645 \u0637\u0644\u0628 (CS-) \u0641\u064A \u0627\u0644\u0631\u0633\u0627\u0644\u0629", raw };
+    const status = detectNosiStatus(raw);
+    return {
+      ok: true,
+      raw,
+      cs: cs.cs,
+      reqNo: cs.reqNo,
+      reqDate: cs.reqDate,
+      status,
+      statusAr: status ? NOSI_STATUS_AR[status] : ""
+    };
+  }
+  var reqNoOf = (v) => String(v == null ? "" : v).trim();
+  function findEmpByReqNo(emps, reqNo) {
+    const n = reqNoOf(reqNo);
+    if (!n) return null;
+    let inMatch = null;
+    let outMatch = null;
+    for (const e of emps || []) {
+      if (!e) continue;
+      if (!inMatch && reqNoOf(e.reqIn) === n) inMatch = e;
+      if (!outMatch && reqNoOf(e.reqOut) === n) outMatch = e;
+    }
+    if (inMatch && outMatch) {
+      return { emp: null, kind: "", ambiguous: true, inMatch, outMatch };
+    }
+    if (inMatch) return { emp: inMatch, kind: "in", ambiguous: false };
+    if (outMatch) return { emp: outMatch, kind: "out", ambiguous: false };
+    return null;
+  }
+  var F2 = (kind) => kind === "out" ? { num: "reqOut", date: "reqOutDate", st: "outSt", dt: "outDt" } : { num: "reqIn", date: "reqInDate", st: "inSt", dt: "inDt" };
+  var nosiConfirmValue = () => CFS[1];
+  var nosiProblemValue = () => CFS[2];
+  function classifyNosiMessage(parsed, emps) {
+    if (!parsed || !parsed.ok) return { outcome: "invalid", error: parsed && parsed.error || "\u0631\u0633\u0627\u0644\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629" };
+    const { reqNo, reqDate, status } = parsed;
+    if (!status) return { outcome: "skipped", reason: "\u0627\u0644\u062D\u0627\u0644\u0629 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641\u0629 \u2014 \u062A\u064F\u0631\u0627\u062C\u064E\u0639 \u064A\u062F\u0648\u064A\u0627\u064B", reqNo, reqDate, status: "" };
+    if (status === NOSI_STATUS.cancelled) {
+      return { outcome: "cancelled", reqNo, reqDate, status, statusAr: NOSI_STATUS_AR[status] };
+    }
+    const m = findEmpByReqNo(emps, reqNo);
+    if (m && m.ambiguous) {
+      return { outcome: "ambiguous", reason: "\u0631\u0642\u0645 \u0627\u0644\u0637\u0644\u0628 \u064A\u0637\u0627\u0628\u0642 \u0623\u0643\u062B\u0631 \u0645\u0646 \u0645\u0648\u0638\u0641 \u2014 \u064A\u064F\u0631\u0627\u062C\u064E\u0639 \u064A\u062F\u0648\u064A\u0627\u064B", reqNo, reqDate, status, statusAr: NOSI_STATUS_AR[status] };
+    }
+    if (!m) {
+      return { outcome: "unknown", reqNo, reqDate, status, statusAr: NOSI_STATUS_AR[status] };
+    }
+    const f = F2(m.kind);
+    const emp = m.emp;
+    const from = String(emp[f.st] || "");
+    if (status === NOSI_STATUS.added || status === NOSI_STATUS.completed) {
+      return {
+        outcome: "confirm",
+        kind: m.kind,
+        empId: emp.id || "",
+        empName: emp.name || "\u2014",
+        companyId: emp.cid || "",
+        reqNo,
+        reqDate,
+        status,
+        statusAr: NOSI_STATUS_AR[status],
+        field: f.st,
+        dateField: f.dt,
+        from,
+        to: CFS[1]
+      };
+    }
+    return {
+      outcome: "problem",
+      kind: m.kind,
+      empId: emp.id || "",
+      empName: emp.name || "\u2014",
+      companyId: emp.cid || "",
+      reqNo,
+      reqDate,
+      status,
+      statusAr: NOSI_STATUS_AR[status],
+      field: f.st,
+      dateField: f.dt,
+      from,
+      to: CFS[2]
+    };
+  }
+  function ensureNosiStore(store) {
+    const s = store && typeof store === "object" ? store : {};
+    if (!Array.isArray(s.cancelled)) s.cancelled = [];
+    if (!Array.isArray(s.unknown)) s.unknown = [];
+    if (!Array.isArray(s.processed)) s.processed = [];
+    return s;
+  }
+  function nosiLists(store) {
+    const s = ensureNosiStore(store);
+    return { cancelled: s.cancelled, unknown: s.unknown, processed: s.processed };
+  }
+  var msgKey = (reqNo, status, reqDate) => `${String(reqNo || "")}|${String(status || "")}|${String(reqDate || "")}`;
+  var processedKeys = (store) => new Set(ensureNosiStore(store).processed.map((p) => String(p && p.key || "")));
+  function previewNosiMessages(emps, messages, store, selectedEmpIds) {
+    const s = ensureNosiStore(store);
+    const done = processedKeys(s);
+    const sel = Array.isArray(selectedEmpIds) ? new Set(selectedEmpIds.map(String)) : null;
+    const changes = [];
+    const ops = [];
+    const cancelled = [];
+    const unknown = [];
+    const skipped = [];
+    const seenInBatch = /* @__PURE__ */ new Set();
+    const expectedByEmpField = /* @__PURE__ */ new Map();
+    let confirmCount = 0;
+    let problemCount = 0;
+    for (const m of messages || []) {
+      const text = m && typeof m.text === "string" ? m.text : String(m && m.raw || "");
+      const at = m && m.at || "";
+      const parsed = parseNosiMessage(text);
+      if (!parsed.ok) {
+        skipped.push({ reqNo: "", reason: parsed.error, at });
+        continue;
+      }
+      const key = msgKey(parsed.reqNo, parsed.status, parsed.reqDate);
+      if (done.has(key)) {
+        skipped.push({ reqNo: parsed.reqNo, reqDate: parsed.reqDate, statusAr: parsed.statusAr, reason: "\u0633\u0628\u0642 \u0645\u0639\u0627\u0644\u062C\u062A\u0647\u0627", at });
+        continue;
+      }
+      if (seenInBatch.has(key)) {
+        skipped.push({ reqNo: parsed.reqNo, reqDate: parsed.reqDate, statusAr: parsed.statusAr, reason: "\u0645\u0643\u0631\u0631\u0629 \u0641\u064A \u0646\u0641\u0633 \u0627\u0644\u062F\u0641\u0639\u0629", at });
+        continue;
+      }
+      seenInBatch.add(key);
+      const c = classifyNosiMessage(parsed, emps);
+      if (c.outcome === "confirm" || c.outcome === "problem") {
+        const picked = !sel || sel.has(String(c.empId));
+        const fkey = `${c.empId}|${c.field}`;
+        const fromChained = expectedByEmpField.has(fkey) ? expectedByEmpField.get(fkey) : c.from;
+        expectedByEmpField.set(fkey, c.to);
+        const ch = {
+          label: c.empName + (c.kind === "out" ? " (\u0627\u0633\u062A\u0642\u0627\u0644\u0629)" : ""),
+          from: fromChained || "\u2014",
+          to: c.to,
+          empId: c.empId,
+          reqNo: c.reqNo,
+          reqDate: c.reqDate,
+          msgStatus: c.statusAr,
+          kind: c.kind,
+          picked
+        };
+        changes.push(ch);
+        if (picked) {
+          ops.push({ kind: c.outcome, empId: c.empId, field: c.field, dateField: c.dateField, from: fromChained, to: c.to, reqNo: c.reqNo, reqDate: c.reqDate, status: c.status, msgKey: key, at });
+          if (c.outcome === "confirm") confirmCount++;
+          else problemCount++;
+        } else {
+          skipped.push({ reqNo: c.reqNo, reqDate: c.reqDate, statusAr: c.statusAr, reason: "\u0623\u0644\u063A\u064A\u062A \u0645\u0646 \u0627\u0644\u0642\u0627\u0626\u0645\u0629", at });
+        }
+      } else if (c.outcome === "cancelled") {
+        cancelled.push({ reqNo: c.reqNo, reqDate: c.reqDate, statusAr: c.statusAr, at });
+        ops.push({ kind: "cancelled", reqNo: c.reqNo, reqDate: c.reqDate, status: c.status, msgKey: key, at });
+      } else if (c.outcome === "unknown") {
+        unknown.push({ reqNo: c.reqNo, reqDate: c.reqDate, statusAr: c.statusAr, at });
+        ops.push({ kind: "unknown", reqNo: c.reqNo, reqDate: c.reqDate, status: c.status, msgKey: key, at });
+      } else {
+        skipped.push({ reqNo: c.reqNo || "", reqDate: c.reqDate || "", statusAr: c.statusAr || "", reason: c.reason || c.error || "\u062A\u064F\u062E\u0637\u064E\u0651\u0649", at });
+      }
+    }
+    const empUpdates = confirmCount + problemCount;
+    if (!empUpdates && !cancelled.length && !unknown.length) {
+      return {
+        ok: false,
+        error: skipped.length ? "\u0644\u0627 \u062A\u0648\u062C\u062F \u0631\u0633\u0627\u0626\u0644 \u0642\u0627\u0628\u0644\u0629 \u0644\u0644\u062A\u0637\u0628\u064A\u0642 \u0641\u064A \u0647\u0630\u0647 \u0627\u0644\u062F\u0641\u0639\u0629" : "\u0644\u0627 \u062A\u0648\u062C\u062F \u0631\u0633\u0627\u0626\u0644 \u0647\u064A\u0626\u0629 \u0641\u064A \u0647\u0630\u0647 \u0627\u0644\u062F\u0641\u0639\u0629",
+        changes,
+        cancelled,
+        unknown,
+        skipped,
+        ops: []
+      };
+    }
+    const parts = [];
+    if (confirmCount) parts.push(`\u062A\u0623\u0643\u064A\u062F ${confirmCount} \u0645\u0648\u0638\u0641\u0627\u064B`);
+    if (problemCount) parts.push(`\xAB\u0628\u0647\u0627 \u0645\u0634\u0643\u0644\u0629\xBB \u0644\u0640 ${problemCount} \u0645\u0648\u0638\u0641\u0627\u064B`);
+    if (cancelled.length) parts.push(`${cancelled.length} \u0637\u0644\u0628 \u0645\u0644\u063A\u064A \u0641\u064A \u0627\u0644\u0643\u0634\u0641`);
+    if (unknown.length) parts.push(`${unknown.length} \u0637\u0644\u0628 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F \u0641\u064A \u0627\u0644\u0643\u0634\u0641`);
+    if (skipped.length) parts.push(`${skipped.length} \u0631\u0633\u0627\u0644\u0629 \u0645\u062A\u062E\u0637\u064E\u0651\u0627\u0629`);
+    return {
+      ok: true,
+      title: "\u0631\u0633\u0627\u064A\u0644 \u0627\u0644\u0647\u064A\u0626\u0629",
+      summary: `\u0645\u0639\u0627\u0644\u062C\u0629 \u0631\u0633\u0627\u064A\u0644 \u0627\u0644\u0647\u064A\u0626\u0629: ${parts.join("\u060C ")}.`,
+      count: empUpdates,
+      confirmCount,
+      problemCount,
+      cancelledCount: cancelled.length,
+      unknownCount: unknown.length,
+      skippedCount: skipped.length,
+      changes,
+      cancelled,
+      unknown,
+      skipped,
+      ops
+    };
+  }
+  function nosiLogToken(kind, key) {
+    return `[nosi|${kind}|${key}]`;
+  }
+  function applyNosiMessages(emps, store, messages, opts = {}) {
+    const s = ensureNosiStore(store);
+    const today = String(opts.today || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+    const pv = previewNosiMessages(emps, messages, s, opts.selectedEmpIds);
+    if (!pv.ok) return pv;
+    const findEmp3 = (id) => (emps || []).find((e) => e && String(e.id) === String(id)) || null;
+    let applied = 0;
+    let cancelledN = 0;
+    let unknownN = 0;
+    const appliedKeys = [];
+    for (const op of pv.ops) {
+      if (op.kind === "confirm" || op.kind === "problem") {
+        const emp = findEmp3(op.empId);
+        if (!emp) continue;
+        if (String(emp[op.field] || "") !== String(op.from || "")) continue;
+        emp[op.field] = op.to;
+        emp[op.dateField] = op.kind === "confirm" ? today : "";
+        applied++;
+        appliedKeys.push({ key: op.msgKey, reqNo: op.reqNo, status: op.status, reqDate: op.reqDate, at: today, empId: op.empId, outcome: op.kind });
+      } else if (op.kind === "cancelled") {
+        if (!s.cancelled.some((x) => x && msgKey(x.reqNo, "cancelled", x.reqDate) === op.msgKey)) {
+          s.cancelled.push({ reqNo: op.reqNo, reqDate: op.reqDate, statusAr: NOSI_STATUS_AR.cancelled, at: op.at || today });
+        }
+        cancelledN++;
+        appliedKeys.push({ key: op.msgKey, reqNo: op.reqNo, status: op.status, reqDate: op.reqDate, at: today, empId: "", outcome: "cancelled" });
+      } else if (op.kind === "unknown") {
+        if (!s.unknown.some((x) => x && msgKey(x.reqNo, x.status || "", x.reqDate) === op.msgKey)) {
+          s.unknown.push({ reqNo: op.reqNo, reqDate: op.reqDate, status: op.status, statusAr: op.status ? NOSI_STATUS_AR[op.status] : "", at: op.at || today });
+        }
+        unknownN++;
+        appliedKeys.push({ key: op.msgKey, reqNo: op.reqNo, status: op.status, reqDate: op.reqDate, at: today, empId: "", outcome: "unknown" });
+      }
+    }
+    for (const p of appliedKeys) {
+      if (!s.processed.some((x) => x && String(x.key || "") === p.key)) s.processed.push(p);
+    }
+    if (!applied && !cancelledN && !unknownN) {
+      return { ok: false, error: "\u0627\u0646\u062A\u0647\u062A \u0635\u0644\u0627\u062D\u064A\u0629 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u2014 \u062A\u063A\u064A\u0651\u0631\u062A \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u062A\u062D\u062A\u0647\u0627" };
+    }
+    const bits = [];
+    if (applied) bits.push(`\u062D\u064F\u062F\u0650\u0651\u062B\u062A \u0631\u0633\u0627\u0644\u0629 \u0627\u0644\u062A\u0623\u0643\u064A\u062F \u0644\u0640 ${applied} \u0645\u0648\u0638\u0641\u0627\u064B`);
+    if (cancelledN) bits.push(`\u0623\u064F\u0636\u064A\u0641 ${cancelledN} \u0637\u0644\u0628\u0627\u064B \u0645\u0644\u063A\u064A\u0627\u064B \u0625\u0644\u0649 \u0627\u0644\u0643\u0634\u0641`);
+    if (unknownN) bits.push(`\u0623\u064F\u0636\u064A\u0641 ${unknownN} \u0637\u0644\u0628\u0627\u064B \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F \u0625\u0644\u0649 \u0627\u0644\u0643\u0634\u0641`);
+    const detail = `\u0631\u0633\u0627\u064A\u0644 \u0627\u0644\u0647\u064A\u0626\u0629: ${bits.join("\u060C ")}. ${nosiLogToken("bulk", `a${applied}c${cancelledN}u${unknownN}`)}`;
+    return {
+      ok: true,
+      title: "\u0631\u0633\u0627\u064A\u0644 \u0627\u0644\u0647\u064A\u0626\u0629",
+      applied,
+      count: applied,
+      cancelled: cancelledN,
+      unknown: unknownN,
+      log: { action: NOSI_LOG_ACTION, detail, eid: "" }
+    };
+  }
+  function inspectNosiMessage(text, emps, store) {
+    const parsed = parseNosiMessage(text);
+    if (!parsed.ok) return { ok: false, error: parsed.error };
+    const s = ensureNosiStore(store);
+    const key = msgKey(parsed.reqNo, parsed.status, parsed.reqDate);
+    if (processedKeys(s).has(key)) {
+      return { ok: true, already: true, reqNo: parsed.reqNo, reqDate: parsed.reqDate, statusAr: parsed.statusAr, note: "\u0633\u0628\u0642 \u0645\u0639\u0627\u0644\u062C\u0629 \u0647\u0630\u0647 \u0627\u0644\u0631\u0633\u0627\u0644\u0629" };
+    }
+    const c = classifyNosiMessage(parsed, emps);
+    return { ok: true, already: false, ...c };
   }
 
   // src/data-service.js
