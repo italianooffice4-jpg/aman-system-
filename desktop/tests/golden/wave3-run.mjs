@@ -384,7 +384,7 @@ console.log('\n— W3-6: شاشة السيارات —');
   // W3-6.4: main.js يصدّر mountCars (المنصتان).
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-6.4: main.js (${plat}) يستورد CarsPage ويصدّر mountCars`, main.includes("import CarsPage from './CarsPage.vue';") && main.includes("const mountCars = (el) => mountRoot('cars', el);") && main.includes('cars: CarsPage') && main.includes("cars: 'amanCarsFail'") && main.includes('mountCars, mountAsst, mountSet, mountFrm, mountRec, mountGlobal'));
+    check(`W3-6.4: main.js (${plat}) يستورد CarsPage ويصدّر mountCars`, main.includes("import CarsPage from './CarsPage.vue';") && main.includes("const mountCars = (el) => mountRoot('cars', el);") && main.includes('cars: CarsPage') && main.includes("cars: 'amanCarsFail'") && main.includes('mountCars, mountAsst, mountSet, mountFrm, mountRec, mountNosi, mountGlobal'));
   }
 
   // W3-6.5: CarsPage.vue — الوجود والتطابق والمحتوى.
@@ -479,7 +479,7 @@ console.log('\n— W3-7: شاشة المساعد الشخصي —');
   // W3-7.4: main.js يصدّر mountAsst (المنصتان).
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-7.4: main.js (${plat}) يستورد AsstPage ويصدّر mountAsst`, main.includes("import AsstPage from './AsstPage.vue';") && main.includes("const mountAsst = (el) => mountRoot('asst', el);") && main.includes('asst: AsstPage') && main.includes("asst: 'amanAsstFail'") && main.includes('mountAsst, mountSet, mountFrm, mountRec, mountGlobal'));
+    check(`W3-7.4: main.js (${plat}) يستورد AsstPage ويصدّر mountAsst`, main.includes("import AsstPage from './AsstPage.vue';") && main.includes("const mountAsst = (el) => mountRoot('asst', el);") && main.includes('asst: AsstPage') && main.includes("asst: 'amanAsstFail'") && main.includes('mountAsst, mountSet, mountFrm, mountRec, mountNosi, mountGlobal'));
   }
 
   // W3-7.5: AsstPage.vue — الوجود والتطابق والمحتوى.
@@ -695,7 +695,7 @@ console.log('\n— W3-8: شاشة الإعدادات —');
   // W3-8.3: main.js يصدّر mountSet (المنصتان).
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-8.3a: main.js (${plat}) يستورد SetPage ويصدّر mountSet`, main.includes("import SetPage from './SetPage.vue';") && main.includes("const mountSet = (el) => mountRoot('set', el);") && main.includes('set: SetPage') && main.includes("set: 'amanSetFail'") && main.includes('mountAsst, mountSet, mountFrm, mountRec, mountGlobal'));
+    check(`W3-8.3a: main.js (${plat}) يستورد SetPage ويصدّر mountSet`, main.includes("import SetPage from './SetPage.vue';") && main.includes("const mountSet = (el) => mountRoot('set', el);") && main.includes('set: SetPage') && main.includes("set: 'amanSetFail'") && main.includes('mountAsst, mountSet, mountFrm, mountRec, mountNosi, mountGlobal'));
     check(`W3-8.3b: main.js (${plat}) يفصل معالج بطاقات القديم (amanSetCardsFail) عن معالج الصفحة`, main.includes('const mountSettings = (el) => {') && main.includes('createApp(SettingsExtra)') && main.includes('window.amanSetCardsFail()') && main.includes('window.amanSetCardsFail = () =>') && !main.includes("mountSettings = (el) => mountRoot"));
   }
 
@@ -1202,7 +1202,7 @@ console.log('\n— W3-9: شاشة استمارات التأمينات —');
   // W3-9.6: main.js يصدّر mountFrm (المنصتان).
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-9.6: main.js (${plat}) يستورد FrmPage ويصدّر mountFrm`, main.includes("import FrmPage from './FrmPage.vue';") && main.includes("const mountFrm = (el) => mountRoot('frm', el);") && main.includes('frm: FrmPage') && main.includes("frm: 'amanFrmFail'") && main.includes('mountSet, mountFrm, mountRec, mountGlobal'));
+    check(`W3-9.6: main.js (${plat}) يستورد FrmPage ويصدّر mountFrm`, main.includes("import FrmPage from './FrmPage.vue';") && main.includes("const mountFrm = (el) => mountRoot('frm', el);") && main.includes('frm: FrmPage') && main.includes("frm: 'amanFrmFail'") && main.includes('mountSet, mountFrm, mountRec, mountNosi, mountGlobal'));
   }
 
   // W3-9.7: FrmPage.vue — الوجود والتطابق والمحتوى.
@@ -1531,7 +1531,7 @@ console.log('\n— W3-10: شاشة مطابقة كشوف المرتبات —');
   // W3-10.4: main.js يصدّر mountRec (المنصتان).
   for (const plat of ['desktop', 'android']) {
     const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
-    check(`W3-10.4: main.js (${plat}) يستورد RecPage ويصدّر mountRec`, main.includes("import RecPage from './RecPage.vue';") && main.includes("const mountRec = (el) => mountRoot('rec', el);") && main.includes('rec: RecPage') && main.includes("rec: 'amanRecFail'") && main.includes('mountFrm, mountRec, mountGlobal'));
+    check(`W3-10.4: main.js (${plat}) يستورد RecPage ويصدّر mountRec`, main.includes("import RecPage from './RecPage.vue';") && main.includes("const mountRec = (el) => mountRoot('rec', el);") && main.includes('rec: RecPage') && main.includes("rec: 'amanRecFail'") && main.includes('mountFrm, mountRec, mountNosi, mountGlobal'));
   }
 
   // W3-10.5: RecPage.vue — الوجود والتطابق والمحتوى.
@@ -2675,6 +2675,27 @@ console.log('\n— W3-20: الدرج الجانبي على اليمين (RTL) ب
   const htmlD = readFileSync(path.join(ROOT, 'desktop', 'index.html'), 'utf8');
   const htmlA = readFileSync(path.join(ROOT, 'android', 'index.html'), 'utf8');
   check('W3-20h: قواعد الدرج والفيضان نفسها في index.html للمنصتين', frags.every((f) => htmlD.includes(f) && htmlA.includes(f)));
+}
+
+// ================= W3-21: شاشة رسايل الهيئة (NOSI) =================
+console.log('\n— W3-21: شاشة رسايل الهيئة (NOSI) —');
+{
+  for (const plat of ['desktop', 'android']) {
+    const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
+    check(`W3-21a: main.js (${plat}) يستورد NosiPage ويصدّر mountNosi`, main.includes("import NosiPage from './NosiPage.vue';") && main.includes("const mountNosi = (el) => mountRoot('nosi', el);") && main.includes('nosi: NosiPage') && main.includes("nosi: 'amanNosiFail'") && main.includes('mountNosi, mountGlobal'));
+    const v13 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
+    check(`W3-21b: التغليف (${plat}) يسجّل nosi في amanVuePageDefs وamanVuePages وdefs`, v13.includes("nosi: { key: 'ins_ui_nosi', defOn: true }") && v13.includes("'rec', 'nosi'") && v13.includes("nosi: ['Nosi', 'mountNosi', 'رسايل الهيئة', true]") && v13.includes('R.nosi = R.nosi || function'));
+    const html = readFileSync(path.join(ROOT, plat, 'index.html'), 'utf8');
+    check(`W3-21c: التنقّل (${plat}) فيه «رسايل الهيئة» بأيقونة بريد وتهيئة S.nosi`, html.includes("['nosi','mail','رسايل الهيئة']") && html.includes("M4 4h16c1.1 0 2 .9 2 2v12") && html.includes('S.nosi=S.nosi||{cancelled:[],unknown:[],processed:[]}'));
+  }
+  const nosiFiles = ['NosiPage.vue', 'core/nosi.js'];
+  const nosiBad = nosiFiles.filter((f) => readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', f), 'utf8') !== readFileSync(path.join(ROOT, 'android', 'ui', 'src', f), 'utf8'));
+  check('W3-21d: ملفا رسايل الهيئة (NosiPage.vue + core/nosi.js) متطابقان بايتاً بين المنصتين', nosiBad.length === 0, nosiBad.join(', '));
+  check('W3-21e: النواة تصدّر دوال رسايل الهيئة (parseNosiMessage/applyNosiMessages)', typeof core.parseNosiMessage === 'function' && typeof core.applyNosiMessages === 'function' && typeof core.previewNosiMessages === 'function');
+  const initMjs = readFileSync(path.join(ROOT, 'android', 'scripts', 'android-init.mjs'), 'utf8');
+  check('W3-21f: android-init يحقن إذني SMS وينسخ plugin رسايل الهيئة', initMjs.includes('android.permission.RECEIVE_SMS') && initMjs.includes('android.permission.READ_SMS') && initMjs.includes('native/NosiSmsPlugin.java') && initMjs.includes('android/app/src/main/java/com/aman/system/NosiSmsPlugin.java'));
+  const plugin = readFileSync(path.join(ROOT, 'android', 'native', 'NosiSmsPlugin.java'), 'utf8');
+  check('W3-21g: plugin رسايل الهيئة يفلتر بالمرسل NOSI ويستقبل SMS_RECEIVED', plugin.includes('NOSI_SENDER') && plugin.includes('SMS_RECEIVED_ACTION') && plugin.includes('getInboxNosiMessages'));
 }
 
 // ================= التحديث والخلاصة =================

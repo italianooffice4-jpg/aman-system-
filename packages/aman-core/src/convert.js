@@ -507,8 +507,13 @@ export function normalizeS(S, extra = {}) {
   // خاصة بالجهاز)؛ وtasks[].nf/sn/doneAt (حالة تذكير عابرة خاصة بالجهاز)
   // تُسقط ضمنيًا لأن خريطة المهام صريحة أدناه؛ وemps[].docs (مستندات
   // IndexedDB) تُسقط لأن خريطة الموظف صريحة أيضًا.
+  // S.nosi (رسايل الهيئة: كشوف ملغي/غير موجود + سجل معالجة) مفتاح سحابي
+  // جديد خارج مخطط المرآة العلائقية (بلا جدول SQL) — يُستثنى من المقارنة
+  // هنا حتى لا يُبلَّغ كانحراف (المرآة لا تستطيع إعادة بنائه)، بينما
+  // تبقى الكشوف نفسها في بيانات السحابة وتتزامن كجزء من S.
   delete out.app;
   delete out.fm;
+  delete out.nosi;
   out.companies = (out.companies || []).map((c) => ({ id: c.id, name: c.name ?? '', no: c.no ?? '', sector: c.sector ?? '', addr: c.addr ?? '' }));
   out.emps = (out.emps || []).map((e) => {
     const n = { id: e.id };
