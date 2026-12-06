@@ -87,10 +87,21 @@ export function inspectNosiMessage(text) {
 // ---------- استقبال SMS (أندرويد فقط — plugin «NosiSms») ----------
 // الوصول للـ plugin آمن على الديسكتوب (window.Capacitor غير موجود
 // فيرجع null وكل الدوال تعيد supported:false).
+// الحقيقة الأصلية: isPluginAvailable يقرأ PluginHeaders الأصلية،
+// فبيرجع true بس لو الـ plugin مسجّل أصلياً فعلاً. proxy بتاع
+// registerPlugin إيجابي كاذب — بيرجع كائن حتى والـ native غايب
+// (15.11.12: كان بيخفي أن التسجيل الأصلي مكسور). فالفحص بـ
+// isPluginAvailable أولاً، وقبل أي registerPlugin (عشان ما يلوّثش
+// السجل)، ولو رجّع false يبقى الـ plugin غايب فعلاً.
 function nosiPlugin() {
   try {
     const Cap = (typeof window !== 'undefined' && window.Capacitor) || null;
     if (!Cap) return null;
+    if (typeof Cap.isPluginAvailable === 'function') {
+      let avail = false;
+      try { avail = !!Cap.isPluginAvailable('NosiSms'); } catch (e) { avail = false; }
+      if (!avail) return null;
+    }
     if (Cap.Plugins && Cap.Plugins.NosiSms) return Cap.Plugins.NosiSms;
     if (typeof Cap.registerPlugin === 'function') {
       const p = Cap.registerPlugin('NosiSms');

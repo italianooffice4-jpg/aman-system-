@@ -265,6 +265,14 @@ function onIncoming(ev) {
 onMounted(async () => {
   refresh();
   await refreshPerm();
+  // Capacitor قد يُحقن متأخراً (Service Worker/كاش) — أعد فحص
+  // الدعم كام ثانية بدل إخفاء القسم نهائياً من أول فحص (15.11.12).
+  if (!sms.value.supported) {
+    for (let i = 0; i < 10 && !sms.value.supported; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      await refreshPerm();
+    }
+  }
   if (!nosiCoreReady()) toast('الحزمة غير محدَّثة — أعد بناء التطبيق');
   try { unsub = await onNosiSms(onIncoming); } catch (e) { unsub = null; }
 });
