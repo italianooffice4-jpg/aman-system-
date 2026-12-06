@@ -140,6 +140,7 @@ const pending = ref([]);
 let unsub = null;
 
 const selectedCount = computed(() => selected.value.size);
+const num = (n) => fm(n); // تنسيق أرقام عربية — نفس النمط في باقي الصفحات (CompPage/CarsPage)
 function isSelected(empId) { return selected.value.has(String(empId)); }
 function toggleEmp(empId, on) {
   const s = new Set(selected.value);
