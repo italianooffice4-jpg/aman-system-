@@ -20,7 +20,10 @@ window.amanVuePageDefs = {
   asst: { key: 'ins_ui_asst', defOn: false },
   set: { key: 'ins_ui_set', defOn: false },
   frm: { key: 'ins_ui_frm', defOn: false, guard: () => typeof FSPEC !== 'undefined' && !!FSPEC },
-  rec: { key: 'ins_ui_rec', defOn: false }
+  rec: { key: 'ins_ui_rec', defOn: false },
+  // رسايل الهيئة (NOSI): شاشة Vue فقط بلا شكل قديم — defOn: true
+  // (إلا فلا يوجد ما يعرضه الرجوع غير رسالة إرشادية).
+  nosi: { key: 'ins_ui_nosi', defOn: true }
 };
 window.amanVuePageOn = (v) => {
   const d = window.amanVuePageDefs[v]; if (!d) return false;
@@ -177,8 +180,12 @@ window.amanGoVue = (v) => {
    الموجة 3، PR 3-5: مطابقة كشوف المرتبات (rec) بنفس العقد ومفتاحها ins_ui_rec افتراضياً '0' (الشكل القديم) — عرض فقط؛ محرك المطابقة (reconAll + TT/GOOD + TOL=1) يبقى خارج Vue، والبوابة مرور الحزمة الذهبية للمطابقة 12/12. بلا قلب قبلها.
    ====================================================================== */
 (function () {
-  window.amanVuePages = ['dash', 'emp', 'comp', 'req', 'fin', 'log', 'cars', 'asst', 'set', 'frm', 'rec'];
-  const defs = { comp: ['Comp', 'mountComp', 'الشركات'], req: ['Req', 'mountReq', 'طلبات الدخول'], fin: ['Fin', 'mountFin', 'التقارير المالية'], log: ['Log', 'mountLog', 'سجل العمليات'], cars: ['Cars', 'mountCars', 'تراخيص السيارات', false], asst: ['Asst', 'mountAsst', 'المساعد الشخصي', false], set: ['Set', 'mountSet', 'الإعدادات', false], frm: ['Frm', 'mountFrm', 'استمارات التأمينات', false, () => typeof FSPEC !== 'undefined' && !!FSPEC], rec: ['Rec', 'mountRec', 'مطابقة كشوف المرتبات', false] };
+  window.amanVuePages = ['dash', 'emp', 'comp', 'req', 'fin', 'log', 'cars', 'asst', 'set', 'frm', 'rec', 'nosi'];
+  // رسايل الهيئة: بلا شكل قديم — الشكل «القديم» رسالة إرشادية فقط.
+  R.nosi = R.nosi || function () {
+    return '<div class="card">شاشة «رسايل الهيئة» متاحة في الشكل الجديد فقط — حدّث التطبيق إلى أحدث إصدار.</div>';
+  };
+  const defs = { comp: ['Comp', 'mountComp', 'الشركات'], req: ['Req', 'mountReq', 'طلبات الدخول'], fin: ['Fin', 'mountFin', 'التقارير المالية'], log: ['Log', 'mountLog', 'سجل العمليات'], cars: ['Cars', 'mountCars', 'تراخيص السيارات', false], asst: ['Asst', 'mountAsst', 'المساعد الشخصي', false], set: ['Set', 'mountSet', 'الإعدادات', false], frm: ['Frm', 'mountFrm', 'استمارات التأمينات', false, () => typeof FSPEC !== 'undefined' && !!FSPEC], rec: ['Rec', 'mountRec', 'مطابقة كشوف المرتبات', false], nosi: ['Nosi', 'mountNosi', 'رسايل الهيئة', true] };
   Object.keys(defs).forEach((page) => {
     const [N, mountFn, title, defOn = true, guard] = defs[page], legacy = R[page], boxId = 'vue-' + page, key = 'ins_ui_' + page;
     const on = () => window.amanVuePageOn(page);

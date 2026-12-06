@@ -11,6 +11,8 @@ export { createDx, fm, mny, DX_EXPORTED, DX_FUNCTIONS } from './dx.js';
 export { createSqlReader, fts5Available, searchCondition, FTS_TABLES, BY_RECENT_ORDER, S_ORDER } from './read-sql.js';
 // الموجة 5، المرحلة 5-4: لوحة جودة البيانات + صفحة صحة النظام (W5-6، E6).
 export * from './quality.js';
+// رسايل الهيئة (NOSI) — تحليل رسايل SMS وتطبيق قواعدها (2026-12-06).
+export * from './nosi.js';
 // نموذج 2 — تحديث بيانات أجور المؤمن عليهم (تنفيذ 2026-12-02).
 export * from './form2.js';
 export { createDataService } from './data-service.js';

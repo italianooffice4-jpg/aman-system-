@@ -1,5 +1,5 @@
 // يُنشئ مشروع أندرويد (مرة واحدة) ويضبط الأيقونة وصلاحية الكاميرا.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 const run = (c) => execSync(c, { stdio: 'inherit' });
 run('npm run prepare-www');
@@ -10,6 +10,27 @@ if (!m.includes('android.permission.CAMERA')) {
   m = m.replace('</manifest>', '    <uses-permission android:name="android.permission.CAMERA" />\n</manifest>');
   writeFileSync(mf, m);
 }
+// رسايل الهيئة (NOSI): إذنا قراءة/استقبال الرسايل (نفس نمط CAMERA).
+for (const perm of ['android.permission.RECEIVE_SMS', 'android.permission.READ_SMS']) {
+  if (!m.includes(perm)) {
+    m = m.replace('</manifest>', `    <uses-permission android:name="${perm}" />\n</manifest>`);
+  }
+}
+if (m !== readFileSync(mf, 'utf8')) writeFileSync(mf, m);
+// plugin رسايل الهيئة (NosiSms): يُنسخ من مسار ملتزم به (native/)
+// إلى المشروع المولَّد في كل تشغيل — idempotent (يُنسخ فقط عند الاختلاف).
+try {
+  const pluginSrc = 'native/NosiSmsPlugin.java';
+  const pluginDst = 'android/app/src/main/java/com/aman/system/NosiSmsPlugin.java';
+  if (existsSync(pluginSrc)) {
+    mkdirSync('android/app/src/main/java/com/aman/system', { recursive: true });
+    let needCopy = true;
+    try { needCopy = readFileSync(pluginDst, 'utf8') !== readFileSync(pluginSrc, 'utf8'); } catch (e) { needCopy = true; }
+    if (needCopy) { copyFileSync(pluginSrc, pluginDst); console.log('نُسخ plugin رسايل الهيئة (NosiSms)'); }
+  } else {
+    console.warn('تحذير: لم يُعثر على native/NosiSmsPlugin.java — تُخطَّى نسخة الـ plugin');
+  }
+} catch (e) { console.warn('تعذرت نسخة plugin رسايل الهيئة:', e.message); }
 // رقم الإصدار: لازم يزيد مع كل تحديث وإلا يرفض أندرويد التثبيت فوق القديم
 try {
   const ver = JSON.parse(readFileSync('package.json', 'utf8')).version;
