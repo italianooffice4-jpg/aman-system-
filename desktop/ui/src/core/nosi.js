@@ -28,24 +28,26 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch
 // إن كانت تمسحه، البديل localStorage (انظر DESIGN.md §4.2).
 export function nosiStore() {
   try {
-    if (typeof S === 'undefined' || !S) return { cancelled: [], unknown: [], processed: [] };
-    if (!S.nosi || typeof S.nosi !== 'object') S.nosi = { cancelled: [], unknown: [], processed: [] };
+    if (typeof S === 'undefined' || !S) return { cancelled: [], unknown: [], processed: [], ambiguous: [] };
+    if (!S.nosi || typeof S.nosi !== 'object') S.nosi = { cancelled: [], unknown: [], processed: [], ambiguous: [] };
     if (!Array.isArray(S.nosi.cancelled)) S.nosi.cancelled = [];
     if (!Array.isArray(S.nosi.unknown)) S.nosi.unknown = [];
     if (!Array.isArray(S.nosi.processed)) S.nosi.processed = [];
+    // (15.11.14) قايمة دائمة للأرقام الغامضة — بلا حذف أبداً.
+    if (!Array.isArray(S.nosi.ambiguous)) S.nosi.ambiguous = [];
     return S.nosi;
-  } catch (e) { return { cancelled: [], unknown: [], processed: [] }; }
+  } catch (e) { return { cancelled: [], unknown: [], processed: [], ambiguous: [] }; }
 }
 export function nosiLists() {
   try {
     const s = nosiStore();
     return {
       cancelled: s.cancelled || [], unknown: s.unknown || [],
-      processed: s.processed || [],
+      processed: s.processed || [], ambiguous: s.ambiguous || [],
       cancelledCount: (s.cancelled || []).length, unknownCount: (s.unknown || []).length,
-      processedCount: (s.processed || []).length,
+      processedCount: (s.processed || []).length, ambiguousCount: (s.ambiguous || []).length,
     };
-  } catch (e) { return { cancelled: [], unknown: [], processed: [], cancelledCount: 0, unknownCount: 0, processedCount: 0 }; }
+  } catch (e) { return { cancelled: [], unknown: [], processed: [], ambiguous: [], cancelledCount: 0, unknownCount: 0, processedCount: 0, ambiguousCount: 0 }; }
 }
 
 // ---------- إعدادات الجهاز (localStorage) ----------
