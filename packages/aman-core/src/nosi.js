@@ -204,10 +204,17 @@ export function previewNosiMessages(emps, messages, store, selectedEmpIds) {
     seenInBatch.add(key);
     const c = classifyNosiMessage(parsed, emps);
     if (c.outcome === 'confirm' || c.outcome === 'problem') {
-      const picked = !sel || sel.has(String(c.empId));
       const fkey = `${c.empId}|${c.field}`;
       const fromChained = expectedByEmpField.has(fkey) ? expectedByEmpField.get(fkey) : c.from;
       expectedByEmpField.set(fkey, c.to);
+      // تغيير شكلي: القيمة الحالية نفسها (مثال: «تم التأكيد» ← «تم التأكيد») —
+      // يُتخطى في المعاينة ولا يظهر كتغيير (درس 15.11.12: رسالة ريهام
+      // 18119827 اتأكدت يدوياً فكانت تظهر كتغيير وهمي في كل فحص).
+      if (String(fromChained || '') === String(c.to || '')) {
+        skipped.push({ reqNo: c.reqNo, reqDate: c.reqDate, statusAr: c.statusAr, reason: 'الحالة الحالية نفسها — لا تغيير', at });
+        continue;
+      }
+      const picked = !sel || sel.has(String(c.empId));
       const ch = {
         label: c.empName + (c.kind === 'out' ? ' (استقالة)' : ''),
         from: fromChained || '—', to: c.to, empId: c.empId, reqNo: c.reqNo, reqDate: c.reqDate,

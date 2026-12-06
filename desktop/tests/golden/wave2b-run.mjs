@@ -610,6 +610,17 @@ console.log('\n— W-8: الديمومة والشفاء الذاتي —');
   const pageOk = nosiPageD === nosiPageA && nosiPageD.includes('refreshPerm()') && nosiPageD.includes('setTimeout');
   check('W-8.3c: plugin رسايل الهيئة مسجّل في MainActivity والاكتشاف بـ isPluginAvailable قبل registerPlugin + إعادة فحص Capacitor', initReg && glueOk && pageOk, `init=${initReg} glue=${glueOk} page=${pageOk}`);
 
+  // W-8.3d: receiver رسايل الهيئة في الـ manifest + تفريغ المخزّن
+  // (درس 15.11.12: الاستقبال التلقائي كان يشتغل بس والتطبيق مفتوح
+  // على شاشة رسايل الهيئة — مفيش receiver في الـ manifest أصلاً،
+  // ومستمع الـ JS مربوط بالشاشة بس).
+  const initMjsD = readFileSync(path.join(ROOT, 'android', 'scripts', 'android-init.mjs'), 'utf8');
+  const recvD = readFileSync(path.join(ROOT, 'android', 'native', 'NosiSmsReceiver.java'), 'utf8');
+  const plugD = readFileSync(path.join(ROOT, 'android', 'native', 'NosiSmsPlugin.java'), 'utf8');
+  const recvOk = initMjsD.includes('NosiSmsReceiver') && initMjsD.includes('android.provider.Telephony.SMS_RECEIVED') && initMjsD.includes('android:permission="android.permission.BROADCAST_SMS"') && initMjsD.includes('</application>') && recvD.includes('extends BroadcastReceiver') && recvD.includes('getMessagesFromIntent') && recvD.includes('SharedPreferences');
+  const drainOk = plugD.includes('drainStoredMessages') && plugD.includes('STORED_PREFS') && plugD.includes('"nosi_sms"');
+  check('W-8.3d: receiver رسايل الهيئة في الـ manifest (android-init) + تفريغ المخزّن في الـ plugin', recvOk && drainOk, `recv=${recvOk} drain=${drainOk}`);
+
   // W-8.4: الحزمة تعمل حرفيًا عبر window.amanCore (backfill + verifyLive).
   const svc4 = sandbox.window.amanCore.createDataService({
     getStore: () => clone(cases.small), getUsers: () => [], SQL,

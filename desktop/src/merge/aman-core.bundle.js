@@ -5259,10 +5259,14 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
       seenInBatch.add(key);
       const c = classifyNosiMessage(parsed, emps);
       if (c.outcome === "confirm" || c.outcome === "problem") {
-        const picked = !sel || sel.has(String(c.empId));
         const fkey = `${c.empId}|${c.field}`;
         const fromChained = expectedByEmpField.has(fkey) ? expectedByEmpField.get(fkey) : c.from;
         expectedByEmpField.set(fkey, c.to);
+        if (String(fromChained || "") === String(c.to || "")) {
+          skipped.push({ reqNo: c.reqNo, reqDate: c.reqDate, statusAr: c.statusAr, reason: "\u0627\u0644\u062D\u0627\u0644\u0629 \u0627\u0644\u062D\u0627\u0644\u064A\u0629 \u0646\u0641\u0633\u0647\u0627 \u2014 \u0644\u0627 \u062A\u063A\u064A\u064A\u0631", at });
+          continue;
+        }
+        const picked = !sel || sel.has(String(c.empId));
         const ch = {
           label: c.empName + (c.kind === "out" ? " (\u0627\u0633\u062A\u0642\u0627\u0644\u0629)" : ""),
           from: fromChained || "\u2014",

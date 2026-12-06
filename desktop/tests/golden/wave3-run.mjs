@@ -2696,6 +2696,140 @@ console.log('\n— W3-21: شاشة رسايل الهيئة (NOSI) —');
   check('W3-21f: android-init يحقن إذني SMS وينسخ plugin رسايل الهيئة', initMjs.includes('android.permission.RECEIVE_SMS') && initMjs.includes('android.permission.READ_SMS') && initMjs.includes('native/NosiSmsPlugin.java') && initMjs.includes('android/app/src/main/java/com/aman/system/NosiSmsPlugin.java'));
   const plugin = readFileSync(path.join(ROOT, 'android', 'native', 'NosiSmsPlugin.java'), 'utf8');
   check('W3-21g: plugin رسايل الهيئة يفلتر بالمرسل NOSI ويستقبل SMS_RECEIVED', plugin.includes('NOSI_SENDER') && plugin.includes('SMS_RECEIVED_ACTION') && plugin.includes('getInboxNosiMessages'));
+
+  // W3-21h: الفحص يحوّل شكل الـ plugin الحقيقي (body) لشكل النواة (text)
+  // (درس 15.11.12: الفحص كان يمرّر body زي ما هو فكانت النواة تقرأ text
+  // فاضياً وتتخطى كل الرسايل — والمحاكاة القديمة كانت بـ text فممسكتش العطل).
+  // رسايل NOSI حقيقية بشكل الـ plugin ({id, sender, body, at} — بلا text)،
+  // منها رسالة أقدم من 180 يوم (التاريخ الكامل بلا حد) ورسالة تغييرها
+  // شكلي (ريهام اتأكدت يدوياً فمن «تم التأكيد» لـ «تم التأكيد»).
+  {
+    const pluginMsgs = [
+      { id: '1', sender: 'NOSI', body: 'الهيئة القومية للتأمين الاجتماعي بخصوص طلبكم رقم : CS-20261123-18119827 . تم إضافة المؤمن عليه ..', at: '2026-12-05T10:51:00Z' },
+      { id: '2', sender: 'NOSI', body: 'الهيئة القومية للتأمين الاجتماعي بخصوص طلبكم رقم : CS-20261203-18751993 . طلبكم قيد المراجعة.', at: '2026-12-05T12:28:00Z' },
+      { id: '3', sender: 'NOSI', body: 'الهيئة القومية للتأمين الاجتماعي بخصوص طلبكم رقم : CS-20261123-18119834 . تم إضافة المؤمن عليه ..', at: '2026-12-06T08:28:00Z' },
+      { id: '4', sender: 'NOSI', body: 'الهيئة القومية للتأمين الاجتماعي بخصوص طلبكم رقم : CS-20261123-18119849 . تم إضافة المؤمن عليه ..', at: '2026-12-06T08:28:00Z' },
+      { id: '5', sender: 'NOSI', body: 'الهيئة القومية للتأمين الاجتماعي بخصوص طلبكم رقم : CS-20240115-12345678 . تم إضافة المؤمن عليه ..', at: '2024-01-15T09:00:00Z' },
+    ];
+    const testEmps = [
+      { id: 'e1', name: 'ريهام', reqIn: '18119827', inSt: 'تم التأكيد', cid: 'c1' },
+      { id: 'e2', name: 'روان عطية خميس عبد الفضيل', reqIn: '18751993', inSt: 'بانتظار التأكيد', cid: 'c1' },
+      { id: 'e3', name: 'عبد الله محمد احمد الامير', reqIn: '18119834', inSt: '', cid: 'c1' },
+      { id: 'e4', name: 'محمد عبيده', reqIn: '18119849', inSt: '', cid: 'c1' },
+      { id: 'e5', name: 'موظف قديم', reqIn: '12345678', inSt: '', cid: 'c1' },
+    ];
+    const testStore = { cancelled: [], unknown: [], processed: [] };
+    const lsStore = new Map();
+    const prevWindow = globalThis.window; const prevS = globalThis.S;
+    const prevLs = globalThis.localStorage; const prevToday = globalThis.today;
+    const prevLg = globalThis.lg; const prevSave = globalThis.save;
+    const liveListeners = [];
+    const mockPlugin = {
+      checkPermissions: async () => ({ receive: 'granted', read: 'granted' }),
+      requestPermissions: async () => ({ receive: 'granted', read: 'granted' }),
+      getInboxNosiMessages: async () => ({ messages: pluginMsgs }),
+      drainStoredMessages: async () => ({ messages: [] }),
+      addListener: async (event, cb) => { liveListeners.push(cb); return { remove() {} }; },
+    };
+    globalThis.window = { Capacitor: { isPluginAvailable: (n) => n === 'NosiSms', Plugins: { NosiSms: mockPlugin }, registerPlugin: () => mockPlugin }, amanCore: core };
+    globalThis.S = { emps: testEmps, nosi: testStore };
+    globalThis.localStorage = { getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null), setItem: (k, v) => { lsStore.set(k, String(v)); }, removeItem: (k) => { lsStore.delete(k); } };
+    globalThis.today = () => '2026-12-06';
+    globalThis.lg = () => {}; globalThis.save = () => {};
+    let glue = null; let glueErr = '';
+    try { glue = await import(pathToFileURL(path.join(ROOT, 'desktop', 'ui', 'src', 'core', 'nosi.js')).href); }
+    catch (e) { glueErr = String((e && e.message) || e); }
+    check('W3-21h-0: غراء NOSI يُستورد في node', !!glue, glueErr);
+    if (glue) {
+      const scan = await glue.scanNosiInbox();
+      const mappedOk = scan && scan.ok && scan.count === 5 && scan.messages.every((m) => typeof m.text === 'string' && m.text.includes('CS-'));
+      check('W3-21h: الفحص يحوّل شكل الـ plugin (body) لشكل النواة (text) ويرجّع كل الرسايل (منها أقدم من 180 يوم)', mappedOk, `count=${scan && scan.count} ok=${scan && scan.ok}`);
+      const pv = core.previewNosiMessages(testEmps, scan.messages, testStore);
+      const rawan = (pv.changes || []).find((c) => c.empId === 'e2');
+      const rehamSkip = (pv.skipped || []).find((s) => s.reqNo === '18119827');
+      const oldOne = (pv.changes || []).find((c) => c.empId === 'e5');
+      check('W3-21h-2: المعاينة من شكل الـ plugin: روان «بها مشكلة» والقديم (2024) موجود وريهام الشكلية متخطَّاة', !!(pv && pv.ok && rawan && rawan.to === 'بها مشكلة' && oldOne && rehamSkip), `ok=${pv && pv.ok} changes=${(pv.changes || []).length} skipped=${(pv.skipped || []).length}`);
+      const ap = core.applyNosiMessages(testEmps, testStore, scan.messages, { today: '2026-12-06' });
+      const e2 = testEmps.find((e) => e.id === 'e2'); const e3 = testEmps.find((e) => e.id === 'e3');
+      const e4 = testEmps.find((e) => e.id === 'e4'); const e5 = testEmps.find((e) => e.id === 'e5');
+      check('W3-21h-3: التطبيق من شكل الـ plugin يغيّر الحالات فعلاً', !!(ap && ap.ok && e2.inSt === 'بها مشكلة' && e3.inSt === 'تم التأكيد' && e4.inSt === 'تم التأكيد' && e5.inSt === 'تم التأكيد'), `applied=${ap && ap.applied} e2=${e2.inSt} e5=${e5.inSt}`);
+    }
+    // W3-21k: الاستقبال التلقائي العام — رسالة مخزّنة (التطبيق كان مقفولاً)
+    // تُفرَّغ وتُطبَّق وتُشعَر، ورسالة حية تصل والتطبيق على شاشة تانية
+    // (بلا NosiPage) تُطبَّق لوحدها. يعيد ضبط الحالة بعده.
+    if (glue) {
+      const { getHistory, _reset } = await import(pathToFileURL(path.join(ROOT, 'desktop', 'ui', 'src', 'core', 'notify.js')).href);
+      _reset();
+      const storedMsgs = [
+        { sender: 'NOSI', body: 'الهيئة القومية للتأمين الاجتماعي بخصوص طلبكم رقم : CS-20261206-19998877 . تم إضافة المؤمن عليه ..', at: '2026-12-06T09:30:00Z' },
+      ];
+      testEmps.push({ id: 'e6', name: 'موظف مخزّن', reqIn: '19998877', inSt: '', cid: 'c1' });
+      mockPlugin.drainStoredMessages = async () => ({ messages: storedMsgs });
+      const started = glue.initNosiGlobal();
+      await sleep(300);
+      const e6 = testEmps.find((e) => e.id === 'e6');
+      const hist1 = getHistory();
+      const notifStored = hist1.some((h) => h.msg.includes('موظف مخزّن') && h.msg.includes('تم تأكيد'));
+      check('W3-21k: التفريغ عند التشغيل يطبّق الرسالة المخزّنة ويُشعر بها', !!(started && e6.inSt === 'تم التأكيد' && notifStored), `started=${started} e6=${e6.inSt} hist=${hist1.length}`);
+      testEmps.push({ id: 'e7', name: 'موظف حي', reqIn: '17776666', inSt: '', cid: 'c1' });
+      const liveBody = 'الهيئة القومية للتأمين الاجتماعي بخصوص طلبكم رقم : CS-20261206-17776666 . تم إضافة المؤمن عليه ..';
+      for (const cb of liveListeners) { try { cb({ sender: 'NOSI', body: liveBody, at: '2026-12-06T10:00:00Z' }); } catch (e) { /* لا شيء */ } }
+      await sleep(100);
+      const e7 = testEmps.find((e) => e.id === 'e7');
+      const hist2 = getHistory();
+      const notifLive = hist2.some((h) => h.msg.includes('موظف حي') && h.msg.includes('تم تأكيد'));
+      check('W3-21k-2: رسالة حية والتطبيق على شاشة تانية تُطبَّق وتُشعَر بلا NosiPage', !!(e7.inSt === 'تم التأكيد' && notifLive), `e7=${e7.inSt} hist=${hist2.length}`);
+      // W3-21k-3: التفريغ لا يفقد الرسايل المخزّنة لو النواة لسه مش جاهزة
+      // (حزمة aman-core.bundle.js بتتحمل بعد aman-ui.js — فلحظة التشغيل
+      // النواة مش موجودة؛ التفريغ لازم يؤجّل بلا مسح للمخزن، والرسالة
+      // الواردة في نفس اللحظة تُحفظ في صندوق الوارد المحلي).
+      {
+        let drainCalls = 0;
+        mockPlugin.drainStoredMessages = async () => { drainCalls++; return { messages: storedMsgs }; };
+        globalThis.window.amanCore = undefined;
+        const r1 = await glue.drainStoredNosiMessages();
+        const notDrained = (drainCalls === 0) && !!(r1 && r1.queued === true);
+        const stashed = glue.processIncomingNosi({ sender: 'NOSI', body: liveBody, at: '2026-12-06T10:05:00Z' });
+        const stashedOk = !!(stashed && stashed.queued === true);
+        globalThis.window.amanCore = core;
+        const r2 = await glue.drainStoredNosiMessages();
+        const drainedAfter = (drainCalls === 1) && !!(r2 && r2.ok);
+        check('W3-21k-3: التفريغ يؤجّل بلا مسح لو النواة مش جاهزة، والرسالة الواردة تُحفظ ثم تُفرَّغ بعد جاهزيتها', !!(notDrained && stashedOk && drainedAfter), `r1.queued=${r1 && r1.queued} calls=${drainCalls} r2.ok=${r2 && r2.ok}`);
+      }
+      _reset();
+    }
+    if (prevWindow === undefined) delete globalThis.window; else globalThis.window = prevWindow;
+    if (prevS === undefined) delete globalThis.S; else globalThis.S = prevS;
+    if (prevLs === undefined) delete globalThis.localStorage; else globalThis.localStorage = prevLs;
+    if (prevToday === undefined) delete globalThis.today; else globalThis.today = prevToday;
+    if (prevLg === undefined) delete globalThis.lg; else globalThis.lg = prevLg;
+    if (prevSave === undefined) delete globalThis.save; else globalThis.save = prevSave;
+  }
+
+  // W3-21i: بلا حدود — الفحص بلا حد زمني (لا 180 يوم افتراضياً) وبلا سقف
+  // عددي، والـ receiver في الـ manifest عبر android-init.
+  {
+    const plug = readFileSync(path.join(ROOT, 'android', 'native', 'NosiSmsPlugin.java'), 'utf8');
+    const recv = readFileSync(path.join(ROOT, 'android', 'native', 'NosiSmsReceiver.java'), 'utf8');
+    const initMjs = readFileSync(path.join(ROOT, 'android', 'scripts', 'android-init.mjs'), 'utf8');
+    check('W3-21i: الفحص بلا حد زمني/عددي (لا 180 يوم ولا INBOX_LIMIT) والافتراضي التاريخ الكامل', plug.includes('int days = 0;') && !plug.includes('INBOX_LIMIT') && plug.includes('selection = "body LIKE ?"') && plug.includes('drainStoredMessages'));
+    check('W3-21i-2: receiver رسايل الهيئة في الـ manifest عبر android-init ويخزّن في SharedPreferences', initMjs.includes('NosiSmsReceiver') && initMjs.includes('android.provider.Telephony.SMS_RECEIVED') && initMjs.includes('BROADCAST_SMS') && initMjs.includes('native/NosiSmsReceiver.java') && recv.includes('getMessagesFromIntent') && recv.includes('SharedPreferences') && recv.includes('nosi_sms'));
+  }
+
+  // W3-21j: الاشتراك العام عند تشغيل التطبيق (main.js) — والشاشة بلا
+  // اشتراك معالجة (تعيد الرسم فقط عبر onNosiEvent).
+  {
+    let jOk = true; const jWhy = [];
+    for (const plat of ['desktop', 'android']) {
+      const main = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'main.js'), 'utf8');
+      if (!(main.includes("import { initNosiGlobal } from './core/nosi.js'") && main.includes('initNosiGlobal()'))) { jOk = false; jWhy.push(`main.js ${plat}`); }
+      const page = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'NosiPage.vue'), 'utf8');
+      if (page.includes('onNosiSms') || !page.includes('onNosiEvent')) { jOk = false; jWhy.push(`NosiPage ${plat}`); }
+    }
+    const glueSrc = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'core', 'nosi.js'), 'utf8');
+    if (!(glueSrc.includes('export function initNosiGlobal') && glueSrc.includes('export async function drainStoredNosiMessages') && glueSrc.includes('export function processIncomingNosi') && glueSrc.includes('export function onNosiEvent') && glueSrc.includes('export function nosiPendingStored'))) { jOk = false; jWhy.push('glue exports'); }
+    check('W3-21j: الاشتراك العام عند التشغيل (main.js) والشاشة بلا اشتراك معالجة', jOk, jWhy.join(', '));
+  }
 }
 
 // ================= التحديث والخلاصة =================

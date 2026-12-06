@@ -120,7 +120,7 @@ import {
   nosiCoreReady, nosiLists, nosiAuto, setNosiAuto, nosiLastScan,
   previewNosiMessages, applyNosiMessages, inspectNosiMessage,
   nosiSmsSupported, nosiSmsPermissions, requestNosiSmsPermissions,
-  scanNosiInbox, onNosiSms, handleIncomingNosiSms,
+  scanNosiInbox, onNosiEvent, nosiPendingStored, takeNosiPending,
 } from './core/nosi.js';
 
 const sms = ref({ supported: false, reason: '' });
@@ -137,7 +137,7 @@ const previewSource = ref(''); // 'inbox' | 'paste' | 'pending'
 const previewMessages = ref([]);
 const selected = ref(new Set());
 const pending = ref([]);
-let unsub = null;
+let unsubEvent = null;
 
 const selectedCount = computed(() => selected.value.size);
 const num = (n) => fm(n); // تنسيق أرقام عربية — نفس النمط في باقي الصفحات (CompPage/CarsPage)
@@ -194,7 +194,8 @@ function buildPreview(messages, source) {
 async function scanInbox() {
   busy.value = true; scanError.value = '';
   try {
-    const r = await scanNosiInbox(180);
+    // التاريخ الكامل بلا حد (15.11.13 — طلب المستخدم).
+    const r = await scanNosiInbox();
     if (!r || !r.ok) { scanError.value = (r && r.error) || 'تعذر فحص صندوق الرسايل'; return; }
     if (!r.messages.length) { toast('لا توجد رسايل هيئة قديمة في صندوق الرسايل'); return; }
     const pv = buildPreview(r.messages, 'inbox');
@@ -236,6 +237,7 @@ function applyPreview(pv, source) {
     if (r && r.ok) {
       toast(`تمت المعالجة: ${r.applied || 0} موظفاً`);
       pasteText.value = ''; preview.value = null;
+      if (source === 'pending') { try { takeNosiPending(); pending.value = []; } catch (e) { /* لا شيء */ } }
       refresh();
     } else {
       toast((r && r.error) || 'تعذر التطبيق');
@@ -243,27 +245,25 @@ function applyPreview(pv, source) {
   });
 }
 function applyPending() {
-  if (!pending.value.length) return;
-  const msgs = pending.value.map((p) => ({ text: p.body, at: p.at, sender: p.sender }));
+  // «بانتظار المراجعة» دائمة في التخزين (تصل من الاستقبال العام حتى
+  // لو الشاشة مش مفتوحة) — تُقرأ من هناك، وتُمسح عند نجاح التطبيق.
+  const stored = nosiPendingStored();
+  const src = stored.length ? stored : pending.value;
+  if (!src.length) return;
+  const msgs = src.map((p) => ({ text: p.body, at: p.at, sender: p.sender }));
   buildPreview(msgs, 'pending');
   pending.value = [];
 }
 
-function onIncoming(ev) {
-  const r = handleIncomingNosiSms(ev || {});
-  if (r && r.ok && r.applied) {
-    toast('وصلت رسالة هيئة واتطبقت');
-    refresh();
-  } else if (r && r.ok && r.pending) {
-    pending.value = [...pending.value, { body: r.body, at: r.at, sender: r.sender }];
-    toast('وصلت رسالة هيئة — بانتظار المراجعة');
-  } else if (r && !r.ok) {
-    toast((r && r.error) || 'وصلت رسالة هيئة وتعذر تطبيقها');
-  }
+function onNosiEventRefresh() {
+  // الاستقبال والمعالجة عامة (main.js) — الشاشة تعيد رسم نفسها فقط.
+  refresh();
+  try { pending.value = nosiPendingStored(); } catch (e) { /* لا شيء */ }
 }
 
 onMounted(async () => {
   refresh();
+  try { pending.value = nosiPendingStored(); } catch (e) { /* لا شيء */ }
   await refreshPerm();
   // Capacitor قد يُحقن متأخراً (Service Worker/كاش) — أعد فحص
   // الدعم كام ثانية بدل إخفاء القسم نهائياً من أول فحص (15.11.12).
@@ -274,7 +274,7 @@ onMounted(async () => {
     }
   }
   if (!nosiCoreReady()) toast('الحزمة غير محدَّثة — أعد بناء التطبيق');
-  try { unsub = await onNosiSms(onIncoming); } catch (e) { unsub = null; }
+  try { unsubEvent = onNosiEvent(onNosiEventRefresh); } catch (e) { unsubEvent = null; }
 });
-onUnmounted(() => { try { if (typeof unsub === 'function') unsub(); } catch (e) { /* لا شيء */ } });
+onUnmounted(() => { try { if (typeof unsubEvent === 'function') unsubEvent(); } catch (e) { /* لا شيء */ } });
 </script>

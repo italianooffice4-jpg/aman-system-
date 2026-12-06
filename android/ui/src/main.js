@@ -29,6 +29,7 @@ import * as gridnav from './core/gridnav.js';
 import * as formnav from './core/formnav.js';
 import * as customShortcuts from './core/custom-shortcuts.js';
 import * as stores from './core/stores.js';
+import { initNosiGlobal } from './core/nosi.js';
 import './style.css';
 
 // تهيئة Plum مولَّدة من design-assets/theme-tokens.css (المصدر الواحد) —
@@ -183,6 +184,11 @@ window.AmanUI = {
 window.AmanCore = { store, prefs, notify, search, shortcuts, gridnav, customShortcuts, formnav, host, incoming, stores };   // للفحص والاختبار من وحدة التحكم
 
 installAll();    // تغليف الدوال القديمة (toast، الجرس، البحث، EL، الدخول…) — كل جزء معزول ويعود للأصل عند الفشل
+// رسايل الهيئة (NOSI): الاشتراك العام + تفريغ المخزّن — مرة واحدة عند
+// تشغيل التطبيق (15.11.13 — الاستقبال التلقائي الكامل: مفتوح/خلفية/مقفول،
+// بلا شرط على الشاشة المعروضة ولا على حالة التطبيق). على الديسكتوب
+// لا يوجد plugin فيُتجاهل بصمت.
+try { initNosiGlobal(); } catch (e) { console.error('[AmanUI] nosi global', e); }
 // تركيب التطبيق العام (إشعارات/جرس/بحث) يُؤجَّل لما بعد أول رسم لشاشة الدخول: بناء ثيم PrimeVue ثقيل ويجمّد الشعار.
 // حتى يجهز تعمل الدوال القديمة (toast…) تلقائيًا لأن host.ready يكون false.
 const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
