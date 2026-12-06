@@ -2686,7 +2686,7 @@ console.log('\n— W3-21: شاشة رسايل الهيئة (NOSI) —');
     const v13 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
     check(`W3-21b: التغليف (${plat}) يسجّل nosi في amanVuePageDefs وamanVuePages وdefs`, v13.includes("nosi: { key: 'ins_ui_nosi', defOn: true }") && v13.includes("'rec', 'nosi'") && v13.includes("nosi: ['Nosi', 'mountNosi', 'رسايل الهيئة', true]") && v13.includes('R.nosi = R.nosi || function'));
     const html = readFileSync(path.join(ROOT, plat, 'index.html'), 'utf8');
-    check(`W3-21c: التنقّل (${plat}) فيه «رسايل الهيئة» بأيقونة بريد وتهيئة S.nosi`, html.includes("['nosi','mail','رسايل الهيئة']") && html.includes("M4 4h16c1.1 0 2 .9 2 2v12") && html.includes('S.nosi=S.nosi||{cancelled:[],unknown:[],processed:[]}'));
+    check(`W3-21c: التنقّل (${plat}) فيه «رسايل الهيئة» بأيقونة بريد وتهيئة S.nosi`, html.includes("['nosi','mail','رسايل الهيئة']") && html.includes("M4 4h16c1.1 0 2 .9 2 2v12") && html.includes('S.nosi=S.nosi||{cancelled:[],unknown:[],processed:[],ambiguous:[]}'));
   }
   const nosiFiles = ['NosiPage.vue', 'core/nosi.js'];
   const nosiBad = nosiFiles.filter((f) => readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', f), 'utf8') !== readFileSync(path.join(ROOT, 'android', 'ui', 'src', f), 'utf8'));
@@ -2829,6 +2829,57 @@ console.log('\n— W3-21: شاشة رسايل الهيئة (NOSI) —');
     const glueSrc = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'core', 'nosi.js'), 'utf8');
     if (!(glueSrc.includes('export function initNosiGlobal') && glueSrc.includes('export async function drainStoredNosiMessages') && glueSrc.includes('export function processIncomingNosi') && glueSrc.includes('export function onNosiEvent') && glueSrc.includes('export function nosiPendingStored'))) { jOk = false; jWhy.push('glue exports'); }
     check('W3-21j: الاشتراك العام عند التشغيل (main.js) والشاشة بلا اشتراك معالجة', jOk, jWhy.join(', '));
+  }
+
+  // W3-21l: إلغاء المكرر الكاذب + تسجيل الغامض الدائم (15.11.14)
+  // (المطابقة القديمة كانت تعدّ السجلات: موظف واحد عنده الرقم في
+  // reqIn وreqOut مع بعض كان يطلع مطابقتين فيتعلم «لأكثر من موظف»
+  // — فظهر ~100 مكرر كاذب، والغامض كان يتخطى بلا تسجيل فتختفي
+  // القايمة بعد التطبيق. أرقام حقيقية من البيانات الحية.)
+  {
+    // موظفون حقيقيون (من /tmp/nosi-dup-rows.json): reqIn==reqOut
+    const dupEmps = [
+      { id: 'r1', name: 'محمد عبد الله احمد عبد الله', code: '62650', cid: 'c1', status: 'active', reqIn: '849143', reqOut: '849143', reqInDate: '2026-02-25', reqOutDate: '2026-02-25', inSt: '', outSt: '' },
+      { id: 'r2', name: 'ابو الحسن الشاذلى ابو جبيل محمود', code: '13121', cid: 'c1', status: 'resigned', reqIn: '13025553', reqOut: '13025553', reqInDate: '2026-09-05', reqOutDate: '2026-09-05', inSt: '', outSt: '' },
+      { id: 'r3', name: 'حسام حسن عبد الحميد محمد', code: '42087', cid: 'c1', status: 'active', reqIn: '13869194', reqOut: '13869194', reqInDate: '2026-09-15', reqOutDate: '2026-09-15', inSt: 'بها مشكلة', outSt: '' },
+    ];
+    const c1 = core.classifyNosiMessage(core.parseNosiMessage('الهيئة القومية للتأمين الاجتماعي بخصوص طلبكم رقم : CS-20260225-849143 . تم إضافة المؤمن عليه ..'), dupEmps);
+    check('W3-21l-1: رقم reqIn==reqOut لموظف نشط يتطابق لموظفه الواحد (دخول) مش مكرر — 849143 محمد عبد الله', !!(c1 && c1.outcome === 'confirm' && c1.kind === 'in' && c1.empName.includes('محمد عبد الله') && c1.to === 'تم التأكيد'), `${c1 && c1.outcome}/${c1 && c1.kind}`);
+    const c2 = core.classifyNosiMessage(core.parseNosiMessage('الهيئة القومية للتأمين الاجتماعي بخصوص طلبكم رقم : CS-20260905-13025553 . طلبكم قيد المراجعة.'), dupEmps);
+    check('W3-21l-2: رقم reqIn==reqOut لموظف مستقيل يتطابق لموظفه الواحد (خروج) — 13025553 ابو الحسن', !!(c2 && c2.outcome === 'problem' && c2.kind === 'out' && c2.empName.includes('ابو الحسن') && c2.to === 'بها مشكلة'), `${c2 && c2.outcome}/${c2 && c2.kind}`);
+    // حل النوع بالتاريخ: reqInDate != reqOutDate وreqDate يطابق واحداً فقط
+    const dateEmps = [{ id: 'd1', name: 'موظف تواريخ', status: 'active', reqIn: '77777777', reqOut: '77777777', reqInDate: '2026-01-10', reqOutDate: '2026-02-20', inSt: '', outSt: '' }];
+    const cD1 = core.classifyNosiMessage(core.parseNosiMessage('الهيئة القومية للتأمين الاجتماعي بخصوص طلبكم رقم : CS-20260220-77777777 . تم إضافة المؤمن عليه ..'), dateEmps);
+    const cD2 = core.classifyNosiMessage(core.parseNosiMessage('الهيئة القومية للتأمين الاجتماعي بخصوص طلبكم رقم : CS-20260110-77777777 . تم إضافة المؤمن عليه ..'), dateEmps);
+    check('W3-21l-3: حل النوع بتاريخ CS مقابل reqInDate/reqOutDate (خروج ثم دخول)', !!(cD1 && cD1.kind === 'out' && cD2 && cD2.kind === 'in'), `${cD1 && cD1.kind}/${cD2 && cD2.kind}`);
+    // مكرر حقيقي: نفس الرقم عند موظفين مختلفين فعلاً → غامض بالموظفين
+    const realDupEmps = [
+      { id: 'b1', name: 'موظف أول', reqIn: '55555555', inSt: '', status: 'active' },
+      { id: 'b2', name: 'موظف ثاني', reqOut: '55555555', outSt: '', status: 'resigned' },
+    ];
+    const cR = core.classifyNosiMessage(core.parseNosiMessage('الهيئة القومية للتأمين الاجتماعي بخصوص طلبكم رقم : CS-20260101-55555555 . تم إضافة المؤمن عليه ..'), realDupEmps);
+    check('W3-21l-4: مكرر حقيقي (رقم عند موظفين مختلفين) → غامض بالموظفين المطابقين', !!(cR && cR.outcome === 'ambiguous' && (cR.employees || []).length === 2 && cR.employees.some((e) => e.name === 'موظف أول' && e.kind === 'in') && cR.employees.some((e) => e.name === 'موظف ثاني' && e.kind === 'out')), `${cR && cR.outcome} emps=${(cR.employees || []).length}`);
+    // التطبيق: الغامض بيتسجل في S.nosi.ambiguous دائماً، وبيفضل بعد
+    // تطبيق تصحيحات تانية؛ ورقم reqIn==reqOut بيتطبق لموظفه.
+    const allEmps = [...dupEmps, ...realDupEmps];
+    const storeL = { cancelled: [], unknown: [], processed: [] };
+    const msgsL = [
+      { text: 'الهيئة القومية للتأمين الاجتماعي بخصوص طلبكم رقم : CS-20260225-849143 . تم إضافة المؤمن عليه ..', at: '2026-02-26T09:00:00Z' },
+      { text: 'الهيئة القومية للتأمين الاجتماعي بخصوص طلبكم رقم : CS-20260101-55555555 . تم إضافة المؤمن عليه ..', at: '2026-01-02T09:00:00Z' },
+    ];
+    const apL = core.applyNosiMessages(allEmps, storeL, msgsL, { today: '2026-12-06' });
+    const ambL = (storeL.ambiguous || [])[0] || {};
+    const eR1 = allEmps.find((e) => e.id === 'r1');
+    check('W3-21l-5: التطبيق يسجّل الغامض في S.nosi.ambiguous بالموظفين والسبب ويطبّق رقم reqIn==reqOut', !!(apL && apL.ok && apL.applied === 1 && apL.ambiguous === 1 && storeL.ambiguous.length === 1 && ambL.reqNo === '55555555' && (ambL.employees || []).length === 2 && ambL.reason && eR1.inSt === 'تم التأكيد'), `applied=${apL && apL.applied} amb=${apL && apL.ambiguous} store=${storeL.ambiguous.length} r1=${eR1.inSt}`);
+    const msgsL2 = [{ text: 'الهيئة القومية للتأمين الاجتماعي بخصوص طلبكم رقم : CS-20260915-13869194 . تم إضافة المؤمن عليه ..', at: '2026-09-16T09:00:00Z' }];
+    const apL2 = core.applyNosiMessages(allEmps, storeL, msgsL2, { today: '2026-12-06' });
+    const eR3 = allEmps.find((e) => e.id === 'r3');
+    check('W3-21l-6: قايمة الغامض بتفضل موجودة بعد تطبيق تصحيحات تانية (13869194 اتأكد)', !!(apL2 && apL2.ok && storeL.ambiguous.length === 1 && storeL.ambiguous[0].reqNo === '55555555' && eR3.inSt === 'تم التأكيد'), `amb=${storeL.ambiguous.length} r3=${eR3.inSt}`);
+    // الغراء والشاشة: nosiLists يرجّع ambiguous، والشاشة تعرض البطاقة الدائمة
+    const glueSrcL = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'core', 'nosi.js'), 'utf8');
+    check('W3-21l-7: غراء NOSI يهيّئ ambiguous ويرجّعه في nosiLists', glueSrcL.includes('ambiguous: []') && glueSrcL.includes('ambiguousCount'));
+    const pageD = readFileSync(path.join(ROOT, 'desktop', 'ui', 'src', 'NosiPage.vue'), 'utf8');
+    check('W3-21l-8: شاشة رسايل الهيئة تعرض بطاقة «أرقام تحتاج مراجعة» الدائمة من lists.ambiguous', pageD.includes('أرقام تحتاج مراجعة') && pageD.includes('lists.ambiguous') && pageD.includes('lists.ambiguousCount') && pageD.includes('preview.ambiguous'));
   }
 }
 

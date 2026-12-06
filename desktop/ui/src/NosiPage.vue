@@ -34,7 +34,7 @@
         </label>
         <span class="mut">آخر فحص للرسايل القديمة: {{ lastScan || 'لم يتم بعد' }}</span>
       </div>
-      <p class="mut" style="margin:8px 0 0">معالَجات مسجلة: {{ num(lists.processedCount) }} · طلبات ملغاة: {{ num(lists.cancelledCount) }} · طلبات مش موجودة: {{ num(lists.unknownCount) }}</p>
+      <p class="mut" style="margin:8px 0 0">معالَجات مسجلة: {{ num(lists.processedCount) }} · طلبات ملغاة: {{ num(lists.cancelledCount) }} · طلبات مش موجودة: {{ num(lists.unknownCount) }} · أرقام تحتاج مراجعة: {{ num(lists.ambiguousCount) }}</p>
     </div>
 
     <!-- فحص الرسايل القديمة (backfill) -->
@@ -80,6 +80,9 @@
       <div v-if="preview.unknown && preview.unknown.length" class="mut" style="margin-top:6px">
         غير موجود ({{ num(preview.unknown.length) }}): {{ preview.unknown.map((x) => x.reqNo).join('، ') }}
       </div>
+      <div v-if="preview.ambiguous && preview.ambiguous.length" class="mut" style="margin-top:6px">
+        يحتاج مراجعة ({{ num(preview.ambiguous.length) }}): {{ preview.ambiguous.map((x) => x.reqNo + ' — ' + (x.reason || '')).join('؛ ') }}
+      </div>
       <div v-if="preview.skipped && preview.skipped.length" class="mut" style="margin-top:6px">
         متخطَّى ({{ num(preview.skipped.length) }}): {{ preview.skipped.map((x) => (x.reqNo || '') + ' — ' + (x.reason || '')).join('؛ ') }}
       </div>
@@ -111,6 +114,18 @@
         طلب {{ x.reqNo }} · تاريخ الطلب {{ x.reqDate }} · {{ x.statusAr || '' }}
       </div>
     </div>
+    <!-- أرقام تحتاج مراجعة (15.11.14) — قايمة دائمة من S.nosi.ambiguous:
+         أي رسالة مينفعش تتطبق بشكل قاطع (مكرر حقيقي أو دخول/خروج غير
+         محسوم) بتتسجل هنا وتفضل ظاهرة عبر الجلسات وبعد تطبيق
+         تصحيحات تانية — بلا اختفاء. -->
+    <div class="card" style="margin-top:12px">
+      <h4 style="margin:0 0 6px">أرقام تحتاج مراجعة ({{ num(lists.ambiguousCount) }})</h4>
+      <div v-if="!lists.ambiguous.length" class="mut">لا توجد أرقام تحتاج مراجعة.</div>
+      <div v-for="x in lists.ambiguous" :key="x.reqNo + x.reqDate + (x.status || '')" style="padding:4px 0;border-top:1px solid var(--bd)">
+        طلب {{ x.reqNo }} · تاريخ الطلب {{ x.reqDate }} · {{ x.statusAr || '' }} · {{ x.reason || '' }}
+        <div class="mut" v-if="x.employees && x.employees.length">{{ x.employees.map((e) => (e.name || '—') + (e.kind === 'in' ? ' (دخول)' : e.kind === 'out' ? ' (خروج)' : '')).join('، ') }}</div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -127,7 +142,7 @@ const sms = ref({ supported: false, reason: '' });
 const perm = ref({ receive: 'prompt', read: 'prompt' });
 const autoApply = ref(true);
 const lastScan = ref('');
-const lists = ref({ cancelled: [], unknown: [], processed: [], cancelledCount: 0, unknownCount: 0, processedCount: 0 });
+const lists = ref({ cancelled: [], unknown: [], processed: [], ambiguous: [], cancelledCount: 0, unknownCount: 0, processedCount: 0, ambiguousCount: 0 });
 const busy = ref(false);
 const scanError = ref('');
 const pasteText = ref('');
@@ -223,6 +238,7 @@ function applyPreview(pv, source) {
     { label: 'الموظفون المتأثرون', from: `${cur.count || 0} موظفاً`, to: 'تُحدَّث رسالة التأكيد حسب قواعد الهيئة' },
     { label: 'طلبات ملغاة تُضاف للكشف', from: '—', to: `${cur.cancelledCount || 0}` },
     { label: 'طلبات غير موجودة تُضاف للكشف', from: '—', to: `${cur.unknownCount || 0}` },
+    { label: 'أرقام تُسجَّل للمراجعة', from: '—', to: `${cur.ambiguousCount || 0}` },
   ];
   rules.requestApproval({
     kind: 'bulk-edit',

@@ -5143,22 +5143,58 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     };
   }
   var reqNoOf = (v) => String(v == null ? "" : v).trim();
-  function findEmpByReqNo(emps, reqNo) {
+  function resolveSameEmpKind(emp, reqDate, status) {
+    const inD = String(emp && emp.reqInDate || "").trim();
+    const outD = String(emp && emp.reqOutDate || "").trim();
+    const rd = String(reqDate || "").trim();
+    if (rd) {
+      const inOk = inD === rd;
+      const outOk = outD === rd;
+      if (inOk && !outOk) return "in";
+      if (outOk && !inOk) return "out";
+    }
+    if (emp && emp.status === "active") return "in";
+    if (emp && emp.status === "resigned") return "out";
+    if (status === NOSI_STATUS.added) return "in";
+    if (status === NOSI_STATUS.completed) return "out";
+    return "";
+  }
+  function findEmpByReqNo(emps, reqNo, opts = {}) {
     const n = reqNoOf(reqNo);
     if (!n) return null;
-    let inMatch = null;
-    let outMatch = null;
+    const matches = [];
     for (const e of emps || []) {
       if (!e) continue;
-      if (!inMatch && reqNoOf(e.reqIn) === n) inMatch = e;
-      if (!outMatch && reqNoOf(e.reqOut) === n) outMatch = e;
+      if (reqNoOf(e.reqIn) === n) matches.push({ emp: e, kind: "in" });
+      if (reqNoOf(e.reqOut) === n) matches.push({ emp: e, kind: "out" });
     }
-    if (inMatch && outMatch) {
-      return { emp: null, kind: "", ambiguous: true, inMatch, outMatch };
+    if (!matches.length) return null;
+    const byEmp = /* @__PURE__ */ new Map();
+    for (const m of matches) {
+      if (!byEmp.has(m.emp)) byEmp.set(m.emp, []);
+      byEmp.get(m.emp).push(m);
     }
-    if (inMatch) return { emp: inMatch, kind: "in", ambiguous: false };
-    if (outMatch) return { emp: outMatch, kind: "out", ambiguous: false };
-    return null;
+    if (byEmp.size === 1) {
+      const list = [...byEmp.values()][0];
+      const emp = list[0].emp;
+      if (list.length === 1) return { emp, kind: list[0].kind, ambiguous: false };
+      const kind = resolveSameEmpKind(emp, opts.reqDate, opts.status);
+      if (kind) return { emp, kind, ambiguous: false };
+      return {
+        emp: null,
+        kind: "",
+        ambiguous: true,
+        reason: "same-emp",
+        employees: list.map((m) => ({ empId: m.emp.id || "", name: m.emp.name || "", code: m.emp.code || "", kind: m.kind }))
+      };
+    }
+    return {
+      emp: null,
+      kind: "",
+      ambiguous: true,
+      reason: "multi-emp",
+      employees: matches.map((m) => ({ empId: m.emp.id || "", name: m.emp.name || "", code: m.emp.code || "", kind: m.kind }))
+    };
   }
   var F2 = (kind) => kind === "out" ? { num: "reqOut", date: "reqOutDate", st: "outSt", dt: "outDt" } : { num: "reqIn", date: "reqInDate", st: "inSt", dt: "inDt" };
   var nosiConfirmValue = () => CFS[1];
@@ -5170,9 +5206,10 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     if (status === NOSI_STATUS.cancelled) {
       return { outcome: "cancelled", reqNo, reqDate, status, statusAr: NOSI_STATUS_AR[status] };
     }
-    const m = findEmpByReqNo(emps, reqNo);
+    const m = findEmpByReqNo(emps, reqNo, { reqDate, status });
     if (m && m.ambiguous) {
-      return { outcome: "ambiguous", reason: "\u0631\u0642\u0645 \u0627\u0644\u0637\u0644\u0628 \u064A\u0637\u0627\u0628\u0642 \u0623\u0643\u062B\u0631 \u0645\u0646 \u0645\u0648\u0638\u0641 \u2014 \u064A\u064F\u0631\u0627\u062C\u064E\u0639 \u064A\u062F\u0648\u064A\u0627\u064B", reqNo, reqDate, status, statusAr: NOSI_STATUS_AR[status] };
+      const reason = m.reason === "same-emp" ? "\u0631\u0642\u0645 \u0627\u0644\u0637\u0644\u0628 \u0641\u064A \u062F\u062E\u0648\u0644 \u0648\u062E\u0631\u0648\u062C \u0646\u0641\u0633 \u0627\u0644\u0645\u0648\u0638\u0641 \u2014 \u0627\u0644\u0646\u0648\u0639 \u063A\u064A\u0631 \u0645\u062D\u0633\u0648\u0645" : "\u0631\u0642\u0645 \u0627\u0644\u0637\u0644\u0628 \u064A\u0637\u0627\u0628\u0642 \u0623\u0643\u062B\u0631 \u0645\u0646 \u0645\u0648\u0638\u0641";
+      return { outcome: "ambiguous", reason, reqNo, reqDate, status, statusAr: NOSI_STATUS_AR[status], employees: m.employees || [] };
     }
     if (!m) {
       return { outcome: "unknown", reqNo, reqDate, status, statusAr: NOSI_STATUS_AR[status] };
@@ -5218,11 +5255,12 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     if (!Array.isArray(s.cancelled)) s.cancelled = [];
     if (!Array.isArray(s.unknown)) s.unknown = [];
     if (!Array.isArray(s.processed)) s.processed = [];
+    if (!Array.isArray(s.ambiguous)) s.ambiguous = [];
     return s;
   }
   function nosiLists(store) {
     const s = ensureNosiStore(store);
-    return { cancelled: s.cancelled, unknown: s.unknown, processed: s.processed };
+    return { cancelled: s.cancelled, unknown: s.unknown, processed: s.processed, ambiguous: s.ambiguous };
   }
   var msgKey = (reqNo, status, reqDate) => `${String(reqNo || "")}|${String(status || "")}|${String(reqDate || "")}`;
   var processedKeys = (store) => new Set(ensureNosiStore(store).processed.map((p) => String(p && p.key || "")));
@@ -5234,6 +5272,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     const ops = [];
     const cancelled = [];
     const unknown = [];
+    const ambiguous = [];
     const skipped = [];
     const seenInBatch = /* @__PURE__ */ new Set();
     const expectedByEmpField = /* @__PURE__ */ new Map();
@@ -5292,18 +5331,22 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
       } else if (c.outcome === "unknown") {
         unknown.push({ reqNo: c.reqNo, reqDate: c.reqDate, statusAr: c.statusAr, at });
         ops.push({ kind: "unknown", reqNo: c.reqNo, reqDate: c.reqDate, status: c.status, msgKey: key, at });
+      } else if (c.outcome === "ambiguous") {
+        ambiguous.push({ reqNo: c.reqNo, reqDate: c.reqDate, status: c.status, statusAr: c.statusAr, reason: c.reason, employees: c.employees || [], at });
+        ops.push({ kind: "ambiguous", reqNo: c.reqNo, reqDate: c.reqDate, status: c.status, msgKey: key, at, reason: c.reason, employees: c.employees || [] });
       } else {
         skipped.push({ reqNo: c.reqNo || "", reqDate: c.reqDate || "", statusAr: c.statusAr || "", reason: c.reason || c.error || "\u062A\u064F\u062E\u0637\u064E\u0651\u0649", at });
       }
     }
     const empUpdates = confirmCount + problemCount;
-    if (!empUpdates && !cancelled.length && !unknown.length) {
+    if (!empUpdates && !cancelled.length && !unknown.length && !ambiguous.length) {
       return {
         ok: false,
         error: skipped.length ? "\u0644\u0627 \u062A\u0648\u062C\u062F \u0631\u0633\u0627\u0626\u0644 \u0642\u0627\u0628\u0644\u0629 \u0644\u0644\u062A\u0637\u0628\u064A\u0642 \u0641\u064A \u0647\u0630\u0647 \u0627\u0644\u062F\u0641\u0639\u0629" : "\u0644\u0627 \u062A\u0648\u062C\u062F \u0631\u0633\u0627\u0626\u0644 \u0647\u064A\u0626\u0629 \u0641\u064A \u0647\u0630\u0647 \u0627\u0644\u062F\u0641\u0639\u0629",
         changes,
         cancelled,
         unknown,
+        ambiguous,
         skipped,
         ops: []
       };
@@ -5313,6 +5356,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     if (problemCount) parts.push(`\xAB\u0628\u0647\u0627 \u0645\u0634\u0643\u0644\u0629\xBB \u0644\u0640 ${problemCount} \u0645\u0648\u0638\u0641\u0627\u064B`);
     if (cancelled.length) parts.push(`${cancelled.length} \u0637\u0644\u0628 \u0645\u0644\u063A\u064A \u0641\u064A \u0627\u0644\u0643\u0634\u0641`);
     if (unknown.length) parts.push(`${unknown.length} \u0637\u0644\u0628 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F \u0641\u064A \u0627\u0644\u0643\u0634\u0641`);
+    if (ambiguous.length) parts.push(`${ambiguous.length} \u0631\u0642\u0645 \u064A\u062D\u062A\u0627\u062C \u0645\u0631\u0627\u062C\u0639\u0629`);
     if (skipped.length) parts.push(`${skipped.length} \u0631\u0633\u0627\u0644\u0629 \u0645\u062A\u062E\u0637\u064E\u0651\u0627\u0629`);
     return {
       ok: true,
@@ -5323,10 +5367,12 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
       problemCount,
       cancelledCount: cancelled.length,
       unknownCount: unknown.length,
+      ambiguousCount: ambiguous.length,
       skippedCount: skipped.length,
       changes,
       cancelled,
       unknown,
+      ambiguous,
       skipped,
       ops
     };
@@ -5343,6 +5389,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     let applied = 0;
     let cancelledN = 0;
     let unknownN = 0;
+    let ambiguousN = 0;
     const appliedKeys = [];
     for (const op of pv.ops) {
       if (op.kind === "confirm" || op.kind === "problem") {
@@ -5365,18 +5412,25 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
         }
         unknownN++;
         appliedKeys.push({ key: op.msgKey, reqNo: op.reqNo, status: op.status, reqDate: op.reqDate, at: today, empId: "", outcome: "unknown" });
+      } else if (op.kind === "ambiguous") {
+        if (!s.ambiguous.some((x) => x && msgKey(x.reqNo, x.status || "", x.reqDate) === op.msgKey)) {
+          s.ambiguous.push({ reqNo: op.reqNo, reqDate: op.reqDate, status: op.status, statusAr: op.status ? NOSI_STATUS_AR[op.status] : "", at: op.at || today, reason: op.reason || "", employees: op.employees || [] });
+        }
+        ambiguousN++;
+        appliedKeys.push({ key: op.msgKey, reqNo: op.reqNo, status: op.status, reqDate: op.reqDate, at: today, empId: "", outcome: "ambiguous" });
       }
     }
     for (const p of appliedKeys) {
       if (!s.processed.some((x) => x && String(x.key || "") === p.key)) s.processed.push(p);
     }
-    if (!applied && !cancelledN && !unknownN) {
+    if (!applied && !cancelledN && !unknownN && !ambiguousN) {
       return { ok: false, error: "\u0627\u0646\u062A\u0647\u062A \u0635\u0644\u0627\u062D\u064A\u0629 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u2014 \u062A\u063A\u064A\u0651\u0631\u062A \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u062A\u062D\u062A\u0647\u0627" };
     }
     const bits = [];
     if (applied) bits.push(`\u062D\u064F\u062F\u0650\u0651\u062B\u062A \u0631\u0633\u0627\u0644\u0629 \u0627\u0644\u062A\u0623\u0643\u064A\u062F \u0644\u0640 ${applied} \u0645\u0648\u0638\u0641\u0627\u064B`);
     if (cancelledN) bits.push(`\u0623\u064F\u0636\u064A\u0641 ${cancelledN} \u0637\u0644\u0628\u0627\u064B \u0645\u0644\u063A\u064A\u0627\u064B \u0625\u0644\u0649 \u0627\u0644\u0643\u0634\u0641`);
     if (unknownN) bits.push(`\u0623\u064F\u0636\u064A\u0641 ${unknownN} \u0637\u0644\u0628\u0627\u064B \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F \u0625\u0644\u0649 \u0627\u0644\u0643\u0634\u0641`);
+    if (ambiguousN) bits.push(`\u0633\u064F\u062C\u0650\u0651\u0644 ${ambiguousN} \u0631\u0642\u0645\u0627\u064B \u064A\u062D\u062A\u0627\u062C \u0645\u0631\u0627\u062C\u0639\u0629`);
     const detail = `\u0631\u0633\u0627\u064A\u0644 \u0627\u0644\u0647\u064A\u0626\u0629: ${bits.join("\u060C ")}. ${nosiLogToken("bulk", `a${applied}c${cancelledN}u${unknownN}`)}`;
     return {
       ok: true,
@@ -5385,6 +5439,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
       count: applied,
       cancelled: cancelledN,
       unknown: unknownN,
+      ambiguous: ambiguousN,
       log: { action: NOSI_LOG_ACTION, detail, eid: "" }
     };
   }

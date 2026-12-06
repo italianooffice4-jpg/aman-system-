@@ -96,24 +96,66 @@ export function parseNosiMessage(text) {
 
 // ---------- مطابقة الموظف برقم الطلب ----------
 const reqNoOf = (v) => String(v == null ? '' : v).trim();
-function findEmpByReqNo(emps, reqNo) {
+// حل نوع الطلب (دخول/خروج) لموظف واحد عنده الرقم في الخانتين:
+// (أ) تاريخ CS مقابل reqInDate/reqOutDate — اللي يطابق هو النوع؛
+// (ب) حالة الموظف (نشط ← دخول، مستقيل ← خروج)؛
+// (ج) حالة الرسالة (added ← دخول، completed ← خروج).
+// '' = لسه غامض.
+function resolveSameEmpKind(emp, reqDate, status) {
+  const inD = String((emp && emp.reqInDate) || '').trim();
+  const outD = String((emp && emp.reqOutDate) || '').trim();
+  const rd = String(reqDate || '').trim();
+  if (rd) {
+    const inOk = inD === rd;
+    const outOk = outD === rd;
+    if (inOk && !outOk) return 'in';
+    if (outOk && !inOk) return 'out';
+  }
+  if (emp && emp.status === 'active') return 'in';
+  if (emp && emp.status === 'resigned') return 'out';
+  if (status === NOSI_STATUS.added) return 'in';
+  if (status === NOSI_STATUS.completed) return 'out';
+  return '';
+}
+
+// مطابقة الموظف برقم الطلب — بإلغاء التكرار حسب الموظف.
+// (15.11.14: المطابقة القديمة كانت تعدّ السجلات لا الموظفين: موظف
+// واحد عنده الرقم في reqIn وreqOut مع بعض كان يطلع مطابقتين
+// فيتعلم «لأكثر من موظف» — فظهر ~100 مكرر كاذب. الآن المطابقات
+// تتجمع حسب الموظف نفسه؛ ولو كلها لنفس الموظف فهي مطابقة واحدة،
+// ويُحل نوعها (دخول/خروج) بقواعد resolveSameEmpKind. المكرر
+// الحقيقي بس هو نفس الرقم عند موظفين مختلفين فعلاً.)
+function findEmpByReqNo(emps, reqNo, opts = {}) {
   const n = reqNoOf(reqNo);
   if (!n) return null;
-  let inMatch = null;
-  let outMatch = null;
+  const matches = [];
   for (const e of emps || []) {
     if (!e) continue;
-    if (!inMatch && reqNoOf(e.reqIn) === n) inMatch = e;
-    if (!outMatch && reqNoOf(e.reqOut) === n) outMatch = e;
+    if (reqNoOf(e.reqIn) === n) matches.push({ emp: e, kind: 'in' });
+    if (reqNoOf(e.reqOut) === n) matches.push({ emp: e, kind: 'out' });
   }
-  if (inMatch && outMatch) {
-    // نفس الرقم في دخول موظف وخروج آخر (أو نفس الموظف) — غموض:
-    // لا نخمّن، تُراجَع يدوياً.
-    return { emp: null, kind: '', ambiguous: true, inMatch, outMatch };
+  if (!matches.length) return null;
+  // تجميع حسب الموظف نفسه (مرجع الكائن — أدق من المعرّف).
+  const byEmp = new Map();
+  for (const m of matches) {
+    if (!byEmp.has(m.emp)) byEmp.set(m.emp, []);
+    byEmp.get(m.emp).push(m);
   }
-  if (inMatch) return { emp: inMatch, kind: 'in', ambiguous: false };
-  if (outMatch) return { emp: outMatch, kind: 'out', ambiguous: false };
-  return null;
+  if (byEmp.size === 1) {
+    const list = [...byEmp.values()][0];
+    const emp = list[0].emp;
+    if (list.length === 1) return { emp, kind: list[0].kind, ambiguous: false };
+    const kind = resolveSameEmpKind(emp, opts.reqDate, opts.status);
+    if (kind) return { emp, kind, ambiguous: false };
+    return {
+      emp: null, kind: '', ambiguous: true, reason: 'same-emp',
+      employees: list.map((m) => ({ empId: m.emp.id || '', name: m.emp.name || '', code: m.emp.code || '', kind: m.kind })),
+    };
+  }
+  return {
+    emp: null, kind: '', ambiguous: true, reason: 'multi-emp',
+    employees: matches.map((m) => ({ empId: m.emp.id || '', name: m.emp.name || '', code: m.emp.code || '', kind: m.kind })),
+  };
 }
 const F = (kind) => (kind === 'out'
   ? { num: 'reqOut', date: 'reqOutDate', st: 'outSt', dt: 'outDt' }
@@ -131,9 +173,12 @@ export function classifyNosiMessage(parsed, emps) {
     // الملغي كشف فقط — بلا تغيير في أي موظف.
     return { outcome: 'cancelled', reqNo, reqDate, status, statusAr: NOSI_STATUS_AR[status] };
   }
-  const m = findEmpByReqNo(emps, reqNo);
+  const m = findEmpByReqNo(emps, reqNo, { reqDate, status });
   if (m && m.ambiguous) {
-    return { outcome: 'ambiguous', reason: 'رقم الطلب يطابق أكثر من موظف — يُراجَع يدوياً', reqNo, reqDate, status, statusAr: NOSI_STATUS_AR[status] };
+    const reason = m.reason === 'same-emp'
+      ? 'رقم الطلب في دخول وخروج نفس الموظف — النوع غير محسوم'
+      : 'رقم الطلب يطابق أكثر من موظف';
+    return { outcome: 'ambiguous', reason, reqNo, reqDate, status, statusAr: NOSI_STATUS_AR[status], employees: m.employees || [] };
   }
   if (!m) {
     return { outcome: 'unknown', reqNo, reqDate, status, statusAr: NOSI_STATUS_AR[status] };
@@ -162,11 +207,15 @@ export function ensureNosiStore(store) {
   if (!Array.isArray(s.cancelled)) s.cancelled = [];
   if (!Array.isArray(s.unknown)) s.unknown = [];
   if (!Array.isArray(s.processed)) s.processed = [];
+  // (15.11.14) قايمة دائمة للأرقام الغامضة — بلا حذف أبداً: أي رسالة
+  // مينفعش تتطبق بشكل قاطع (مكرر حقيقي أو دخول/خروج غير محسوم)
+  // بتتسجل هنا وتفضل ظاهرة في الشاشة عبر الجلسات.
+  if (!Array.isArray(s.ambiguous)) s.ambiguous = [];
   return s;
 }
 export function nosiLists(store) {
   const s = ensureNosiStore(store);
-  return { cancelled: s.cancelled, unknown: s.unknown, processed: s.processed };
+  return { cancelled: s.cancelled, unknown: s.unknown, processed: s.processed, ambiguous: s.ambiguous };
 }
 const msgKey = (reqNo, status, reqDate) => `${String(reqNo || '')}|${String(status || '')}|${String(reqDate || '')}`;
 const processedKeys = (store) => new Set(ensureNosiStore(store).processed.map((p) => String(p && p.key || '')));
@@ -184,6 +233,7 @@ export function previewNosiMessages(emps, messages, store, selectedEmpIds) {
   const ops = [];
   const cancelled = [];
   const unknown = [];
+  const ambiguous = [];
   const skipped = [];
   const seenInBatch = new Set();
   // تسلسل from لنفس الموظف+الحقل داخل الدفعة: رسالتان لنفس الموظف
@@ -234,15 +284,20 @@ export function previewNosiMessages(emps, messages, store, selectedEmpIds) {
     } else if (c.outcome === 'unknown') {
       unknown.push({ reqNo: c.reqNo, reqDate: c.reqDate, statusAr: c.statusAr, at });
       ops.push({ kind: 'unknown', reqNo: c.reqNo, reqDate: c.reqDate, status: c.status, msgKey: key, at });
+    } else if (c.outcome === 'ambiguous') {
+      // (15.11.14) الغامض مش «متخطَّى» يضيع: بيتسجل في قايمة دائمة
+      // (S.nosi.ambiguous) عند التطبيق — وبيظهر في المعاينة هنا.
+      ambiguous.push({ reqNo: c.reqNo, reqDate: c.reqDate, status: c.status, statusAr: c.statusAr, reason: c.reason, employees: c.employees || [], at });
+      ops.push({ kind: 'ambiguous', reqNo: c.reqNo, reqDate: c.reqDate, status: c.status, msgKey: key, at, reason: c.reason, employees: c.employees || [] });
     } else {
       skipped.push({ reqNo: c.reqNo || '', reqDate: c.reqDate || '', statusAr: c.statusAr || '', reason: c.reason || c.error || 'تُخطَّى', at });
     }
   }
   const empUpdates = confirmCount + problemCount;
-  if (!empUpdates && !cancelled.length && !unknown.length) {
+  if (!empUpdates && !cancelled.length && !unknown.length && !ambiguous.length) {
     return {
       ok: false, error: skipped.length ? 'لا توجد رسائل قابلة للتطبيق في هذه الدفعة' : 'لا توجد رسائل هيئة في هذه الدفعة',
-      changes, cancelled, unknown, skipped, ops: [],
+      changes, cancelled, unknown, ambiguous, skipped, ops: [],
     };
   }
   const parts = [];
@@ -250,13 +305,14 @@ export function previewNosiMessages(emps, messages, store, selectedEmpIds) {
   if (problemCount) parts.push(`«بها مشكلة» لـ ${problemCount} موظفاً`);
   if (cancelled.length) parts.push(`${cancelled.length} طلب ملغي في الكشف`);
   if (unknown.length) parts.push(`${unknown.length} طلب غير موجود في الكشف`);
+  if (ambiguous.length) parts.push(`${ambiguous.length} رقم يحتاج مراجعة`);
   if (skipped.length) parts.push(`${skipped.length} رسالة متخطَّاة`);
   return {
     ok: true, title: 'رسايل الهيئة',
     summary: `معالجة رسايل الهيئة: ${parts.join('، ')}.`,
     count: empUpdates, confirmCount, problemCount,
-    cancelledCount: cancelled.length, unknownCount: unknown.length, skippedCount: skipped.length,
-    changes, cancelled, unknown, skipped, ops,
+    cancelledCount: cancelled.length, unknownCount: unknown.length, ambiguousCount: ambiguous.length, skippedCount: skipped.length,
+    changes, cancelled, unknown, ambiguous, skipped, ops,
   };
 }
 
@@ -277,6 +333,7 @@ export function applyNosiMessages(emps, store, messages, opts = {}) {
   let applied = 0;
   let cancelledN = 0;
   let unknownN = 0;
+  let ambiguousN = 0;
   const appliedKeys = [];
   for (const op of pv.ops) {
     if (op.kind === 'confirm' || op.kind === 'problem') {
@@ -300,23 +357,34 @@ export function applyNosiMessages(emps, store, messages, opts = {}) {
       }
       unknownN++;
       appliedKeys.push({ key: op.msgKey, reqNo: op.reqNo, status: op.status, reqDate: op.reqDate, at: today, empId: '', outcome: 'unknown' });
+    } else if (op.kind === 'ambiguous') {
+      // (15.11.14) الغامض بيتسجل في قايمة دائمة — بلا حذف: التطبيق
+      // اللي بعده لتصحيحات تانية مش بيمسحه، وإعادة الفحص مش بتكرره
+      // (منع التكرار بمفتاح الرسالة — وبيتسجل processed عشان الفحص
+      // اللي بعده يتخطاه كـ «سبق معالجتها» بدل ما يظهر متخطَّى كل مرة).
+      if (!s.ambiguous.some((x) => x && msgKey(x.reqNo, x.status || '', x.reqDate) === op.msgKey)) {
+        s.ambiguous.push({ reqNo: op.reqNo, reqDate: op.reqDate, status: op.status, statusAr: op.status ? NOSI_STATUS_AR[op.status] : '', at: op.at || today, reason: op.reason || '', employees: op.employees || [] });
+      }
+      ambiguousN++;
+      appliedKeys.push({ key: op.msgKey, reqNo: op.reqNo, status: op.status, reqDate: op.reqDate, at: today, empId: '', outcome: 'ambiguous' });
     }
   }
   // سجل منع التكرار: يُسجَّل فقط ما طُبِّق فعلاً.
   for (const p of appliedKeys) {
     if (!s.processed.some((x) => x && String(x.key || '') === p.key)) s.processed.push(p);
   }
-  if (!applied && !cancelledN && !unknownN) {
+  if (!applied && !cancelledN && !unknownN && !ambiguousN) {
     return { ok: false, error: 'انتهت صلاحية المعاينة — تغيّرت البيانات تحتها' };
   }
   const bits = [];
   if (applied) bits.push(`حُدِّثت رسالة التأكيد لـ ${applied} موظفاً`);
   if (cancelledN) bits.push(`أُضيف ${cancelledN} طلباً ملغياً إلى الكشف`);
   if (unknownN) bits.push(`أُضيف ${unknownN} طلباً غير موجود إلى الكشف`);
+  if (ambiguousN) bits.push(`سُجِّل ${ambiguousN} رقماً يحتاج مراجعة`);
   const detail = `رسايل الهيئة: ${bits.join('، ')}. ${nosiLogToken('bulk', `a${applied}c${cancelledN}u${unknownN}`)}`;
   return {
     ok: true, title: 'رسايل الهيئة', applied, count: applied,
-    cancelled: cancelledN, unknown: unknownN,
+    cancelled: cancelledN, unknown: unknownN, ambiguous: ambiguousN,
     log: { action: NOSI_LOG_ACTION, detail, eid: '' },
   };
 }
