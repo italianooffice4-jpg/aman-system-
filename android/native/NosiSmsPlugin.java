@@ -20,6 +20,9 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Telephony;
 import android.telephony.SmsMessage;
 
@@ -46,7 +49,10 @@ import java.util.TimeZone;
     name = "NosiSms",
     permissions = {
         @Permission(alias = "receive", strings = { Manifest.permission.RECEIVE_SMS }),
-        @Permission(alias = "read", strings = { Manifest.permission.READ_SMS })
+        @Permission(alias = "read", strings = { Manifest.permission.READ_SMS }),
+        // (15.11.16) إذن الإشعارات (أندرويد 13+): بدونه لا يظهر
+        // التطبيق في قايمة إشعارات التطبيقات ولا يصل أي إشعار.
+        @Permission(alias = "notify", strings = { Manifest.permission.POST_NOTIFICATIONS })
     }
 )
 public class NosiSmsPlugin extends Plugin {
@@ -57,11 +63,40 @@ public class NosiSmsPlugin extends Plugin {
     // حسب طلب المستخدم) — السقف القديم 500 كان يقطع الرسايل الأقدم.
 
     private BroadcastReceiver smsReceiver;
+    // (15.11.16) نبضة حياة: الـ plugin يحدّث nosi_alive_at كل 20 ثانية
+    // وتموت مع العملية — فيعرف الـ receiver إن كان التطبيق حياً
+    // (فلا يبعت إشعار نظام) أو مقفولاً (فيبعت فوراً).
+    private Handler heartbeatHandler;
+    private Runnable heartbeatRunnable;
 
     @Override
     public void load() {
         super.load();
+        startHeartbeat();
         registerSmsReceiver();
+    }
+
+    private void startHeartbeat() {
+        try {
+            if (heartbeatHandler != null) return;
+            heartbeatHandler = new Handler(Looper.getMainLooper());
+            heartbeatRunnable = new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Context ctx = getContext();
+                        if (ctx != null) {
+                            ctx.getSharedPreferences(STORED_PREFS, Context.MODE_PRIVATE)
+                                .edit().putLong(ALIVE_KEY, System.currentTimeMillis()).apply();
+                        }
+                    } catch (Exception ignored) { /* لا شيء */ }
+                    try {
+                        if (heartbeatHandler != null) heartbeatHandler.postDelayed(heartbeatRunnable, 20_000L);
+                    } catch (Exception ignored) { /* لا شيء */ }
+                }
+            };
+            heartbeatHandler.post(heartbeatRunnable);
+        } catch (Exception ignored) { /* لا شيء */ }
     }
 
     // ---------- استقبال رسالة جديدة ----------
@@ -118,22 +153,34 @@ public class NosiSmsPlugin extends Plugin {
     }
 
     // ---------- الأذونات ----------
+    // (15.11.16) notify: أندرويد 13+ فقط (SDK ≥ 33) — قبله الإشعارات
+    // مفعّلة افتراضياً بلا إذن وقت التشغيل، فيُبلَّغ «granted».
+    private String notifyState() {
+        try {
+            if (Build.VERSION.SDK_INT < 33) return "granted";
+            return permissionState(Manifest.permission.POST_NOTIFICATIONS);
+        } catch (Exception e) {
+            return "prompt";
+        }
+    }
+
     @PluginMethod
     public void checkPermissions(PluginCall call) {
         JSObject ret = new JSObject();
         ret.put("receive", permissionState(Manifest.permission.RECEIVE_SMS));
         ret.put("read", permissionState(Manifest.permission.READ_SMS));
+        ret.put("notify", notifyState());
         call.resolve(ret);
     }
 
     @PluginMethod
     public void requestPermissions(PluginCall call) {
         // Capacitor يطلب الأذونات المعلنة في @CapacitorPlugin.
-        requestPermissionForAliases(
-            new String[] { "receive", "read" },
-            call,
-            "nosiPermsCallback"
-        );
+        // notify تُطلب فقط على SDK ≥ 33 (قبلها ليست إذن وقت تشغيل).
+        String[] aliases = Build.VERSION.SDK_INT >= 33
+            ? new String[] { "receive", "read", "notify" }
+            : new String[] { "receive", "read" };
+        requestPermissionForAliases(aliases, call, "nosiPermsCallback");
     }
 
     @PermissionCallback
@@ -141,6 +188,7 @@ public class NosiSmsPlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("receive", permissionState(Manifest.permission.RECEIVE_SMS));
         ret.put("read", permissionState(Manifest.permission.READ_SMS));
+        ret.put("notify", notifyState());
         call.resolve(ret);
     }
 
@@ -223,6 +271,26 @@ public class NosiSmsPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    // ---------- الفتح من إشعار رسالة هيئة (15.11.16) ----------
+    // MainActivity ينسخ extra aman_nosi_open من الـ Intent إلى
+    // SharedPreferences عند الإقلاع من الإشعار؛ الغراء يقرأ العلم
+    // هنا بعد التفريغ فينتقل لشاشة رسايل الهيئة، ويمسحه (مرة واحدة).
+    @PluginMethod
+    public void consumeLaunchNosi(PluginCall call) {
+        JSObject ret = new JSObject();
+        boolean open = false;
+        try {
+            Context ctx = getContext();
+            if (ctx != null) {
+                android.content.SharedPreferences sp = ctx.getSharedPreferences(STORED_PREFS, Context.MODE_PRIVATE);
+                open = "1".equals(sp.getString(OPEN_NOSI_KEY, ""));
+                if (open) sp.edit().remove(OPEN_NOSI_KEY).apply();
+            }
+        } catch (Exception ignored) { /* لا شيء */ }
+        ret.put("openNosi", open);
+        call.resolve(ret);
+    }
+
     // ---------- تفريغ الرسايل المخزّنة من الـ receiver (التطبيق كان مقفولاً) ----------
     // NosiSmsReceiver (المسجَّل في الـ manifest) يخزّن رسايل الهيئة الواصلة
     // والتطبيق مقفول في SharedPreferences؛ عند تشغيل التطبيق يفرّغها الغراء
@@ -230,6 +298,9 @@ public class NosiSmsPlugin extends Plugin {
     // الـ plugin ({sender, body, at}) فيحوّلها الغراء لشكل النواة.
     private static final String STORED_PREFS = "nosi_sms";
     private static final String STORED_KEY = "stored";
+    // (15.11.16) نبضة الحياة + علم الفتح من الإشعار — نفس المخزن.
+    private static final String ALIVE_KEY = "nosi_alive_at";
+    private static final String OPEN_NOSI_KEY = "open_nosi";
     @PluginMethod
     public void drainStoredMessages(PluginCall call) {
         JSObject ret = new JSObject();

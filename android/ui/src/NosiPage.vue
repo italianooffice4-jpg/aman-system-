@@ -27,6 +27,13 @@
         <span>إذن استقبال الرسايل: <b>{{ perm.receive === 'granted' ? 'ممنوح' : 'غير ممنوح' }}</b></span>
         <button class="btn" v-if="perm.read !== 'granted' || perm.receive !== 'granted'" @click="askPerm">تفعيل استقبال رسايل الهيئة</button>
       </div>
+      <!-- (15.11.16) إذن الإشعارات: تنبيه فوري لما توصل رسالة هيئة والتطبيق مقفول -->
+      <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span>إذن الإشعارات: <b>{{ perm.notify === 'granted' ? 'ممنوح' : 'غير ممنوح' }}</b></span>
+        <button class="btn" v-if="perm.notify !== 'granted'" @click="askPerm">تفعيل إشعارات رسايل الهيئة</button>
+        <span class="mut">عشان يوصلك تنبيه فوراً لما توصل رسالة هيئة والتطبيق مقفول.</span>
+      </div>
+      <p v-if="perm.notify === 'denied'" class="mut" style="margin:8px 0 0">الإشعارات مرفوضة — فعّلها من إعدادات الهاتف: الإعدادات ← التطبيقات ← Aman System ← الإشعارات.</p>
       <div style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
         <label style="display:flex;gap:6px;align-items:center">
           <input type="checkbox" :checked="autoApply" @change="toggleAuto($event.target.checked)" />
@@ -139,7 +146,7 @@ import {
 } from './core/nosi.js';
 
 const sms = ref({ supported: false, reason: '' });
-const perm = ref({ receive: 'prompt', read: 'prompt' });
+const perm = ref({ receive: 'prompt', read: 'prompt', notify: 'prompt' });
 const autoApply = ref(true);
 const lastScan = ref('');
 const lists = ref({ cancelled: [], unknown: [], processed: [], ambiguous: [], cancelledCount: 0, unknownCount: 0, processedCount: 0, ambiguousCount: 0 });
@@ -183,7 +190,8 @@ async function askPerm() {
   try {
     const r = await requestNosiSmsPermissions();
     perm.value = r;
-    if (r.read === 'granted') toast('تم تفعيل استقبال رسايل الهيئة');
+    if (r.read === 'granted' && r.notify === 'granted') toast('تم تفعيل استقبال رسايل الهيئة والإشعارات');
+    else if (r.read === 'granted') toast('تم تفعيل استقبال رسايل الهيئة — والإشعارات لسه غير ممنوحة');
     else toast('إذن قراءة الرسايل مرفوض — فعّله من إعدادات التطبيق');
   } catch (e) { toast('تعذر طلب الإذن'); }
   busy.value = false;

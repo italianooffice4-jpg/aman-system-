@@ -121,19 +121,30 @@ export function nosiSmsSupported() {
 }
 export async function nosiSmsPermissions() {
   const p = nosiPlugin();
-  if (!p) return { supported: false, receive: 'denied', read: 'denied' };
+  if (!p) return { supported: false, receive: 'denied', read: 'denied', notify: 'denied' };
   try {
     const r = await p.checkPermissions();
-    return { supported: true, receive: String((r && r.receive) || 'prompt'), read: String((r && r.read) || 'prompt') };
-  } catch (e) { return { supported: true, receive: 'prompt', read: 'prompt' }; }
+    return { supported: true, receive: String((r && r.receive) || 'prompt'), read: String((r && r.read) || 'prompt'), notify: String((r && r.notify) || 'prompt') };
+  } catch (e) { return { supported: true, receive: 'prompt', read: 'prompt', notify: 'prompt' }; }
 }
 export async function requestNosiSmsPermissions() {
   const p = nosiPlugin();
-  if (!p) return { supported: false, receive: 'denied', read: 'denied' };
+  if (!p) return { supported: false, receive: 'denied', read: 'denied', notify: 'denied' };
   try {
     const r = await p.requestPermissions();
-    return { supported: true, receive: String((r && r.receive) || 'denied'), read: String((r && r.read) || 'denied') };
-  } catch (e) { return { supported: false, receive: 'denied', read: 'denied' }; }
+    return { supported: true, receive: String((r && r.receive) || 'denied'), read: String((r && r.read) || 'denied'), notify: String((r && r.notify) || 'denied') };
+  } catch (e) { return { supported: false, receive: 'denied', read: 'denied', notify: 'denied' }; }
+}
+// (15.11.16) هل فُتح التطبيق من إشعار رسالة هيئة؟ الـ plugin يقرأ
+// علم open_nosi (ينسخه MainActivity من extra الإشعار) ويمسحه —
+// مرة واحدة لكل فتحة.
+export async function consumeLaunchNosi() {
+  const p = nosiPlugin();
+  if (!p || typeof p.consumeLaunchNosi !== 'function') return { openNosi: false };
+  try {
+    const r = await p.consumeLaunchNosi();
+    return { openNosi: !!(r && r.openNosi) };
+  } catch (e) { return { openNosi: false }; }
 }
 // فحص صندوق الرسايل (backfill): يرجع رسايل الهيئة القديمة مرتبة
 // من الأقدم للأحدث (الأحدث يكسب لنفس الطلب). days > 0 = نطاق أيام؛
@@ -367,8 +378,26 @@ export function initNosiGlobal() {
     try { r = await drainStoredNosiMessages(); } catch (e) { r = null; }
     if (!r) { if (dtries++ < 30) setTimeout(tick, 2000); return; }
     if (r.skipped) return; // غير مدعوم (ديسكتوب) — لا إعادة.
-    if (r.queued && dtries++ < 30) setTimeout(tick, 2000);
+    if (r.queued && dtries++ < 30) { setTimeout(tick, 2000); return; }
+    // التفريغ تم (أو استنفدت المحاولات): إن كان التطبيق فُتح من
+    // إشعار رسالة هيئة، انتقل لشاشة رسايل الهيئة مباشرة.
+    checkLaunchNosi();
   };
   tick();
   return true;
+}
+
+// (15.11.16) فتح من إشعار رسالة هيئة: بعد التفريغ، إن كان التطبيق
+// فُتح من الإشعار، انتقل لشاشة رسايل الهيئة مباشرة؛ والرجوع
+// للتنبيهات إن تعذّر التنقل. مرة واحدة لكل تشغيل.
+let launchNosiChecked = false;
+async function checkLaunchNosi() {
+  if (launchNosiChecked) return;
+  launchNosiChecked = true;
+  let open = false;
+  try { const r = await consumeLaunchNosi(); open = !!(r && r.openNosi); } catch (e) { open = false; }
+  if (!open) return;
+  try { if (typeof window !== 'undefined' && typeof window.amanGoVue === 'function' && window.amanGoVue('nosi')) return; } catch (e) { /* جرّب البديل */ }
+  try { if (typeof window !== 'undefined' && window.AmanUI && typeof window.AmanUI.showPage === 'function') { window.AmanUI.showPage('nosi'); return; } } catch (e) { /* رجوع للتنبيه */ }
+  try { notify('وصلت رسالة هيئة جديدة — راجع شاشة رسايل الهيئة', 'info'); } catch (e) { /* لا شيء */ }
 }
