@@ -10,8 +10,10 @@ if (!m.includes('android.permission.CAMERA')) {
   m = m.replace('</manifest>', '    <uses-permission android:name="android.permission.CAMERA" />\n</manifest>');
   writeFileSync(mf, m);
 }
-// رسايل الهيئة (NOSI): إذنا قراءة/استقبال الرسايل (نفس نمط CAMERA).
-for (const perm of ['android.permission.RECEIVE_SMS', 'android.permission.READ_SMS']) {
+// رسايل الهيئة (NOSI): إذنا قراءة/استقبال الرسايل + إذن الإشعارات
+// (نفس نمط CAMERA). (15.11.16) POST_NOTIFICATIONS: بدونه لا يظهر
+// التطبيق في قايمة إشعارات التطبيقات ولا يصل أي إشعار نظام.
+for (const perm of ['android.permission.RECEIVE_SMS', 'android.permission.READ_SMS', 'android.permission.POST_NOTIFICATIONS']) {
   if (!m.includes(perm)) {
     m = m.replace('</manifest>', `    <uses-permission android:name="${perm}" />\n</manifest>`);
   }
@@ -56,6 +58,26 @@ try {
     console.warn('تحذير: لم يُعثر على MainActivity.java — تُخطَّى تسجيل الـ plugin');
   }
 } catch (e) { console.warn('تعذر تسجيل plugin رسايل الهيئة في MainActivity:', e.message); }
+// (15.11.16) الفتح من إشعار رسالة هيئة: الـ receiver يضع extra
+// aman_nosi_open في الـ Intent؛ يُنسخ هنا إلى SharedPreferences
+// (مفتاح open_nosi) ليلتقطه الغراء بعد التشغيل ويفتح شاشة رسايل
+// الهيئة مباشرة. idempotent — يُحقن مرة واحدة فقط.
+try {
+  const maPath = 'android/app/src/main/java/com/aman/system/MainActivity.java';
+  if (existsSync(maPath)) {
+    let ma = readFileSync(maPath, 'utf8');
+    const maOrig = ma;
+    if (!ma.includes('aman_nosi_open')) {
+      const anchor = 'registerPlugin(NosiSmsPlugin.class);';
+      if (ma.includes(anchor)) {
+        ma = ma.replace(anchor, anchor + '\n        try { android.os.Bundle _nx = getIntent() != null ? getIntent().getExtras() : null; if (_nx != null && _nx.containsKey("aman_nosi_open")) { getSharedPreferences("nosi_sms", 0).edit().putString("open_nosi", "1").apply(); } } catch (Exception ignored) {}');
+      } else {
+        console.warn('تحذير: لم يُعثر على تسجيل NosiSmsPlugin في MainActivity — تُخطَّى نسخة extra الإشعار');
+      }
+    }
+    if (ma !== maOrig) { writeFileSync(maPath, ma); console.log('نُسخ extra فتح الإشعار (aman_nosi_open) في MainActivity'); }
+  }
+} catch (e) { console.warn('تعذر نسخ extra فتح الإشعار في MainActivity:', e.message); }
 // receiver رسايل الهيئة (NosiSmsReceiver): يُنسخ من مسار ملتزم به
 // (native/) إلى المشروع المولَّد في كل تشغيل — idempotent.
 try {
