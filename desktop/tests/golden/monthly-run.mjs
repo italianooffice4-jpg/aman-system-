@@ -7,8 +7,8 @@
 // (بلا اسم شركة — الرقم التأميني للشركة فقط)، النواقص (بلا مستند
 // التحاق/استقالة)، مصنف ExcelJS مطابق للعينات حرفياً (ورقة RTL،
 // عنوان مدمج بالعدد، ترويسة كحلي #1F3864، بيانات 11pt، الأجر رقم)،
-// وHTML الـ PDF (قسم لكل موظف بنفس ترتيب الـ Excel، تنبيه صريح
-// للموظف بلا صورة، بلا flex وبلا ارتفاع ثابت)، وشهر حر بلا قيد
+// وHTML الـ PDF (15.11.18: قسم لكل موظف موثَّق بصورة الاستمارة فقط بلا
+// اسم، والناقص يُتخطَّى، بلا flex وبلا ارتفاع ثابت)، وشهر حر بلا قيد
 // (سبتمبر أو أي شهر — السابق مجرد قيمة أولية)، ووجود التبويب
 // «تقارير المحاسب القانوني الشهرية» في شاشة «التقارير والطباعة»
 // مع تصدير Excel/PDF حقيقيين، ووجود الدوال في الحزمة الملتزمة.
@@ -89,16 +89,23 @@ const wbEmpty = monthly.monthlyXlsx(ExcelJS, be);
 check('Excel شهر بلا صفوف: عنوان بعدد (0) وسطر «لا يوجد داخلون»', wbEmpty.getWorksheet('الكشف').getCell('A1').value.includes('عدد (0)') && String(wbEmpty.getWorksheet('الكشف').getCell('A3').value).includes('لا يوجد'));
 check('monthlyXlsx يرفض بلا ExcelJS وبلا بيانات صالحة', (() => { try { monthly.monthlyXlsx(null, bi); return false; } catch (e) { /* ok */ } try { monthly.monthlyXlsx(ExcelJS, { ok: false }); return false; } catch (e) { return true; } })());
 
-// ---------- HTML الـ PDF ----------
+// ---------- HTML الـ PDF: صور فقط بلا أسماء (15.11.18) ----------
+// طلب المستخدم 2026-12-08: «انا مش عايز الاسم اللى محفوظ بيه
+// اصلا» — فالـ PDF صار صور استمارات فقط: قسم واحد لكل موظف لديه
+// مستند، والموظف بلا مستند يُتخطَّى (النواقص في قائمة ما قبل
+// التصدير). الترتيب ما زال ترتيب الـ Excel.
 const htmlIn = monthly.monthlyPdfHtml(bi, {});
-check('PDF الدخول: قسم لكل موظف (4) بنفس ترتيب الـ Excel، والاسم والتاريخ ونوع الاستمارة فوق', (htmlIn.match(/<section class="msheet">/g) || []).length === 4 && htmlIn.indexOf('أحمد اختبار') < htmlIn.indexOf('سارة اختبار') && htmlIn.indexOf('سارة اختبار') < htmlIn.indexOf('ليلى اختبار') && htmlIn.includes('استمارة التحاق') && htmlIn.includes('2026-09-05'));
-check('PDF الدخول: الموظف بلا صور يأخذ تنبيهاً صريحاً لا قسماً فارغاً', (htmlIn.match(/لا توجد صورة استمارة التحاق مرفوعة لهذا الموظف/g) || []).length === 4);
+check('PDF الدخول (15.11.18): بلا صور لكل الموظفين — قسم احتياطي واحد عام بلا أي اسم موظف وبلا تنبيه نقص', (htmlIn.match(/<section class="msheet">/g) || []).length === 1 && !htmlIn.includes('أحمد اختبار') && !htmlIn.includes('سارة اختبار') && !htmlIn.includes('ليلى اختبار') && !htmlIn.includes('خالد اختبار') && htmlIn.includes('لا توجد صور استمارات مرفوعة لأي موظف في هذا التقرير') && !htmlIn.includes('لا توجد صورة استمارة التحاق مرفوعة لهذا الموظف'), String((htmlIn.match(/<section class="msheet">/g) || []).length));
 const htmlPhotos = monthly.monthlyPdfHtml(bi, { e1: [{ src: TINY, name: 'form1.jpg', isImage: true }, { src: TINY, name: 'form1-back.jpg', isImage: true }], e2: [{ src: '', name: 'form1.pdf', isImage: false }] });
+check('PDF: قسمان فقط للموظفين الموثَّقين (أحمد بصورتين + سارة بملف PDF)، والناقصون (ليلى وخالد) يُتخطَّون بلا أقسام', (htmlPhotos.match(/<section class="msheet">/g) || []).length === 2, String((htmlPhotos.match(/<section class="msheet">/g) || []).length));
 check('PDF: صورتان لنفس الموظف (وجه/ظهر) تظهران متتاليتين كـ img', (htmlPhotos.match(new RegExp(`<img src="${TINY.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`, 'g')) || []).length === 2);
 check('PDF: المستند غير المصوَّر (PDF) يظهر كسطر ملاحظة لا كصورة مكسورة', htmlPhotos.includes('المستند ملف PDF: form1.pdf') && !htmlPhotos.includes('<img src=""'));
-check('PDF: الموظف بصورة لا يأخذ تنبيه نقص، ومن له مستند PDF لا يأخذ تنبيهاً أيضاً، والباقون (2) يأخذونه', (htmlPhotos.match(/لا توجد صورة استمارة التحاق/g) || []).length === 2);
+check('PDF (15.11.18): لا يظهر أي اسم موظف ولا رقم تأميني ولا تاريخ ولا نوع استمارة في الـ HTML', !htmlPhotos.includes('أحمد اختبار') && !htmlPhotos.includes('سارة اختبار') && !htmlPhotos.includes('ليلى اختبار') && !htmlPhotos.includes('خالد اختبار') && !htmlPhotos.includes('100000001') && !htmlPhotos.includes('2026-09-05') && !htmlPhotos.includes('استمارة التحاق') && !htmlPhotos.includes('<h2>') && !htmlPhotos.includes('class="meta"'));
+check('PDF: الصورة تُقيَّد بارتفاع الصفحة (max-height) والقسم لا يتقسم (break-inside:avoid)', htmlPhotos.includes('max-height:') && htmlPhotos.includes('break-inside:avoid'));
 check('PDF: RTL وبلا flex وبلا ارتفاع ثابت على .msheet (تقسيم صفحات آمن)', htmlIn.includes('<html lang="ar" dir="rtl">') && !htmlIn.includes('display:flex') && !/(?:^|\n)\.msheet\{[^}]*height:/.test(htmlIn));
-check('PDF الخروج: نوع الاستمارة استقالة وترتيب عمر قبل منى', monthly.monthlyPdfHtml(bo, {}).includes('استمارة استقالة') && monthly.monthlyPdfHtml(bo, {}).indexOf('عمر اختبار') < monthly.monthlyPdfHtml(bo, {}).indexOf('منى اختبار'));
+const htmlOut = monthly.monthlyPdfHtml(bo, { e5: [{ src: TINY, name: 'f.jpg', isImage: true }], e4: [{ src: 'data:image/png;base64,BBBB', name: 'f.jpg', isImage: true }] });
+check('PDF الخروج: قسمان للموثَّقين (عمر ثم منى بترتيب الـ Excel) بلا أسماء', (htmlOut.match(/<section class="msheet">/g) || []).length === 2 && htmlOut.indexOf(TINY) < htmlOut.indexOf('BBBB') && !htmlOut.includes('عمر اختبار') && !htmlOut.includes('منى اختبار'));
+check('PDF شهر بلا صفوف: قسم احتياطي واحد «لا يوجد موظفون»', (() => { const h = monthly.monthlyPdfHtml(be, {}); return (h.match(/<section class="msheet">/g) || []).length === 1 && h.includes('لا يوجد موظفون في هذا التقرير'); })());
 check('monthlyPdfHtml يعيد فارغاً لبيانات غير صالحة', monthly.monthlyPdfHtml({ ok: false }, {}) === '' && monthly.monthlyPdfHtml(null, {}) === '');
 
 // ---------- الواجهة: التبويب في شاشة التقارير والطباعة ----------
@@ -110,6 +117,7 @@ check('التقارير: منتقي الشهر input type=month بلا min وب�
 check('التقارير: النوع دخول/خروج، والافتراضي الشهر السابق عبر monthlyPrevMonth', repD.includes('value="in"') && repD.includes('value="out"') && repD.includes('دخول') && repD.includes('خروج') && repD.includes('monthlyPrevMonth'));
 check('التقارير: التصدير يستدعي دوال النواة الحقيقية لا رسماً', repD.includes('monthlyBuild') && repD.includes('monthlyXlsx') && repD.includes('monthlyPdfHtml') && repD.includes('loadExcelJS') && repD.includes('getDL()') && repD.includes('doPdf('));
 check('التقارير: صور الاستمارات تُحمَّل من IndexedDB عبر dbx، والنواقص تُعرض قبل التصدير وتأكيد قبل PDF ناقص', repD.includes("dbx('get'") && repD.includes('نواقص') && repD.includes('askYN('));
+check('التقارير (15.11.18): تأكيد PDF الناقص وقائمة النواقص يوضحان أن الناقصين لن يظهروا في الـ PDF', repD.includes('لن يظهر الموظفون الناقصون في الـ PDF') && repD.includes('لن يظهروا فيه') && !repD.includes('سيظهر تنبيه بدل الصورة في الـ PDF') && !repD.includes('سيظهر تنبيهاً بدل الصورة لكل موظف ناقص'));
 
 // ---------- سكان PDF يُحوَّل إلى صورة (15.11.17) ----------
 // النواة لم تتغير: المستند غير المصوَّر ما زال سطر ملاحظة عند الفشل
