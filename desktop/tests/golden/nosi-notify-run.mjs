@@ -1,9 +1,14 @@
 #!/usr/bin/env node
 // اختبارات ذهبية لإشعار رسايل الهيئة الفوري والتطبيق مقفول (2026-12-08، 15.11.16).
+// (15.11.19) القرار يعتمد على طابع الواجهة لا نبضة حياة العملية:
+// رسالة 16:24 في 2026-12-08 وصلت والتطبيق في الخلفية (عملية حية)
+// بلا إشعار لأن النبضة القديمة كانت حديثة — فالآن التطبيق في
+// الخلفية يُنبَّه كالمقفول تماماً، ويُتخطَّى الإشعار فقط والتطبيق
+// في الواجهة فعلاً.
 // الفكرة: الـ receiver الأصلي (جافا) لا يعمل في الـ VM، فالاختبار
 // ينمذج منطق قراره بأمانة من مصدر الجافا نفسه (نفس التطبيع ونفس
 // رقم CS- ونفس أولوية الحالة ونفس مفتاح منع التكرار ونفس نافذة
-// الحياة) — ويقيسه مقابل النواة الحقيقية
+// الواجهة 60 ثانية) — ويقيسه مقابل النواة الحقيقية
 // (`packages/aman-core/src/nosi.js`) على بيانات اصطناعية تماماً:
 //   أ (مقفول): رسالة دخول CS-20261123-18119844 → إشعار نظام واحد
 //     بالضبط (الحالة + رقم الطلب) + تخزين؛ ثم التفريغ عند التشغيل
@@ -11,10 +16,13 @@
 //     فيطبّقها النواة (تأكيد إيمان اختبار) + بلا إشعار نظام ثانٍ.
 //   ب (تكرار): نفس الرسالة مرتين للـ receiver → إشعار واحد؛
 //     والتفريغ يطبّق مرة واحدة (الثانية متخطَّاة كمكررة).
-//   ج (حي): نبضة حديثة → صفر إشعارات نظام؛ والمسار الديناميكي
+//   ج (واجهة): طابع واجهة حديث → صفر إشعارات نظام؛ والمسار الديناميكي
 //     (تطبيق النواة مباشرة) يطبّق بلا إشعار نظام.
 //   د (ملغي): «تم الغاء الطلب» → إشعار نظام + يُسجَّل في كشف
 //     الملغي بلا تغيير في أي موظف.
+//   هـ (خلفية — انحدار 16:24): عملية حية (نبضة حديثة) لكن طابع
+//     الواجهة غائب → إشعار نظام واحد بالضبط؛ نبضة العملية لا
+//     تمنع الإشعار.
 // + حراس ساكنة على البنى المطلوبة في الجافا والغراء والشاشة،
 // + الحزمتان المبنيتان متطابقتان وتحويان الغراء الجديد،
 // + النواة بلا تغيير (بلا إعادة بناء للحزمة).
@@ -54,8 +62,8 @@ const TODAY = '2026-12-08';
 // نفس التطبيع (إزالة التشكيل والمسافات، توحيد الألف والياء والتاء
 // المربوطة)، نفس CS-، نفس أولوية الحالة (ملغي ← مضافة ← مكتمل ←
 // قيد المراجعة)، نفس مفتاح منع التكرار reqNo|status|reqDate، نفس
-// نافذة الحياة 60 ثانية. الحارس الساكن أدناه يثبت أن مصدر الجافا
-// يحوي البنى نفسها حرفياً (قناة nosi، notify، nosi_alive_at،
+// نافذة الواجهة 60 ثانية. الحارس الساكن أدناه يثبت أن مصدر الجافا
+// يحوي البنى نفسها حرفياً (قناة nosi، notify، nosi_fg_at،
 // notified، مفتاح msgKey).
 function normalizeAr(s) {
   return String(s || '')
@@ -89,13 +97,19 @@ function javaHash(s) {
   for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0;
   return h;
 }
-function makeReceiverModel({ aliveAtMs = 0 } = {}) {
+// (15.11.19) القرار يعتمد على طابع الواجهة fgAt فقط — لا على نبضة
+// حياة العملية: نبضة عملية حديثة والتطبيق في الخلفية لا تمنع
+// الإشعار. aliveAt تُسجَّل هنا فقط لإثبات أنها لا تؤثر في القرار.
+function makeReceiverModel({ fgAtMs = 0, aliveAtMs = 0 } = {}) {
   const notified = new Set();
   const stored = [];
   const posted = [];
-  let aliveAt = aliveAtMs;
+  let fgAt = fgAtMs;
+  let aliveAt = aliveAtMs; // مسجَّلة فقط — القرار لا يقرأها أبداً.
   return {
+    setFgAt(ms) { fgAt = ms; },
     setAliveAt(ms) { aliveAt = ms; },
+    get aliveAt() { return aliveAt; },
     get posted() { return posted; },
     get storedCount() { return stored.length; },
     // مرآة onReceive: فلتر CS- + تخزين + maybeNotify.
@@ -107,7 +121,7 @@ function makeReceiverModel({ aliveAtMs = 0 } = {}) {
       const status = detectStatus(text);
       const key = `${cs.reqNo}|${status}|${cs.reqDate}`;
       if (notified.has(key)) return { stored: true, notified: false, key };
-      if (aliveAt > 0 && (Date.now() - aliveAt) < 60000) return { stored: true, notified: false, key };
+      if (fgAt > 0 && (Date.now() - fgAt) < 60000) return { stored: true, notified: false, key };
       const statusText = STATUS_AR[status] || '';
       const body = statusText ? `${statusText} (طلب ${cs.reqNo})` : 'وصلت رسالة هيئة جديدة — افتح أمان لمراجعتها';
       posted.push({ id: javaHash(`nosi|${key}`), title: 'رسالة هيئة جديدة', body, key });
@@ -155,9 +169,9 @@ check('النواة تصدّر parseNosiMessage وapplyNosiMessages وpreviewNos
 {
   const emps = structuredClone(EMPS);
   const store = {};
-  const rx = makeReceiverModel({ aliveAtMs: 0 });
+  const rx = makeReceiverModel({ fgAtMs: 0 });
   const r = rx.receive(MSG_A);
-  check('أ: التطبيق مقفول (بلا نبضة) → الرسالة تُخزَّن ويُبعت إشعار نظام واحد', r.stored === true && r.notified === true && rx.posted.length === 1, JSON.stringify(r));
+  check('أ: التطبيق مقفول (بلا طابع واجهة) → الرسالة تُخزَّن ويُبعت إشعار نظام واحد', r.stored === true && r.notified === true && rx.posted.length === 1, JSON.stringify(r));
   check('أ: الإشعار يحمل الحالة ورقم الطلب، ومعرّفه hashCode("nosi|key") كما في الجافا', rx.posted[0].body === 'تم إضافة المؤمن عليه (طلب 18119844)' && rx.posted[0].title === 'رسالة هيئة جديدة' && rx.posted[0].id === javaHash('nosi|18119844|added|2026-11-23'), JSON.stringify(rx.posted[0]));
   const stored = rx.drain();
   check('أ: التفريغ يرجع الرسالة المخزنة بشكل الـ plugin الحقيقي {sender, body, at}', stored.length === 1 && stored[0].sender === 'NOSI' && stored[0].body === MSG_A && typeof stored[0].at === 'string');
@@ -171,7 +185,7 @@ check('النواة تصدّر parseNosiMessage وapplyNosiMessages وpreviewNos
 {
   const emps = structuredClone(EMPS);
   const store = {};
-  const rx = makeReceiverModel({ aliveAtMs: 0 });
+  const rx = makeReceiverModel({ fgAtMs: 0 });
   rx.receive(MSG_A);
   const r2 = rx.receive(MSG_A);
   check('ب: إعادة بث نفس الرسالة تُخزَّن لكن لا تنبّه ثانيةً', r2.stored === true && r2.notified === false && rx.posted.length === 1, JSON.stringify(r2));
@@ -179,22 +193,36 @@ check('النواة تصدّر parseNosiMessage وapplyNosiMessages وpreviewNos
   check('ب: التفريغ يطبّق مرة واحدة — الثانية متخطَّاة كمكررة في نفس الدفعة', res.ok === true && res.applied === 1 && store.processed.length === 1 && emps[0].inSt === 'تم التأكيد', JSON.stringify({ applied: res.applied, processed: store.processed.length }));
 }
 
-// ---------- ج (حي): نبضة حديثة → صفر إشعارات نظام ----------
+// ---------- ج (واجهة): طابع واجهة حديث → صفر إشعارات نظام ----------
 {
   const emps = structuredClone(EMPS);
   const store = {};
-  const rx = makeReceiverModel({ aliveAtMs: Date.now() });
+  const rx = makeReceiverModel({ fgAtMs: Date.now() });
   const r = rx.receive(MSG_A2);
-  check('ج: التطبيق حي (نبضة حديثة) → الرسالة تُخزَّن بلا إشعار نظام', r.stored === true && r.notified === false && rx.posted.length === 0, JSON.stringify(r));
+  check('ج: التطبيق في الواجهة (طابع واجهة حديث) → الرسالة تُخزَّن بلا إشعار نظام', r.stored === true && r.notified === false && rx.posted.length === 0, JSON.stringify(r));
   const res = core.applyNosiMessages(emps, store, toCore(rx.drain()), { today: TODAY });
   check('ج: المسار الديناميكي يطبّق (تأكيد إسلام اختبار) بلا أي إشعار نظام', res.ok === true && res.applied === 1 && emps[1].inSt === 'تم التأكيد' && rx.posted.length === 0);
+}
+
+// ---------- هـ (خلفية — انحدار 16:24 في 2026-12-08): عملية حية لكن التطبيق في الخلفية → إشعار واحد ----------
+{
+  const emps = structuredClone(EMPS);
+  const store = {};
+  // نبضة عملية حديثة (التطبيق فُتح 15:43 والعملية حية) لكن طابع
+  // الواجهة غائب (لا نشاط مستأنَف) — نفس حالة 16:24 بالضبط.
+  const rx = makeReceiverModel({ fgAtMs: 0, aliveAtMs: Date.now() });
+  const r = rx.receive(MSG_A2);
+  check('هـ: التطبيق في الخلفية (نبضة عملية حديثة لكن بلا طابع واجهة) → إشعار نظام واحد', r.stored === true && r.notified === true && rx.posted.length === 1, JSON.stringify(r));
+  check('هـ: نبضة العملية الحديثة لا تمنع الإشعار — القرار يقرأ طابع الواجهة فقط', rx.aliveAt > 0 && (Date.now() - rx.aliveAt) < 60000 && rx.posted.length === 1);
+  const res = core.applyNosiMessages(emps, store, toCore(rx.drain()), { today: TODAY });
+  check('هـ: التفريغ يطبّق الرسالة (تأكيد إسلام اختبار) بلا إشعار نظام ثانٍ', res.ok === true && res.applied === 1 && emps[1].inSt === 'تم التأكيد' && rx.posted.length === 1);
 }
 
 // ---------- د (ملغي): إشعار + كشف ملغي بلا تغيير في موظف ----------
 {
   const emps = structuredClone(EMPS);
   const store = {};
-  const rx = makeReceiverModel({ aliveAtMs: 0 });
+  const rx = makeReceiverModel({ fgAtMs: 0 });
   const r = rx.receive(MSG_D);
   check('د: رسالة الإلغاء والتطبيق مقفول → إشعار نظام بالحالة ورقم الطلب', r.notified === true && rx.posted.length === 1 && rx.posted[0].body === 'تم الغاء الطلب (طلب 18119900)', JSON.stringify(rx.posted[0]));
   const res = core.applyNosiMessages(emps, store, toCore(rx.drain()), { today: TODAY });
@@ -206,10 +234,10 @@ check('النواة تصدّر parseNosiMessage وapplyNosiMessages وpreviewNos
   const recv = readFileSync(path.join(ROOT, 'android', 'native', 'NosiSmsReceiver.java'), 'utf8');
   const plug = readFileSync(path.join(ROOT, 'android', 'native', 'NosiSmsPlugin.java'), 'utf8');
   const init = readFileSync(path.join(ROOT, 'android', 'scripts', 'android-init.mjs'), 'utf8');
-  check('الجافا (receiver): قناة nosi عالية الأهمية + NotificationManager.notify + نبضة nosi_alive_at + مجموعة notified + فتح aman_nosi_open', recv.includes('new NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH)') && recv.includes('"nosi"') && recv.includes('NotificationManager nm') && recv.includes('nm.notify(') && recv.includes('nosi_alive_at') && recv.includes('NOTIFIED_KEY') && recv.includes('aman_nosi_open') && recv.includes('MainActivity'));
-  check('الجافا (receiver): مفتاح منع التكرار reqNo|status|reqDate بنفس صيغة النواة + معرّف الإشعار hashCode("nosi|key")', recv.includes('reqNo|status|reqDate') && recv.includes('msgKey(') && recv.includes('("nosi|" + key).hashCode()') && recv.includes('ALIVE_WINDOW_MS') && recv.includes('60_000L'));
+  check('الجافا (receiver): قناة nosi عالية الأهمية + NotificationManager.notify + طابع الواجهة nosi_fg_at + مجموعة notified + فتح aman_nosi_open، وبلا أثر لنبضة الحياة القديمة', recv.includes('new NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH)') && recv.includes('"nosi"') && recv.includes('NotificationManager nm') && recv.includes('nm.notify(') && recv.includes('nosi_fg_at') && !recv.includes('nosi_alive_at') && recv.includes('NOTIFIED_KEY') && recv.includes('aman_nosi_open') && recv.includes('MainActivity'));
+  check('الجافا (receiver): مفتاح منع التكرار reqNo|status|reqDate بنفس صيغة النواة + معرّف الإشعار hashCode("nosi|key")', recv.includes('reqNo|status|reqDate') && recv.includes('msgKey(') && recv.includes('("nosi|" + key).hashCode()') && recv.includes('FG_WINDOW_MS') && recv.includes('60_000L'));
   check('الجافا (receiver): التخزين الأصلي بلا تغيير (store قبل الإشعار، والفلتر NOSI + CS-)', recv.includes('store(context, sender, text);') && recv.indexOf('store(context, sender, text);') < recv.indexOf('maybeNotify(context, text);') && recv.includes('NOSI_SENDER.equalsIgnoreCase(sender)'));
-  check('الجافا (plugin): إذن POST_NOTIFICATIONS معلَن + نبضة كل 20 ثانية + consumeLaunchNosi يقرأ ويمسح open_nosi', plug.includes('POST_NOTIFICATIONS') && plug.includes('@Permission(alias = "notify"') && plug.includes('20_000L') && plug.includes('nosi_alive_at') && plug.includes('consumeLaunchNosi') && plug.includes('open_nosi') && plug.includes('remove(OPEN_NOSI_KEY)'));
+  check('الجافا (plugin): إذن POST_NOTIFICATIONS معلَن + تتبّع الواجهة (ActivityLifecycleCallbacks + onActivityResumed/onActivityPaused + fgResumedCount) + نبضة مغلَّفة بالواجهة (fgResumedCount > 0) + consumeLaunchNosi يقرأ ويمسح open_nosi، وبلا أثر لنبضة الحياة القديمة', plug.includes('POST_NOTIFICATIONS') && plug.includes('@Permission(alias = "notify"') && plug.includes('20_000L') && plug.includes('nosi_fg_at') && !plug.includes('nosi_alive_at') && plug.includes('ActivityLifecycleCallbacks') && plug.includes('onActivityResumed') && plug.includes('onActivityPaused') && plug.includes('fgResumedCount') && plug.includes('fgResumedCount > 0') && plug.includes('consumeLaunchNosi') && plug.includes('open_nosi') && plug.includes('remove(OPEN_NOSI_KEY)'));
   check('الجافا (plugin): notify في check/request مع حارس SDK ≥ 33 (قبلها granted افتراضياً)', plug.includes('ret.put("notify", notifyState())') && plug.includes('Build.VERSION.SDK_INT >= 33') && plug.includes('Build.VERSION.SDK_INT < 33'));
   check('الحقن (android-init.mjs): POST_NOTIFICATIONS في الـ manifest + نسخ extra aman_nosi_open إلى open_nosi في MainActivity', init.includes('android.permission.POST_NOTIFICATIONS') && init.includes('aman_nosi_open') && init.includes('open_nosi') && init.includes('registerPlugin(NosiSmsPlugin.class);'));
 }

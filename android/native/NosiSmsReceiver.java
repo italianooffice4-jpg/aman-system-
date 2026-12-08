@@ -9,8 +9,14 @@
 // على الإشعار تفتح أمان على شاشة رسايل الهيئة مباشرة.
 // منع التكرار: مفتاح الرسالة reqNo|status|reqDate (نفس مفتاح النواة
 // في packages/aman-core/src/nosi.js) يُسجَّل في مجموعة notified؛
-// ولو التطبيق حي (نبضة nosi_alive_at حديثة) لا يُبعت إشعار نظام
-// لأن المسار الديناميكي + التنبيهات داخل التطبيق يتوليان التنبيه.
+// ولو التطبيق في الواجهة فعلاً (طابع nosi_fg_at حديث — يكتبه
+// الـ plugin فقط ونشاط مستأنَف) لا يُبعت إشعار نظام لأن المسار
+// الديناميكي + التنبيهات داخل التطبيق يتوليان التنبيه والمرئية.
+// أما والتطبيق في الخلفية أو مقفول (طابع الواجهة غائب أو قديم)
+// فيُبعت إشعار النظام فوراً — (15.11.19) درس 16:24 في 2026-12-08:
+// نبضة الحياة القديمة كانت تتحدّث ما دامت العملية حية حتى في
+// الخلفية، فكان الـ receiver يتخطّى الإشعار والمستخدم لا ينظر
+// للتطبيق أصلاً.
 // التسجيل: android-init.mjs يحقن <receiver> في AndroidManifest.xml
 // (وينسخ هذا الملف للمشروع المولَّد، نفس نمط NosiSmsPlugin.java).
 // ملاحظة: الـ receiver يعمل في عملية قصيرة العمر بلا Capacitor Bridge،
@@ -53,8 +59,9 @@ public class NosiSmsReceiver extends BroadcastReceiver {
     private static final String STORED_KEY = "stored";
     // (15.11.16) الإشعار الفوري والتطبيق مقفول.
     private static final String NOTIFIED_KEY = "notified";
-    private static final String ALIVE_KEY = "nosi_alive_at";
-    private static final long ALIVE_WINDOW_MS = 60_000L;
+    // (15.11.19) طابع الواجهة: يكتبه الـ plugin فقط ونشاط مستأنَف.
+    private static final String FG_KEY = "nosi_fg_at";
+    private static final long FG_WINDOW_MS = 60_000L;
     private static final int NOTIFIED_MAX = 1000;
     private static final String CHANNEL_ID = "nosi";
     private static final String CHANNEL_NAME = "رسايل الهيئة";
@@ -185,12 +192,14 @@ public class NosiSmsReceiver extends BroadcastReceiver {
             // منع التكرار: نفس الرسالة (أو إعادة بثها) لا تنبّه مرتين.
             Set<String> notified = readNotified(sp);
             if (notified.contains(key)) return;
-            // التطبيق حي؟ النبضة يحدّثها الـ plugin كل 20 ثانية
-            // وتموت مع العملية — حديثة تعني المسار الديناميكي
-            // والتنبيهات داخل التطبيق يتوليان التنبيه.
-            long aliveAt = 0L;
-            try { aliveAt = sp.getLong(ALIVE_KEY, 0L); } catch (Exception ignored) { aliveAt = 0L; }
-            if (aliveAt > 0L && (System.currentTimeMillis() - aliveAt) < ALIVE_WINDOW_MS) return;
+            // التطبيق في الواجهة؟ الطابع يكتبه الـ plugin فقط
+            // ونشاط مستأنَف (ويُمسح فور الخروج للخلفية) — حديث
+            // يعني المسار الديناميكي والتنبيهات داخل التطبيق
+            // يتوليان التنبيه والمرئية. غير ذلك (خلفية أو
+            // مقفول) يبعت إشعار النظام فوراً.
+            long fgAt = 0L;
+            try { fgAt = sp.getLong(FG_KEY, 0L); } catch (Exception ignored) { fgAt = 0L; }
+            if (fgAt > 0L && (System.currentTimeMillis() - fgAt) < FG_WINDOW_MS) return;
             // أنشئ القناة (idempotent) ثم ابعت الإشعار.
             NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm == null) return;
