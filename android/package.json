@@ -1,6 +1,6 @@
 {
   "name": "aman-system-android",
-  "version": "15.11.18",
+  "version": "15.11.19",
   "private": true,
   "scripts": {
     "setup-ocr": "node scripts/setup-ocr.mjs",
