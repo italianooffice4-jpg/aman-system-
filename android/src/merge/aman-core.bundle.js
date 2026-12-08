@@ -5611,11 +5611,10 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
 *{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 html,body{font-family:Cairo,'Noto Sans Arabic',Tahoma,Arial,sans-serif;color:#000;background:#fff}
 body{font-size:11pt;line-height:1.4}
-.msheet{page-break-after:always;break-after:page;padding:2mm 0}
+.msheet{page-break-after:always;break-after:page;page-break-inside:avoid;break-inside:avoid;padding:2mm 0}
 .msheet:last-child{page-break-after:auto;break-after:auto}
 .msheet h2{font-size:14pt;margin:0 0 2mm;border-bottom:2px solid #1F3864;padding-bottom:2mm}
-.msheet .meta{font-size:10pt;color:#444;margin-bottom:3mm}
-.msheet img{display:block;max-width:100%;margin:3mm auto;border:1px solid #999}
+.msheet img{display:block;max-width:100%;max-height:272mm;margin:0 auto;border:1px solid #999;page-break-inside:avoid;break-inside:avoid}
 .mnote{border:2px dashed #a33;color:#a33;border-radius:4mm;padding:6mm;text-align:center;font-weight:700;margin-top:4mm}
 .mdoc{font-size:10pt;color:#444;text-align:center;margin:2mm 0}
 html.pv{background:#6b6b6b}
@@ -5623,16 +5622,19 @@ html.pv body{padding:10mm 0}
 html.pv .msheet{background:#fff;margin:0 auto 8mm;padding:10mm;box-shadow:0 2px 14px #0008;width:210mm;min-height:297mm}`;
   function monthlyPdfHtml(build, photos) {
     if (!build || !build.ok) return "";
-    const kind = MONTHLY_DOC_KIND[build.type];
     const ph = photos || {};
     const sections = build.rows.map((row) => {
       const list = Array.isArray(ph[row.id]) ? ph[row.id] : [];
-      const imgs = list.filter((p) => p && p.isImage && p.src).map((p) => `<img src="${escH2(p.src)}" alt="${escH2(p.name || "")}">`).join("");
+      if (!list.length) return "";
+      const imgs = list.filter((p) => p && p.isImage && p.src);
+      const maxH = imgs.length ? Math.max(60, Math.floor(272 / imgs.length)) : 272;
+      const imgHtml = imgs.map((p) => `<img src="${escH2(p.src)}" alt="" style="max-height:${maxH}mm">`).join("");
       const notes = list.filter((p) => p && !p.isImage).map((p) => `<div class="mdoc">\u0627\u0644\u0645\u0633\u062A\u0646\u062F \u0645\u0644\u0641 PDF: ${escH2(p.name || "")} \u2014 \u0627\u0641\u062A\u062D\u0647 \u0645\u0646 \u0645\u0644\u0641 \u0627\u0644\u0645\u0648\u0638\u0641</div>`).join("");
-      const body = imgs || notes ? imgs + notes : `<div class="mnote">\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0648\u0631\u0629 \u0627\u0633\u062A\u0645\u0627\u0631\u0629 ${escH2(kind)} \u0645\u0631\u0641\u0648\u0639\u0629 \u0644\u0647\u0630\u0627 \u0627\u0644\u0645\u0648\u0638\u0641</div>`;
-      return `<section class="msheet"><h2>${escH2(row.name)}</h2><div class="meta">\u0627\u0633\u062A\u0645\u0627\u0631\u0629 ${escH2(kind)} \u2014 ${escH2(row.date)} \u2014 \u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A ${escH2(row.insno)}</div>${body}</section>`;
+      const body = imgHtml || notes ? imgHtml + notes : "";
+      if (!body) return "";
+      return `<section class="msheet">${body}</section>`;
     }).join("");
-    const empty = build.rows.length ? "" : `<section class="msheet"><h2>${escH2(build.title)}</h2><div class="mnote">\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0648\u0638\u0641\u0648\u0646 \u0641\u064A \u0647\u0630\u0627 \u0627\u0644\u062A\u0642\u0631\u064A\u0631</div></section>`;
+    const empty = sections ? "" : `<section class="msheet"><h2>${escH2(build.title)}</h2><div class="mnote">${build.rows.length ? "\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0648\u0631 \u0627\u0633\u062A\u0645\u0627\u0631\u0627\u062A \u0645\u0631\u0641\u0648\u0639\u0629 \u0644\u0623\u064A \u0645\u0648\u0638\u0641 \u0641\u064A \u0647\u0630\u0627 \u0627\u0644\u062A\u0642\u0631\u064A\u0631" : "\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0648\u0638\u0641\u0648\u0646 \u0641\u064A \u0647\u0630\u0627 \u0627\u0644\u062A\u0642\u0631\u064A\u0631"}</div></section>`;
     return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escH2(build.title)}</title><style>${MONTHLY_PDF_CSS}</style></head><body>${sections || empty}</body></html>`;
   }
 

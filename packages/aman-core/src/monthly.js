@@ -19,8 +19,10 @@
 // - النواقص: الموظف بلا مستند من النوع المطلوب (التحاق للدخول،
 //   استقالة للخروج) في e.docs يخرج في missing ليقرر المستخدم
 //   بشأنه قبل التصدير — لا استبعاد صامت ولا تقرير ناقص بلا تنبيه.
-// - الـ PDF: قسم لكل موظف بنفس ترتيب الـ Excel، اسمه فوق صوره؛
-//   والموظف بلا صور يظهر بقسم فيه تنبيه صريح لا صورة فارغة.
+// - الـ PDF (15.11.18): صور الاستمارات فقط — قسم واحد لكل موظف
+//   لديه مستند، فيه صورة الاستمارة وحدها بلا اسم وبلا أي سطر
+//   ترويسة؛ والموظف بلا مستند يُتخطَّى في الـ PDF (النواقص
+//   تُبلَّغ بالاسم في قائمة ما قبل التصدير).
 // - الصور تعيش على الديسكتوب فقط (IndexedDB محلي، بلا مزامنة) —
 //   فعلى الأندرويد تكون النواقص كل الموظفين غالباً، وهذا سلوك
 //   صحيح لا خطأ: التقرير لا ينهار أبداً بغياب الصور.
@@ -176,11 +178,17 @@ export function monthlyXlsx(ExcelJS, build) {
   return wb;
 }
 
-// ---------- HTML الـ PDF (قسم لكل موظف) ----------
+// ---------- HTML الـ PDF (صور الاستمارات فقط — بلا أسماء، 15.11.18) ----------
 // photos: { [empId]: [{ src (data URL), name, isImage }] } — تُحمَّل
-// في الواجهة من ins_docs وتُمرَّر هنا جاهزة. الموظف بلا صور يأخذ
-// قسماً فيه تنبيه صريح (لا قسم فارغ ولا تخطٍّ صامت). المستند غير
-// المصوَّر (PDF) يظهر كسطر ملاحظة لا كصورة مكسورة.
+// في الواجهة من ins_docs وتُمرَّر هنا جاهزة. كل موظف لديه مستند
+// يأخذ قسماً واحداً فيه صورة الاستمارة فقط — بلا اسم وبلا أي سطر
+// ترويسة (طلب المستخدم 2026-12-08: «انا مش عايز الاسم اللى محفوظ
+// بيه اصلا»). والموظف بلا مستند يُتخطَّى تماماً في الـ PDF —
+// النواقص تُبلَّغ بالاسم في قائمة «نواقص» قبل التصدير، فلا شيء
+// يُفقَد بصمت. المستند غير المصوَّر (PDF تالف فشل تحويله) يظهر
+// كسطر ملاحظة باسم الملف لا باسم الموظف. الصورة تُقيَّد بارتفاع
+// الصفحة (مع تقسيم الارتفاع على عدد الصور في القسم) فلا تفيض
+// لصفحة ثانية: صفحة واحدة لكل موظف موثَّق.
 // التخطيط بجداول وبلوكات فقط — بلا flex وبلا ارتفاع ثابت على
 // html/body حتى يتقسم عبر الصفحات بأمان (نفس قاعدة نموذج 2).
 const escH = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -188,11 +196,10 @@ const MONTHLY_PDF_CSS = `@page{size:A4 portrait;margin:10mm}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 html,body{font-family:Cairo,'Noto Sans Arabic',Tahoma,Arial,sans-serif;color:#000;background:#fff}
 body{font-size:11pt;line-height:1.4}
-.msheet{page-break-after:always;break-after:page;padding:2mm 0}
+.msheet{page-break-after:always;break-after:page;page-break-inside:avoid;break-inside:avoid;padding:2mm 0}
 .msheet:last-child{page-break-after:auto;break-after:auto}
 .msheet h2{font-size:14pt;margin:0 0 2mm;border-bottom:2px solid #1F3864;padding-bottom:2mm}
-.msheet .meta{font-size:10pt;color:#444;margin-bottom:3mm}
-.msheet img{display:block;max-width:100%;margin:3mm auto;border:1px solid #999}
+.msheet img{display:block;max-width:100%;max-height:272mm;margin:0 auto;border:1px solid #999;page-break-inside:avoid;break-inside:avoid}
 .mnote{border:2px dashed #a33;color:#a33;border-radius:4mm;padding:6mm;text-align:center;font-weight:700;margin-top:4mm}
 .mdoc{font-size:10pt;color:#444;text-align:center;margin:2mm 0}
 html.pv{background:#6b6b6b}
@@ -200,15 +207,18 @@ html.pv body{padding:10mm 0}
 html.pv .msheet{background:#fff;margin:0 auto 8mm;padding:10mm;box-shadow:0 2px 14px #0008;width:210mm;min-height:297mm}`;
 export function monthlyPdfHtml(build, photos) {
   if (!build || !build.ok) return '';
-  const kind = MONTHLY_DOC_KIND[build.type];
   const ph = photos || {};
   const sections = build.rows.map((row) => {
     const list = Array.isArray(ph[row.id]) ? ph[row.id] : [];
-    const imgs = list.filter((p) => p && p.isImage && p.src).map((p) => `<img src="${escH(p.src)}" alt="${escH(p.name || '')}">`).join('');
+    if (!list.length) return ''; // بلا مستند — يُتخطَّى؛ النواقص في قائمة ما قبل التصدير
+    const imgs = list.filter((p) => p && p.isImage && p.src);
+    const maxH = imgs.length ? Math.max(60, Math.floor(272 / imgs.length)) : 272;
+    const imgHtml = imgs.map((p) => `<img src="${escH(p.src)}" alt="" style="max-height:${maxH}mm">`).join('');
     const notes = list.filter((p) => p && !p.isImage).map((p) => `<div class="mdoc">المستند ملف PDF: ${escH(p.name || '')} — افتحه من ملف الموظف</div>`).join('');
-    const body = (imgs || notes) ? imgs + notes : `<div class="mnote">لا توجد صورة استمارة ${escH(kind)} مرفوعة لهذا الموظف</div>`;
-    return `<section class="msheet"><h2>${escH(row.name)}</h2><div class="meta">استمارة ${escH(kind)} — ${escH(row.date)} — الرقم التأميني ${escH(row.insno)}</div>${body}</section>`;
+    const body = (imgHtml || notes) ? imgHtml + notes : '';
+    if (!body) return '';
+    return `<section class="msheet">${body}</section>`;
   }).join('');
-  const empty = build.rows.length ? '' : `<section class="msheet"><h2>${escH(build.title)}</h2><div class="mnote">لا يوجد موظفون في هذا التقرير</div></section>`;
+  const empty = sections ? '' : `<section class="msheet"><h2>${escH(build.title)}</h2><div class="mnote">${build.rows.length ? 'لا توجد صور استمارات مرفوعة لأي موظف في هذا التقرير' : 'لا يوجد موظفون في هذا التقرير'}</div></section>`;
   return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escH(build.title)}</title><style>${MONTHLY_PDF_CSS}</style></head><body>${sections || empty}</body></html>`;
 }
