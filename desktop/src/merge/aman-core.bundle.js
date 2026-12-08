@@ -79,6 +79,14 @@ var amanCore = (() => {
     MIGRATIONS: () => MIGRATIONS,
     MIGRATIONS_SOURCE_HASH: () => MIGRATIONS_SOURCE_HASH,
     MIRROR_GROUPS: () => MIRROR_GROUPS,
+    MONTHLY_BORDER_COLOR: () => MONTHLY_BORDER_COLOR,
+    MONTHLY_DOC_KIND: () => MONTHLY_DOC_KIND,
+    MONTHLY_ENTRY_HEADERS: () => MONTHLY_ENTRY_HEADERS,
+    MONTHLY_ENTRY_WIDTHS: () => MONTHLY_ENTRY_WIDTHS,
+    MONTHLY_EXIT_HEADERS: () => MONTHLY_EXIT_HEADERS,
+    MONTHLY_EXIT_WIDTHS: () => MONTHLY_EXIT_WIDTHS,
+    MONTHLY_HEADER_FILL: () => MONTHLY_HEADER_FILL,
+    MONTHLY_TYPE_LABEL: () => MONTHLY_TYPE_LABEL,
     NOSI_CS_RE: () => NOSI_CS_RE,
     NOSI_LOG_ACTION: () => NOSI_LOG_ACTION,
     NOSI_STATUS: () => NOSI_STATUS,
@@ -260,6 +268,12 @@ var amanCore = (() => {
     missingSheetCompanies: () => missingSheetCompanies,
     mny: () => mnyDefault,
     monthLabelAr: () => monthLabelAr,
+    monthlyBuild: () => monthlyBuild,
+    monthlyMonthLabel: () => monthlyMonthLabel,
+    monthlyPdfHtml: () => monthlyPdfHtml,
+    monthlyPrevMonth: () => monthlyPrevMonth,
+    monthlyValidMonth: () => monthlyValidMonth,
+    monthlyXlsx: () => monthlyXlsx,
     moveFromRow: () => moveFromRow,
     nm: () => nm,
     normalizeAr: () => normalizeAr,
@@ -5453,6 +5467,173 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     }
     const c = classifyNosiMessage(parsed, emps);
     return { ok: true, already: false, ...c };
+  }
+
+  // src/monthly.js
+  var MONTHLY_DOC_KIND = { in: "\u0627\u0644\u062A\u062D\u0627\u0642", out: "\u0627\u0633\u062A\u0642\u0627\u0644\u0629" };
+  var MONTHLY_TYPE_LABEL = { in: "\u062F\u062E\u0648\u0644", out: "\u062E\u0631\u0648\u062C" };
+  var MONTHLY_ENTRY_HEADERS = ["\u0627\u0644\u0627\u0633\u0645", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A", "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062F\u062E\u0648\u0644", "\u0627\u0644\u0623\u062C\u0631 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A \u0644\u0644\u0634\u0631\u0643\u0629"];
+  var MONTHLY_EXIT_HEADERS = ["\u0627\u0644\u0627\u0633\u0645", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A", "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062E\u0631\u0648\u062C", "\u0627\u0644\u0648\u0638\u064A\u0641\u0629", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A \u0644\u0644\u0634\u0631\u0643\u0629"];
+  var MONTHLY_ENTRY_WIDTHS = [32, 16, 16, 13, 13, 20];
+  var MONTHLY_EXIT_WIDTHS = [32, 16, 16, 13, 16, 20];
+  var MONTHLY_HEADER_FILL = "FF1F3864";
+  var MONTHLY_BORDER_COLOR = "FFB0B0B0";
+  var AR_MONTHS2 = ["\u064A\u0646\u0627\u064A\u0631", "\u0641\u0628\u0631\u0627\u064A\u0631", "\u0645\u0627\u0631\u0633", "\u0623\u0628\u0631\u064A\u0644", "\u0645\u0627\u064A\u0648", "\u064A\u0648\u0646\u064A\u0648", "\u064A\u0648\u0644\u064A\u0648", "\u0623\u063A\u0633\u0637\u0633", "\u0633\u0628\u062A\u0645\u0628\u0631", "\u0623\u0643\u062A\u0648\u0628\u0631", "\u0646\u0648\u0641\u0645\u0628\u0631", "\u062F\u064A\u0633\u0645\u0628\u0631"];
+  function monthlyMonthLabel(month) {
+    const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(month || ""));
+    if (!m) return "";
+    return `${AR_MONTHS2[+m[2] - 1]} ${m[1]}`;
+  }
+  function monthlyValidMonth(month) {
+    return /^(\d{4})-(0[1-9]|1[0-2])$/.test(String(month || ""));
+  }
+  function monthlyPrevMonth(day) {
+    const d = day instanceof Date ? day : /* @__PURE__ */ new Date(String(day || "").slice(0, 10) + "T00:00:00Z");
+    if (Number.isNaN(d.getTime())) {
+      const n = /* @__PURE__ */ new Date();
+      return `${n.getUTCFullYear()}-${String(n.getUTCMonth() + 1).padStart(2, "0")}`;
+    }
+    const y = d.getUTCFullYear(), m = d.getUTCMonth() + 1;
+    const pm = m === 1 ? 12 : m - 1, py = m === 1 ? y - 1 : y;
+    return `${py}-${String(pm).padStart(2, "0")}`;
+  }
+  var digitsOf2 = (v) => String(v == null ? "" : v).replace(/\D/g, "");
+  var byDateName = (da, db, na, nb) => String(da) < String(db) ? -1 : String(da) > String(db) ? 1 : String(na) < String(nb) ? -1 : String(na) > String(nb) ? 1 : 0;
+  function monthlyBuild(input = {}) {
+    const month = String(input.month || "");
+    if (!monthlyValidMonth(month)) return { ok: false, error: "\u0627\u062E\u062A\u0631 \u0627\u0644\u0634\u0647\u0631 \u0623\u0648\u0644\u0627\u064B" };
+    const type = input.type === "out" ? "out" : "in";
+    const emps = Array.isArray(input.emps) ? input.emps : [];
+    const companies = Array.isArray(input.companies) ? input.companies : [];
+    const coNo = (cid) => {
+      const c = companies.find((x) => x && x.id === cid);
+      return digitsOf2(c ? c.no : "");
+    };
+    const kind = MONTHLY_DOC_KIND[type];
+    const label = monthlyMonthLabel(month);
+    const picked = emps.filter((e) => {
+      if (!e) return false;
+      const d = type === "in" ? e.start : e.end;
+      return String(d || "").slice(0, 7) === month;
+    });
+    picked.sort((a, b) => byDateName(
+      type === "in" ? a.start : a.end,
+      type === "in" ? b.start : b.end,
+      a.name,
+      b.name
+    ));
+    const rows = picked.map((e) => {
+      const base = {
+        id: e.id,
+        name: String(e.name || ""),
+        insno: digitsOf2(e.insno),
+        nid: digitsOf2(e.nid),
+        date: String(type === "in" ? e.start || "" : e.end || ""),
+        coNo: coNo(e.cid)
+      };
+      if (type === "in") base.wage = Number(e.wage) || 0;
+      else base.job = String(e.job || "");
+      return base;
+    });
+    const missing = picked.filter((e) => !(e.docs || []).some((d) => d && d.kind === kind)).map((e) => ({ id: e.id, name: String(e.name || ""), date: String(type === "in" ? e.start || "" : e.end || "") }));
+    const n = rows.length;
+    const title = type === "in" ? `\u0643\u0634\u0641 \u0627\u0644\u062F\u0627\u062E\u0644\u064A\u0646 \u0639\u0646 \u0634\u0647\u0631 ${label} \u2014 \u0639\u062F\u062F (${n})` : `\u0643\u0634\u0641 \u0627\u0644\u062E\u0627\u0631\u062C\u064A\u0646 \u0639\u0646 \u0634\u0647\u0631 ${label} \u2014 \u0639\u062F\u062F (${n})`;
+    const fileBase = `${MONTHLY_TYPE_LABEL[type]}-${label.replace(" ", "-")}`;
+    return {
+      ok: true,
+      type,
+      month,
+      monthLabel: label,
+      title,
+      rows,
+      missing,
+      counts: { n, missing: missing.length },
+      fileName: `${fileBase}.xlsx`,
+      pdfFileName: `\u0627\u0633\u062A\u0645\u0627\u0631\u0627\u062A-${fileBase}.pdf`
+    };
+  }
+  var thinBorder2 = { top: { style: "thin", color: { argb: MONTHLY_BORDER_COLOR } }, left: { style: "thin", color: { argb: MONTHLY_BORDER_COLOR } }, bottom: { style: "thin", color: { argb: MONTHLY_BORDER_COLOR } }, right: { style: "thin", color: { argb: MONTHLY_BORDER_COLOR } } };
+  function mCell(ws, addr, value, style = {}) {
+    const c = ws.getCell(addr);
+    c.value = value;
+    if (style.font) c.font = style.font;
+    if (style.fill) c.fill = style.fill;
+    if (style.alignment) c.alignment = style.alignment;
+    if (style.border !== false) c.border = thinBorder2;
+    if (style.numFmt) c.numFmt = style.numFmt;
+    return c;
+  }
+  var COL_LETTER = ["A", "B", "C", "D", "E", "F"];
+  function monthlyXlsx(ExcelJS, build) {
+    if (!ExcelJS) throw new Error("ExcelJS \u063A\u064A\u0631 \u0645\u062D\u0645\u0651\u0644\u0629");
+    if (!build || !build.ok) throw new Error("\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062A\u0642\u0631\u064A\u0631 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629");
+    const isIn = build.type === "in";
+    const headers = isIn ? MONTHLY_ENTRY_HEADERS : MONTHLY_EXIT_HEADERS;
+    const widths = isIn ? MONTHLY_ENTRY_WIDTHS : MONTHLY_EXIT_WIDTHS;
+    const wb = new ExcelJS.Workbook();
+    wb.creator = "Aman System";
+    const ws = wb.addWorksheet("\u0627\u0644\u0643\u0634\u0641", { views: [{ rightToLeft: true }] });
+    ws.columns = widths.map((w) => ({ width: w }));
+    const TITLE_FONT = { name: "Calibri", size: 14, bold: true, color: { argb: MONTHLY_HEADER_FILL } };
+    const HDR_FONT = { name: "Calibri", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
+    const HDR_FILL = { type: "pattern", pattern: "solid", fgColor: { argb: MONTHLY_HEADER_FILL } };
+    const DATA_FONT = { name: "Calibri", size: 11 };
+    ws.getRow(1).height = 28;
+    ws.mergeCells("A1:F1");
+    mCell(ws, "A1", build.title, { font: TITLE_FONT, alignment: { horizontal: "center", vertical: "middle" }, border: false });
+    ws.getRow(2).height = 22;
+    headers.forEach((h, i) => {
+      mCell(ws, `${COL_LETTER[i]}2`, h, { font: HDR_FONT, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" } });
+    });
+    let r = 3;
+    const values = (row) => isIn ? [row.name, row.insno, row.nid, row.date, row.wage, row.coNo] : [row.name, row.insno, row.nid, row.date, row.job, row.coNo];
+    for (const row of build.rows) {
+      ws.getRow(r).height = 19;
+      const vals = values(row);
+      vals.forEach((v, i) => {
+        mCell(ws, `${COL_LETTER[i]}${r}`, v, {
+          font: DATA_FONT,
+          alignment: { horizontal: i === 0 ? "right" : "center", vertical: "middle" }
+        });
+      });
+      r++;
+    }
+    if (!build.rows.length) {
+      ws.getRow(r).height = 19;
+      ws.mergeCells(`A${r}:F${r}`);
+      mCell(ws, `A${r}`, build.type === "in" ? "\u0644\u0627 \u064A\u0648\u062C\u062F \u062F\u0627\u062E\u0644\u0648\u0646 \u0641\u064A \u0647\u0630\u0627 \u0627\u0644\u0634\u0647\u0631" : "\u0644\u0627 \u064A\u0648\u062C\u062F \u062E\u0627\u0631\u062C\u0648\u0646 \u0641\u064A \u0647\u0630\u0627 \u0627\u0644\u0634\u0647\u0631", { font: DATA_FONT, alignment: { horizontal: "center", vertical: "middle" } });
+    }
+    ws.pageSetup = { orientation: "landscape" };
+    return wb;
+  }
+  var escH2 = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  var MONTHLY_PDF_CSS = `@page{size:A4 portrait;margin:10mm}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+html,body{font-family:Cairo,'Noto Sans Arabic',Tahoma,Arial,sans-serif;color:#000;background:#fff}
+body{font-size:11pt;line-height:1.4}
+.msheet{page-break-after:always;break-after:page;padding:2mm 0}
+.msheet:last-child{page-break-after:auto;break-after:auto}
+.msheet h2{font-size:14pt;margin:0 0 2mm;border-bottom:2px solid #1F3864;padding-bottom:2mm}
+.msheet .meta{font-size:10pt;color:#444;margin-bottom:3mm}
+.msheet img{display:block;max-width:100%;margin:3mm auto;border:1px solid #999}
+.mnote{border:2px dashed #a33;color:#a33;border-radius:4mm;padding:6mm;text-align:center;font-weight:700;margin-top:4mm}
+.mdoc{font-size:10pt;color:#444;text-align:center;margin:2mm 0}
+html.pv{background:#6b6b6b}
+html.pv body{padding:10mm 0}
+html.pv .msheet{background:#fff;margin:0 auto 8mm;padding:10mm;box-shadow:0 2px 14px #0008;width:210mm;min-height:297mm}`;
+  function monthlyPdfHtml(build, photos) {
+    if (!build || !build.ok) return "";
+    const kind = MONTHLY_DOC_KIND[build.type];
+    const ph = photos || {};
+    const sections = build.rows.map((row) => {
+      const list = Array.isArray(ph[row.id]) ? ph[row.id] : [];
+      const imgs = list.filter((p) => p && p.isImage && p.src).map((p) => `<img src="${escH2(p.src)}" alt="${escH2(p.name || "")}">`).join("");
+      const notes = list.filter((p) => p && !p.isImage).map((p) => `<div class="mdoc">\u0627\u0644\u0645\u0633\u062A\u0646\u062F \u0645\u0644\u0641 PDF: ${escH2(p.name || "")} \u2014 \u0627\u0641\u062A\u062D\u0647 \u0645\u0646 \u0645\u0644\u0641 \u0627\u0644\u0645\u0648\u0638\u0641</div>`).join("");
+      const body = imgs || notes ? imgs + notes : `<div class="mnote">\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0648\u0631\u0629 \u0627\u0633\u062A\u0645\u0627\u0631\u0629 ${escH2(kind)} \u0645\u0631\u0641\u0648\u0639\u0629 \u0644\u0647\u0630\u0627 \u0627\u0644\u0645\u0648\u0638\u0641</div>`;
+      return `<section class="msheet"><h2>${escH2(row.name)}</h2><div class="meta">\u0627\u0633\u062A\u0645\u0627\u0631\u0629 ${escH2(kind)} \u2014 ${escH2(row.date)} \u2014 \u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A ${escH2(row.insno)}</div>${body}</section>`;
+    }).join("");
+    const empty = build.rows.length ? "" : `<section class="msheet"><h2>${escH2(build.title)}</h2><div class="mnote">\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0648\u0638\u0641\u0648\u0646 \u0641\u064A \u0647\u0630\u0627 \u0627\u0644\u062A\u0642\u0631\u064A\u0631</div></section>`;
+    return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escH2(build.title)}</title><style>${MONTHLY_PDF_CSS}</style></head><body>${sections || empty}</body></html>`;
   }
 
   // src/data-service.js
