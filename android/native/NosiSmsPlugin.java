@@ -13,6 +13,8 @@
 package com.aman.system;
 
 import android.Manifest;
+import android.app.Activity;
+import android.app.Application;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -21,6 +23,7 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Telephony;
@@ -63,19 +66,75 @@ public class NosiSmsPlugin extends Plugin {
     // حسب طلب المستخدم) — السقف القديم 500 كان يقطع الرسايل الأقدم.
 
     private BroadcastReceiver smsReceiver;
-    // (15.11.16) نبضة حياة: الـ plugin يحدّث nosi_alive_at كل 20 ثانية
-    // وتموت مع العملية — فيعرف الـ receiver إن كان التطبيق حياً
-    // (فلا يبعت إشعار نظام) أو مقفولاً (فيبعت فوراً).
+    // (15.11.19) تتبّع الواجهة: الـ plugin يكتب nosi_fg_at فقط
+    // والتطبيق في الواجهة فعلاً (نشاط مستأنَف) — لا حين يكون
+    // في الخلفية. السبب (درس 16:24 في 2026-12-08): نبضة الحياة
+    // القديمة (كل 20 ثانية) كانت تتحدّث ما دامت العملية حية،
+    // حتى والتطبيق في الخلفية، فكان الـ receiver يتخطّى الإشعار
+    // والمستخدم لا ينظر للتطبيق أصلاً. الآن الـ receiver يبعت
+    // الإشعار كلما لم يكن التطبيق في الواجهة (خلفية أو مقفول)،
+    // ويتخطّاه فقط والتطبيق في الواجهة حيث التنبيهات داخل
+    // التطبيق مرئية.
     private Handler heartbeatHandler;
     private Runnable heartbeatRunnable;
+    // عدد الأنشطة المستأنَفة حالياً (static: يبقى عبر إعادة إنشاء الـ plugin).
+    private static int fgResumedCount = 0;
+    private static boolean fgCallbacksRegistered = false;
 
     @Override
     public void load() {
         super.load();
+        registerForegroundTracking();
         startHeartbeat();
         registerSmsReceiver();
     }
 
+    // يسجّل ActivityLifecycleCallbacks مرة واحدة: استئناف أي نشاط
+    // يعني التطبيق في الواجهة (يحدّث الطابع)، وإيقاف آخر نشاط
+    // مؤقتاً يعني الخروج من الواجهة (يمسح الطابع فوراً — فأي رسالة
+    // تصل بعدها تُنبَّه فوراً حتى لو مرّت ثوانٍ على الخروج).
+    private void registerForegroundTracking() {
+        try {
+            if (fgCallbacksRegistered) return;
+            Context ctx = getContext();
+            if (ctx == null) return;
+            Context appCtx = ctx.getApplicationContext();
+            if (!(appCtx instanceof Application)) return;
+            Application app = (Application) appCtx;
+            app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+                @Override public void onActivityCreated(Activity a, Bundle b) { }
+                @Override public void onActivityStarted(Activity a) { }
+                @Override public void onActivityResumed(Activity a) {
+                    try {
+                        fgResumedCount++;
+                        writeFgAt(app, System.currentTimeMillis());
+                    } catch (Exception ignored) { /* لا شيء */ }
+                }
+                @Override public void onActivityPaused(Activity a) {
+                    try {
+                        fgResumedCount = Math.max(0, fgResumedCount - 1);
+                        if (fgResumedCount == 0) writeFgAt(app, 0L);
+                    } catch (Exception ignored) { /* لا شيء */ }
+                }
+                @Override public void onActivityStopped(Activity a) { }
+                @Override public void onActivitySaveInstanceState(Activity a, Bundle b) { }
+                @Override public void onActivityDestroyed(Activity a) { }
+            });
+            fgCallbacksRegistered = true;
+        } catch (Exception ignored) { /* لا شيء */ }
+    }
+
+    private static void writeFgAt(Context ctx, long value) {
+        try {
+            if (ctx == null) return;
+            ctx.getSharedPreferences(STORED_PREFS, Context.MODE_PRIVATE)
+                .edit().putLong(FG_KEY, value).apply();
+        } catch (Exception ignored) { /* لا شيء */ }
+    }
+
+    // نبضة تحديث الطابع كل 20 ثانية — فقط والتطبيق في الواجهة
+    // (fgResumedCount > 0)، فتبقى الجلسة الطويلة في الواجهة
+    // حديثة، ولا تُحدَّث أبداً في الخلفية.
     private void startHeartbeat() {
         try {
             if (heartbeatHandler != null) return;
@@ -84,10 +143,9 @@ public class NosiSmsPlugin extends Plugin {
                 @Override
                 public void run() {
                     try {
-                        Context ctx = getContext();
-                        if (ctx != null) {
-                            ctx.getSharedPreferences(STORED_PREFS, Context.MODE_PRIVATE)
-                                .edit().putLong(ALIVE_KEY, System.currentTimeMillis()).apply();
+                        if (fgResumedCount > 0) {
+                            Context ctx = getContext();
+                            if (ctx != null) writeFgAt(ctx, System.currentTimeMillis());
                         }
                     } catch (Exception ignored) { /* لا شيء */ }
                     try {
@@ -298,8 +356,8 @@ public class NosiSmsPlugin extends Plugin {
     // الـ plugin ({sender, body, at}) فيحوّلها الغراء لشكل النواة.
     private static final String STORED_PREFS = "nosi_sms";
     private static final String STORED_KEY = "stored";
-    // (15.11.16) نبضة الحياة + علم الفتح من الإشعار — نفس المخزن.
-    private static final String ALIVE_KEY = "nosi_alive_at";
+    // (15.11.19) طابع الواجهة + علم الفتح من الإشعار — نفس المخزن.
+    private static final String FG_KEY = "nosi_fg_at";
     private static final String OPEN_NOSI_KEY = "open_nosi";
     @PluginMethod
     public void drainStoredMessages(PluginCall call) {
