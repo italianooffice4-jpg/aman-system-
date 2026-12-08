@@ -49,6 +49,30 @@
     });
     return _ejP;
   }
+  /* pdf.js (15.11.17) — نفس نمط loadExcelJS: سكربت كسول من src/vendor
+     (مضمَّنة في حزمة الويب — لا node_modules في الحزمة). تُستخدم
+     لتحويل أول صفحة من سكان PDF إلى صورة داخل PDF التقرير الشهري؛
+     فملفات الاستمارات عند المستخدم سكانات PDF لا صوراً. */
+  let _pdfP = null;
+  function loadPdfJs() {
+    if (typeof window !== 'undefined' && window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (_pdfP) return _pdfP;
+    _pdfP = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'src/vendor/pdfjs/pdf.min.js';
+      s.onload = () => {
+        try {
+          if (window.pdfjsLib) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'src/vendor/pdfjs/pdf.worker.min.js';
+            res(window.pdfjsLib);
+          } else rej(new Error('pdf.js لم تُحمَّل'));
+        } catch (e) { rej(e); }
+      };
+      s.onerror = () => rej(new Error('pdf.js لم تُحمَّل'));
+      document.head.appendChild(s);
+    });
+    return _pdfP;
+  }
   let NOSI64 = '';
   try { fetch('src/forms/nosi-logo-round.png').then((r) => r.blob()).then((b) => { const fr = new FileReader(); fr.onload = () => { NOSI64 = String(fr.result || ''); }; fr.readAsDataURL(b); }).catch(() => {}); } catch (e) { /* لا شيء */ }
   const nosiB64 = () => (NOSI64 ? String(NOSI64.split(',')[1] || '') : '');
@@ -437,6 +461,35 @@
       + b.missing.map((m) => '<li>' + E(m.name) + ' — ' + E(m.date) + '</li>').join('') + '</ul>'
       + '<p class="mut">ارفع صور الاستمارات من ملف كل موظف (شاشة الموظفون المؤمن عليهم ← المستندات) ثم أعد عرض التقرير. ويمكنك التصدير مع ذلك، لكن الـ PDF سيظهر تنبيهاً بدل الصورة لكل موظف ناقص.</p></div>';
   }
+  /* تحويل أول صفحة من سكان PDF إلى صورة JPEG (15.11.17).
+     dataUrl: رابط data للـ PDF من ins_docs. يعيد رابط data للصورة،
+     أو '' عند أي فشل (ملف تالف، pdf.js لم تُحمَّل، مهلة 20 ثانية)
+     فيسقط المتصل على سطر الملاحظة القديم بدل صورة مكسورة.
+     بلا استثناءات تخرج. */
+  async function monthlyRasterPdfFirstPage(dataUrl) {
+    try {
+      const pdfjs = await loadPdfJs();
+      const b64 = String(dataUrl || '').split(',')[1] || '';
+      if (!b64) return '';
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const render = (async () => {
+        const pdf = await pdfjs.getDocument({ data: bytes }).promise;
+        if (!pdf || !pdf.numPages) return '';
+        const page = await pdf.getPage(1);
+        const viewport = page.getViewport({ scale: 2 });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+        try { if (pdf.destroy) await pdf.destroy(); } catch (e) { /* لا شيء */ }
+        return canvas.toDataURL('image/jpeg', 0.85);
+      })();
+      const img = await Promise.race([render, new Promise((res) => setTimeout(() => res(''), 20000))]);
+      return typeof img === 'string' ? img : '';
+    } catch (e) { return ''; }
+  }
   async function monthlyLoadPhotos(b) {
     const kind = b.type === 'in' ? 'التحاق' : 'استقالة';
     const photos = {};
@@ -448,8 +501,20 @@
         let rec = null;
         try { rec = await dbx('get', d.id); } catch (e) { rec = null; }
         if (!rec || !rec.data) continue;
-        const isImage = /^image\//.test(String(rec.type || '')) || /\.(jpe?g|png|webp|gif)$/i.test(String(rec.name || d.name || ''));
-        list.push({ src: isImage ? String(rec.data) : '', name: String(rec.name || d.name || ''), isImage });
+        const docName = String(rec.name || d.name || '');
+        const isImage = /^image\//.test(String(rec.type || '')) || /\.(jpe?g|png|webp|gif)$/i.test(docName);
+        // سكان PDF (ملفات الاستمارات عند المستخدم): تُحوَّل أول صفحته
+        // إلى صورة فتظهر في التقرير كصورة استمارة لا كسطر ملاحظة.
+        // عند فشل التحويل يبقى سطر الملاحظة القديم (isImage:false).
+        const isPdf = !isImage && (/^application\/pdf$/i.test(String(rec.type || '')) || /\.pdf$/i.test(docName));
+        if (isImage) {
+          list.push({ src: String(rec.data), name: docName, isImage: true });
+        } else if (isPdf) {
+          const img = await monthlyRasterPdfFirstPage(String(rec.data));
+          list.push({ src: img, name: docName, isImage: !!img });
+        } else {
+          list.push({ src: '', name: docName, isImage: false });
+        }
       }
       photos[row.id] = list;
     }

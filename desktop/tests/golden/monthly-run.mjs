@@ -13,7 +13,7 @@
 // «تقارير المحاسب القانوني الشهرية» في شاشة «التقارير والطباعة»
 // مع تصدير Excel/PDF حقيقيين، ووجود الدوال في الحزمة الملتزمة.
 // الاستخدام (من مجلد desktop):  node tests/golden/monthly-run.mjs [--root <جذر المستودع>]
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ExcelJS from 'exceljs';
@@ -110,6 +110,25 @@ check('التقارير: منتقي الشهر input type=month بلا min وب�
 check('التقارير: النوع دخول/خروج، والافتراضي الشهر السابق عبر monthlyPrevMonth', repD.includes('value="in"') && repD.includes('value="out"') && repD.includes('دخول') && repD.includes('خروج') && repD.includes('monthlyPrevMonth'));
 check('التقارير: التصدير يستدعي دوال النواة الحقيقية لا رسماً', repD.includes('monthlyBuild') && repD.includes('monthlyXlsx') && repD.includes('monthlyPdfHtml') && repD.includes('loadExcelJS') && repD.includes('getDL()') && repD.includes('doPdf('));
 check('التقارير: صور الاستمارات تُحمَّل من IndexedDB عبر dbx، والنواقص تُعرض قبل التصدير وتأكيد قبل PDF ناقص', repD.includes("dbx('get'") && repD.includes('نواقص') && repD.includes('askYN('));
+
+// ---------- سكان PDF يُحوَّل إلى صورة (15.11.17) ----------
+// النواة لم تتغير: المستند غير المصوَّر ما زال سطر ملاحظة عند الفشل
+// (الفحص أعلاه)؛ التحويل في طبقة الواجهة (monthlyLoadPhotos +
+// monthlyRasterPdfFirstPage + loadPdfJs). ملفات الاستمارات عند
+// المستخدم سكانات PDF لا صوراً، فكان التقرير يظهر سطر ملاحظة لكل
+// موظف بدل صورة الاستمارة (بلاغ 2026-12-08 مع سكرين شوت).
+const pdfD = path.join(ROOT, 'desktop', 'src', 'vendor', 'pdfjs', 'pdf.min.js');
+const pdfW = path.join(ROOT, 'desktop', 'src', 'vendor', 'pdfjs', 'pdf.worker.min.js');
+const pdfAD = path.join(ROOT, 'android', 'src', 'vendor', 'pdfjs', 'pdf.min.js');
+const pdfAW = path.join(ROOT, 'android', 'src', 'vendor', 'pdfjs', 'pdf.worker.min.js');
+const pdfMinD = existsSync(pdfD) ? readFileSync(pdfD, 'utf8') : '';
+const pdfWrkD = existsSync(pdfW) ? readFileSync(pdfW, 'utf8') : '';
+check('pdf.js مضمَّنة: pdf.min.js + pdf.worker.min.js موجودتان في الديسكتوب والأندرويد ومتطابقتان', existsSync(pdfD) && existsSync(pdfW) && existsSync(pdfAD) && existsSync(pdfAW) && readFileSync(pdfD, 'utf8') === readFileSync(pdfAD, 'utf8') && readFileSync(pdfW, 'utf8') === readFileSync(pdfAW, 'utf8') && pdfMinD.length > 100000 && pdfWrkD.length > 100000);
+check('pdf.js مضمَّنة: pdf.min.js تعرّف pdfjsLib العالمي', pdfMinD.includes('pdfjsLib'));
+check('التقارير: loadPdfJs تحمّل pdf.js كسولاً من src/vendor وتضبط workerSrc', repD.includes('function loadPdfJs()') && repD.includes('src/vendor/pdfjs/pdf.min.js') && repD.includes('GlobalWorkerOptions.workerSrc') && repD.includes('src/vendor/pdfjs/pdf.worker.min.js') && repD.includes('window.pdfjsLib'));
+check('التقارير: monthlyRasterPdfFirstPage تفتح الـ PDF وتحوّل أول صفحة إلى JPEG عبر canvas', repD.includes('function monthlyRasterPdfFirstPage(') && repD.includes('getDocument({ data: bytes })') && repD.includes('getPage(1)') && repD.includes("getViewport({ scale: 2 })") && repD.includes("toDataURL('image/jpeg'"));
+check('التقارير: monthlyLoadPhotos تميّز سكان PDF (MIME أو ‎.pdf) وتحوّله، وتسقط على سطر الملاحظة عند الفشل فقط', repD.includes('monthlyRasterPdfFirstPage(String(rec.data))') && repD.includes('application\\/pdf') && repD.includes('isImage: !!img') && repD.includes("list.push({ src: '', name: docName, isImage: false })"));
+check('التقارير: الصور الحقيقية ما زالت تُمرَّر كما هي بلا تحويل', repD.includes("list.push({ src: String(rec.data), name: docName, isImage: true })"));
 
 // ---------- الحزمة الملتزمة تحوي الدوال (حارس ضد 15.11.10) ----------
 const bundleD = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-core.bundle.js'), 'utf8');
