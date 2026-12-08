@@ -406,6 +406,108 @@
     const go2 = () => { unresolved.forEach((e) => { if (!f.excl.includes(e.id)) f.excl.push(e.id); }); paintBody(); then(d); };
     if (typeof ask === 'function') ask(msg, go2); else if (confirm(msg)) go2();
   }
+
+  /* ============================ تقارير المحاسب القانوني الشهرية (15.11.15) ============================
+     كشف شهري للمحاسب القانوني: الداخلون (start في الشهر) أو الخارجون (end في الشهر)،
+     يُرسل أول كل شهر. منتقي الشهر بلا أي قيد — أي شهر مسموح، والشهر السابق مجرد
+     قيمة أولية. الـ Excel مطابق للعينات المعتمدة (ورقة RTL، عنوان بالعدد، ترويسة
+     كحلي). الـ PDF يسحب صور الاستمارات (التحاق للدخول، استقالة للخروج) من ملف
+     كل موظف على هذا الجهاز عبر dbx (المكتبة أولاً ثم IndexedDB ins_docs)؛ والصور
+     تعيش على الديسكتوب فقط فعلى الأندرويد تكون النواقص كل الموظفين غالباً — سلوك
+     صحيح لا خطأ، والتقرير لا ينهار أبداً بغياب الصور. النواقص تُعرض قبل أي تصدير،
+     والـ PDF الناقص يسأل قبل المتابعة؛ الـ Excel لا يحتاج صوراً فيُصدَّر مباشرة. */
+  function monthlyDefaultMo() {
+    try { const c = F2(); if (c && typeof c.monthlyPrevMonth === 'function') return c.monthlyPrevMonth(today()); } catch (e) { /* لا شيء */ }
+    return prevMo();
+  }
+  function monthlyData() {
+    const core = F2();
+    if (!core || typeof core.monthlyBuild !== 'function') { toastX('النواة غير محدَّثة — أعد بناء التطبيق'); return null; }
+    const a = ST.acct;
+    if (!a.mo) a.mo = monthlyDefaultMo();
+    const b = core.monthlyBuild({ emps: S.emps || [], companies: S.companies || [], month: a.mo, type: a.tp });
+    if (!b || !b.ok) { toastX(b && b.error ? b.error : 'تعذّر بناء التقرير'); return null; }
+    ST.acct.build = b;
+    return b;
+  }
+  function monthlyMissingHtml(b) {
+    const kind = b.type === 'in' ? 'التحاق' : 'استقالة';
+    if (!b.missing.length) return '<p class="mut">كل الموظفين في هذا التقرير لديهم صورة استمارة ' + kind + ' مرفوعة في ملفهم.</p>';
+    return '<div class="rpx-warn"><b>⚠ نواقص — ' + num(b.missing.length) + ' موظف بلا صورة استمارة ' + kind + ' في ملفه:</b><ul>'
+      + b.missing.map((m) => '<li>' + E(m.name) + ' — ' + E(m.date) + '</li>').join('') + '</ul>'
+      + '<p class="mut">ارفع صور الاستمارات من ملف كل موظف (شاشة الموظفون المؤمن عليهم ← المستندات) ثم أعد عرض التقرير. ويمكنك التصدير مع ذلك، لكن الـ PDF سيظهر تنبيهاً بدل الصورة لكل موظف ناقص.</p></div>';
+  }
+  async function monthlyLoadPhotos(b) {
+    const kind = b.type === 'in' ? 'التحاق' : 'استقالة';
+    const photos = {};
+    for (const row of b.rows) {
+      const emp = (S.emps || []).find((e) => e.id === row.id);
+      const docs = (emp && emp.docs ? emp.docs : []).filter((d) => d && d.kind === kind);
+      const list = [];
+      for (const d of docs) {
+        let rec = null;
+        try { rec = await dbx('get', d.id); } catch (e) { rec = null; }
+        if (!rec || !rec.data) continue;
+        const isImage = /^image\//.test(String(rec.type || '')) || /\.(jpe?g|png|webp|gif)$/i.test(String(rec.name || d.name || ''));
+        list.push({ src: isImage ? String(rec.data) : '', name: String(rec.name || d.name || ''), isImage });
+      }
+      photos[row.id] = list;
+    }
+    return photos;
+  }
+  function tabAcct() {
+    const a = ST.acct;
+    if (!a.mo) a.mo = monthlyDefaultMo();
+    const b = a.build;
+    let h = '<div class="card"><h3>تقارير المحاسب القانوني الشهرية</h3>'
+      + '<p class="mut">كشف شهري للمحاسب القانوني: الداخلون أو الخارجون في شهر — يُرسل أول كل شهر. اختر أي شهر تريده (الشهر السابق يظهر تلقائياً)، ثم راجع الكشف وقائمة النواقص قبل التصدير.</p>'
+      + '<div class="rpx-r"><div><label>الشهر</label><input type="month" data-f="acct.mo" value="' + E(a.mo) + '"></div>'
+      + '<div><label>النوع</label><select data-f="acct.tp"><option value="in"' + (a.tp === 'in' ? ' selected' : '') + '>دخول</option><option value="out"' + (a.tp === 'out' ? ' selected' : '') + '>خروج</option></select></div></div>'
+      + '<div class="row"><button type="button" class="btn" data-a="acctshow">عرض التقرير</button><button type="button" class="btn s" data-a="acctcur">الشهر الحالي</button><button type="button" class="btn s" data-a="acctprev">الشهر الماضي</button></div>';
+    if (b) {
+      const isIn = b.type === 'in';
+      h += '<div class="rpx-k"><div><b>' + num(b.counts.n) + '</b><span>' + (isIn ? 'داخلون' : 'خارجون') + '</span></div>'
+        + '<div><b>' + num(b.counts.missing) + '</b><span>نواقص (بلا صورة استمارة)</span></div></div>';
+      h += monthlyMissingHtml(b);
+      const heads = isIn ? ['الاسم', 'الرقم التأميني', 'الرقم القومي', 'تاريخ الدخول', 'الأجر التأميني', 'الرقم التأميني للشركة'] : ['الاسم', 'الرقم التأميني', 'الرقم القومي', 'تاريخ الخروج', 'الوظيفة', 'الرقم التأميني للشركة'];
+      const ds = { cols: heads.map((l) => ({ l, t: 't' })), rows: b.rows.map((r) => ({ k: 'row', cells: isIn ? [r.name, r.insno, r.nid, r.date, String(r.wage), r.coNo] : [r.name, r.insno, r.nid, r.date, r.job, r.coNo] })) };
+      h += tableHtml(ds);
+      h += '<div class="row" style="margin-top:10px"><button type="button" class="btn" data-a="acctxlsx">تصدير Excel</button> <button type="button" class="btn" data-a="acctpdf">تصدير PDF (صور الاستمارات)</button></div>'
+        + '<p class="mut">صور الاستمارات تُسحب تلقائياً من ملف كل موظف على هذا الجهاز (الديسكتوب). على الأندرويد لا توجد صور محفوظة محلياً — ستظهر كل الأسماء في النواقص، ويمكنك التصدير مع ذلك.</p>';
+    }
+    return h + '</div>';
+  }
+  async function monthlyXlsxDL() {
+    try {
+      const b = monthlyData();
+      if (!b) return;
+      let EJ;
+      try { EJ = await loadExcelJS(); } catch (e) { toastX('تعذّر تحميل مكتبة Excel (ExcelJS)'); return; }
+      let wb;
+      try { wb = F2().monthlyXlsx(EJ, b); } catch (e) { toastX('تعذّر بناء ملف Excel'); return; }
+      try {
+        const buf = await wb.xlsx.writeBuffer();
+        const dl = await getDL();
+        await dl.save({ filename: safeName(b.fileName), data: buf });
+        toastX('تم حفظ ملف Excel', 1);
+      } catch (e) { if (!e || e.code != 'declined') toastX('تعذّر الحفظ'); }
+    } catch (e) { toastX('تعذّر تصدير Excel'); }
+  }
+  async function monthlyPdfDL() {
+    try {
+      const b = monthlyData();
+      if (!b) return;
+      if (b.missing.length) {
+        const kind = b.type === 'in' ? 'التحاق' : 'استقالة';
+        const ok = await askYN('يوجد ' + b.missing.length + ' موظف بلا صورة استمارة ' + kind + ' في هذا التقرير. سيظهر تنبيه بدل الصورة في الـ PDF. متابعة التصدير؟', 'تصدير مع النواقص', 'إلغاء');
+        if (!ok) return;
+      }
+      toastX('جارٍ تجهيز صور الاستمارات…');
+      const photos = await monthlyLoadPhotos(b);
+      const html = F2().monthlyPdfHtml(b, photos);
+      await doPdf(html, b.pdfFileName);
+    } catch (e) { toastX('تعذّر تصدير PDF'); }
+  }
   function folderDoc(emps) {
     const sheets = []; emps.forEach((e) => folderSheets(e).forEach((s) => sheets.push(s)));
     return { title: emps.length == 1 ? 'حافظة ملف — ' + emps[0].name : 'حافظات ملفات (' + num(emps.length) + ')', sheets, sides: true };
@@ -436,8 +538,8 @@
   }
 
   /* ============================ صفحة «التقارير والطباعة» ============================ */
-  const ST = { tab: 'build', spec: newSpec(), mo: prevMo(), mco: '', fc: null, tpl: 'folder', tco: '', temp: '', tmo: prevMo(), fe: '', ee: '', f2: { co: '', mo: '2027-01', issued: '', excl: [] } };
-  const TABS = [['build', 'منشئ التقارير'], ['month', 'تقرير شهري'], ['jan', 'زيادات يناير'], ['form2', 'نموذج 2'], ['tpl', 'القوالب والطباعة'], ['emp', 'ملف موظف كامل']];
+  const ST = { tab: 'build', spec: newSpec(), mo: prevMo(), mco: '', fc: null, tpl: 'folder', tco: '', temp: '', tmo: prevMo(), fe: '', ee: '', f2: { co: '', mo: '2027-01', issued: '', excl: [] }, acct: { mo: '', tp: 'in', build: null } };
+  const TABS = [['build', 'منشئ التقارير'], ['month', 'تقرير شهري'], ['acct', 'تقارير المحاسب القانوني الشهرية'], ['jan', 'زيادات يناير'], ['form2', 'نموذج 2'], ['tpl', 'القوالب والطباعة'], ['emp', 'ملف موظف كامل']];
   const opt = (v, l, sel) => '<option value="' + E(v) + '"' + (String(sel) == String(v) ? ' selected' : '') + '>' + E(l) + '</option>';
   const coOpts = (sel, all) => opt('', all || 'كل الشركات', sel) + (S.companies || []).map((c) => opt(c.id, c.name, sel)).join('');
   const empOpts = (sel, co) => opt('', '— اختر موظفًا —', sel) + (S.emps || []).filter((e) => !co || e.cid == co).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar')).map((e) => opt(e.id, e.name + ' — ' + cnm(e.cid), sel)).join('');
@@ -490,7 +592,7 @@
     return '<div class="card"><h3>تقرير ملف الموظف الكامل (PDF)</h3><div class="rpx-r"><div><label>الشركة</label><select data-f="fe">' + coOpts(ST.fe) + '</select></div><div><label>الموظف</label><select data-f="ee">' + empOpts(ST.ee, ST.fe) + '</select></div></div>' +
       '<div class="row"><button type="button" class="btn" data-a="epreview"' + '>معاينة وتصدير PDF</button></div><p class="mut">يشمل البيانات الأساسية والتأمينات والمستندات وسجل الانتقال والملاحظات وآخر العمليات.</p></div>';
   }
-  const BODY = { build: tabBuild, month: tabMonth, jan: tabJan, form2: tabForm2, tpl: tabTpl, emp: tabEmp };
+  const BODY = { build: tabBuild, month: tabMonth, jan: tabJan, form2: tabForm2, tpl: tabTpl, emp: tabEmp, acct: tabAcct };
   const tabsHtml = () => '<div class="rpx-tabs" role="tablist">' + TABS.map(([k, l]) => '<button type="button" role="tab" aria-selected="' + (ST.tab == k) + '" class="rpx-tab' + (ST.tab == k ? ' on' : '') + '" data-a="tab" data-v="' + k + '">' + l + '</button>').join('') + '</div>';
   let painting = false;
   const paintBody = () => { if (painting) return; painting = true; try { paintBody0(); } finally { painting = false; } };
@@ -536,6 +638,11 @@
     epreview: () => { const e = (S.emps || []).find((x) => x.id == ST.ee); if (!e) return toastX('اختر الموظف أولًا'); previewDoc(empFullDoc(e), 'portrait'); },
     f2preview: () => form2Guarded((d) => preview({ title: 'نموذج 2 — تحديث أجور المؤمن عليهم — ' + cnm(ST.f2.co), orient: 'landscape', xlsx: () => form2XlsxAction(d), build: (or, pv) => F2().form2PrintHtml(d, NOSI64 || '', pv, EAGLE64 || '') })),
     f2xlsx: () => form2Guarded((d) => form2XlsxAction(d)),
+    acctshow: () => { if (monthlyData()) paintBody(); },
+    acctcur: () => { ST.acct.mo = today().slice(0, 7); ST.acct.build = null; paintBody(); },
+    acctprev: () => { ST.acct.mo = monthlyDefaultMo(); ST.acct.build = null; paintBody(); },
+    acctxlsx: () => monthlyXlsxDL(),
+    acctpdf: () => monthlyPdfDL(),
     f2excl: (v) => { const f = ST.f2; if (!f.excl.includes(v)) f.excl.push(v); paintBody(); },
     f2open: (v) => { try { if (typeof prof === 'function') prof(v); } catch (e) { /* لا شيء */ } },
     f2refresh: () => paintBody(),
@@ -556,6 +663,11 @@
       if (k === 'co') { ST.f2.co = v; ST.f2.excl = []; paintBody(); return; }
       if (k === 'mo' || k === 'issued') { ST.f2[k] = v; paintBody(); return; }
       if (k === 'sector' || k === 'comReg' || k === 'comRegU' || k === 'taxReg') { ST.f2[k] = v; return; }
+      return;
+    }
+    if (f.startsWith('acct.')) {
+      const k = f.slice(5);
+      if (k === 'mo' || k === 'tp') { ST.acct[k] = v; ST.acct.build = null; paintBody(); }
       return;
     }
     if (f.startsWith('fc.')) {

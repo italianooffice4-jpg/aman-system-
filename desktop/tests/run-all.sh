@@ -31,6 +31,7 @@ run "golden (wave2b)" node tests/golden/wave2b-run.mjs
 run "golden (wave2c)" node tests/golden/wave2c-run.mjs
 run "golden (wave3)" node tests/golden/wave3-run.mjs
 run "golden (form2)" node tests/golden/form2-run.mjs
+run "golden (monthly)" node tests/golden/monthly-run.mjs
 run "golden (packaging)" node tests/golden/packaging-run.mjs
 run "phase9 lock" python3 tests/phase9/lock.py
 run "phase9 sync" python3 tests/phase9/sync.py
