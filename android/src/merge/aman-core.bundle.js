@@ -91,6 +91,8 @@ var amanCore = (() => {
     NOSI_LOG_ACTION: () => NOSI_LOG_ACTION,
     NOSI_STATUS: () => NOSI_STATUS,
     NOSI_STATUS_AR: () => NOSI_STATUS_AR,
+    ONBOARD_DRAFT_KEY: () => ONBOARD_DRAFT_KEY,
+    ONBOARD_STEPS: () => ONBOARD_STEPS,
     QUALITY_CHECKS: () => QUALITY_CHECKS,
     QUALITY_FIX_LABELS: () => QUALITY_FIX_LABELS,
     QUALITY_GATE_KEY: () => QUALITY_GATE_KEY,
@@ -124,6 +126,11 @@ var amanCore = (() => {
     UPD_SIG_ALG: () => UPD_SIG_ALG,
     UPD_SIG_FIELDS: () => UPD_SIG_FIELDS,
     UPD_SIG_REASONS: () => UPD_SIG_REASONS,
+    VOICE_COMMANDS: () => VOICE_COMMANDS,
+    VOICE_LANG: () => VOICE_LANG,
+    VOICE_MIN_WAGE_FALLBACK: () => VOICE_MIN_WAGE_FALLBACK,
+    VOICE_SENSITIVE_KEY: () => VOICE_SENSITIVE_KEY,
+    VOICE_TTS_KEY: () => VOICE_TTS_KEY,
     WA_NUMBER_KEY: () => WA_NUMBER_KEY,
     addCompany: () => addCompany,
     addEmployee: () => addEmployee,
@@ -167,6 +174,7 @@ var amanCore = (() => {
     approvalAuditEntry: () => approvalAuditEntry,
     approvalLogDetail: () => approvalLogDetail,
     arDigits: () => arDigits,
+    arWordsToNumber: () => arWordsToNumber,
     auditFromRow: () => auditFromRow,
     auditHash: () => auditHash,
     buildApproval: () => buildApproval,
@@ -220,12 +228,14 @@ var amanCore = (() => {
     deleteVehicle: () => deleteVehicle,
     detectNosiStatus: () => detectNosiStatus,
     deviceBucket: () => deviceBucket,
+    digitsFromSpeech: () => digitsFromSpeech,
     dmy: () => dmy,
     dmyParts: () => dmyParts,
     empFromRow: () => empFromRow,
     ensureNosiStore: () => ensureNosiStore,
     evaluateAlertRules: () => evaluateAlertRules,
     executeImpactful: () => executeImpactful,
+    fieldModePending: () => fieldModePending,
     fileNumberMap: () => fileNumberMap,
     fileNumberTotal: () => fileNumberTotal,
     findRowInStore: () => findRowInStore,
@@ -251,6 +261,7 @@ var amanCore = (() => {
     inspectNosiMessage: () => inspectNosiMessage,
     inventoryS: () => inventoryS,
     isMonthEnd: () => isMonthEnd,
+    isNidShape: () => isNidShape,
     isOwnerDevice: () => isOwnerDevice,
     isoDay: () => isoDay,
     isoWeekKey: () => isoWeekKey,
@@ -282,10 +293,15 @@ var amanCore = (() => {
     normalizeMatchName: () => normalizeMatchName,
     normalizeS: () => normalizeS,
     normalizeSearchText: () => normalizeSearchText,
+    normalizeVoiceText: () => normalizeVoiceText,
     nosiConfirmValue: () => nosiConfirmValue,
     nosiLists: () => nosiLists,
     nosiLogToken: () => nosiLogToken,
     nosiProblemValue: () => nosiProblemValue,
+    onboardNextStep: () => onboardNextStep,
+    onboardStepAfter: () => onboardStepAfter,
+    onboardSummary: () => onboardSummary,
+    onboardToEmployee: () => onboardToEmployee,
     parseAiDailyCap: () => parseAiDailyCap,
     parseAlertDays: () => parseAlertDays,
     parseAlertRule: () => parseAlertRule,
@@ -302,6 +318,7 @@ var amanCore = (() => {
     parseReportFreq: () => parseReportFreq,
     parseReviewLog: () => parseReviewLog,
     parseRolloutPct: () => parseRolloutPct,
+    parseSharedText: () => parseSharedText,
     parseUpdSettings: () => parseUpdSettings,
     parseUpdatePubkey: () => parseUpdatePubkey,
     payAlerts: () => payAlerts,
@@ -325,6 +342,8 @@ var amanCore = (() => {
     reviewLogToken: () => reviewLogToken,
     reviewQueueKey: () => reviewQueueKey,
     roundHalfUp: () => roundHalfUp,
+    routeVoice: () => routeVoice,
+    routeVoiceCommand: () => routeVoiceCommand,
     rowMatchConfidence: () => rowMatchConfidence,
     ruleAt: () => ruleAt,
     ruleFromCfg: () => ruleFromCfg,
@@ -340,6 +359,7 @@ var amanCore = (() => {
     searchTextForRequestRow: () => searchTextForRequestRow,
     searchTextForTaskRow: () => searchTextForTaskRow,
     searchTextForVehicleRow: () => searchTextForVehicleRow,
+    searchVoice: () => searchVoice,
     searchWords: () => searchWords,
     serializeAlertRules: () => serializeAlertRules,
     setEmployeeWage: () => setEmployeeWage,
@@ -370,6 +390,7 @@ var amanCore = (() => {
     updateVehicle: () => updateVehicle,
     updatesEnabled: () => updatesEnabled,
     validateDocMeta: () => validateDocMeta,
+    validateOnboardAnswer: () => validateOnboardAnswer,
     validateRules: () => validateRules,
     validateWage: () => validateWage,
     vehicleFromRow: () => vehicleFromRow,
@@ -5668,6 +5689,499 @@ html.pv .msheet{background:#fff;margin:0 auto 8mm;padding:10mm;box-shadow:0 2px 
     if (e.isAndroid && e.hasShare && e.hasFilesystem) return "native";
     if (e.isDesktop && e.hasSaveFile) return "wa-web";
     return "save";
+  }
+
+  // src/voice.js
+  var VOICE_LANG = "ar-EG";
+  var VOICE_TTS_KEY = "ins_voice_tts";
+  var VOICE_SENSITIVE_KEY = "ins_voice_sensitive";
+  var ONBOARD_DRAFT_KEY = "ins_onboard_draft";
+  var VOICE_MIN_WAGE_FALLBACK = 2700;
+  function normalizeVoiceText(s) {
+    return normalizeSearchText(
+      String(s ?? "").replace(/[ً-ٰٟـ]/g, "").replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    );
+  }
+  var AR_ONES = {
+    \u0635\u0641\u0631: 0,
+    \u0648\u0627\u062D\u062F: 1,
+    \u0648\u0627\u062D\u062F\u0647: 1,
+    \u0627\u062B\u0646\u0627\u0646: 2,
+    \u0627\u062B\u0646\u064A\u0646: 2,
+    \u0627\u062A\u0646\u064A\u0646: 2,
+    \u062B\u0644\u0627\u062B\u0647: 3,
+    \u062A\u0644\u0627\u062A\u0647: 3,
+    \u0627\u0631\u0628\u0639\u0647: 4,
+    \u062E\u0645\u0633\u0647: 5,
+    \u0633\u062A\u0647: 6,
+    \u0633\u0628\u0639\u0647: 7,
+    \u062B\u0645\u0627\u0646\u064A\u0647: 8,
+    \u062A\u0645\u0627\u0646\u064A\u0647: 8,
+    \u062A\u0633\u0639\u0647: 9
+  };
+  var AR_TENS = {
+    \u0639\u0634\u0631\u0647: 10,
+    \u0639\u0634\u0631\u064A\u0646: 20,
+    \u062B\u0644\u0627\u062B\u064A\u0646: 30,
+    \u062A\u0644\u0627\u062A\u064A\u0646: 30,
+    \u0627\u0631\u0628\u0639\u064A\u0646: 40,
+    \u062E\u0645\u0633\u064A\u0646: 50,
+    \u0633\u062A\u064A\u0646: 60,
+    \u0633\u0628\u0639\u064A\u0646: 70,
+    \u062B\u0645\u0627\u0646\u064A\u0646: 80,
+    \u062A\u0645\u0627\u0646\u064A\u0646: 80,
+    \u062A\u0633\u0639\u064A\u0646: 90
+  };
+  var AR_HUNDREDS = {
+    \u0645\u064A\u0647: 100,
+    \u0645\u064A\u062A\u0627\u0646: 200,
+    \u062B\u0644\u0627\u062B\u0645\u064A\u0647: 300,
+    \u062A\u0644\u062A\u0645\u064A\u0647: 300,
+    \u0627\u0631\u0628\u0639\u0645\u064A\u0647: 400,
+    \u062E\u0645\u0633\u0645\u064A\u0647: 500,
+    \u0633\u062A\u0645\u064A\u0647: 600,
+    \u0633\u0628\u0639\u0645\u064A\u0647: 700,
+    \u062B\u0645\u0627\u0646\u0645\u064A\u0647: 800,
+    \u062A\u0645\u0646\u0645\u064A\u0647: 800,
+    \u062A\u0633\u0639\u0645\u064A\u0647: 900
+  };
+  var AR_THOUSANDS = {
+    \u0627\u0644\u0641: 1e3,
+    \u0627\u0644\u0641\u0627\u0646: 2e3,
+    \u0627\u0644\u0641\u064A\u0646: 2e3
+  };
+  var AR_WORD_NUM = { ...AR_ONES, ...AR_TENS, ...AR_HUNDREDS, ...AR_THOUSANDS };
+  var AR_MULT = { \u0627\u0644\u0627\u0641: 1e3, \u0627\u0644\u0641: 1e3, \u0645\u0644\u064A\u0648\u0646: 1e6, \u0645\u0644\u0627\u064A\u064A\u0646: 1e6 };
+  function arWordsToNumber(text) {
+    const norm = normalizeVoiceText(text);
+    if (!norm) return null;
+    let toks = norm.split(" ").filter(Boolean).map((t) => t.startsWith("\u0648") && t.length > 1 && AR_WORD_NUM[t.slice(1)] != null ? t.slice(1) : t);
+    toks = toks.filter((t) => t !== "\u0648");
+    if (!toks.length || toks.some((t) => AR_WORD_NUM[t] == null && AR_MULT[t] == null)) return null;
+    if (toks.length >= 2 && toks.every((t) => AR_ONES[t] != null)) {
+      return { value: parseInt(toks.map((t) => String(AR_ONES[t])).join(""), 10), digits: toks.map((t) => String(AR_ONES[t])).join(""), byDigit: true };
+    }
+    let result = 0;
+    let cur = 0;
+    for (const t of toks) {
+      if (AR_MULT[t] != null) {
+        const base = cur > 0 ? cur : 1;
+        result += base * AR_MULT[t];
+        cur = 0;
+      } else {
+        cur += AR_WORD_NUM[t];
+      }
+    }
+    result += cur;
+    return { value: result, digits: String(result), byDigit: false };
+  }
+  function digitsFromSpeech(text) {
+    const norm = normalizeVoiceText(text);
+    const out = [];
+    const push = (d) => {
+      if (d && /^\d+$/.test(d) && !out.includes(d)) out.push(d);
+    };
+    const m = norm.match(/\d[\d\s\-.,،]{0,24}\d|\d/g) || [];
+    m.forEach((x) => push(x.replace(/\D/g, "")));
+    const toks = norm.split(" ").filter(Boolean);
+    const whole = arWordsToNumber(norm);
+    if (whole) push(whole.digits);
+    for (let n = toks.length; n >= 2; n--) {
+      for (let i = 0; i + n <= toks.length; i++) {
+        const r = arWordsToNumber(toks.slice(i, i + n).join(" "));
+        if (r) push(r.digits);
+      }
+    }
+    const sorted = out.sort((a, b) => b.length - a.length || b.localeCompare(a));
+    const kept = [];
+    for (const d of sorted) {
+      if (!kept.some((k) => k.includes(d))) kept.push(d);
+    }
+    return kept;
+  }
+  function isNidShape(id) {
+    if (!/^\d{14}$/.test(id || "")) return false;
+    const c = id[0];
+    if (c !== "2" && c !== "3") return false;
+    const y = (c === "2" ? 1900 : 2e3) + +id.slice(1, 3);
+    const mo = +id.slice(3, 5);
+    const d = +id.slice(5, 7);
+    const b = new Date(y, mo - 1, d);
+    return b.getFullYear() === y && b.getMonth() === mo - 1 && b.getDate() === d && b <= /* @__PURE__ */ new Date();
+  }
+  var VOICE_COMMANDS = [
+    { keys: ["\u0644\u0648\u062D\u0647 \u0627\u0644\u062A\u062D\u0643\u0645", "\u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0647", "\u0627\u0644\u0635\u0641\u062D\u0647 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0647", "\u0627\u0644\u0628\u062F\u0627\u064A\u0647"], page: "dash", label: "\u0644\u0648\u062D\u0629 \u0627\u0644\u062A\u062D\u0643\u0645" },
+    { keys: ["\u0627\u0644\u0634\u0631\u0643\u0627\u062A", "\u0634\u0631\u0643\u0647"], page: "comp", label: "\u0627\u0644\u0634\u0631\u0643\u0627\u062A" },
+    { keys: ["\u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645", "\u0627\u0644\u0645\u0648\u0638\u0641\u064A\u0646", "\u0627\u0644\u0645\u0648\u0638\u0641", "\u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647"], page: "emp", label: "\u0627\u0644\u0645\u0648\u0638\u0641\u0648\u0646 \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645" },
+    { keys: ["\u0637\u0644\u0628\u0627\u062A \u0627\u0644\u062F\u062E\u0648\u0644", "\u0637\u0644\u0628\u0627\u062A \u0627\u0644\u0627\u0644\u062A\u062D\u0627\u0642", "\u0637\u0644\u0628 \u062F\u062E\u0648\u0644", "\u0627\u0644\u0637\u0644\u0628\u0627\u062A"], page: "req", label: "\u0637\u0644\u0628\u0627\u062A \u0627\u0644\u062F\u062E\u0648\u0644" },
+    { keys: ["\u0645\u0637\u0627\u0628\u0642\u0647 \u0643\u0634\u0648\u0641 \u0627\u0644\u0645\u0631\u062A\u0628\u0627\u062A", "\u0645\u0637\u0627\u0628\u0642\u0647 \u0627\u0644\u0645\u0631\u062A\u0628\u0627\u062A", "\u0627\u0644\u0643\u0634\u0648\u0641", "\u0627\u0644\u0645\u0631\u062A\u0628\u0627\u062A"], page: "rec", label: "\u0645\u0637\u0627\u0628\u0642\u0629 \u0643\u0634\u0648\u0641 \u0627\u0644\u0645\u0631\u062A\u0628\u0627\u062A" },
+    { keys: ["\u0627\u0644\u062A\u0642\u0627\u0631\u064A\u0631 \u0627\u0644\u0645\u0627\u0644\u064A\u0647", "\u0627\u0644\u062A\u0642\u0627\u0631\u064A\u0631", "\u0627\u0644\u0645\u0627\u0644\u064A\u0647"], page: "fin", label: "\u0627\u0644\u062A\u0642\u0627\u0631\u064A\u0631 \u0627\u0644\u0645\u0627\u0644\u064A\u0629" },
+    { keys: ["\u0633\u062C\u0644 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A", "\u0627\u0644\u0633\u062C\u0644", "\u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A"], page: "log", label: "\u0633\u062C\u0644 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A" },
+    { keys: ["\u0627\u0644\u0627\u0639\u062F\u0627\u062F\u0627\u062A", "\u0627\u0644\u0636\u0628\u0637"], page: "set", label: "\u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A" },
+    { keys: ["\u062A\u0631\u0627\u062E\u064A\u0635 \u0627\u0644\u0633\u064A\u0627\u0631\u0627\u062A", "\u0627\u0644\u0633\u064A\u0627\u0631\u0627\u062A", "\u0627\u0644\u0639\u0631\u0628\u064A\u0627\u062A", "\u0627\u0644\u062A\u0631\u0627\u062E\u064A\u0635"], page: "cars", label: "\u062A\u0631\u0627\u062E\u064A\u0635 \u0627\u0644\u0633\u064A\u0627\u0631\u0627\u062A" },
+    { keys: ["\u0627\u0644\u0645\u0633\u0627\u0639\u062F \u0627\u0644\u0634\u062E\u0635\u064A", "\u0627\u0644\u0645\u0647\u0627\u0645"], page: "asst", label: "\u0627\u0644\u0645\u0633\u0627\u0639\u062F \u0627\u0644\u0634\u062E\u0635\u064A" },
+    { keys: ["\u0627\u0633\u062A\u0645\u0627\u0631\u0627\u062A \u0627\u0644\u062A\u0627\u0645\u064A\u0646\u0627\u062A", "\u0627\u0644\u0627\u0633\u062A\u0645\u0627\u0631\u0627\u062A", "\u0627\u0644\u0646\u0645\u0648\u0630\u062C"], page: "frm", label: "\u0627\u0633\u062A\u0645\u0627\u0631\u0627\u062A \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u0627\u062A" },
+    { keys: ["\u0631\u0633\u0627\u064A\u0644 \u0627\u0644\u0647\u064A\u0626\u0647", "\u0631\u0633\u0627\u0626\u0644 \u0627\u0644\u0647\u064A\u0626\u0647", "\u0627\u0644\u0647\u064A\u0626\u0647", "\u0631\u0633\u0627\u064A\u0644 \u0627\u0644\u062A\u0627\u0645\u064A\u0646\u0627\u062A"], page: "nosi", label: "\u0631\u0633\u0627\u064A\u0644 \u0627\u0644\u0647\u064A\u0626\u0629" }
+  ];
+  var CMD_VERBS = ["\u0627\u0641\u062A\u062D", "\u0627\u0641\u062A\u062D\u064A", "\u0631\u0648\u062D", "\u0647\u0627\u062A", "\u0627\u0639\u0631\u0636", "\u0627\u0639\u0631\u0636\u064A", "\u0648\u062F\u064A\u0646\u064A", "\u0627\u0638\u0647\u0631"];
+  function routeVoiceCommand(text) {
+    const q = normalizeVoiceText(text);
+    if (!q) return null;
+    if (q === "\u0631\u062C\u0648\u0639" || q === "\u0631\u062C\u0648\u0639 \u0644\u0644\u0631\u0626\u064A\u0633\u064A\u0647") return { page: "dash", label: "\u0644\u0648\u062D\u0629 \u0627\u0644\u062A\u062D\u0643\u0645" };
+    for (const c of VOICE_COMMANDS) {
+      for (const k of c.keys) {
+        if (q === k || CMD_VERBS.some((v) => q === v + " " + k)) {
+          return { page: c.page, label: c.label };
+        }
+      }
+    }
+    for (const c of VOICE_COMMANDS) {
+      for (const k of c.keys) {
+        for (const v of CMD_VERBS) {
+          if (q.startsWith(v + " " + k + " ")) {
+            return { page: c.page, label: c.label, rest: q.slice((v + " " + k + " ").length) };
+          }
+        }
+      }
+    }
+    return null;
+  }
+  function scoreTokens(qtoks, hay) {
+    let s = 0;
+    let hit = 0;
+    const words = hay.split(" ").filter(Boolean);
+    for (const t of qtoks) {
+      if (!t) continue;
+      if (hay.includes(t)) {
+        s += 10;
+        hit++;
+        continue;
+      }
+      if (words.some((w) => w.startsWith(t))) {
+        s += 7;
+        hit++;
+        continue;
+      }
+      if (t.length >= 4 && words.some((w) => w.slice(0, 3) === t.slice(0, 3))) {
+        s += 4;
+        hit++;
+      }
+    }
+    return { score: s, hit };
+  }
+  function searchVoice(query2, data, opts) {
+    const o = opts || {};
+    const q = normalizeVoiceText(query2);
+    if (!q) return [];
+    const d = data || {};
+    const emps = d.emps || [];
+    const companies = d.companies || [];
+    const reqs = d.reqs || [];
+    const cars = d.cars || [];
+    const tasks = d.tasks || [];
+    const cname = (id) => (companies.find((c) => c.id === id) || {}).name || "";
+    const results = [];
+    const push = (r) => {
+      if (r.score > 0) results.push(r);
+    };
+    const digits = digitsFromSpeech(q);
+    const qtoks = q.split(" ").filter(Boolean);
+    const isMostlyDigits = digits.length > 0 && qtoks.every((t) => /^\d+$/.test(t) || arWordsToNumber(t) != null);
+    if (isMostlyDigits) {
+      const numFields = [
+        ["code", "\u0627\u0644\u0643\u0648\u062F"],
+        ["reqIn", "\u0637\u0644\u0628 \u0627\u0644\u0627\u0644\u062A\u062D\u0627\u0642"],
+        ["reqOut", "\u0637\u0644\u0628 \u0627\u0644\u0627\u0633\u062A\u0642\u0627\u0644\u0629"]
+      ];
+      if (o.allowSensitive) numFields.push(["insno", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A"], ["nid", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A"]);
+      for (const dg of digits) {
+        for (const e of emps) {
+          for (const [k, label] of numFields) {
+            const v = String(e[k] || "");
+            if (!v) continue;
+            if (v === dg) push({ type: "emp", id: e.id, label: e.name, sub: (cname(e.cid) || "") + " \xB7 " + label + " " + v, field: label, score: 100 });
+            else if (v.startsWith(dg) && dg.length >= 3) push({ type: "emp", id: e.id, label: e.name, sub: (cname(e.cid) || "") + " \xB7 " + label + " " + v, field: label, score: 70 });
+            else if (dg.length === 4 && v.endsWith(dg)) push({ type: "emp", id: e.id, label: e.name, sub: (cname(e.cid) || "") + " \xB7 " + label + " " + v + " (\u0622\u062E\u0631 4 \u0623\u0631\u0642\u0627\u0645)", field: label, score: 50 });
+          }
+        }
+        for (const r of reqs) {
+          if (String(r.code || "") === dg) push({ type: "req", id: r.id, label: r.name, sub: "\u0637\u0644\u0628 \u062F\u062E\u0648\u0644 \xB7 \u0627\u0644\u0643\u0648\u062F " + dg, field: "\u0627\u0644\u0643\u0648\u062F", score: 90 });
+        }
+      }
+      if (results.length) {
+        return results.sort((a, b) => b.score - a.score || String(a.label).localeCompare(String(b.label), "ar")).slice(0, 8);
+      }
+      return [{ type: "none", id: "", label: "", sub: "", field: "", score: 0, noMatch: true, digits: digits[0] || "" }];
+    }
+    const hayOf = (o2) => {
+      const p = [];
+      for (const k in o2) {
+        const v = o2[k];
+        if (["id", "docs", "_u", "photo", "hist", "nf", "rows", "sn"].includes(k) || v === "" || v == null || typeof v === "object") continue;
+        p.push(String(v));
+      }
+      return normalizeVoiceText(p.join(" "));
+    };
+    for (const e of emps) {
+      const hay = hayOf(e) + " " + normalizeVoiceText(cname(e.cid)) + " " + normalizeVoiceText((e.docs || []).map((x) => x.name + " " + (x.kind || "")).join(" "));
+      const { score, hit } = scoreTokens(qtoks, hay);
+      let s = score;
+      if (hit === qtoks.length && qtoks.length > 0) s += 15;
+      if (hay.includes(q)) s += 25;
+      push({ type: "emp", id: e.id, label: e.name, sub: (cname(e.cid) || "") + " \xB7 " + (e.job || "") + (e.insno ? " \xB7 " + e.insno : ""), field: "", score: s });
+    }
+    for (const c of companies) {
+      const hay = normalizeVoiceText((c.name || "") + " " + (c.no || "") + " " + (c.comReg || "") + " " + (c.comRegU || ""));
+      const { score, hit } = scoreTokens(qtoks, hay);
+      let s = score;
+      if (hit === qtoks.length && qtoks.length > 0) s += 15;
+      if (hay.includes(q)) s += 25;
+      push({ type: "company", id: c.id, label: c.name, sub: "\u0634\u0631\u0643\u0629 \xB7 \u0631\u0642\u0645 \u0627\u0644\u0645\u0646\u0634\u0623\u0629 " + (c.no || "\u2014"), field: "", score: s });
+    }
+    for (const r of reqs) {
+      const hay = normalizeVoiceText((r.name || "") + " " + (r.code || "") + " " + (r.job || "") + " " + (r.cname || ""));
+      const { score, hit } = scoreTokens(qtoks, hay);
+      let s = score;
+      if (hit === qtoks.length && qtoks.length > 0) s += 15;
+      push({ type: "req", id: r.id, label: r.name, sub: "\u0637\u0644\u0628 \u062F\u062E\u0648\u0644 \xB7 " + (r.job || "") + " \xB7 " + (r.status || ""), field: "", score: s });
+    }
+    for (const car of cars) {
+      const hay = normalizeVoiceText((car.plate || "") + " " + (car.type || ""));
+      const { score } = scoreTokens(qtoks, hay);
+      push({ type: "car", id: car.id, label: car.plate, sub: "\u0633\u064A\u0627\u0631\u0629 \xB7 " + (car.type || ""), field: "", score });
+    }
+    for (const t of tasks) {
+      const hay = normalizeVoiceText(t.title || "");
+      const { score } = scoreTokens(qtoks, hay);
+      push({ type: "task", id: t.id, label: t.title, sub: "\u0645\u0647\u0645\u0629", field: "", score });
+    }
+    const kept = results.filter((r) => r.score >= 14);
+    kept.sort((a, b) => b.score - a.score || String(a.label).localeCompare(String(b.label), "ar"));
+    return kept.slice(0, 8);
+  }
+  function routeVoice(text, alternatives, data, opts) {
+    const cands = [text, ...alternatives || []].filter(Boolean).slice(0, 3);
+    for (const c of cands) {
+      const cmd = routeVoiceCommand(c);
+      if (cmd) return { kind: "command", page: cmd.page, label: cmd.label, rest: cmd.rest || "", heard: c };
+    }
+    let best = null;
+    for (const c of cands) {
+      const res = searchVoice(c, data, opts);
+      const top = res && res[0] ? res[0].score : 0;
+      if (!best || top > best.top) best = { results: res, top, heard: c };
+    }
+    if (best && best.top > 0) return { kind: "search", results: best.results, heard: best.heard };
+    return { kind: "none", heard: cands[0] || "" };
+  }
+  var FIELD_LABELS = {
+    name: ["\u0627\u0633\u0645 \u0627\u0644\u0645\u0648\u0638\u0641", "\u0627\u0644\u0627\u0633\u0645", "\u0627\u0633\u0645", "\u0627\u0644\u0645\u0648\u0638\u0641"],
+    insno: ["\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0627\u0645\u064A\u0646\u064A", "\u0631\u0642\u0645 \u0627\u0644\u062A\u0627\u0645\u064A\u0646", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0627\u0645\u064A\u0646\u064A", "\u062A\u0627\u0645\u064A\u0646", "\u0627\u0644\u062A\u0627\u0645\u064A\u0646\u064A"],
+    nid: ["\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A", "\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A", "\u0627\u0644\u0642\u0648\u0645\u064A", "\u0627\u0644\u0628\u0637\u0627\u0642\u0647", "\u0631\u0642\u0645 \u0627\u0644\u0628\u0637\u0627\u0642\u0647"],
+    phone: ["\u0627\u0644\u062A\u0644\u064A\u0641\u0648\u0646", "\u0631\u0642\u0645 \u0627\u0644\u062A\u0644\u064A\u0641\u0648\u0646", "\u0627\u0644\u0645\u0648\u0628\u0627\u064A\u0644", "\u0627\u0644\u062C\u0648\u0627\u0644", "\u0627\u0644\u0647\u0627\u062A\u0641", "\u062A\u0644\u064A\u0641\u0648\u0646"],
+    wage: ["\u0627\u0644\u0627\u062C\u0631 \u0627\u0644\u062A\u0627\u0645\u064A\u0646\u064A", "\u0627\u0644\u0627\u062C\u0631", "\u0627\u0644\u0645\u0631\u062A\u0628", "\u0627\u0644\u0631\u0627\u062A\u0628", "\u0627\u062C\u0631"],
+    job: ["\u0627\u0644\u0648\u0638\u064A\u0641\u0647", "\u0627\u0644\u0645\u0647\u0646\u0647", "\u0627\u0644\u0645\u0633\u0645\u064A", "\u0627\u0644\u0645\u0633\u0645\u064A \u0627\u0644\u0648\u0638\u064A\u0641\u064A"],
+    start: ["\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062F\u062E\u0648\u0644", "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0644\u062A\u062D\u0627\u0642", "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062A\u0639\u064A\u064A\u0646", "\u0627\u0644\u062F\u062E\u0648\u0644", "\u0627\u0644\u0627\u0644\u062A\u062D\u0627\u0642"],
+    reqIn: ["\u0631\u0642\u0645 \u0637\u0644\u0628 \u0627\u0644\u062F\u062E\u0648\u0644", "\u0631\u0642\u0645 \u0637\u0644\u0628 \u0627\u0644\u0627\u0644\u062A\u062D\u0627\u0642", "\u0637\u0644\u0628 \u0627\u0644\u062F\u062E\u0648\u0644", "\u0637\u0644\u0628 \u0627\u0644\u0627\u0644\u062A\u062D\u0627\u0642"],
+    reqOut: ["\u0631\u0642\u0645 \u0637\u0644\u0628 \u0627\u0644\u0627\u0633\u062A\u0642\u0627\u0644\u0647", "\u0637\u0644\u0628 \u0627\u0644\u0627\u0633\u062A\u0642\u0627\u0644\u0647", "\u0637\u0644\u0628 \u0627\u0644\u062E\u0631\u0648\u062C"]
+  };
+  function labeledValue(lines, labels) {
+    for (let i = 0; i < lines.length; i++) {
+      const ln = lines[i];
+      for (const lb of labels) {
+        const j = ln.indexOf(lb);
+        if (j >= 0) {
+          let v = ln.slice(j + lb.length).replace(/^[\s:：\-—–]+/, "").trim();
+          if (v) return { value: v, src: ln.trim(), index: i };
+        }
+      }
+    }
+    return null;
+  }
+  function parseSharedText(text, companies) {
+    const raw = String(text || "");
+    const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const normLines = lines.map((l) => normalizeVoiceText(l));
+    const fields = {};
+    const src = {};
+    const confidence = {};
+    const warnings = [];
+    const set = (k, v, s, conf) => {
+      if (v != null && v !== "") {
+        fields[k] = v;
+        src[k] = s;
+        confidence[k] = conf || "high";
+      }
+    };
+    const allDigits = [];
+    lines.forEach((ln) => {
+      (normalizeVoiceText(ln).match(/\d[\d\s\-.,،]{0,20}\d|\d/g) || []).forEach((x) => {
+        const d = x.replace(/\D/g, "");
+        if (d) allDigits.push({ d, line: ln.trim() });
+      });
+    });
+    const nidHit = allDigits.find((x) => isNidShape(x.d));
+    if (nidHit) set("nid", nidHit.d, nidHit.line, "high");
+    const phoneHit = allDigits.find((x) => /^01\d{9}$/.test(x.d));
+    if (phoneHit) set("phone", phoneHit.d, phoneHit.line, "high");
+    const eight = allDigits.filter((x) => x.d.length === 8);
+    const reqInHit = eight.find((x) => /طلب (الدخول|الالتحاق)/.test(normalizeVoiceText(x.line)));
+    const reqOutHit = eight.find((x) => /طلب (الاستقاله|الخروج)/.test(normalizeVoiceText(x.line)));
+    if (reqInHit) set("reqIn", reqInHit.d, reqInHit.line, "high");
+    if (reqOutHit) set("reqOut", reqOutHit.d, reqOutHit.line, "high");
+    if (!fields.insno) {
+      const lv = labeledValue(normLines, FIELD_LABELS.insno);
+      const m = lv ? (lv.value.match(/\d{8}/) || [])[0] : null;
+      if (m) set("insno", m, lines[lv.index] || lv.value, "high");
+      else if (eight.length === 1 && !reqInHit && !reqOutHit) set("insno", eight[0].d, eight[0].line, "low");
+      else if (eight.length > 1) warnings.push("\u0623\u0631\u0642\u0627\u0645 \u0645\u0646 8 \u062E\u0627\u0646\u0627\u062A \u0645\u062A\u0639\u062F\u062F\u0629 \u2014 \u0631\u0627\u062C\u0639 \u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A \u0628\u0646\u0641\u0633\u0643");
+    }
+    const wageLv = labeledValue(normLines, FIELD_LABELS.wage);
+    if (wageLv) {
+      const dg = digitsFromSpeech(wageLv.value);
+      if (dg.length) set("wage", dg.sort((a, b) => b.length - a.length)[0], wageLv.src, "high");
+    }
+    const dateRe = /(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})|(\d{4})-(\d{1,2})-(\d{1,2})/;
+    for (let i = 0; i < lines.length; i++) {
+      const m = normLines[i].match(dateRe);
+      if (!m) continue;
+      const iso = m[4] ? m[4] + "-" + m[5].padStart(2, "0") + "-" + m[6].padStart(2, "0") : m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0");
+      const ln = normLines[i];
+      if (/تاريخ (الدخول|الالتحاق|التعيين)/.test(ln) && !fields.start) set("start", iso, lines[i], "high");
+      else if (/تاريخ (الاستقاله|الخروج)/.test(ln) && !fields.end) set("end", iso, lines[i], "high");
+      else if (!fields.start) set("start", iso, lines[i], "low");
+    }
+    const jobLv = labeledValue(normLines, FIELD_LABELS.job);
+    if (jobLv) set("job", jobLv.value.split(/[,،]/)[0].trim().slice(0, 60), jobLv.src, "high");
+    if (companies && companies.length) {
+      for (let i = 0; i < lines.length; i++) {
+        const hit = companies.find((c) => c.name && normLines[i].includes(normalizeVoiceText(c.name)));
+        if (hit) {
+          set("cid", hit.id, lines[i], "high");
+          set("companyName", hit.name, lines[i], "high");
+          break;
+        }
+      }
+    }
+    const nameLv = labeledValue(normLines, FIELD_LABELS.name);
+    if (nameLv) {
+      const v = nameLv.value.split(/[,،\-–]/)[0].trim();
+      if (/^[\u0600-\u06FF\s]+$/.test(v) && v.split(" ").filter(Boolean).length >= 2) {
+        set("name", v.slice(0, 80), nameLv.src, "high");
+      }
+    }
+    if (!fields.name) {
+      let best = "";
+      for (let i = 0; i < lines.length; i++) {
+        const ln = lines[i];
+        if (/\d/.test(ln)) continue;
+        if (FIELD_LABELS.name.some((lb) => normalizeVoiceText(ln).startsWith(normalizeVoiceText(lb)))) continue;
+        const words = ln.split(/\s+/).filter((w) => /^[\u0600-\u06FF]+$/.test(w));
+        if (words.length >= 2 && words.length <= 5 && ln.length > best.length) best = ln;
+      }
+      if (best) set("name", best.slice(0, 80), best, "low");
+    }
+    return { fields, src, confidence, warnings };
+  }
+  function fieldModePending(data) {
+    const d = data || {};
+    const emps = d.emps || [];
+    const reqs = d.reqs || [];
+    const companies = d.companies || [];
+    const cname = (id) => (companies.find((c) => c.id === id) || {}).name || "";
+    const pendingConfirm = emps.filter((e) => e.inSt === "\u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0627\u0644\u062A\u0623\u0643\u064A\u062F" || e.outSt === "\u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0627\u0644\u062A\u0623\u0643\u064A\u062F").map((e) => ({ id: e.id, label: e.name, sub: (cname(e.cid) || "") + " \xB7 " + (e.inSt === "\u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0627\u0644\u062A\u0623\u0643\u064A\u062F" ? "\u062A\u0623\u0643\u064A\u062F \u062F\u062E\u0648\u0644" : "\u062A\u0623\u0643\u064A\u062F \u062E\u0631\u0648\u062C") + (e.insno ? " \xB7 " + e.insno : "") }));
+    const pendingReqs = reqs.filter((r) => r.status === "\u0642\u064A\u062F \u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631").map((r) => ({ id: r.id, label: r.name, sub: (r.job || "") + " \xB7 " + (r.cname || "") }));
+    const missingIns = emps.filter((e) => e.status === "active" && !e.insno).slice(0, 20).map((e) => ({ id: e.id, label: e.name, sub: (cname(e.cid) || "") + " \xB7 \u0628\u0644\u0627 \u0631\u0642\u0645 \u062A\u0623\u0645\u064A\u0646\u064A" }));
+    return { pendingConfirm, pendingReqs, missingIns };
+  }
+  var ONBOARD_STEPS = [
+    { key: "name", label: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0648\u0638\u0641", type: "text", required: true, mic: true, hint: "\u0627\u0644\u0627\u0633\u0645 \u0628\u0627\u0644\u0643\u0627\u0645\u0644" },
+    { key: "insno", label: "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A", type: "digits", required: true, mic: true, len: 8, hint: "8 \u0623\u0631\u0642\u0627\u0645 \u2014 \u0642\u0648\u0644\u0647\u0627 \u0631\u0642\u0645 \u0631\u0642\u0645" },
+    { key: "nid", label: "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A", type: "digits", required: false, mic: true, len: 14, hint: "14 \u0631\u0642\u0645\u0627\u064B \u2014 \u0623\u0648 \xAB\u062A\u062E\u0637\u064A\xBB" },
+    { key: "job", label: "\u0627\u0644\u0648\u0638\u064A\u0641\u0629", type: "text", required: false, mic: true, hint: "\u0645\u062B\u0627\u0644: \u0639\u0627\u0645\u0644\u060C \u0645\u0633\u0626\u0648\u0644 \u0625\u062F\u0627\u0631\u064A" },
+    { key: "wage", label: "\u0627\u0644\u0623\u062C\u0631 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A", type: "number", required: true, mic: true, hint: "\u0628\u0627\u0644\u062C\u0646\u064A\u0647" },
+    { key: "cid", label: "\u0627\u0644\u0634\u0631\u0643\u0629", type: "company", required: true, mic: false, hint: "\u0627\u062E\u062A\u0627\u0631 \u0645\u0646 \u0627\u0644\u0634\u0631\u0643\u0627\u062A" },
+    { key: "start", label: "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062F\u062E\u0648\u0644", type: "date", required: true, mic: false, hint: "\u0645\u0646 \u0627\u0644\u062A\u0642\u0648\u064A\u0645 \u0623\u0648 \xAB\u0627\u0644\u0646\u0647\u0627\u0631\u062F\u0629\xBB" }
+  ];
+  function onboardNextStep(answers) {
+    const a = answers || {};
+    return ONBOARD_STEPS.find((s) => s.required && (a[s.key] == null || a[s.key] === "")) || null;
+  }
+  function onboardStepAfter(answers, currentKey, skipped) {
+    const a = answers || {};
+    const sk = skipped || {};
+    const start = currentKey ? ONBOARD_STEPS.findIndex((s) => s.key === currentKey) + 1 : 0;
+    for (let i = Math.max(0, start); i < ONBOARD_STEPS.length; i++) {
+      const s = ONBOARD_STEPS[i];
+      if (sk[s.key]) continue;
+      if (a[s.key] == null || a[s.key] === "") return s;
+    }
+    return null;
+  }
+  function validateOnboardAnswer(step, value, ctx) {
+    const c = ctx || {};
+    const emps = c.emps || [];
+    const minWage = c.minWage || VOICE_MIN_WAGE_FALLBACK;
+    const v = String(value == null ? "" : value).trim();
+    if (!v) {
+      if (step.required) return { ok: false, error: "\u0627\u0644\u062D\u0642\u0644 \u062F\u0647 \u0645\u0637\u0644\u0648\u0628" };
+      return { ok: true, skipped: true };
+    }
+    if (step.type === "digits" || step.key === "insno" || step.key === "nid") {
+      const d = v.replace(/\D/g, "");
+      if (d !== v.replace(/[\s\-]/g, "")) return { ok: false, error: "\u0627\u0643\u062A\u0628 \u0623\u0631\u0642\u0627\u0645 \u0628\u0633" };
+      if (step.len && d.length !== step.len) return { ok: false, error: "\u0627\u0644\u0631\u0642\u0645 \u062F\u0647 " + d.length + " \u0623\u0631\u0642\u0627\u0645\u060C \u0627\u0644\u0645\u0641\u0631\u0648\u0636 " + step.len };
+      if (step.key === "nid" && !isNidShape(d)) return { ok: false, error: "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A \u0645\u0634 \u0635\u062D\u064A\u062D (\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0645\u064A\u0644\u0627\u062F\u061F)" };
+      const dup = emps.find((e) => e[step.key] && String(e[step.key]) === d);
+      if (dup) return { ok: false, error: (step.key === "nid" ? "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A" : "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A") + " \u0645\u0633\u062C\u0644 \u0628\u0627\u0644\u0641\u0639\u0644 \u0644\u0644\u0645\u0648\u0638\u0641 \xAB" + dup.name + "\xBB" };
+      return { ok: true, value: d };
+    }
+    if (step.type === "number" || step.key === "wage") {
+      const n = Number(v.replace(/[^\d.]/g, ""));
+      if (!Number.isFinite(n) || n <= 0) return { ok: false, error: "\u0627\u0643\u062A\u0628 \u0645\u0628\u0644\u063A \u0635\u062D\u064A\u062D" };
+      if (n < minWage) return { ok: true, value: String(n), warning: "\u0627\u0644\u0623\u062C\u0631 \u0623\u0642\u0644 \u0645\u0646 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 (" + minWage + ") \u2014 \u0647\u064A\u062A\u0638\u0628\u0637 \u062A\u0644\u0642\u0627\u0626\u064A\u0627\u064B \u0644\u0640 " + minWage };
+      return { ok: true, value: String(n) };
+    }
+    if (step.type === "date" || step.key === "start") {
+      if (v === "\u0627\u0644\u0646\u0647\u0627\u0631\u062F\u0629" || v === "\u0627\u0644\u064A\u0648\u0645") {
+        const t = /* @__PURE__ */ new Date();
+        const iso = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
+        return { ok: true, value: iso };
+      }
+      if (!/^\d{4}-\d\d-\d\d$/.test(v)) return { ok: false, error: "\u0627\u0644\u062A\u0627\u0631\u064A\u062E \u0628\u0635\u064A\u063A\u0629 \u0633\u0646\u0629-\u0634\u0647\u0631-\u064A\u0648\u0645" };
+      return { ok: true, value: v };
+    }
+    if (step.type === "company" || step.key === "cid") {
+      if (!(c.companies || []).some((x) => x.id === v)) return { ok: false, error: "\u0627\u062E\u062A\u0627\u0631 \u0634\u0631\u0643\u0629 \u0645\u0646 \u0627\u0644\u0642\u0627\u0626\u0645\u0629" };
+      return { ok: true, value: v };
+    }
+    if (step.key === "name" && v.split(/\s+/).filter(Boolean).length < 2) {
+      return { ok: true, value: v, warning: "\u0627\u0644\u0627\u0633\u0645 \u0645\u0646 \u0643\u0644\u0645\u0629 \u0648\u0627\u062D\u062F\u0629 \u2014 \u062A\u0623\u0643\u062F \u0625\u0646\u0647 \u0643\u0627\u0645\u0644" };
+    }
+    return { ok: true, value: v };
+  }
+  function onboardSummary(answers, companies) {
+    const cname = (id) => (companies || []).find((c) => c.id === id)?.name || "";
+    return ONBOARD_STEPS.map((s) => {
+      const v = (answers || {})[s.key];
+      return { key: s.key, label: s.label, value: s.key === "cid" ? cname(v) : v || "\u2014" };
+    });
+  }
+  function onboardToEmployee(answers) {
+    const a = answers || {};
+    return {
+      name: a.name || "",
+      insno: a.insno || "",
+      nid: a.nid || "",
+      job: a.job || "",
+      wage: +(a.wage || 0),
+      cid: a.cid || "",
+      start: a.start || "",
+      status: "active",
+      end: "",
+      docs: [],
+      inSt: "\u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0627\u0644\u062A\u0623\u0643\u064A\u062F"
+    };
   }
 
   // src/data-service.js

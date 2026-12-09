@@ -13,7 +13,9 @@ if (!m.includes('android.permission.CAMERA')) {
 // رسايل الهيئة (NOSI): إذنا قراءة/استقبال الرسايل + إذن الإشعارات
 // (نفس نمط CAMERA). (15.11.16) POST_NOTIFICATIONS: بدونه لا يظهر
 // التطبيق في قايمة إشعارات التطبيقات ولا يصل أي إشعار نظام.
-for (const perm of ['android.permission.RECEIVE_SMS', 'android.permission.READ_SMS', 'android.permission.POST_NOTIFICATIONS']) {
+// (15.11.21) RECORD_AUDIO: التعرف على الصوت والإملاء الصوتي —
+// يُطلب وقت التشغيل الأول من داخل التطبيق، لا عند التثبيت.
+for (const perm of ['android.permission.RECEIVE_SMS', 'android.permission.READ_SMS', 'android.permission.POST_NOTIFICATIONS', 'android.permission.RECORD_AUDIO']) {
   if (!m.includes(perm)) {
     m = m.replace('</manifest>', `    <uses-permission android:name="${perm}" />\n</manifest>`);
   }
@@ -121,6 +123,64 @@ try {
   }
   if (m2 !== m2Orig) { writeFileSync(mf2, m2); console.log('حُقن receiver رسايل الهيئة (NosiSmsReceiver) في AndroidManifest.xml'); }
 } catch (e) { console.warn('تعذر حقن receiver رسايل الهيئة في AndroidManifest.xml:', e.message); }
+// «ابعتها لأمان» (15.11.21): plugin المشاركة (AmanShare) — يُنسخ من
+// مسار ملتزم به (native/) إلى المشروع المولَّد في كل تشغيل —
+// idempotent (يُنسخ فقط عند الاختلاف)، ثم يُسجَّل يدوياً في
+// MainActivity (نفس نمط NosiSmsPlugin — Capacitor 8 مفيهوش
+// اكتشاف تلقائي).
+try {
+  const pluginSrc = 'native/AmanSharePlugin.java';
+  const pluginDst = 'android/app/src/main/java/com/aman/system/AmanSharePlugin.java';
+  if (existsSync(pluginSrc)) {
+    mkdirSync('android/app/src/main/java/com/aman/system', { recursive: true });
+    let needCopy = true;
+    try { needCopy = readFileSync(pluginDst, 'utf8') !== readFileSync(pluginSrc, 'utf8'); } catch (e) { needCopy = true; }
+    if (needCopy) { copyFileSync(pluginSrc, pluginDst); console.log('نُسخ plugin المشاركة (AmanShare)'); }
+  } else {
+    console.warn('تحذير: لم يُعثر على native/AmanSharePlugin.java — تُخطَّى نسخة الـ plugin');
+  }
+} catch (e) { console.warn('تعذرت نسخة plugin المشاركة:', e.message); }
+try {
+  const maPath = 'android/app/src/main/java/com/aman/system/MainActivity.java';
+  if (existsSync(maPath)) {
+    let ma = readFileSync(maPath, 'utf8');
+    const maOrig = ma;
+    if (!ma.includes('AmanSharePlugin')) {
+      ma = ma.replace(/(package\s+[\w.]+;\n)/, '$1\nimport com.aman.system.AmanSharePlugin;\n');
+      if (/void\s+onCreate\s*\(/.test(ma)) {
+        ma = ma.replace(/(void\s+onCreate\s*\([^)]*\)\s*\{)/, '$1\n        registerPlugin(AmanSharePlugin.class);');
+      } else {
+        ma = ma.replace(/(public\s+class\s+MainActivity\s+extends\s+BridgeActivity\s*\{)/, '$1\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(AmanSharePlugin.class);\n        super.onCreate(savedInstanceState);\n    }');
+      }
+    }
+    if (ma !== maOrig) { writeFileSync(maPath, ma); console.log('سُجّل plugin المشاركة (AmanShare) في MainActivity'); }
+  } else {
+    console.warn('تحذير: لم يُعثر على MainActivity.java — تُخطَّى تسجيل الـ plugin');
+  }
+} catch (e) { console.warn('تعذر تسجيل plugin المشاركة في MainActivity:', e.message); }
+// «ابعتها لأمان» (15.11.21): intent-filter للمشاركة (ACTION_SEND
+// نصي) على نشاط MainActivity في الـ manifest — بدونه لا يظهر
+// «Aman System» في ورقة مشاركة واتساب. يُحقن قبل إغلاق أول
+// <activity> (هو MainActivity) — idempotent: يُحقن مرة واحدة فقط.
+try {
+  const mf3 = 'android/app/src/main/AndroidManifest.xml';
+  let m3 = readFileSync(mf3, 'utf8');
+  const m3Orig = m3;
+  if (!m3.includes('android.intent.action.SEND')) {
+    const sendFilter = `        <intent-filter>
+            <action android:name="android.intent.action.SEND" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:mimeType="text/plain" />
+        </intent-filter>
+`;
+    if (m3.includes('</activity>')) {
+      m3 = m3.replace('</activity>', sendFilter + '    </activity>');
+    } else {
+      console.warn('تحذير: لم يُعثر على </activity> في AndroidManifest.xml — تُخطَّى حقن intent-filter المشاركة');
+    }
+  }
+  if (m3 !== m3Orig) { writeFileSync(mf3, m3); console.log('حُقن intent-filter المشاركة (ACTION_SEND) في AndroidManifest.xml'); }
+} catch (e) { console.warn('تعذر حقن intent-filter المشاركة في AndroidManifest.xml:', e.message); }
 // رقم الإصدار: لازم يزيد مع كل تحديث وإلا يرفض أندرويد التثبيت فوق القديم
 try {
   const ver = JSON.parse(readFileSync('package.json', 'utf8')).version;

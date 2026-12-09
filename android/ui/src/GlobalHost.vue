@@ -60,6 +60,7 @@ onMounted(() => {
   host.toggleBell = toggleBell;
   host.closeBell = () => { bellOpen.value = false; };
   host.openSearch = () => { searchOpen.value = true; };
+  host.closeSearch = () => { searchOpen.value = false; };
   host.openHelp = () => { helpOpen.value = true; };
   // (33) الملخص اليومي: يُسجَّل اليوم عند العرض (حتى لو أُغلق البرنامج دون إغلاق النافذة لا يتكرر)
   host.openSummary = () => { sumOpen.value = true; try { setDash({ sumDay: today() }); } catch (e) { /* لا شيء */ } };

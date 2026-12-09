@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('desk', {
   libLoadData: () => ipcRenderer.invoke('desk:libLoadData'),
   libSnapshot: () => ipcRenderer.invoke('desk:libSnapshot'),
   refocus: () => ipcRenderer.invoke('desk:refocus'),
+  clipRead: () => ipcRenderer.invoke('desk:clipRead'),
   printHtml: (html, opts) => ipcRenderer.invoke('desk:printHtml', html, opts),
   pdf: (html, opts) => ipcRenderer.invoke('desk:pdf', html, opts),
   saveFile: (o) => ipcRenderer.invoke('desk:saveFile', o),
