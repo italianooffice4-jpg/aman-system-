@@ -14,6 +14,9 @@ const active = ref(0);
 const input = ref(null);
 const list = ref(null);
 const svg = (n) => (typeof ic === 'function' ? ic(n, 17) : '');
+const isNative = computed(() => { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) { return false; } });
+/* بحث صوتي (أندرويد فقط — 15.11.21): الميك يضع النص المسموع في مربع البحث نفسه */
+function askVoice() { try { if (window.voiceAskQs) window.voiceAskQs(); else if (window.voiceAsk) window.voiceAsk(); } catch (e) {} }
 
 watch(() => props.open, (v) => { if (v) { q.value = ''; active.value = 0; nextTick(() => input.value && input.value.focus()); } });
 watch(q, () => { active.value = 0; });
@@ -57,6 +60,7 @@ function useHist(t) { q.value = t; nextTick(() => input.value && input.value.foc
       <div class="sbox"><span v-html="svg('search')"></span>
         <input ref="input" v-model="q" placeholder="ابحث عن موظف أو شركة أو صفحة…" autocomplete="off"
                @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" @keydown.enter.prevent="choose()" @keydown.esc="emit('close')" />
+        <button v-if="isNative" type="button" title="بحث صوتي" @click="askVoice" style="background:none;border:0;color:var(--mut);cursor:pointer;padding:4px"><span v-html="svg('mic')"></span></button>
       </div>
       <div v-if="!q.trim() && prefs.search.length" class="at-hist-row">
         <span class="mut">عمليات بحث سابقة:</span>

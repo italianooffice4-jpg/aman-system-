@@ -101,12 +101,18 @@ const ready = ref(false);
 const exRows = computed(() => ex.value.near.slice(0, 6).map(x => ({ ...x, txt: DH.expiryText(x.days), w: Math.max(0, Math.min(100, x.days / 90 * 100)) })));
 
 /* ---------- أزرار سريعة ---------- */
-const quick = [
-  { l: 'موظف جديد', i: 'uplus', f: () => editE() },
-  { l: 'طلب دخول', i: 'clip', f: () => editQ() },
-  { l: 'رفع كشف مرتبات', i: 'up', f: () => impP() },
-  { l: 'تقرير سريع', i: 'sheet', f: () => nav('fin') }
-];
+const isNative = computed(() => { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) { return false; } });
+/* وضع التأمينات (أندرويد فقط — 15.11.21): زر سريع يفتح الوضع الميداني من لوحة التحكم */
+const quick = computed(() => {
+  const q = [
+    { l: 'موظف جديد', i: 'uplus', f: () => editE() },
+    { l: 'طلب دخول', i: 'clip', f: () => editQ() },
+    { l: 'رفع كشف مرتبات', i: 'up', f: () => impP() },
+    { l: 'تقرير سريع', i: 'sheet', f: () => nav('fin') }
+  ];
+  if (isNative.value) q.splice(1, 0, { l: 'أنا في التأمينات', i: 'building', f: () => { try { if (window.fieldOpen) window.fieldOpen(); } catch (e) {} } });
+  return q;
+});
 
 /* ---------- مساعد أمان (نفس منطق a9.dashAsk لكن بحالة Vue) ---------- */
 const chips = ['ملخص اليوم', 'طلبات الدخول', 'المقبلون على المعاش', 'إجمالي التأمينات'];

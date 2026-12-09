@@ -80,6 +80,11 @@ const wMsg = k => (errs.value[k] ? '' : warns.value[k] || '');
 const fcls = k => ({ 'is-err': !!errs.value[k], 'is-warn': !errs.value[k] && !!warns.value[k] });
 const touch = (k) => { touched[k] = true; if (serverErr[k]) delete serverErr[k]; };
 
+/* الإملاء الصوتي (أندرويد فقط): زر ميك بجانب حقول الاسم/التأميني/القومي/الوظيفة/الأجر — يملأ الحقل عبر window.voiceDictate (نفس مسار الاستمارة القديمة) */
+const micSvg = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>';
+const isNative = computed(() => { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) { return false; } });
+function dictate(key) { try { if (window.voiceDictate) window.voiceDictate(key, 'f_' + key); } catch (e) {} }
+
 /* الحقول العامة (النص/التاريخ) */
 const GEN_JOB = [{ k: 'job' }];
 const GEN_REQ = [{ k: 'start', t: 'date', r: true }, { k: 'reqIn' }, { k: 'reqInDate', t: 'date' }];
@@ -251,7 +256,10 @@ async function doSave() {
             <div class="ef-f full" :class="fcls('name')">
               <label for="f_name">الاسم <b class="rq">*</b></label>
               <div class="ef-ac">
-                <input id="f_name" class="p-inputtext p-component ef-in" :value="m.name" autocomplete="off" @input="onNameInput" @focus="acOpen = isNew" @blur="onNameBlur" @keydown="onNameKey" />
+                <div style="display:flex;gap:6px;align-items:center">
+                  <input id="f_name" class="p-inputtext p-component ef-in" style="flex:1" :value="m.name" autocomplete="off" @input="onNameInput" @focus="acOpen = isNew" @blur="onNameBlur" @keydown="onNameKey" />
+                  <button v-if="isNative" type="button" class="btn s sm" title="إملاء صوتي: الاسم" @click="dictate('name')" v-html="micSvg"></button>
+                </div>
                 <ul v-if="acItems.length" class="at-sg ef-sg" role="listbox">
                   <li v-for="(it, i) in acItems" :key="it.kind + it.id" :class="{ 'is-on': i === acIdx }" role="option">
                     <button type="button" @mousedown.prevent="pickAc(it)">
@@ -267,7 +275,10 @@ async function doSave() {
 
             <div class="ef-f" :class="fcls('nid')">
               <label for="f_nid">الرقم القومي <b class="rq">*</b></label>
-              <input id="f_nid" v-model="m.nid" class="p-inputtext p-component ef-in" dir="ltr" inputmode="numeric" autocomplete="off" @blur="normDigits('nid')" />
+              <div style="display:flex;gap:6px;align-items:center">
+                <input id="f_nid" v-model="m.nid" class="p-inputtext p-component ef-in" style="flex:1" dir="ltr" inputmode="numeric" autocomplete="off" @blur="normDigits('nid')" />
+                <button v-if="isNative" type="button" class="btn s sm" title="إملاء صوتي: الرقم القومي (رقم رقم)" @click="dictate('nid')" v-html="micSvg"></button>
+              </div>
               <div v-if="eMsg('nid')" class="ef-msg bad">{{ eMsg('nid') }}</div>
               <div v-else-if="nid.state === 'partial'" class="ef-msg">{{ num(nid.len) }} من ١٤ رقمًا</div>
               <div v-else-if="wMsg('nid')" class="ef-msg warn">{{ wMsg('nid') }}</div>
@@ -275,7 +286,10 @@ async function doSave() {
 
             <div class="ef-f" :class="fcls('insno')">
               <label for="f_insno">الرقم التأميني</label>
-              <input id="f_insno" v-model="m.insno" class="p-inputtext p-component ef-in" dir="ltr" inputmode="numeric" autocomplete="off" @blur="normDigits('insno')" />
+              <div style="display:flex;gap:6px;align-items:center">
+                <input id="f_insno" v-model="m.insno" class="p-inputtext p-component ef-in" style="flex:1" dir="ltr" inputmode="numeric" autocomplete="off" @blur="normDigits('insno')" />
+                <button v-if="isNative" type="button" class="btn s sm" title="إملاء صوتي: الرقم التأميني (رقم رقم)" @click="dictate('insno')" v-html="micSvg"></button>
+              </div>
               <div v-if="eMsg('insno')" class="ef-msg bad">{{ eMsg('insno') }}</div>
               <div v-else-if="wMsg('insno')" class="ef-msg warn">{{ wMsg('insno') }}</div>
               <div v-if="insSug" class="ef-sug">
@@ -325,11 +339,17 @@ async function doSave() {
           <div class="ef-g">
             <div v-for="f in GEN_JOB" :key="f.k" class="ef-f" :class="fcls(f.k)">
               <label :for="'f_' + f.k">{{ L[f.k] }}</label>
-              <input :id="'f_' + f.k" v-model="m[f.k]" class="p-inputtext p-component ef-in" autocomplete="off" @blur="touch(f.k)" />
+              <div style="display:flex;gap:6px;align-items:center">
+                <input :id="'f_' + f.k" v-model="m[f.k]" class="p-inputtext p-component ef-in" style="flex:1" autocomplete="off" @blur="touch(f.k)" />
+                <button v-if="isNative" type="button" class="btn s sm" :title="'إملاء صوتي: ' + (L[f.k] || 'الوظيفة')" @click="dictate(f.k)" v-html="micSvg"></button>
+              </div>
             </div>
             <div class="ef-f" :class="fcls('wage')">
               <label for="f_wage">الأجر الشهري <b class="rq">*</b></label>
-              <input id="f_wage" v-model="m.wage" class="p-inputtext p-component ef-in" dir="ltr" inputmode="decimal" autocomplete="off" @blur="normDigits('wage')" />
+              <div style="display:flex;gap:6px;align-items:center">
+                <input id="f_wage" v-model="m.wage" class="p-inputtext p-component ef-in" style="flex:1" dir="ltr" inputmode="decimal" autocomplete="off" @blur="normDigits('wage')" />
+                <button v-if="isNative" type="button" class="btn s sm" title="إملاء صوتي: الأجر" @click="dictate('wage')" v-html="micSvg"></button>
+              </div>
               <div v-if="eMsg('wage')" class="ef-msg bad">{{ eMsg('wage') }}</div>
               <div v-else-if="wMsg('wage')" class="ef-msg warn">{{ wMsg('wage') }}</div>
             </div>

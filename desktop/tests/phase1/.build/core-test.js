@@ -80,7 +80,7 @@
   var ver = 0;
   var timer = 0;
   var hooked = false;
-  var dataVersion = () => ver;
+  var dataVersion = () => ver + (timer ? 1 : 0);
   var onData = (fn) => bus.on(fn);
   function touch() {
     if (timer) return;
@@ -590,6 +590,7 @@
   var host = { ready: false, toggleBell() {
   }, closeBell() {
   }, openSearch() {
+  }, closeSearch() {
   }, openHelp() {
   }, seqHint() {
   }, openSummary() {
@@ -1319,13 +1320,41 @@
     }
   }
   var RANK = { r: 0, w: 1, i: 2 };
+  var _alertsCache = { key: "", val: null };
+  function alertsCacheKey() {
+    let dv = 0;
+    try {
+      dv = dataVersion();
+    } catch (e) {
+    }
+    let day = "";
+    try {
+      day = today();
+    } catch (e) {
+    }
+    let prefs = "";
+    try {
+      prefs = JSON.stringify(getAlertPrefs());
+    } catch (e) {
+    }
+    let rules = "";
+    try {
+      rules = (localStorage.getItem("ins_ai_rules") || "") + "|" + (localStorage.getItem("ins_alert_rules") || "");
+    } catch (e) {
+    }
+    return dv + "|" + day + "|" + prefs + "|" + rules;
+  }
   function install() {
     installFilters();
     const _alerts = window.alerts;
     window.alerts = function() {
+      const k = alertsCacheKey();
+      if (_alertsCache.val && _alertsCache.key === k) return _alertsCache.val.slice();
       const base = _alerts.apply(this, arguments).filter((x) => x.g !== "cars" && x.g !== "asst");
       build(base);
-      return base.map((x, i) => [x, i]).sort((p, q) => (RANK[p[0].s] ?? 3) - (RANK[q[0].s] ?? 3) || p[1] - q[1]).map((p) => p[0]);
+      const out = base.map((x, i) => [x, i]).sort((p, q) => (RANK[p[0].s] ?? 3) - (RANK[q[0].s] ?? 3) || p[1] - q[1]).map((p) => p[0]);
+      _alertsCache = { key: k, val: out };
+      return out.slice();
     };
     const _aGo = window.aGo;
     window.aGo = function(i) {
@@ -1696,7 +1725,7 @@
     });
     return { id: key, sev, title: label, items };
   }
-  function audit() {
+  function audit(opts) {
     const groups = CHECKS.map(([id, sev, title, fn]) => ({ id, sev, title, items: E().flatMap((e) => {
       try {
         return fn(e);
@@ -1709,9 +1738,13 @@
     groups.push(dups("dup_code", "\u0643\u0648\u062F \u0645\u0643\u0631\u0631 \u062F\u0627\u062E\u0644 \u0646\u0641\u0633 \u0627\u0644\u0634\u0631\u0643\u0629", "warn", (e) => e.code ? e.cid + "|" + e.code : "", (k) => "\u0627\u0644\u0643\u0648\u062F " + k.split("|")[1]));
     try {
       const months = [...new Set(PY().map((b) => b.month))].sort();
-      if (months.length && typeof reconAll === "function") {
-        const m = months[months.length - 1], r = reconAll(m), bad = r.it.filter((i) => !GOOD.includes(i.t));
-        groups.push({ id: "payroll", sev: bad.some((i) => TT[i.t][1] === "r") ? "err" : "warn", title: "\u0627\u062E\u062A\u0644\u0627\u0641 \u0643\u0634\u0641 " + m + " \u0639\u0646 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0628\u0631\u0646\u0627\u0645\u062C", items: bad.map((i) => ({ eid: i.e && i.e.id, name: i.e && i.e.name || i.ps && i.ps[0] && i.ps[0].name || "\u2014", company: i.e ? cn(i.e.cid) : "", text: TT[i.t][0] + (i.m ? " \u2014 " + i.m : "") })) });
+      if (months.length) {
+        const m = opts && opts.month || months[months.length - 1];
+        const r = opts && opts.recon || (typeof reconAll === "function" ? reconAll(m) : null);
+        if (r && r.it) {
+          const bad = r.it.filter((i) => !GOOD.includes(i.t));
+          groups.push({ id: "payroll", sev: bad.some((i) => TT[i.t][1] === "r") ? "err" : "warn", title: "\u0627\u062E\u062A\u0644\u0627\u0641 \u0643\u0634\u0641 " + m + " \u0639\u0646 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0628\u0631\u0646\u0627\u0645\u062C", items: bad.map((i) => ({ eid: i.e && i.e.id, name: i.e && i.e.name || i.ps && i.ps[0] && i.ps[0].name || "\u2014", company: i.e ? cn(i.e.cid) : "", text: TT[i.t][0] + (i.m ? " \u2014 " + i.m : "") })) });
+        }
       }
     } catch (x) {
     }
@@ -5094,9 +5127,9 @@
   // node_modules/pinia/dist/pinia.mjs
   var activePinia;
   var setActivePinia = (pinia) => activePinia = pinia;
-  var piniaSymbol = true ? Symbol("pinia") : (
+  var piniaSymbol = true ? /* @__PURE__ */ Symbol("pinia") : (
     /* istanbul ignore next */
-    Symbol()
+    /* @__PURE__ */ Symbol()
   );
   function isPlainObject2(o) {
     return o && typeof o === "object" && Object.prototype.toString.call(o) === "[object Object]" && typeof o.toJSON !== "function";
@@ -5281,8 +5314,8 @@
     });
   }
   var fallbackRunWithContext = (fn) => fn();
-  var ACTION_MARKER = Symbol();
-  var ACTION_NAME = Symbol();
+  var ACTION_MARKER = /* @__PURE__ */ Symbol();
+  var ACTION_NAME = /* @__PURE__ */ Symbol();
   function mergeReactiveObjects(target, patchToApply) {
     if (target instanceof Map && patchToApply instanceof Map) {
       patchToApply.forEach((value, key) => target.set(key, value));
@@ -5302,9 +5335,9 @@
     }
     return target;
   }
-  var skipHydrateSymbol = true ? Symbol("pinia:skipHydration") : (
+  var skipHydrateSymbol = true ? /* @__PURE__ */ Symbol("pinia:skipHydration") : (
     /* istanbul ignore next */
-    Symbol()
+    /* @__PURE__ */ Symbol()
   );
   function shouldHydrate(obj) {
     return !isPlainObject2(obj) || !obj.hasOwnProperty(skipHydrateSymbol);
@@ -5403,7 +5436,7 @@
           events: debuggerEvents
         };
       }
-      const myListenerId = activeListener = Symbol();
+      const myListenerId = activeListener = /* @__PURE__ */ Symbol();
       nextTick().then(() => {
         if (activeListener === myListenerId) {
           isListening = true;

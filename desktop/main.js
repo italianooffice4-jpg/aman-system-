@@ -1,5 +1,5 @@
 // غلاف سطح المكتب (Electron) لنظام Aman — يوفّر الواجهة window.desk التي تتوقعها الصفحة.
-const { app, BrowserWindow, protocol, ipcMain, dialog, shell, Menu, safeStorage } = require('electron');
+const { app, BrowserWindow, protocol, ipcMain, dialog, shell, Menu, safeStorage, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -103,6 +103,12 @@ const tmpDir = () => { const d = path.join(os.tmpdir(), 'aman-system'); fs.mkdir
 ipcMain.handle('desk:refocus', () => {
   if (!win) return;
   try { win.blur(); win.focus(); win.webContents.focus(); } catch (e) {}
+});
+
+// ---------- «ابعتها لأمان» (15.11.21): قراءة الحافظة للصق رسالة واتساب وتحليلها ----------
+ipcMain.handle('desk:clipRead', () => {
+  try { const t = clipboard.readText() || ''; return { ok: true, text: t }; }
+  catch (e) { return { ok: false, text: '', err: String((e && e.message) || e) }; }
 });
 
 // ---------- الطباعة (تحفظ الطابعة والإعدادات ولا تسأل كل مرة) ----------

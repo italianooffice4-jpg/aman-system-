@@ -102,6 +102,15 @@ const waAcctVal = computed(() => {
   try { return localStorage.getItem('ins_wa_acct') || ''; } catch (e) { return ''; }
 });
 // الموجة 5 — المرحلة 5-4: مفتاح لوحة جودة البيانات (في التقارير المالية) وصفحة صحة النظام (في شاشة البيانات والنسخ) — (L1، افتراضياً مغلق).
+// المساعد الصوتي (15.11.21): النطق والبحث الحساس — مقفلان افتراضياً.
+const voiceTtsVal = computed(() => {
+  ver.value;
+  try { return localStorage.getItem('ins_voice_tts') === '1'; } catch (e) { return false; }
+});
+const voiceSensVal = computed(() => {
+  ver.value;
+  try { return localStorage.getItem('ins_voice_sensitive') === '1'; } catch (e) { return false; }
+});
 const qualityOnVal = computed(() => {
   ver.value;
   try { return localStorage.getItem('ins_ai_quality') === '1'; } catch (e) { return false; }
@@ -294,6 +303,8 @@ const A = {
   fnFreeze: (on) => fnFreeze(on),
   sortFn: () => sortFn(),
   aiKeyM: () => aiKeyM(),
+  voiceTtsToggle: (ev) => { try { localStorage.setItem('ins_voice_tts', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'الرد الصوتي مفعّل — المساعد هيرد صوتاً (العربي بصوت أجنبي)' : 'الرد الصوتي متوقف — الرد على الشاشة بس', 1); refresh(); },
+  voiceSensitiveToggle: (ev) => { try { localStorage.setItem('ins_voice_sensitive', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'البحث الصوتي بالرقم القومي/التأميني مفعّل — انتبه: الصوت قد يُرسل لخوادم جوجل' : 'البحث الصوتي بالرقم القومي/التأميني متوقف (الأسماء والأكواد شغالة)', 1); refresh(); },
   qualityToggle: (ev) => { try { localStorage.setItem('ins_ai_quality', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'لوحة جودة البيانات مفعّلة في التقارير المالية وصفحة صحة النظام مفعّلة في البيانات والنسخ' : 'لوحة جودة البيانات وصفحة صحة النظام متوقفتان', 1); refresh(); },
   matchConfSave: (ev) => { const v = parseFloat(ev.target.value); if (!(v > 0 && v <= 1)) { ev.target.value = matchConfVal.value; return toast('اكتب عتبة بين 0 و1 (مثال 0.95)'); } try { localStorage.setItem('ins_match_conf', String(v)); } catch (e) {} toast('تم حفظ عتبة المطابقة التلقائية', 1); refresh(); },
   waAcctSave: (ev) => {
@@ -480,6 +491,12 @@ defineExpose({ refresh });
         <label class="mut">رقم واتساب المحاسب (اختياري — ins_wa_acct)</label>
         <input type="tel" dir="ltr" placeholder="01xxxxxxxxx" :value="waAcctVal" @change="A.waAcctSave">
         <p v-if="waAcctVal" class="mut">الرقم المحفوظ: <bdi dir="ltr">{{ waAcctVal }}</bdi> — يُفتح شاته مباشرة عند المشاركة من الديسكتوب، وإلا تختار الشات بنفسك.</p>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('mic', 18)"></span> المساعد الصوتي</h3>
+        <p class="mut">بحث صوتي وإملاء صوتي على أندرويد (من مربع البحث وفي استمارة إضافة الموظف). الرد يظهر على الشاشة؛ النطق الصوتي اختياري ومقفول افتراضياً لأن العربية تُنطق بلكنة أجنبية.</p>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="voiceTtsVal" @change="A.voiceTtsToggle"> الرد الصوتي (نطق الإجابات) — مقفول افتراضياً (ins_voice_tts)</label>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="voiceSensVal" @change="A.voiceSensitiveToggle"> السماح بالبحث الصوتي بالرقم القومي والرقم التأميني — مقفول افتراضياً (ins_voice_sensitive)؛ الصوت قد يُرسل إلى خوادم جوجل عند توفر الإنترنت</label>
       </div>
       <div class="card">
         <h3><span v-html="icon('layers', 18)"></span> مطابقة المرتبات</h3>

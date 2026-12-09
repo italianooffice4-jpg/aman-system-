@@ -33,6 +33,7 @@ run "golden (wave3)" node tests/golden/wave3-run.mjs
 run "golden (form2)" node tests/golden/form2-run.mjs
 run "golden (monthly)" node tests/golden/monthly-run.mjs
 run "golden (share)" node tests/golden/share-run.mjs
+run "golden (voice)" node tests/golden/voice-run.mjs
 run "golden (nosi-notify)" node tests/golden/nosi-notify-run.mjs
 run "golden (packaging)" node tests/golden/packaging-run.mjs
 run "phase9 lock" python3 tests/phase9/lock.py
