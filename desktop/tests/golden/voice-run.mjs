@@ -201,6 +201,49 @@ const cssD = read('desktop/src/ui/aman-ui.css');
 const cssA = read('android/src/ui/aman-ui.css');
 check('ملف أنماط الواجهة متطابق بين المنصتين', cssD === cssA);
 
+// ---------- و: حراس ساكنة — ميك الشريط + زر وضع التأمينات + المنطقة الآمنة (15.11.22) ----------
+// الدرس من 15.11.21: الميك والزرار كانا موجودين في الكود لكن مخفيين عن الشاشة
+// (الميك في QuickSearch فقط لا في مربع بحث الـ navbar؛ وزر الوضع في صفوف مخفية
+// بقاعدة CSS)، والمحاكاة ضغطت أزراراً مخفية عبر JS فلم تلتقطها. هذه الحراس تثبّت
+// أن المدخلين في الشريط الظاهر نفسه، وأنه لا قاعدة CSS تخفيهما، وأن النوافذ
+// تحترم شريط حالة أندرويد (env safe-area) فلا يُقصّ أعلاها، وأن «ابعتها لأمان»
+// في شريط الموظفين ظاهر مع صندوق لصق يدوي احتياطياً على أندرويد.
+const navD = read('desktop/src/merge/aman-navbar.js');
+const navA = read('android/src/merge/aman-navbar.js');
+check('aman-navbar.js متطابق بين الديسكتوب والأندرويد', navD === navA);
+check('الشريط: زر الميك داخل مربع البحث (fxn-mic بجانب fxn-in في fxn-search)', (() => { const si = navD.indexOf('fxn-it fxn-search'); const ei = navD.indexOf('</nav>', si); if (si < 0 || ei < 0) return false; const h = navD.slice(si, ei); return h.includes('fxn-in') && h.includes('class="fxn-mic"') && h.indexOf('fxn-in') < h.indexOf('fxn-mic'); })());
+check('الشريط: الميك أندرويد فقط (مشروط بـ NATIVE من Capacitor)', navD.includes('if (NATIVE)') && navD.includes("(NATIVE ? '<button type=\"button\" class=\"fxn-mic\"") && navD.includes('isNativePlatform'));
+check('الشريط: ضغطة الميك تفتح البحث السريع أولاً ثم voiceAskQs (رجوع voiceAsk)', navD.includes('window.gs()') && navD.includes('window.voiceAskQs') && navD.includes('window.voiceAsk'));
+check('الشريط: ضغطة الميك لا تفتح الكيبورد (mousedown يمنع التركيز)', navD.includes("mic.addEventListener('mousedown'"));
+check('الشريط: زر «أنا في التأمينات» في الشريط الظاهر (أندرويد فقط)', navD.includes('أنا في التأمينات') && navD.includes('window.fieldOpen') && navD.includes("'building'") && navD.includes('if (NATIVE) ACT.splice'));
+check('الشريط: زر الوضع ليس في الصفوف المخفية فقط — موجود في ACT الظاهر', navD.includes("ACT.splice(1, 0, { l: 'أنا في التأمينات'"));
+const navCssD = read('desktop/src/merge/aman-navbar.css');
+const navCssA = read('android/src/merge/aman-navbar.css');
+check('aman-navbar.css متطابق بين الديسكتوب والأندرويد', navCssD === navCssA);
+check('الشريط CSS: أنماط زر الميك موجودة (fxn-mic + has-mic)', navCssD.includes('.fxn-mic') && navCssD.includes('.fxn-search.has-mic .fxn-in'));
+check('الشريط CSS: لا قاعدة display:none تخفي الميك أو البحث أو الشريط (عدا الطباعة)', (() => {
+  const noPrint = navCssD.replace('@media print { .fxnav-slot { display: none !important; } }', '');
+  const banned = ['fxn-mic', 'fxn-search', 'fxn-in', '.fxnav'];
+  for (const m of noPrint.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (/display\s*:\s*none/.test(m[2]) && banned.some((b) => m[1].includes(b))) return false;
+  }
+  return true;
+})());
+check('الشريط CSS: قاعدة الإخفاء القديمة ما زالت لا تطال الشريط (dv-quick/hq/dq-grid فقط)', navCssD.includes('.dv-quick, .hq, .dq-grid { display: none !important; }'));
+check('الشريط CSS: الحقل لا يفيض عن العمود عند التركيز على الشاشات الضيقة (الميك يبقى داخل الشاشة)', navCssD.includes('.fxnav:hover .fxn-lb, .fxnav:focus-within .fxn-lb, .fxnav.open .fxn-lb { max-width: 100%; }') && navCssD.includes('.fxnav:hover .fxn-search.has-mic .fxn-sw, .fxnav:focus-within .fxn-search.has-mic .fxn-sw, .fxnav.open .fxn-search.has-mic .fxn-sw { max-width: 100%; }'));
+const styD = read('desktop/ui/src/style.css');
+const styA = read('android/ui/src/style.css');
+check('style.css متطابق بين الديسكتوب والأندرويد', styD === styA);
+check('المنطقة الآمنة: شريط التنبيهات (at-stack) تحت شريط حالة أندرويد', styD.includes('.at-stack { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 14px);'));
+check('المنطقة الآمنة: نافذة الموظف (ef-ov) بحشوة علوية/سفلية آمنة', styD.includes('.ef-ov { position: fixed; inset: 0; z-index: 39; background: rgba(8,6,16,.55); display: grid; place-items: center; padding: calc(env(safe-area-inset-top, 0px) + 14px) 14px calc(env(safe-area-inset-bottom, 0px) + 14px);'));
+check('المنطقة الآمنة: النوافذ العامة (dv-modal/at-ov) بحشوة علوية آمنة', styD.includes('padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px);') && styD.includes('padding-top: calc(env(safe-area-inset-top, 0px) + 9vh);'));
+check('المنطقة الآمنة: النافذة القديمة #modal في index.html بحشوة آمنة (المنصتان)', idxD.includes('padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 16px)') && idxA.includes('padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 16px)'));
+check('المنطقة الآمنة: الحزمة المبنية تحوي قاعدة at-stack الآمنة', cssD.includes('top:calc(env(safe-area-inset-top,0px) + 14px)') && cssA.includes('top:calc(env(safe-area-inset-top,0px) + 14px)'));
+check('الغراء: شريط استماع ظاهر في voiceAskQs («باسمعك…») قبل الاستماع', glD.includes("toast('باسمعك…')"));
+check('ابعتها لأمان: زر «ابعتها لأمان» في شريط الموظفين (A.emp) يستدعي sharePaste', idxD.includes('onclick=sharePaste()') && idxD.includes('ابعتها لأمان') && idxA.includes('onclick=sharePaste()'));
+check('ابعتها لأمان: قاعدة إخفاء #act لا تخفي sharePaste (ليست editE/editQ/impP)', !navCssD.includes('sharePaste'));
+check('ابعتها لأمان: صندوق لصق يدوي احتياطي على أندرويد (sharePasteBox/sharePasteGo)', glD.includes('function sharePasteBox()') && glD.includes('function sharePasteGo()') && glD.includes('window.sharePasteGo = sharePasteGo;') && glD.includes("id=\"sh_paste\""));
+
 // ---------- حراس البيانات الاصطناعية ----------
 const self = read('desktop/tests/golden/voice-run.mjs');
 const workNum = '0120' + '1087984'; // رقم شغل المستخدم — يُبنى ديناميكياً حتى لا يظهر حرفياً هنا

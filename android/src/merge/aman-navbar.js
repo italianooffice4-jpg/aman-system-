@@ -5,12 +5,19 @@
   'use strict';
   try { if (localStorage.getItem('ins_nav') === '0') return; } catch (e) {}
   const safe = (f, d) => { try { return f(); } catch (e) { return d; } };
+  /* أندرويد أصلي (Capacitor) أم لا — الميك ووضع التأمينات أندرويد فقط، والديسكتوب
+     يبقى كتابة فقط بلا زر ميك وبلا زر الوضع. نفس فحص غراء الصوت (aman-v15-voice.js). */
+  const NATIVE = (() => { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) { return false; } })();
   const ACT = [
     { l: 'موظف جديد', i: 'uplus', c: '#6ee7ff', f: () => editE() },
     { l: 'طلب دخول', i: 'clip', c: '#a78bfa', f: () => editQ() },
     { l: 'رفع كشوف مرتبات', i: 'up', c: '#f472b6', f: () => impP() },
     { l: 'تقرير سريع', i: 'sheet', c: '#fbbf24', f: () => nv('fin') }
   ];
+  /* «أنا في التأمينات» (15.11.22): في الشريط الظاهر نفسه — الصفان القديمة (.hq في
+     الـ hero و.dq-grid في لوحة Vue) مخفيان بقاعدة CSS في aman-navbar.css فلا يُرى
+     زرّهما، فالزرار هنا هو المدخل الوحيد الظاهر للوضع الميداني. أندرويد فقط. */
+  if (NATIVE) ACT.splice(1, 0, { l: 'أنا في التأمينات', i: 'building', c: '#fb923c', f: () => { try { if (window.fieldOpen) window.fieldOpen(); } catch (e) {} } });
   const SEARCH_C = '#34d399';
 
   /* يفتح نافذة البحث السريع (Vue أو القديمة) ويضع فيها النص */
@@ -31,8 +38,11 @@
     slot.innerHTML = '<nav class="fxnav" aria-label="إجراءات سريعة">' +
       ACT.map((a, i) => '<button type="button" class="fxn-it" data-i="' + i + '" title="' + a.l + '" style="--acc:' + a.c + '"><span class="fxn-ic">' +
         safe(() => ic(a.i, 22), '') + '</span><span class="fxn-lb">' + a.l + '</span></button>').join('') +
-      '<div class="fxn-it fxn-search" title="بحث (Ctrl K)" style="--acc:' + SEARCH_C + '"><span class="fxn-ic" role="button" tabindex="-1">' +
-      safe(() => ic('search', 22), '') + '</span><span class="fxn-lb fxn-sw"><input class="fxn-in" type="text" placeholder="بحث…" autocomplete="off" aria-label="بحث" /></span></div>' +
+      '<div class="fxn-it fxn-search' + (NATIVE ? ' has-mic' : '') + '" title="بحث (Ctrl K)" style="--acc:' + SEARCH_C + '"><span class="fxn-ic" role="button" tabindex="-1">' +
+      safe(() => ic('search', 22), '') + '</span><span class="fxn-lb fxn-sw"><input class="fxn-in" type="text" placeholder="بحث…" autocomplete="off" aria-label="بحث" />' +
+      /* ميك البحث الصوتي داخل مربع بحث الشريط نفسه (15.11.22 — أندرويد فقط):
+         نفس زر QuickSearch، لا زرار عائم، ولا إملاء كيبورد — بحث صوتي داخل التطبيق. */
+      (NATIVE ? '<button type="button" class="fxn-mic" title="بحث صوتي" aria-label="بحث صوتي">' + safe(() => ic('mic', 15), '') + '</button>' : '') + '</span></div>' +
       '</nav>';
     wireNav(slot);
     return slot;
@@ -41,6 +51,23 @@
   function wireNav(slot) {
     const nav = slot.querySelector('.fxnav'), inp = nav.querySelector('.fxn-in');
     const touchy = () => !!(window.matchMedia && matchMedia('(hover: none)').matches) && getComputedStyle(nav).position === 'absolute';
+    /* ميك الشريط (15.11.22): ضغطة واحدة تبدأ الاستماع داخل التطبيق — يفتح البحث
+       السريع أولاً (حتى تُرى النتائج في مربعه)، ثم voiceAskQs (أو voiceAsk رجوعاً):
+       أوامر + أرقام رقماً رقماً + حارس الخصوصية. mousedown يمنع فتح الكيبورد،
+       فالضغطة لا تكتب ولا تُظهر لوحة المفاتيح. ليس زر fxn-it فلا يعترضه منطق اللمس. */
+    const mic = nav.querySelector('.fxn-mic');
+    if (mic) {
+      mic.addEventListener('mousedown', (e) => { e.preventDefault(); });
+      mic.addEventListener('click', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        nav.classList.remove('open');
+        try { if (window.gs) window.gs(); } catch (x) {}
+        try {
+          if (window.voiceAskQs) window.voiceAskQs();
+          else if (window.voiceAsk) window.voiceAsk();
+        } catch (x) { console.error('[AmanFX]', x); }
+      });
+    }
     nav.querySelectorAll('button.fxn-it').forEach((b) => b.addEventListener('click', (e) => {
       if (touchy() && !nav.classList.contains('open')) { e.preventDefault(); e.stopPropagation(); nav.classList.add('open'); return; }
       nav.classList.remove('open');

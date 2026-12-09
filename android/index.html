@@ -74,7 +74,7 @@ tbody tr{transition:background .15s}tr:hover td{background:color-mix(in srgb,var
 input,select{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:9px 12px;font:inherit;width:100%;transition:border-color .15s,box-shadow .15s}
 input:focus,select:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 18%,transparent)}
 .tool{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}.tool input,.tool select{width:auto;min-width:150px}
-#modal{position:fixed;inset:0;background:rgba(15,12,25,.55);backdrop-filter:blur(3px);display:none;place-items:center;z-index:40;padding:16px}
+#modal{position:fixed;inset:0;background:rgba(15,12,25,.55);backdrop-filter:blur(3px);display:none;place-items:center;z-index:40;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 16px)}
 #modal.on{display:grid}.mb{background:var(--card);border-radius:18px;padding:22px;max-height:92vh;overflow:auto;box-shadow:0 30px 70px rgba(0,0,0,.4);animation:pop .22s}
 @keyframes pop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
 .mb label{display:block;margin:10px 0 4px;color:var(--mut);font-size:12.5px}.rq{color:var(--bad)}
