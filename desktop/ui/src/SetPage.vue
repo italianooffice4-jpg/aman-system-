@@ -22,7 +22,9 @@
 // إلى إعدادات الذكاء (aiKeyM) إلا من شاشة المساعد وصندوق المحادثة،
 // والمسودة تعدّ ins_ai_* من مصادر بيانات هذه الشاشة؛ البطاقة تعرض
 // المصدر والنموذج الحاليين فقط، وزرها يفتح نافذة aiKeyM نفسها بلا أي
-// منطق جديد. تغيير كلمة السر يبقى في نافذة الملف الشخصي (userM) كما
+// منطق جديد. بطاقة «المشاركة عبر واتساب» إضافة ثانية (15.11.20):
+// رقم المحاسب الاختياري ins_wa_acct لفتح شاته مباشرة عند المشاركة
+// من الديسكتوب. تغيير كلمة السر يبقى في نافذة الملف الشخصي (userM) كما
 // هو، والدخول والقفل يُختبَران ذهبياً (W3-8.6) بلا مساس بكودهما.
 // ملاحظة: السكربت بصياغة JS متوافقة (بلا تعليقات أنواع) لأن lint_sfc.py
 // يفحص سكربت SFCs كـ JS؛ تعليقات الأنواع تحتاج تحديث الفاحص أولاً.
@@ -93,6 +95,11 @@ const aiModelText = computed(() => {
 const aiExtraSet = computed(() => {
   ver.value;
   try { return !!(localStorage.getItem('ins_ai_extra') || '').trim(); } catch (e) { return false; }
+});
+// المشاركة العامة (15.11.20): رقم واتساب المحاسب الاختياري — يُفتح شاته مباشرة عند المشاركة من الديسكتوب.
+const waAcctVal = computed(() => {
+  ver.value;
+  try { return localStorage.getItem('ins_wa_acct') || ''; } catch (e) { return ''; }
 });
 // الموجة 5 — المرحلة 5-4: مفتاح لوحة جودة البيانات (في التقارير المالية) وصفحة صحة النظام (في شاشة البيانات والنسخ) — (L1، افتراضياً مغلق).
 const qualityOnVal = computed(() => {
@@ -289,6 +296,15 @@ const A = {
   aiKeyM: () => aiKeyM(),
   qualityToggle: (ev) => { try { localStorage.setItem('ins_ai_quality', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'لوحة جودة البيانات مفعّلة في التقارير المالية وصفحة صحة النظام مفعّلة في البيانات والنسخ' : 'لوحة جودة البيانات وصفحة صحة النظام متوقفتان', 1); refresh(); },
   matchConfSave: (ev) => { const v = parseFloat(ev.target.value); if (!(v > 0 && v <= 1)) { ev.target.value = matchConfVal.value; return toast('اكتب عتبة بين 0 و1 (مثال 0.95)'); } try { localStorage.setItem('ins_match_conf', String(v)); } catch (e) {} toast('تم حفظ عتبة المطابقة التلقائية', 1); refresh(); },
+  waAcctSave: (ev) => {
+    const raw = String(ev.target.value || '').trim();
+    if (!raw) { try { localStorage.removeItem('ins_wa_acct'); } catch (e) {} toast('تم مسح رقم واتساب المحاسب — ستختار الشات بنفسك عند المشاركة', 1); refresh(); return; }
+    let ok = false;
+    try { ok = !!(window.amanCore && typeof window.amanCore.waIntl === 'function' && window.amanCore.waIntl(raw)); } catch (e) { ok = false; }
+    if (!ok) { ev.target.value = waAcctVal.value; return toast('اكتب رقم واتساب صحيح (مثال 01xxxxxxxxx)'); }
+    try { localStorage.setItem('ins_wa_acct', raw); } catch (e) {}
+    toast('تم حفظ رقم واتساب المحاسب', 1); refresh();
+  },
   reviewToggle: (ev) => { try { localStorage.setItem('ins_sync_review', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'طابور المراجعة مفعّل' : 'طابور المراجعة متوقف', 1); refresh(); },
   alertsToggle: (ev) => { try { localStorage.setItem('ins_sync_alerts', ev.target.checked ? '1' : '0'); } catch (e) {} toast(ev.target.checked ? 'التنبيهات المجدولة مفعّلة' : 'التنبيهات المجدولة متوقفة', 1); refresh(); },
   alertDaysSave: (key, cur, ev, label) => { const v = Math.floor(Number(ev.target.value)); if (!Number.isFinite(v) || v < 0 || v > 365) { ev.target.value = cur; return toast('اكتب عدد أيام بين 0 و365'); } try { localStorage.setItem(key, String(v)); } catch (e) {} toast('تم حفظ ' + label, 1); refresh(); },
@@ -457,6 +473,13 @@ defineExpose({ refresh });
         <p v-if="aiExtraSet" class="mut">تعليمات إضافية للمساعد: مكتوبة — تُلحق بكل سؤال.</p>
         <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="qualityOnVal" @change="A.qualityToggle"> تفعيل لوحة جودة البيانات في التقارير المالية وصفحة صحة النظام في البيانات والنسخ (ins_ai_quality)</label>
         <div style="display:flex;gap:8px"><button class="btn" @click="A.aiKeyM"><span v-html="icon('sliders', 15)"></span> إعداد الذكاء الاصطناعي</button></div>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('share', 18)"></span> المشاركة عبر واتساب</h3>
+        <p class="mut">من قائمة «طباعة / تصدير» في أي شاشة اختر «مشاركة»: على أندرويد تفتح ورقة مشاركة النظام (تختار واتساب ثم الشخص من داخل واتساب)، وعلى الديسكتوب يُحفظ الملف ثم يُفتح واتساب ويب. لا إرسال تلقائي أبداً.</p>
+        <label class="mut">رقم واتساب المحاسب (اختياري — ins_wa_acct)</label>
+        <input type="tel" dir="ltr" placeholder="01xxxxxxxxx" :value="waAcctVal" @change="A.waAcctSave">
+        <p v-if="waAcctVal" class="mut">الرقم المحفوظ: <bdi dir="ltr">{{ waAcctVal }}</bdi> — يُفتح شاته مباشرة عند المشاركة من الديسكتوب، وإلا تختار الشات بنفسك.</p>
       </div>
       <div class="card">
         <h3><span v-html="icon('layers', 18)"></span> مطابقة المرتبات</h3>

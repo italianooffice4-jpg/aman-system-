@@ -178,7 +178,8 @@ list:`<path d='M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'/>`,
 file:`<path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><path d='M14 2v6h6M16 13H8M16 17H8'/>`,
 sheet:`<rect x='3' y='3' width='18' height='18' rx='2'/><path d='M3 9h18M3 15h18M9 3v18M15 3v18'/>`,
 swap:`<path d='M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3'/>`,
-trend:`<path d='M23 6l-9.5 9.5-5-5L1 18M17 6h6v6'/>`};
+trend:`<path d='M23 6l-9.5 9.5-5-5L1 18M17 6h6v6'/>`,
+share:`<circle cx='18' cy='5' r='3'/><circle cx='6' cy='12' r='3'/><circle cx='18' cy='19' r='3'/><path d='M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98'/>`};
 const ic=(n,s=18)=>`<svg viewBox='0 0 24 24' width='${s}' height='${s}' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'>${P[n]||''}</svg>`;
 const LOGO='new-logo-mark-transparent.png';
 const logo=s=>`<span class=lt style='width:${s}px;height:${s}px'><img src='${LOGO}' alt='Aman System'></span>`;
@@ -922,11 +923,13 @@ if(/^-?\d[\d,]*(\.\d+)?$/.test(t)&&!/^0\d/.test(t)&&t.replace(/\D/g,'').length<=
 const tblRows=tb=>[...tb.rows].map(r=>[...r.cells].map(c=>cellVal(cellStr(c.innerHTML))));
 function empRows(){const H=['رقم الملف','الكود','الاسم','الوظيفة','الشركة','الرقم التأميني','الرقم القومي','تاريخ الالتحاق','رقم طلب الالتحاق','تاريخ طلب الالتحاق','الأجر','خصم العامل','الحالة','حالة رسالة التأكيد','تاريخ رسالة التأكيد','ملاحظات التأكيد','نوع انتهاء الخدمة','تاريخ الانتهاء','رقم طلب الاستقالة','تاريخ طلب الاستقالة','آخر تحديث'],M=FNM();
 return [H,...EL().map(e=>{const r=calc(e),c=cfOf(e);return [M.get(e.id)||'',e.code||'',e.name||'',e.job||'',cn(e.cid),String(e.insno||''),String(e.nid||''),dmy(e.start),String(e.reqIn||''),dmy(e.reqInDate),+e.wage||0,e.status=='active'?Math.round(r.a*100)/100:'',e.status=='active'?'مؤمن عليه':'مستقيل',(e.status=='resigned'?'خروج: ':'دخول: ')+(c.st||'غير محدد'),dmy(c.dt),c.note,e.rtype||'',dmy(e.end),String(e.reqOut||''),dmy(e.reqOutDate),e._u?dmy(iso(new Date(e._u))):'']})]}
-async function rx(){const dl=await getDL();if(!window.XLSX)return toast('تعذر تحميل مكتبة Excel');let sheets=[];
+/* المشاركة العامة (15.11.20): مصنف Excel كبايتات بلا حفظ — تشاركه AmanRpt.shareCurrent() */
+async function rx(){if(!window.XLSX)return toast('تعذر تحميل مكتبة Excel');const b=reportXlsxBytes();if(!b)return toast('لا توجد جداول للتصدير في هذه الصفحة');const dl=await getDL();try{await dl.save({filename:b.filename,data:b.bytes});toast('تم حفظ ملف Excel',1);lg('تصدير Excel',`${b.filename} — ${b.count} سجل`);save()}catch(e){if(e.code!='declined')toast('تعذر الحفظ ('+(e.code||'')+')')}}
+function reportXlsxBytes(){if(!window.XLSX)return null;let sheets=[];
 if(cur=='emp')sheets=[[VT.emp,empRows()]];else{let tb=[..._r.v.querySelectorAll('table')];if(!tb.length&&cur=='comp'){const d=document.createElement('div');d.innerHTML=compTable();tb=[d.querySelector('table')]}tb.forEach((t,i)=>sheets.push([tb.length>1?VT[cur]+' '+(i+1):VT[cur],tblRows(t)]))}
-if(!sheets.length)return toast('لا توجد جداول للتصدير في هذه الصفحة');
+if(!sheets.length)return null;
 const wb=XLSX.utils.book_new();sheets.forEach(s=>{const ws=XLSX.utils.aoa_to_sheet(s[1]);ws['!cols']=(s[1][0]||[]).map((_,i)=>{let m=8;for(const r of s[1])m=Math.max(m,String(r[i]??'').length+2);return{wch:Math.min(40,m)}});XLSX.utils.book_append_sheet(wb,ws,String(s[0]).replace(/[:\\\/?*\[\]]/g,' ').slice(0,31))});wb.Workbook={Views:[{RTL:true}]};
-const n=sheets.reduce((a,s)=>a+Math.max(0,(s[1]||[]).length-1),0);try{await dl.save({filename:`report-${cur}-${today()}.xlsx`,data:XLSX.write(wb,{type:'array',bookType:'xlsx'})});toast('تم حفظ ملف Excel',1);lg('تصدير Excel',`report-${cur}-${today()}.xlsx — ${n} سجل`);save()}catch(e){if(e.code!='declined')toast('تعذر الحفظ ('+(e.code||'')+')')}}
+const n=sheets.reduce((a,s)=>a+Math.max(0,(s[1]||[]).length-1),0);return{bytes:XLSX.write(wb,{type:'array',bookType:'xlsx'}),filename:`report-${cur}-${today()}.xlsx`,count:n}}
 
 /* ===== v10 (سطح المكتب فقط): معاينة المستندات عبر Blob + فتح بالبرنامج الافتراضي ===== */
 let BU=null;
