@@ -66,12 +66,28 @@ body.fxn-on .fxdock-wrap, body.fxn-on .fxd-hint { display: none !important; }
 .fxn-in::placeholder { color: #8b93a7; font-weight: 500; }
 .fxn-in:focus { border-color: var(--acc); box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 45%, transparent); }
 
+/* زر الميك داخل مربع بحث الشريط (15.11.22 — أندرويد فقط): بجانب الخانة لا زرار عائم.
+   .fxn-sw صف مرن (خانة + ميك)؛ مع الميك تصغر الخانة حتى لا يُقصّ الزر عند اتساع الشريط. */
+.fxn-sw { display: inline-flex; align-items: center; gap: 4px; }
+.fxn-mic { flex: 0 0 auto; width: 22px; height: 22px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; display: grid; place-items: center; border-radius: 8px; -webkit-tap-highlight-color: transparent; }
+.fxn-mic svg { width: 15px; height: 15px; display: block; }
+.fxn-mic:hover, .fxn-mic:focus-visible { color: var(--acc); outline: none; }
+.fxn-search.has-mic .fxn-in { width: 100px; }
+.fxnav:hover .fxn-search.has-mic .fxn-sw, .fxnav:focus-within .fxn-search.has-mic .fxn-sw, .fxnav.open .fxn-search.has-mic .fxn-sw { max-width: 134px; }
+
 @media (max-width: 700px) {   /* الشاشات الضيقة: صف كامل العرض في أعلى الهيدر دائماً */
   .fxnav-slot { flex: 1 1 100%; order: -1; height: auto; margin: 0; }
   .fxnav { position: static; transform: none; display: flex; width: 100%; justify-content: space-around; padding: 6px 4px; }
   .fxn-it { padding: 0 2px; gap: 4px; flex: 1 1 0; min-width: 0; }
   .fxn-lb { max-width: 100%; max-height: 32px; opacity: 1; font-size: 10.5px; white-space: normal; text-align: center; line-height: 1.25; }
   .fxn-sw { flex: 1; } .fxn-in { width: 100%; min-width: 60px; }
+  .fxn-search.has-mic .fxn-in { flex: 1 1 auto; min-width: 0; width: auto; }
+  /* الشاشات الضيقة: توسيع الحقل عند التركيز (134px) كان يفيض عن العمود (61px)
+     فينزلق الميك خارج الشاشة (x=-16) بعد أول بحث صوتي — أبقِ الحقل داخل العمود.
+     (قاعدة .fxn-sw الخاصة أعلى تخصيصاً (0,5,0) من قاعدة .fxn-lb العامة،
+     فلا بد من إلغائها هي أيضاً بنفس التخصيص.) */
+  .fxnav:hover .fxn-lb, .fxnav:focus-within .fxn-lb, .fxnav.open .fxn-lb { max-width: 100%; }
+  .fxnav:hover .fxn-search.has-mic .fxn-sw, .fxnav:focus-within .fxn-search.has-mic .fxn-sw, .fxnav.open .fxn-search.has-mic .fxn-sw { max-width: 100%; }
 }
 
 /* عند تفعيل الشريط (تضيف aman-navbar.js الصنف fxn-dups على #act): أزرار #act

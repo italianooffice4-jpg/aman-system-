@@ -220,6 +220,9 @@
   }
   async function voiceAskQs() {
     if (!isNative()) { try { toast('البحث الصوتي على أندرويد بس — على الديسكتوب اكتب في البحث'); } catch (e) {} return; }
+    /* شريط الاستماع ظاهر أثناء الاستماع (15.11.22): نفس نمط الإملاء — بلا صمت
+       بعد الضغطة؛ يختفي وحده (التنبيه مؤقت) وتملأ النتائج مربع البحث بعده. */
+    try { toast('باسمعك…'); } catch (e) {}
     var r = await voiceListen();
     if (!r.ok) { try { toast(voiceErrMsg(r)); } catch (e) {} return; }
     var heard = (r.text || '').trim();
@@ -386,10 +389,27 @@
       else if (navigator.clipboard && navigator.clipboard.readText) { text = await navigator.clipboard.readText().catch(function () { return ''; }); }
     } catch (e) {}
     if (!text || !text.trim()) {
+      /* أندرويد: قراءة الحافظة برمجياً قد تُرفض في WebView — صندوق لصق يدوي
+         (قائمة «لصق» في حقل النص شغالة دائماً من النظام) بدل رسالة «فاضية» فقط. */
+      if (isNative()) { sharePasteBox(); return; }
       try { toast('الحافظة فاضية — انسخ رسالة الواتساب الأول (من واتساب ويب: حدّد الرسالة ← نسخ)، وبعدين اضغط «لصق وتحليل»'); } catch (e) {}
       return;
     }
-    shareOpenDraft(text, 'desktop');
+    shareOpenDraft(text, isNative() ? 'android' : 'desktop');
+  }
+  /* صندوق اللصق اليدوي (أندرويد): رسالة واتساب تُنسخ من واتساب وتُلصق هنا. */
+  function sharePasteBox() {
+    var h = '<h3>ابعتها لأمان — لصق رسالة</h3>' +
+      '<p class="mut">انسخ رسالة الواتساب من واتساب (اضغط مطولاً على الرسالة ← نسخ)، وبعدين الصقها هنا (اضغط مطولاً في الخانة ← لصق)، واضغط «تحليل».</p>' +
+      '<textarea id="sh_paste" rows="6" style="width:100%" placeholder="الصق رسالة الواتساب هنا…"></textarea>' +
+      '<div class="row"><button class="btn" onclick="sharePasteGo()">تحليل</button><button class="btn s" onclick="closeM()">إلغاء</button></div>';
+    try { openM(h, 560); } catch (e) {}
+  }
+  function sharePasteGo() {
+    var el = document.getElementById('sh_paste');
+    var text = el ? el.value : '';
+    if (!text || !text.trim()) { try { toast('الخانة فاضية — الصق الرسالة الأول'); } catch (e) {} return; }
+    shareOpenDraft(text, 'android');
   }
   // أندرويد: رسالة مشاركة من واتساب (ACTION_SEND) — يلتقطها الغراء بعد التشغيل.
   function shareCheckNative() {
@@ -631,6 +651,7 @@
     ask: voiceAsk, askQs: voiceAskQs, stop: voiceStop, listen: voiceListen, speak: voiceSpeak,
     dictate: voiceDictate, route: voiceRoute, go: voiceGo,
     shareOpenDraft: shareOpenDraft, sharePaste: sharePaste, shareSaveDraft: shareSaveDraft,
+    sharePasteBox: sharePasteBox, sharePasteGo: sharePasteGo,
     fieldOpen: fieldOpen, fieldClose: fieldClose, fieldSearch: fieldSearch,
     fieldVoiceSearch: fieldVoiceSearch, fieldNote: fieldNote,
     onboardOpen: onboardOpen, onboardSend: onboardSend, onboardPick: onboardPick,
@@ -645,6 +666,8 @@
   window.voiceDictate = voiceDictate;
   window.voiceGo = voiceGo;
   window.sharePaste = sharePaste;
+  window.sharePasteBox = sharePasteBox;
+  window.sharePasteGo = sharePasteGo;
   window.shareOpenDraft = shareOpenDraft;
   window.shareSaveDraft = shareSaveDraft;
   window.fieldOpen = fieldOpen;
