@@ -1,7 +1,7 @@
 {
   "name": "aman-system",
   "productName": "Aman System",
-  "version": "15.11.20",
+  "version": "15.11.21",
   "description": "نظام إدارة التأمينات — نسخة سطح المكتب",
   "main": "main.js",
   "private": true,
