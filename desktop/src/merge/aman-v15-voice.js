@@ -35,13 +35,30 @@
   function vibrate() { try { if (navigator.vibrate) navigator.vibrate(30); } catch (e) {} }
   function escHtml(s) { try { return esc(String(s == null ? '' : s)); } catch (e) { var d = document.createElement('div'); d.textContent = String(s == null ? '' : s); return d.innerHTML; } }
 
-  // ---------- الاستماع (push-to-talk) ----------
-  var _listen = { active: false, partial: '', alts: [], timer: null, finish: null };
-  function voiceListen() {
+  // ---------- الاستماع (push-to-talk) — سريع: نتائج حيّة + إيقاف مبكر ----------
+  // المشكلة المقاسة (15.11.22): الضغطة ← النتيجة ~5.7s لأن الكود كان ينتظر
+  // النتيجة النهائية من محرّك جوجل (كشف الصمت + رفع الصوت + تعرّف على
+  // الشبكة)، بينما البحث نفسه 22ms فقط فوق 555 موظفاً. الإصلاح:
+  //   1) كل partial يُسلَّم فوراً عبر opts.onPartial فيُبحث عنه حياً.
+  //   2) إن ثبت النص المسموع 1.2s بلا تغيير نوقف الاستماع مبكراً (stop()
+  //      يجبر النتيجة النهائية) بدل انتظار صمت جوجل الطويل.
+  //   3) إذن الميكروفون يُفحص مرة واحدة في الجلسة بدل كل ضغطة.
+  //   4) احتياطي: إن لم تُنهِ stop() الاستماع خلال 2.5s ننهيه بالنص الجزئي.
+  var _listen = { active: false, partial: '', alts: [], timer: null, finish: null, stableTimer: null, stopTimer: null, onPartial: null };
+  var _permOk = false;
+  var VOICE_STABLE_MS = 1200;
+  var VOICE_STOP_FALLBACK_MS = 2500;
+  function voiceListen(opts) {
+    opts = opts || {};
+    var stableMs = opts.stableMs != null ? opts.stableMs : VOICE_STABLE_MS;
     if (!isNative()) return Promise.resolve({ ok: false, reason: 'android-only' });
     var SR = capPlugins().SpeechRecognition;
     if (!SR) return Promise.resolve({ ok: false, reason: 'no-plugin' });
-    return Promise.resolve()
+    // الإذن: يُفحص مرة واحدة في الجلسة؛ الضغطات التالية تتخطى جولتي
+    // available/checkPermissions على الجسر.
+    var permReady;
+    if (_permOk) permReady = Promise.resolve(null);
+    else permReady = Promise.resolve()
       .then(function () { return SR.available().catch(function () { return { available: false }; }); })
       .then(function (av) {
         if (av && av.available === false) return { ok: false, reason: 'unavailable' };
@@ -49,48 +66,73 @@
           if (p && p.speechRecognition && p.speechRecognition !== 'granted') {
             return SR.requestPermissions().catch(function () { return null; }).then(function (r) {
               if (r && r.speechRecognition && r.speechRecognition !== 'granted') return { ok: false, reason: 'denied' };
+              _permOk = true;
               return null;
             });
           }
+          _permOk = true;
           return null;
         });
-      })
-      .then(function (blocked) {
-        if (blocked) return blocked;
-        return new Promise(function (resolve) {
-          var done = false;
-          _listen.active = true; _listen.partial = ''; _listen.alts = [];
-          var finish = function (res) {
-            if (done) return; done = true; _listen.active = false;
-            try { SR.removeAllListeners(); } catch (e) {}
-            try { SR.stop().catch(function () {}); } catch (e) {}
-            if (_listen.timer) { clearTimeout(_listen.timer); _listen.timer = null; }
-            resolve(res);
-          };
-          _listen.finish = finish;
-          try {
-            SR.addListener('partialResults', function (d) {
-              if (d && d.matches && d.matches.length) { _listen.partial = d.matches[0]; voiceChip(_listen.partial); }
-            });
-          } catch (e) {}
-          try {
-            SR.addListener('listeningState', function (d) {
-              if (d && d.status === false) finish({ ok: true, text: _listen.partial || '', alternatives: _listen.alts });
-            });
-          } catch (e) {}
-          _listen.timer = setTimeout(function () { finish({ ok: true, text: _listen.partial || '', alternatives: _listen.alts, timeout: true }); }, 25000);
-          vibrate();
-          SR.start({ language: 'ar-EG', maxResults: 3, prompt: 'اسمعك…', popup: false, partialResults: true })
-            .then(function (r) {
-              if (r && r.matches && r.matches.length) {
-                _listen.alts = r.matches;
-                if (!_listen.partial) _listen.partial = r.matches[0];
-                finish({ ok: true, text: _listen.partial || '', alternatives: r.matches });
-              }
-            })
-            .catch(function (e) { finish({ ok: false, reason: 'start-failed', error: String((e && e.message) || e) }); });
-        });
       });
+    return permReady.then(function (blocked) {
+      if (blocked) return blocked;
+      return new Promise(function (resolve) {
+        var done = false;
+        _listen.active = true; _listen.partial = ''; _listen.alts = [];
+        _listen.onPartial = typeof opts.onPartial === 'function' ? opts.onPartial : null;
+        var finish = function (res) {
+          if (done) return; done = true; _listen.active = false;
+          try { SR.removeAllListeners(); } catch (e) {}
+          try { SR.stop().catch(function () {}); } catch (e) {}
+          if (_listen.timer) { clearTimeout(_listen.timer); _listen.timer = null; }
+          if (_listen.stableTimer) { clearTimeout(_listen.stableTimer); _listen.stableTimer = null; }
+          if (_listen.stopTimer) { clearTimeout(_listen.stopTimer); _listen.stopTimer = null; }
+          _listen.onPartial = null;
+          resolve(res);
+        };
+        _listen.finish = finish;
+        var armStable = function () {
+          if (_listen.stableTimer) clearTimeout(_listen.stableTimer);
+          if (_listen.stopTimer) clearTimeout(_listen.stopTimer);
+          if (!stableMs || !_listen.partial) return;
+          _listen.stableTimer = setTimeout(function () {
+            if (done || !_listen.active || !_listen.partial) return;
+            // النص ثبت: المستخدم توقف عن الكلام — أوقف الاستماع مبكراً
+            // فيجبر المحرّك النتيجة النهائية بدل انتظار صمته الطويل.
+            try { SR.stop().catch(function () {}); } catch (e) {}
+            _listen.stopTimer = setTimeout(function () {
+              finish({ ok: true, text: _listen.partial || '', alternatives: _listen.alts, stopped: true });
+            }, VOICE_STOP_FALLBACK_MS);
+          }, stableMs);
+        };
+        try {
+          SR.addListener('partialResults', function (d) {
+            if (d && d.matches && d.matches.length) {
+              _listen.partial = d.matches[0];
+              voiceChip(_listen.partial);
+              if (_listen.onPartial) { try { _listen.onPartial(_listen.partial); } catch (e) {} }
+              armStable();
+            }
+          });
+        } catch (e) {}
+        try {
+          SR.addListener('listeningState', function (d) {
+            if (d && d.status === false) finish({ ok: true, text: _listen.partial || '', alternatives: _listen.alts });
+          });
+        } catch (e) {}
+        _listen.timer = setTimeout(function () { finish({ ok: true, text: _listen.partial || '', alternatives: _listen.alts, timeout: true }); }, 25000);
+        vibrate();
+        SR.start({ language: 'ar-EG', maxResults: 3, prompt: 'اسمعك…', popup: false, partialResults: true })
+          .then(function (r) {
+            if (r && r.matches && r.matches.length) {
+              _listen.alts = r.matches;
+              if (!_listen.partial) _listen.partial = r.matches[0];
+              finish({ ok: true, text: _listen.partial || '', alternatives: r.matches });
+            }
+          })
+          .catch(function (e) { _permOk = false; finish({ ok: false, reason: 'start-failed', error: String((e && e.message) || e) }); });
+      });
+    });
   }
   function voiceStop() {
     try { if (_listen.finish) _listen.finish({ ok: true, text: _listen.partial || '', alternatives: _listen.alts, stopped: true }); } catch (e) {}
@@ -197,10 +239,18 @@
     }
     host.innerHTML = '<p class="mut">مفيش نتيجة لـ «' + escHtml(heard) + '» — جرّب تقول الاسم أو الكود أو رقم الطلب.</p>' + hint;
   }
+  // نتائج مؤقتة حيّة في نافذة البحث القديمة أثناء الكلام: تُعرض فقط
+  // إن وجدت نتائج فعلاً — بلا وميض «مفيش نتيجة» على جزئي ناقص،
+  // وبلا تنفيذ أوامر قبل اكتمال النص (الأوامر للنتيجة النهائية فقط).
+  function voiceLiveLegacy(text) {
+    var F = F2(); if (!F) return;
+    var res = F.routeVoice(text, [], voiceData(), { allowSensitive: voiceSensitive() });
+    if (res.kind === 'search' && res.results && res.results.length) renderVoiceResults(res.results, text);
+  }
   async function voiceAsk() {
     if (!isNative()) { try { toast('البحث الصوتي على أندرويد بس — على الديسكتوب اكتب في البحث'); } catch (e) {} return; }
     voiceChip('…');
-    var r = await voiceListen();
+    var r = await voiceListen({ onPartial: voiceLiveLegacy });
     voiceChip(false);
     if (!r.ok) { try { toast(voiceErrMsg(r)); } catch (e) {} return; }
     var heard = (r.text || '').trim();
@@ -218,12 +268,37 @@
     try { if (window.AmanCore && window.AmanCore.host && typeof window.AmanCore.host.closeSearch === 'function') { window.AmanCore.host.closeSearch(); return true; } } catch (e) {}
     return false;
   }
+  // يملأ مربع بحث QuickSearch بنص (جزئي أو نهائي) ويشغّل بحثه فوراً —
+  // النتائج المؤقتة تظهر أثناء الكلام، لا بعد النتيجة النهائية.
+  // حارس الخصوصية نفسه: رقم قومي/تأميني كامل بلا إذن حساس لا يُملأ أبداً.
+  function qsFillLive(text) {
+    var F = F2(); if (!F) return false;
+    var heard = (text || '').trim();
+    if (!heard) return false;
+    var digits = F.digitsFromSpeech(heard);
+    if (digits.length && !voiceSensitive()) {
+      var d0 = digits[0];
+      if (d0.length === 14 || d0.length === 8) return false;
+    }
+    var qEl = document.querySelector('.at-qs input');
+    if (!qEl) return false;
+    var qtext = heard;
+    if (digits.length) {
+      var toks = heard.split(' ').filter(Boolean);
+      var allNum = toks.every(function (t) { return /^\d+$/.test(t) || F.arWordsToNumber(t) != null; });
+      if (allNum) qtext = digits[0];
+    }
+    if (qEl.value === qtext) return true;
+    qEl.value = qtext;
+    try { qEl.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+    return true;
+  }
   async function voiceAskQs() {
     if (!isNative()) { try { toast('البحث الصوتي على أندرويد بس — على الديسكتوب اكتب في البحث'); } catch (e) {} return; }
     /* شريط الاستماع ظاهر أثناء الاستماع (15.11.22): نفس نمط الإملاء — بلا صمت
        بعد الضغطة؛ يختفي وحده (التنبيه مؤقت) وتملأ النتائج مربع البحث بعده. */
     try { toast('باسمعك…'); } catch (e) {}
-    var r = await voiceListen();
+    var r = await voiceListen({ onPartial: function (t) { qsFillLive(t); } });
     if (!r.ok) { try { toast(voiceErrMsg(r)); } catch (e) {} return; }
     var heard = (r.text || '').trim();
     if (!heard) { try { toast('مسمعتش حاجة — جرّب تاني'); } catch (e) {} return; }
@@ -244,14 +319,7 @@
     }
     var qEl = document.querySelector('.at-qs input');
     if (!qEl) { voiceRoute(heard, r.alternatives || []); return; }
-    var qtext = heard;
-    if (digits.length) {
-      var toks = heard.split(' ').filter(Boolean);
-      var allNum = toks.every(function (t) { return /^\d+$/.test(t) || F.arWordsToNumber(t) != null; });
-      if (allNum) qtext = digits[0];
-    }
-    qEl.value = qtext;
-    try { qEl.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+    qsFillLive(heard);
     try { qEl.focus(); } catch (e) {}
     voiceSpeak(res.kind === 'search' ? ('لقيت ' + res.results.length + ' نتائج') : 'مفيش نتيجة');
   }
@@ -479,7 +547,10 @@
   }
   async function fieldVoiceSearch() {
     if (!isNative()) { try { toast('البحث الصوتي على أندرويد بس'); } catch (e) {} return; }
-    var r = await voiceListen();
+    var r = await voiceListen({ onPartial: function (t) {
+      var qEl = document.getElementById('fieldQ');
+      if (qEl) { qEl.value = t; fieldSearch(); }
+    } });
     if (!r.ok) { try { toast(voiceErrMsg(r)); } catch (e) {} return; }
     var heard = (r.text || '').trim();
     if (!heard) { try { toast('مسمعتش حاجة — جرّب تاني'); } catch (e) {} return; }
@@ -492,7 +563,9 @@
     var e = S.emps.find(function (x) { return x.id === empId; });
     if (!e) return;
     try { toast('باسمعك… قول الملاحظة على «' + e.name + '»'); } catch (ex) {}
-    var r = await voiceListen();
+    // الملاحظة جملة كاملة وقد يتوقف فيها المتكلم للتفكير — نافذة ثبات
+    // أطول (2.5s) حتى لا يقطع الإيقاف المبكر بقية الجملة.
+    var r = await voiceListen({ stableMs: 2500 });
     if (!r.ok) { try { toast(voiceErrMsg(r)); } catch (ex2) {} return; }
     var text = (r.text || '').trim();
     if (!text) { try { toast('مسمعتش حاجة — الملاحظة متسجلتش'); } catch (ex3) {} return; }
