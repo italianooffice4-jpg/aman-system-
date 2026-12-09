@@ -71,7 +71,17 @@ for (const [name, needle] of [
   ['doPdf ترجع النتيجة {ok, path}', "return { ok: false, reason: 'print-frame' }"],
   ['shareFile المنفذ موجود', 'async function shareFile(o)'],
   ['shareFile: مسار native عبر Filesystem + Share', "P.Filesystem.writeFile({ path: filename, data: b64Of(bytes), directory: 'CACHE' })"],
-  ['shareFile: مسار wa-web عبر desk.saveFile', 'desk.saveFile({ filename, data: b64Of(bytes), mime: o.mime || \'\' })'],
+  ['shareFile: مسار wa-web عبر desk.saveFile', 'desk.saveFile({ filename, data: b64Of(bytes), mime: f.mime || \'\' })'],
+  ['shareFiles يشارك قائمة ملفات', 'async function shareFiles(list)'],
+  ['shareFiles: ملفان ← files[] (Share v8)', 'opts.files = urls'],
+  ['shareFile غلاف فوق shareFiles', 'async function shareFile(o) { return shareFiles([o]); }'],
+  ['مشاركة الملفين معاً', 'async function shareMonthlyBoth()'],
+  ['الملفان: Excel بايتات + PDF بمساره', "{ filename: p.filename, path: p.path },"],
+  ['اختيار التصدير داخل زر التصدير (بلا زرار مستقل)', 'function monthlyExportChoice(kind)'],
+  ['اختيار التصدير: «حفظ» و «مشاركة واتساب»', 'مشاركة واتساب</button>'],
+  ['زرا التصدير يفتحان اختيار التصدير', "acctxlsx: () => monthlyExportChoice('xlsx')"],
+  ['نافذة مشاركة المحاسب (Excel + PDF + الملفان)', 'onclick="AmanRpt.shareMonthlyBoth()"'],
+  ['PDF المحاسب معطّل بلا ديسكتوب مع توضيح', "مشاركة PDF والملفين معاً متاحة على الديسكتوب فقط"],
   ['shareFile: لا wa.me مبني هنا — الرابط من النواة', "core.waShareUrl(waNumber(), filename)"],
   ['shareSavedFile يفتح واتساب ويب بعد الحفظ', 'function shareSavedFile(path, filename)'],
   ['shareCurrent: Excel من reportXlsxBytes وإلا HTML', "window.reportXlsxBytes();"],
@@ -82,16 +92,15 @@ for (const [name, needle] of [
   ['النافذة تُدرج زر المشاركة بعد زر PDF لا قبله', 'pdfBtn.insertAdjacentHTML(\'afterend\', \'<button type="button" class="btn s rpx-x" onclick="AmanRpt.shareCurrent()"'],
   ['monthlyXlsxBuffer يبني بلا حفظ', 'async function monthlyXlsxBuffer()'],
   ['monthlyPdfFile يرجع {ok, path}', 'async function monthlyPdfFile()'],
-  ['نافذة مشاركة المحاسب (Excel + PDF)', 'function monthlyShare()'],
-  ['PDF المحاسب معطّل بلا ديسكتوب مع توضيح', "مشاركة PDF متاحة على الديسكتوب فقط"],
-  ['زر «مشاركة» في تبويب المحاسب', 'data-a="acctshare">مشاركة</button>'],
-  ['إجراء acctshare مسجّل', 'acctshare: () => monthlyShare(),'],
+  ['نافذة مشاركة المحاسب موجودة', 'function monthlyShare()'],
+  ['نافذة مشاركة المحاسب تُبنى ولو لم يُعرض التقرير بعد', 'if (!b) { b = monthlyData(); if (!b) return; }'],
   ['xlsxBytes على تقارير المعاينة (شهري/يناير/مرتبات/إداري/منشئ)', 'xlsxBytes: () => buildXlsx(sheets)'],
-  ['AmanRpt يصدّر دوال المشاركة', 'shareFile, shareSavedFile, shareCurrent, shareMonthlyXlsx, shareMonthlyPdf, monthlyShare, monthlyXlsxBuffer, monthlyPdfFile'],
+  ['AmanRpt يصدّر دوال المشاركة', 'shareFile, shareFiles, shareSavedFile, shareCurrent, shareMonthlyXlsx, shareMonthlyPdf, shareMonthlyBoth, monthlyShare, monthlyExportChoice, monthlyExportSave, monthlyExportShare, monthlyXlsxBuffer, monthlyPdfFile'],
   ['window.AmanShare مكشوفة', 'window.AmanShare = { shareFile, shareSavedFile, shareCurrent };'],
   ['رقم المحاسب يُقرأ من ins_wa_acct', "localStorage.getItem('ins_wa_acct')"],
 ]) check('الغراء: ' + name, repD.includes(needle), needle.slice(0, 60));
 check('الغراء: لا رابط wa.me/ مبني في الغراء (النواة تملكه)', !repD.includes('https://wa.me/'));
+check('الغراء: لا زرار مشاركة مستقل في تبويب المحاسب (الاختيار داخل زر التصدير)', !repD.includes('data-a="acctshare"') && !repD.includes("acctshare: () =>"));
 
 // ---------- د: حراس ساكنة — main/preload + الإعدادات ----------
 const main = read('desktop/main.js');
