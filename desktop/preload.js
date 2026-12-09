@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('desk', {
   refocus: () => ipcRenderer.invoke('desk:refocus'),
   printHtml: (html, opts) => ipcRenderer.invoke('desk:printHtml', html, opts),
   pdf: (html, opts) => ipcRenderer.invoke('desk:pdf', html, opts),
+  saveFile: (o) => ipcRenderer.invoke('desk:saveFile', o),
   dbStatus: () => ipcRenderer.invoke('desk:dbStatus'),
   dbSave: (o) => ipcRenderer.invoke('desk:dbSave', o),
   dbMigrate: (o) => ipcRenderer.invoke('desk:dbMigrate', o),

@@ -201,15 +201,18 @@
     if (window.desk && typeof desk.pdf === 'function') {
       try {
         const r = await desk.pdf(html, { filename: safeName(filename) });
-        if (r && r.ok) toastX('تم حفظ ملف PDF', 1); else if (r && !r.cancel) toastX('تعذر إنشاء PDF: ' + (r.err || ''));
-      } catch (e) { toastX('تعذر إنشاء PDF'); }
-      return;
+        if (r && r.ok) { toastX('تم حفظ ملف PDF', 1); return r; }
+        if (r && !r.cancel) toastX('تعذر إنشاء PDF: ' + (r.err || ''));
+        return r || { ok: false };
+      } catch (e) { toastX('تعذر إنشاء PDF'); return { ok: false }; }
     }
     toastX('في نافذة الطباعة اختر الطابعة «حفظ كـ PDF» (Save as PDF). التصدير المباشر يحتاج مثبّتًا مبنيًا من الإصدار 15.6', 1);
     printViaFrame(html);
+    return { ok: false, reason: 'print-frame' };
   }
-  async function saveXlsx(sheets, filename) {
-    if (!window.XLSX) return toastX('تعذر تحميل مكتبة Excel');
+  /* بناء مصنف Excel كبايتات بلا حفظ (15.11.20 — تشاركه المشاركة العامة). */
+  function buildXlsx(sheets) {
+    if (!window.XLSX) return null;
     const wb = XLSX.utils.book_new();
     sheets.forEach((s, i) => {
       const aoa = [s.cols.map((c) => c.l)].concat(s.rows.map((r) => r.raw));
@@ -218,7 +221,122 @@
       XLSX.utils.book_append_sheet(wb, ws, String(s.name || ('ورقة' + (i + 1))).replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || ('ورقة' + (i + 1)));
     });
     wb.Workbook = { Views: [{ RTL: true }] };
-    try { const dl = await getDL(); await dl.save({ filename: safeName(filename) + '.xlsx', data: XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) }); toastX('تم حفظ ملف Excel', 1); } catch (e) { if (!e || e.code != 'declined') toastX('تعذر الحفظ'); }
+    return XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+  }
+  async function saveXlsx(sheets, filename) {
+    if (!window.XLSX) return toastX('تعذر تحميل مكتبة Excel');
+    const data = buildXlsx(sheets);
+    try { const dl = await getDL(); await dl.save({ filename: safeName(filename) + '.xlsx', data }); toastX('تم حفظ ملف Excel', 1); } catch (e) { if (!e || e.code != 'declined') toastX('تعذر الحفظ'); }
+  }
+
+  /* ============================ المشاركة العامة (15.11.20) ============================
+     مساعد مشاركة عام لأي ملف في التطبيق — ليس حصراً على تقرير المحاسب:
+     - أندرويد: ورقة مشاركة النظام عبر إضافتي Capacitor (Share + Filesystem)؛
+       المستخدم يختار واتساب أو أي تطبيق، ثم الشخص من داخل ذلك التطبيق.
+     - ديسكتوب (Electron): حفظ الملف عبر desk:saveFile ثم فتح واتساب ويب؛
+       إن حُفظ رقم المحاسب (ins_wa_acct) يُفتح شاته مباشرة برابط wa.me.
+     - غير ذلك: حفظ الملف فقط. لا إرسال تلقائي أبداً. */
+  const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  function capPlugins() { try { const C = window.Capacitor; return (C && C.Plugins) ? C.Plugins : null; } catch (e) { return null; } }
+  function isNative() { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform()); } catch (e) { return false; } }
+  function waNumber() { try { return localStorage.getItem('ins_wa_acct') || ''; } catch (e) { return ''; } }
+  function b64Of(bytes) {
+    const u = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+    let s = '';
+    for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  /* مشاركة ملف أو أكثر: قائمة [{filename, data, mime, path}] — path يعني
+     الملف محفوظ already على الديسكتوب (لا يُعاد حفظه). */
+  async function shareFiles(list) {
+    const core = F2();
+    const P = capPlugins();
+    const env = {
+      isAndroid: isNative(),
+      isDesktop: !!(window.desk),
+      hasShare: !!(P && P.Share && typeof P.Share.share === 'function'),
+      hasFilesystem: !!(P && P.Filesystem && typeof P.Filesystem.writeFile === 'function'),
+      hasSaveFile: !!(window.desk && typeof desk.saveFile === 'function'),
+    };
+    const target = (core && typeof core.shareTarget === 'function') ? core.shareTarget(env) : 'save';
+    const fileBytes = (f) => (typeof f.data === 'string' ? new TextEncoder().encode(f.data) : new Uint8Array(f.data || []));
+    if (target === 'native') {
+      try {
+        const urls = [];
+        for (const f of list) {
+          if (f.data == null) continue; // ملف محفوظ already بلا بايتات — لا يمكن إرفاقه من الورقة
+          const filename = safeName(f.filename || 'ملف');
+          const bytes = fileBytes(f);
+          await P.Filesystem.writeFile({ path: filename, data: b64Of(bytes), directory: 'CACHE' });
+          const uri = await P.Filesystem.getUri({ path: filename, directory: 'CACHE' });
+          urls.push(uri.uri);
+        }
+        if (!urls.length) { toastX('لا توجد ملفات للمشاركة'); return { ok: false }; }
+        const opts = { title: 'Aman System', text: (core && core.waText) ? core.waText(list[0].filename) : (list[0].filename || 'ملف'), dialogTitle: 'مشاركة عبر' };
+        if (urls.length === 1) opts.url = urls[0]; else opts.files = urls;
+        await P.Share.share(opts);
+        return { ok: true, via: 'native' };
+      } catch (e) { toastX('تعذرت المشاركة'); return { ok: false, err: String((e && e.message) || e) }; }
+    }
+    if (target === 'wa-web') {
+      try {
+        let firstPath = null;
+        for (const f of list) {
+          if (f.path) { if (!firstPath) firstPath = f.path; continue; }
+          const filename = safeName(f.filename || 'ملف');
+          const bytes = fileBytes(f);
+          const r = await desk.saveFile({ filename, data: b64Of(bytes), mime: f.mime || '' });
+          if (!r || !r.ok) return { ok: false, cancel: !!(r && r.cancel) };
+          if (!firstPath) firstPath = r.path;
+        }
+        if (!firstPath) { toastX('لا توجد ملفات للمشاركة'); return { ok: false }; }
+        return shareSavedFile(firstPath, list[0].filename);
+      } catch (e) { toastX('تعذرت المشاركة'); return { ok: false }; }
+    }
+    try {
+      const dl = await getDL();
+      for (const f of list) {
+        if (f.path || f.data == null) continue;
+        await dl.save({ filename: safeName(f.filename || 'ملف'), data: fileBytes(f) });
+      }
+      toastX('تم حفظ الملفات', 1);
+      return { ok: true, via: 'save' };
+    } catch (e) { if (!e || e.code != 'declined') toastX('تعذر الحفظ'); return { ok: false }; }
+  }
+  async function shareFile(o) { return shareFiles([o]); }
+  function shareSavedFile(path, filename) {
+    const core = F2();
+    const url = (core && typeof core.waShareUrl === 'function') ? core.waShareUrl(waNumber(), filename) : 'https://web.whatsapp.com/';
+    try { window.open(url, '_blank'); } catch (e) { /* لا شيء */ }
+    toastX('تم حفظ الملف — افتح واتساب ويب وأرفقه (علامة المشبك)', 1);
+    return { ok: true, via: 'wa-web', path };
+  }
+  /* مشاركة التقرير الحالي من نافذة «طباعة / تصدير»: Excel إن وُجدت جداول، وإلا HTML. */
+  async function shareCurrent() {
+    if (typeof _r === 'undefined' || !_r) return;
+    closeM();
+    try {
+      if (typeof window.reportXlsxBytes === 'function') {
+        const b = window.reportXlsxBytes();
+        if (b && b.bytes) return shareFile({ filename: b.filename, data: b.bytes, mime: XLSX_MIME });
+      }
+    } catch (e) { /* لا شيء — ننتقل لمشاركة HTML */ }
+    return shareFile({ filename: 'report-' + cur + '-' + today() + '.html', data: _r.h, mime: 'text/html' });
+  }
+  /* مشاركة المستند المعايَن في شريط المعاينة: PDF محفوظ على الديسكتوب، وإلا Excel، وإلا HTML. */
+  async function sharePreview(o, orient) {
+    if (window.desk && typeof desk.pdf === 'function') {
+      const r = await doPdf(o.build(orient, false), o.title);
+      if (r && r.ok && r.path) return shareSavedFile(r.path, safeName(o.title) + '.pdf');
+      if (r && r.cancel) return { ok: false, cancel: true };
+    }
+    if (typeof o.xlsxBytes === 'function') {
+      try {
+        const b = o.xlsxBytes();
+        if (b) return shareFile({ filename: safeName(o.title) + '.xlsx', data: b, mime: XLSX_MIME });
+      } catch (e) { /* لا شيء — ننتقل لمشاركة HTML */ }
+    }
+    return shareFile({ filename: safeName(o.title) + '.html', data: o.build(orient, false), mime: 'text/html' });
   }
 
   /* معاينة داخل الصفحة: o = { title, build(orient, pv)->html, orient, sides, xlsx() } */
@@ -233,7 +351,7 @@
       (o.sides ? '<label class="rpv-l"><input type="checkbox" id="rpv-dx" checked> طباعة الوجهين</label>' : '') +
       '<span class="rpv-z"><button type="button" id="rpv-zm" aria-label="تصغير">−</button><span id="rpv-zl">١٠٠٪</span><button type="button" id="rpv-zp" aria-label="تكبير">+</button></span>' +
       (o.xlsx ? '<button type="button" class="btn s sm" id="rpv-x">Excel</button>' : '') +
-      '<button type="button" class="btn s sm" id="rpv-pdf">PDF</button><button type="button" class="btn sm" id="rpv-pr">طباعة</button><button type="button" class="rpv-c" id="rpv-cl" aria-label="إغلاق">×</button></div>' +
+      '<button type="button" class="btn s sm" id="rpv-pdf">PDF</button><button type="button" class="btn s sm" id="rpv-sh">مشاركة</button><button type="button" class="btn sm" id="rpv-pr">طباعة</button><button type="button" class="rpv-c" id="rpv-cl" aria-label="إغلاق">×</button></div>' +
       '<iframe id="rpv-f" title="معاينة الطباعة"></iframe>';
     document.body.appendChild(ov);
     const fr = q$('#rpv-f', ov), sel = q$('#rpv-or', ov); sel.value = orient;
@@ -244,13 +362,14 @@
     q$('#rpv-zp', ov).onclick = () => { zoom = Math.min(2, +(zoom + .1).toFixed(2)); q$('#rpv-zl', ov).textContent = num(Math.round(zoom * 100)) + '٪'; try { fr.contentDocument.body.style.zoom = zoom; } catch (e) { /* لا شيء */ } };
     q$('#rpv-pr', ov).onclick = () => doPrint(o.build(orient, false), o.sides && dx());
     q$('#rpv-pdf', ov).onclick = () => doPdf(o.build(orient, false), o.title);
+    q$('#rpv-sh', ov).onclick = () => sharePreview(o, orient);
     if (o.xlsx) q$('#rpv-x', ov).onclick = () => o.xlsx();
     q$('#rpv-cl', ov).onclick = closePreview;
     document.addEventListener('keydown', escKey, true);
     paint();
     q$('#rpv-pr', ov).focus();
   }
-  const previewDoc = (o, orient) => preview({ title: o.title, orient, sides: !!o.sheets && o.sheets.length > 1 && o.sides, xlsx: o.xlsx, build: (or, pv) => docHtml(o, or, pv) });
+  const previewDoc = (o, orient) => preview({ title: o.title, orient, sides: !!o.sheets && o.sheets.length > 1 && o.sides, xlsx: o.xlsx, xlsxBytes: o.xlsxBytes, build: (or, pv) => docHtml(o, or, pv) });
 
   /* ============================ التقرير الشهري (72) ============================ */
   const mo0 = () => new Date().toISOString().slice(0, 7);
@@ -273,7 +392,9 @@
     const body = '<div class="kp">' + kp.map(([l, v]) => '<div><b>' + v + '</b><span>' + E(l) + '</span></div>').join('') + '</div>' +
       '<p class="note">المحتسب: كل من كان مؤمنًا عليه في أي يوم من الشهر، بالأجر الحالي المسجّل بالبرنامج (البرنامج لا يحتفظ بأجور الشهور السابقة).</p>' +
       '<h2>ملخص الشركات</h2>' + tableHtml(dsC) + '<h2>الالتحاقات الجديدة (' + num(hires.length) + ')</h2>' + tableHtml(dsH) + '<h2>الاستقالات (' + num(leaves.length) + ')</h2>' + tableHtml(dsL);
-    return { title, sub: 'تقرير شهري', body, xlsx: () => saveXlsx([{ name: 'ملخص الشركات', ...dsC }, { name: 'الالتحاقات', ...dsH }, { name: 'الاستقالات', ...dsL }, { name: 'كشف الشهر', ...dsR }], 'تقرير-شهري-' + mo + (co ? '-' + cnm(co) : '')) };
+    const sheets = [{ name: 'ملخص الشركات', ...dsC }, { name: 'الالتحاقات', ...dsH }, { name: 'الاستقالات', ...dsL }, { name: 'كشف الشهر', ...dsR }];
+    const fname = 'تقرير-شهري-' + mo + (co ? '-' + cnm(co) : '');
+    return { title, sub: 'تقرير شهري', body, xlsx: () => saveXlsx(sheets, fname), xlsxBytes: () => buildXlsx(sheets) };
   }
 
   /* ============================ توقع زيادات يناير (73) ============================ */
@@ -301,7 +422,8 @@
     const body = '<div class="kp">' + kp.map(([l, v]) => '<div><b>' + E(v) + '</b><span>' + E(l) + '</span></div>').join('') + '</div>' +
       '<p class="note">الفروض: الحد الأدنى ' + mny(fc.min) + ' • الحد الأقصى ' + mny(fc.max) + ' • حصة العامل ' + num(fc.emp) + '٪ • حصة صاحب العمل ' + num(fc.er) + '٪' + (+fc.raise ? ' • زيادة أجور ' + num(fc.raise) + '٪' : '') + ' (مقابل الحالي: ' + mny(f.cur.min) + ' / ' + mny(f.cur.max) + ' / ' + num(f.cur.emp) + '٪ / ' + num(f.cur.er) + '٪). تقدير للتخطيط وليس إشعارًا رسميًا؛ يُراجَع مع الهيئة القومية للتأمين الاجتماعي (القانون 148 لسنة 2019).</p>' +
       '<h2>حسب الشركة</h2>' + tableHtml(dsC) + '<h2>الموظفون الذين تتغير اشتراكاتهم (' + num(f.affected.length) + ')</h2>' + tableHtml(dsE);
-    return { title: 'توقع زيادات يناير 2027 على الاشتراكات' + (fc.co ? ' — ' + cnm(fc.co) : ''), sub: 'القانون 148 لسنة 2019', body, xlsx: () => saveXlsx([{ name: 'حسب الشركة', ...dsC }, { name: 'الموظفون', ...dsE }], 'توقع-زيادات-يناير') };
+    const sheets = [{ name: 'حسب الشركة', ...dsC }, { name: 'الموظفون', ...dsE }];
+    return { title: 'توقع زيادات يناير 2027 على الاشتراكات' + (fc.co ? ' — ' + cnm(fc.co) : ''), sub: 'القانون 148 لسنة 2019', body, xlsx: () => saveXlsx(sheets, 'توقع-زيادات-يناير'), xlsxBytes: () => buildXlsx(sheets) };
   }
 
   /* ============================ ملف الموظف الكامل (74) ============================ */
@@ -542,36 +664,113 @@
     }
     return h + '</div>';
   }
-  async function monthlyXlsxDL() {
+  /* بناء ملف Excel الشهري كبايتات بلا حفظ (15.11.20 — تشاركه المشاركة العامة). */
+  async function monthlyXlsxBuffer() {
     try {
       const b = monthlyData();
-      if (!b) return;
+      if (!b) return null;
       let EJ;
-      try { EJ = await loadExcelJS(); } catch (e) { toastX('تعذّر تحميل مكتبة Excel (ExcelJS)'); return; }
+      try { EJ = await loadExcelJS(); } catch (e) { toastX('تعذّر تحميل مكتبة Excel (ExcelJS)'); return null; }
       let wb;
-      try { wb = F2().monthlyXlsx(EJ, b); } catch (e) { toastX('تعذّر بناء ملف Excel'); return; }
+      try { wb = F2().monthlyXlsx(EJ, b); } catch (e) { toastX('تعذّر بناء ملف Excel'); return null; }
       try {
         const buf = await wb.xlsx.writeBuffer();
-        const dl = await getDL();
-        await dl.save({ filename: safeName(b.fileName), data: buf });
-        toastX('تم حفظ ملف Excel', 1);
-      } catch (e) { if (!e || e.code != 'declined') toastX('تعذّر الحفظ'); }
-    } catch (e) { toastX('تعذّر تصدير Excel'); }
+        return { buf, filename: safeName(b.fileName), b };
+      } catch (e) { toastX('تعذّر بناء ملف Excel'); return null; }
+    } catch (e) { toastX('تعذّر تصدير Excel'); return null; }
   }
-  async function monthlyPdfDL() {
+  async function monthlyXlsxDL() {
+    const r = await monthlyXlsxBuffer();
+    if (!r) return;
+    try {
+      const dl = await getDL();
+      await dl.save({ filename: r.filename, data: r.buf });
+      toastX('تم حفظ ملف Excel', 1);
+    } catch (e) { if (!e || e.code != 'declined') toastX('تعذّر الحفظ'); }
+  }
+  /* بناء PDF الشهري وإرجاع مساره على الديسكتوب (15.11.20)؛ بلا ديسكتوب لا ملف. */
+  async function monthlyPdfFile() {
     try {
       const b = monthlyData();
-      if (!b) return;
+      if (!b) return null;
       if (b.missing.length) {
         const kind = b.type === 'in' ? 'التحاق' : 'استقالة';
         const ok = await askYN('يوجد ' + b.missing.length + ' موظف بلا صورة استمارة ' + kind + ' في هذا التقرير. لن يظهر الموظفون الناقصون في الـ PDF. متابعة التصدير؟', 'تصدير مع النواقص', 'إلغاء');
-        if (!ok) return;
+        if (!ok) return null;
       }
       toastX('جارٍ تجهيز صور الاستمارات…');
       const photos = await monthlyLoadPhotos(b);
       const html = F2().monthlyPdfHtml(b, photos);
-      await doPdf(html, b.pdfFileName);
-    } catch (e) { toastX('تعذّر تصدير PDF'); }
+      const r = await doPdf(html, b.pdfFileName);
+      if (r && r.ok && r.path) return { ok: true, path: r.path, filename: b.pdfFileName, b };
+      return { ok: false, reason: (r && r.reason) || 'no-file', b };
+    } catch (e) { toastX('تعذّر تصدير PDF'); return null; }
+  }
+  async function monthlyPdfDL() {
+    await monthlyPdfFile();
+  }
+  /* نافذة مشاركة تقرير المحاسب: Excel دائماً، وPDF على الديسكتوب فقط (15.11.20). */
+  /* نافذة مشاركة تقرير المحاسب: Excel أو PDF أو الملفان معاً (15.11.20).
+     تُفتح من اختيار «مشاركة واتساب» داخل زر التصدير نفسه — بلا زرار
+     مستقل بجانب زراري التصدير. PDF والملفان على الديسكتوب فقط. */
+  function monthlyShare() {
+    let b = ST.acct.build;
+    if (!b) { b = monthlyData(); if (!b) return; }
+    const isDesk = !!(window.desk && typeof desk.saveFile === 'function');
+    openM('<h3>' + ic('share', 20) + ' مشاركة تقرير المحاسب</h3><p class="mut">' + E(b.fileName || '') + '</p>'
+      + '<div style="display:flex;flex-direction:column;gap:10px">'
+      + '<button type="button" class="btn" onclick="AmanRpt.shareMonthlyXlsx()">' + ic('sheet', 16) + ' مشاركة Excel</button>'
+      + '<button type="button" class="btn s" onclick="AmanRpt.shareMonthlyPdf()"' + (isDesk ? '' : ' disabled') + '>' + ic('down', 16) + ' مشاركة PDF (صور الاستمارات)</button>'
+      + '<button type="button" class="btn s" onclick="AmanRpt.shareMonthlyBoth()"' + (isDesk ? '' : ' disabled') + '>' + ic('share', 16) + ' مشاركة Excel + PDF</button></div>'
+      + (isDesk ? '' : '<p class="mut">مشاركة PDF والملفين معاً متاحة على الديسكتوب فقط — صور الاستمارات محفوظة على الكمبيوتر.</p>')
+      + '<div class="row"><button class="btn s" onclick="closeM()">إغلاق</button></div>', 460);
+  }
+  async function shareMonthlyBoth() {
+    closeM();
+    const x = await monthlyXlsxBuffer();
+    if (!x) return;
+    const p = await monthlyPdfFile();
+    if (!p) return; // ألغى تأكيد النواقص أو تعذر البناء (الرسالة ظهرت already)
+    if (!p.ok || !p.path) {
+      if (p.reason === 'print-frame') { toastX('مشاركة PDF تحتاج نسخة الديسكتوب — شاركنا Excel فقط'); return shareFile({ filename: x.filename, data: x.buf, mime: XLSX_MIME }); }
+      return; // ألغى حوار حفظ PDF أو تعذر — الرسالة ظهرت already
+    }
+    return shareFiles([
+      { filename: x.filename, data: x.buf, mime: XLSX_MIME },
+      { filename: p.filename, path: p.path },
+    ]);
+  }
+  /* اختيار داخل زر التصدير نفسه: «حفظ» (السلوك الحالي) أو «مشاركة واتساب»
+     (تفتح نافذة المشاركة: Excel أو PDF أو الملفان). بلا زرار مستقل. */
+  function monthlyExportChoice(kind) {
+    const isX = kind === 'xlsx';
+    openM('<h3>' + (isX ? ic('sheet', 20) + ' تصدير Excel' : ic('down', 20) + ' تصدير PDF (صور الاستمارات)') + '</h3>'
+      + '<p class="mut">تقرير المحاسب القانوني الشهري</p>'
+      + '<div style="display:flex;flex-direction:column;gap:10px">'
+      + '<button type="button" class="btn" onclick="AmanRpt.monthlyExportSave(\'' + (isX ? 'xlsx' : 'pdf') + '\')">' + ic('down', 16) + ' حفظ' + (isX ? ' ملف Excel' : ' ملف PDF') + '</button>'
+      + '<button type="button" class="btn s" onclick="AmanRpt.monthlyExportShare()">' + ic('share', 16) + ' مشاركة واتساب</button></div>'
+      + '<div class="row"><button class="btn s" onclick="closeM()">إغلاق</button></div>', 460);
+  }
+  function monthlyExportSave(kind) {
+    closeM();
+    if (kind === 'xlsx') return monthlyXlsxDL();
+    return monthlyPdfDL();
+  }
+  function monthlyExportShare() {
+    closeM();
+    return monthlyShare();
+  }
+  async function shareMonthlyXlsx() {
+    closeM();
+    const r = await monthlyXlsxBuffer();
+    if (!r) return;
+    return shareFile({ filename: r.filename, data: r.buf, mime: XLSX_MIME });
+  }
+  async function shareMonthlyPdf() {
+    closeM();
+    const r = await monthlyPdfFile();
+    if (!r || !r.ok || !r.path) { if (r && r.reason === 'print-frame') toastX('مشاركة PDF تحتاج نسخة الديسكتوب'); return; }
+    return shareSavedFile(r.path, r.filename);
   }
   function folderDoc(emps) {
     const sheets = []; emps.forEach((e) => folderSheets(e).forEach((s) => sheets.push(s)));
@@ -584,7 +783,9 @@
     const tot = [0, 0, 0, 0, 0].map((_, i) => raw.reduce((s, r) => s + r[3 + i], 0));
     const ds = { cols: cols.map(([k, l, t]) => ({ k, l, t })), n: raw.length, rows: raw.map((r) => ({ k: 'row', raw: r, cells: cols.map((c, i) => showV(c[2], r[i])) })).concat(raw.length ? [{ k: 'tot', raw: ['الإجمالي (' + num(raw.length) + ')', '', '', ...tot, ''], cells: ['الإجمالي (' + num(raw.length) + ')', '', '', ...tot.map((v) => mm(v)), ''] }] : []) };
     const t = 'كشف مرتبات — ' + (typeof my === 'function' ? my(mo) : mo) + (co ? ' — ' + cnm(co) : '');
-    return { title: t, sub: 'محتسب بالأجور الحالية المسجّلة بالبرنامج', body: tableHtml(ds) + '<div class="sig"><div>المحاسب</div><div>مدير الموارد البشرية</div><div>المدير العام</div></div>', xlsx: () => saveXlsx([{ name: 'كشف المرتبات', ...ds }], 'كشف-مرتبات-' + mo + (co ? '-' + cnm(co) : '')) };
+    const sheets = [{ name: 'كشف المرتبات', ...ds }];
+    const fname = 'كشف-مرتبات-' + mo + (co ? '-' + cnm(co) : '');
+    return { title: t, sub: 'محتسب بالأجور الحالية المسجّلة بالبرنامج', body: tableHtml(ds) + '<div class="sig"><div>المحاسب</div><div>مدير الموارد البشرية</div><div>المدير العام</div></div>', xlsx: () => saveXlsx(sheets, fname), xlsxBytes: () => buildXlsx(sheets) };
   }
   function adminDoc(co) {
     const cs = (S.companies || []).filter((c) => !co || c.id == co), st = co ? stats(co) : stats();
@@ -599,7 +800,8 @@
       '<h2>الشركات</h2>' + tableHtml(ds) + '<h2>طلبات الدخول</h2>' + tableHtml({ cols: [{ l: 'الحالة', t: 't' }, { l: 'العدد', t: 'n' }], rows: byS.map((x) => ({ k: 'row', cells: [x[0], num(x[1])] })) }) +
       '<h2>التنبيهات الحالية (' + num(al.length) + ')</h2>' + (al.length ? tableHtml({ cols: [{ l: 'الأهمية', t: 't' }, { l: 'التنبيه', t: 't' }], rows: al.slice(0, 40).map((a) => ({ k: 'row', cells: [rk[a.s] || '', String(a.t).replace(/<[^>]*>/g, '')] })) }) : '<p class="note">لا توجد تنبيهات.</p>') +
       '<div class="sig"><div>إعداد</div><div>اعتماد</div></div>';
-    return { title: 'تقرير إداري' + (co ? ' — ' + cnm(co) : ''), sub: 'ملخص لحالة التأمينات والموظفين', body, xlsx: () => saveXlsx([{ name: 'الشركات', ...ds }], 'تقرير-إداري') };
+    const sheets = [{ name: 'الشركات', ...ds }];
+    return { title: 'تقرير إداري' + (co ? ' — ' + cnm(co) : ''), sub: 'ملخص لحالة التأمينات والموظفين', body, xlsx: () => saveXlsx(sheets, 'تقرير-إداري'), xlsxBytes: () => buildXlsx(sheets) };
   }
 
   /* ============================ صفحة «التقارير والطباعة» ============================ */
@@ -666,7 +868,7 @@
   /* ---- الإجراءات ---- */
   const getSaved = (id) => saved().find((r) => r.id == id);
   function specOk() { if (!ST.spec.cols.length) { toastX('اختر عمودًا واحدًا على الأقل'); return false; } return true; }
-  function reportPreview(sp) { const ds = runSpec(sp); const o = { title: ds.title, sub: ds.sub, body: tableHtml(ds) + '<p class="note">عدد الصفوف: ' + num(ds.n) + '</p>', xlsx: () => saveXlsx([{ name: ds.title.slice(0, 28), ...ds }], ds.title) }; previewDoc(o, ds.cols.length > 6 ? 'landscape' : 'portrait'); }
+  function reportPreview(sp) { const ds = runSpec(sp); const sheets = [{ name: ds.title.slice(0, 28), ...ds }]; const o = { title: ds.title, sub: ds.sub, body: tableHtml(ds) + '<p class="note">عدد الصفوف: ' + num(ds.n) + '</p>', xlsx: () => saveXlsx(sheets, ds.title), xlsxBytes: () => buildXlsx(sheets) }; previewDoc(o, ds.cols.length > 6 ? 'landscape' : 'portrait'); }
   const act = {
     tab: (v) => { ST.tab = v; paintBody(); },
     up: (v) => { const i = +v, c = ST.spec.cols; if (i > 0) { [c[i - 1], c[i]] = [c[i], c[i - 1]]; paintBody(); } },
@@ -706,8 +908,8 @@
     acctshow: () => { if (monthlyData()) paintBody(); },
     acctcur: () => { ST.acct.mo = today().slice(0, 7); ST.acct.build = null; paintBody(); },
     acctprev: () => { ST.acct.mo = monthlyDefaultMo(); ST.acct.build = null; paintBody(); },
-    acctxlsx: () => monthlyXlsxDL(),
-    acctpdf: () => monthlyPdfDL(),
+    acctxlsx: () => monthlyExportChoice('xlsx'),
+    acctpdf: () => monthlyExportChoice('pdf'),
     f2excl: (v) => { const f = ST.f2; if (!f.excl.includes(v)) f.excl.push(v); paintBody(); },
     f2open: (v) => { try { if (typeof prof === 'function') prof(v); } catch (e) { /* لا شيء */ } },
     f2refresh: () => paintBody(),
@@ -772,6 +974,8 @@
         if (b && b.parentNode && !q$('.rpx-x', b.parentNode)) {
           b.insertAdjacentHTML('beforebegin', '<button type="button" class="btn rpx-x" onclick="AmanRpt.previewCurrent()">' + ic('eye', 16) + ' معاينة قبل الطباعة</button>');
           b.insertAdjacentHTML('afterend', '<button type="button" class="btn s rpx-x" onclick="AmanRpt.pdfCurrent()">' + ic('down', 16) + ' تصدير PDF</button>');
+          const pdfBtn = q$('#modal button[onclick="AmanRpt.pdfCurrent()"]');
+          if (pdfBtn) pdfBtn.insertAdjacentHTML('afterend', '<button type="button" class="btn s rpx-x" onclick="AmanRpt.shareCurrent()">' + ic('share', 16) + ' مشاركة</button>');
         }
       } catch (e) { /* لا شيء */ }
       return r;
@@ -780,8 +984,11 @@
   const fixOrient = (h, or) => String(h).replace(/@page\{size:A4 (landscape|portrait)/, '@page{size:A4 ' + or);
   window.AmanRpt = {
     runSpec, docHtml, forecast, monthDoc, empFullDoc, folderDoc, payrollDoc, adminDoc, preview, closePreview, doPdf, doPrint,
+    buildXlsx, shareFile, shareFiles, shareSavedFile, shareCurrent, shareMonthlyXlsx, shareMonthlyPdf, shareMonthlyBoth, monthlyShare, monthlyExportChoice, monthlyExportSave, monthlyExportShare, monthlyXlsxBuffer, monthlyPdfFile,
     openEmpReport: (id) => { const e = (S.emps || []).find((x) => x.id == id); if (e) previewDoc(empFullDoc(e), 'portrait'); },
     previewCurrent: () => { if (typeof _r === 'undefined' || !_r) return; closeM(); preview({ title: _r.t, orient: 'landscape', build: (or, pv) => fixOrient(_r.h, or).replace('</style>', (pv ? '.np{display:none!important}html{background:#6b6b6b}body{background:#fff!important;max-width:' + (or == 'landscape' ? '297' : '210') + 'mm;margin:14px auto;padding:10mm;box-shadow:0 2px 14px #0008}' : '') + '</style>') }); },
-    pdfCurrent: () => { if (typeof _r === 'undefined' || !_r) return; closeM(); doPdf(fixOrient(_r.h, 'landscape'), _r.t); }
+    pdfCurrent: () => { if (typeof _r === 'undefined' || !_r) return; closeM(); doPdf(fixOrient(_r.h, 'landscape'), _r.t); },
+    shareCurrent
   };
+  window.AmanShare = { shareFile, shareSavedFile, shareCurrent };
 })();

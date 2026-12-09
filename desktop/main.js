@@ -154,6 +154,21 @@ ipcMain.handle('desk:pdf', async (_e, html, opts = {}) => {
   finally { try { pw.close(); } catch (e) {} setTimeout(() => { try { fs.unlinkSync(f); } catch (e) {} }, 60000); }
 });
 
+// المشاركة العامة (15.11.20): حفظ ملف جاهز للمشاركة (Excel/HTML/...) ثم فتح واتساب ويب.
+// يقبل {filename, data (base64), mime} ويرجع {ok, path} أو {ok:false, cancel:true}.
+ipcMain.handle('desk:saveFile', async (_e, o = {}) => {
+  try {
+    const base = String(o.filename || 'ملف').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120) || 'ملف';
+    const ext = (base.match(/\.([A-Za-z0-9]{2,5})$/) || [])[1] || '';
+    const filters = ext ? [{ name: ext.toUpperCase(), extensions: [ext.toLowerCase()] }] : [{ name: 'كل الملفات', extensions: ['*'] }];
+    const r = await dialog.showSaveDialog(win, { title: 'حفظ الملف للمشاركة', defaultPath: path.join(app.getPath('documents'), base), filters });
+    if (r.canceled || !r.filePath) return { ok: false, cancel: true };
+    fs.writeFileSync(r.filePath, Buffer.from(String(o.data || ''), 'base64'));
+    try { shell.showItemInFolder(r.filePath); } catch (e) {}
+    return { ok: true, path: r.filePath };
+  } catch (e) { return { ok: false, err: String(e.message || e) }; }
+});
+
 ipcMain.handle('desk:printers', async () => {
   try { const l = await (win || BrowserWindow.getAllWindows()[0]).webContents.getPrintersAsync(); return l.map(p => ({ name: p.name, label: p.displayName || p.name, isDefault: !!p.isDefault })); }
   catch (e) { return []; }

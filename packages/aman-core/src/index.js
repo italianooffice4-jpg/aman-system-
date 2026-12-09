@@ -17,6 +17,8 @@ export * from './nosi.js';
 export * from './form2.js';
 // تقارير المحاسب القانوني الشهرية — دخول/خروج + صور الاستمارات (15.11.15).
 export * from './monthly.js';
+// مشاركة عامة — واتساب ويب على الديسكتوب + ورقة مشاركة النظام على أندرويد (15.11.20).
+export * from './share.js';
 export { createDataService } from './data-service.js';
 export { normalizeMatchName, parseMatchConf, companyNameFor, rowMatchConfidence, itemMatchConfidence, classifyConfidence, defaultAccept, reviewQueueKey, buildReviewQueue, annotateRecon, reviewLogToken, reviewLogDetail, parseReviewLog, createReviewStore, MATCH_CONFIDENCE, MATCH_AUTO_DEFAULT, MATCH_REVIEW_LOG_ACTION, MATCH_REVIEW_DECISIONS, MATCH_DECISION_LABELS } from './matching.js';
 export { createOutbox, createReplay, makeEnvelope, resolveConflict, changedFields, conflictCurrentSide, syncFlipEnabled, syncOutboxEnabled, syncV8Enabled, syncDocsEnabled, syncReviewEnabled, wireOp, applySyncBatch, buildResolution, findRowInStore, applyResolvedRow, validateDocMeta, SYNC_OPS, SYNC_TABLES, SYNC_FLIP_KEYS, SYNC_DATA_KEYS, SYNC_BATCH_SIZE, SYNC_RETENTION_MS, SYNC_LOG_CAP, SYNC_APPLIED_CAP, SYNC_SERVER_LOG_CAP, SYNC_REMOTE_CAP, DOC_MAX_BYTES, DOC_OWNER_TABLES, DOC_OWNER_LISTS } from './sync.js';

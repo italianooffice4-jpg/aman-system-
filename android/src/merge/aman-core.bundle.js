@@ -124,6 +124,7 @@ var amanCore = (() => {
     UPD_SIG_ALG: () => UPD_SIG_ALG,
     UPD_SIG_FIELDS: () => UPD_SIG_FIELDS,
     UPD_SIG_REASONS: () => UPD_SIG_REASONS,
+    WA_NUMBER_KEY: () => WA_NUMBER_KEY,
     addCompany: () => addCompany,
     addEmployee: () => addEmployee,
     addRequest: () => addRequest,
@@ -345,6 +346,7 @@ var amanCore = (() => {
     setFlip: () => setFlip,
     setRequestStatus: () => setRequestStatus,
     sha256Sync: () => sha256Sync,
+    shareTarget: () => shareTarget,
     sheetLabel: () => sheetLabel,
     shouldPauseRollout: () => shouldPauseRollout,
     softDelete: () => softDelete,
@@ -376,6 +378,9 @@ var amanCore = (() => {
     verifyLive: () => verifyLive,
     verifyManifestSignature: () => verifyManifestSignature,
     visibleRows: () => visibleRows,
+    waIntl: () => waIntl,
+    waShareUrl: () => waShareUrl,
+    waText: () => waText,
     wireOp: () => wireOp
   });
 
@@ -5636,6 +5641,33 @@ html.pv .msheet{background:#fff;margin:0 auto 8mm;padding:10mm;box-shadow:0 2px 
     }).join("");
     const empty = sections ? "" : `<section class="msheet"><h2>${escH2(build.title)}</h2><div class="mnote">${build.rows.length ? "\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0648\u0631 \u0627\u0633\u062A\u0645\u0627\u0631\u0627\u062A \u0645\u0631\u0641\u0648\u0639\u0629 \u0644\u0623\u064A \u0645\u0648\u0638\u0641 \u0641\u064A \u0647\u0630\u0627 \u0627\u0644\u062A\u0642\u0631\u064A\u0631" : "\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0648\u0638\u0641\u0648\u0646 \u0641\u064A \u0647\u0630\u0627 \u0627\u0644\u062A\u0642\u0631\u064A\u0631"}</div></section>`;
     return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escH2(build.title)}</title><style>${MONTHLY_PDF_CSS}</style></head><body>${sections || empty}</body></html>`;
+  }
+
+  // src/share.js
+  var WA_NUMBER_KEY = "ins_wa_acct";
+  function waIntl(raw) {
+    if (raw == null) return "";
+    let d = String(raw).replace(/[^\d]/g, "");
+    if (!d) return "";
+    if (d.startsWith("00")) d = d.slice(2);
+    if (d.length === 11 && d.startsWith("01")) d = "20" + d.slice(1);
+    else if (d.length === 10 && d.startsWith("1")) d = "20" + d;
+    if (d.length < 9 || d.length > 15) return "";
+    return d;
+  }
+  function waText(filename) {
+    return "\u0645\u0634\u0627\u0631\u0643\u0629 \u0645\u0644\u0641 \u0645\u0646 Aman System: " + (filename || "\u0645\u0644\u0641");
+  }
+  function waShareUrl(number, filename) {
+    const intl = waIntl(number);
+    if (!intl) return "https://web.whatsapp.com/";
+    return "https://wa.me/" + intl + "?text=" + encodeURIComponent(waText(filename));
+  }
+  function shareTarget(env) {
+    const e = env || {};
+    if (e.isAndroid && e.hasShare && e.hasFilesystem) return "native";
+    if (e.isDesktop && e.hasSaveFile) return "wa-web";
+    return "save";
   }
 
   // src/data-service.js
