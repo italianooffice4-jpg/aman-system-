@@ -50,13 +50,16 @@ export const LABELS = () => ({
 });
 export const DOC_KINDS = ['التحاق', 'استقالة', 'عقد العمل', 'بطاقة الرقم القومي', 'شهادة الميلاد', 'المؤهل الدراسي', 'تقرير الكشف الطبي 111', 'صحيفة الحالة الجنائية (فيش)', 'أخرى'];
 export const rtypes = () => (typeof RT !== 'undefined' ? RT : ['استقالة', 'وفاة', 'انقطاع عن العمل', 'بلوغ السن']);
-export const visibleKeys = (rs) => [...BASE_KEYS, ...(rs ? RES_KEYS : []), ...extraFields().map(x => x[0])];
+export const visibleKeys = (rs, extraRes) => [...BASE_KEYS, ...(rs || extraRes ? RES_KEYS : []), ...extraFields().map(x => x[0])];
 
 /* نموذج الحقول (نصوص كما تظهر للمستخدم) من كائن الموظف */
-export function toModel(e, rs) {
+// extraRes: أظهر حقول الاستقالة أيضاً لموظف نشط سجله يحمل بيانات
+// استقالة (رقم/تاريخ طلب استقالة مثلاً) — حتى تُرى وتُصحَّح؛ بلا
+// extraRes تُخفى عن النشط كما كان. rtype الافتراضي للمستقيل فقط.
+export function toModel(e, rs, extraRes) {
   e = e || {};
   const m = {};
-  visibleKeys(rs).forEach((k) => {
+  visibleKeys(rs, extraRes).forEach((k) => {
     if (DATE_KEYS.includes(k)) m[k] = isoToDmy(e[k]);
     else if (k === 'wage') m[k] = e.wage == null || e.wage === '' ? '' : String(e.wage);
     else m[k] = e[k] == null ? '' : String(e[k]);
@@ -69,9 +72,9 @@ export function toModel(e, rs) {
 }
 
 /* القيم المحفوظة (نفس شكل v في editE القديمة): نصوص مقصوصة، تواريخ ISO، أجر رقمي */
-export function toValues(m, rs) {
+export function toValues(m, rs, extraRes) {
   const v = {};
-  visibleKeys(rs).forEach((k) => {
+  visibleKeys(rs, extraRes).forEach((k) => {
     const raw = m[k] == null ? '' : String(m[k]);
     if (DATE_KEYS.includes(k)) { const d = parseDate(raw); v[k] = d || ''; }
     else if (k === 'wage') v.wage = +dig(raw) || 0;
@@ -189,7 +192,7 @@ export function validate(m, ctx) {
   const rs = !!ctx.rs, orig = ctx.orig || {};
   const E = (k, msg, req) => { if (!err[k]) err[k] = { m: msg, req: !!req }; };
   const W = (k, msg) => { if (!warn[k]) warn[k] = msg; };
-  const v = toValues(m, rs);
+  const v = toValues(m, rs, !!ctx.showRes);
 
   if (!v.name) E('name', 'الاسم مطلوب', true);
   if (!m.cid) E('cid', 'اختر الشركة', true);
@@ -235,8 +238,10 @@ export function validate(m, ctx) {
   const BADD = 'اكتب التاريخ بصيغة يوم/شهر/سنة، مثال 25/03/2026';
   DATE_KEYS.forEach((k) => {
     if (!(k in m)) return;
-    if (k === 'end' && !rs) return;
-    if (k === 'reqOutDate' && !rs) return;
+    // حقول الاستقالة تُفحَّق صيغتها فقط حين تظهر (مستقيل، أو نشط
+    // سجله يحمل بيانات استقالة)؛ وإلزام تاريخ الاستقالة للمستقيل فقط.
+    if (k === 'end' && !rs && !ctx.showRes) return;
+    if (k === 'reqOutDate' && !rs && !ctx.showRes) return;
     const raw = String(m[k] || '').trim();
     if (!raw) { if (k === 'start') E(k, 'تاريخ الالتحاق مطلوب', true); else if (k === 'end' && rs) E(k, 'تاريخ الاستقالة مطلوب', true); return; }
     if (parseDate(raw) === null) E(k, BADD);
@@ -268,9 +273,9 @@ const show = (k, val) => {
   if (k === 'wage') return String(+val);
   return String(val);
 };
-export function diffModel(orig, m, rs, isNew) {
-  const v = toValues(m, rs), L = LABELS(), out = [];
-  visibleKeys(rs).forEach((k) => {
+export function diffModel(orig, m, rs, isNew, extraRes) {
+  const v = toValues(m, rs, !!extraRes), L = LABELS(), out = [];
+  visibleKeys(rs, !!extraRes).forEach((k) => {
     const a = isNew ? '' : (orig[k] == null ? '' : orig[k]);
     const b = v[k] == null ? '' : v[k];
     if (isNew) { if (b !== '' && b !== 0) out.push({ k, label: L[k] || k, from: '—', to: show(k, b) }); return; }
@@ -288,10 +293,10 @@ export function recordMove(e, fromCid, toCid, dateISO, note) {
   return mv;
 }
 
-/* opts: { id, rs, files, kind, removeDocs:Set, moveKind, moveDate, moveNote, reqId }  — يعيد {ok, err, field, emp} */
+/* opts: { id, rs, showRes, files, kind, removeDocs:Set, moveKind, moveDate, moveNote, reqId }  — يعيد {ok, err, field, emp} */
 export async function saveEmployee(m, opts) {
   const s = S0(), rs = !!opts.rs;
-  const v = toValues(m, rs);
+  const v = toValues(m, rs, !!opts.showRes);
   let e = opts.id ? s.emps.find(x => x.id === opts.id) : null;
   const isNew = !e;
   const chkArg = e || {};

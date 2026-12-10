@@ -47,6 +47,7 @@ export const QUALITY_FIX_LABELS = {
   'link-row': 'ربط صف الكشف بموظف',
   'raise-wage-min': 'رفع الأجر إلى الحد الأدنى التأميني',
   'shift-start': 'نقل تاريخ الالتحاق إلى أول الشهر التالي',
+  'clear-dup-exit': 'مسح رقم وتاريخ طلب الاستقالة المكرر',
 };
 const CHECK_BY_ID = Object.fromEntries(QUALITY_CHECKS.map((c) => [c.id, c]));
 const RECON_TYPES = ['missing', 'nod', 'dup', 'diff', 'wage', 'extra', 'unk', 'ok'];
@@ -498,6 +499,51 @@ export function applyBulkShiftStart(emps, companyId, from, selectedIds) {
   if (!applied) return { ok: false, error: 'انتهت صلاحية المعاينة — تغيّرت التواريخ تحتها' };
   const detail = `${pv.title} — تصحيح جماعي (C16): نُقل تاريخ التحاق ${applied} موظفاً من ${pv.from} إلى ${pv.to}. ${qualityFixLogToken('C16', 'bulk', 'shift-start')}`;
   return { ok: true, checkId: 'C16', title: pv.title, applied, count: applied, log: { action: QUALITY_LOG_ACTION, detail, eid: '' } };
+}
+
+// ---------- التصحيح الجماعي لأرقام الاستقالة المكررة (بلا لوحة جودة) ----------
+// نفس نمط «رفع الكل للحد الأدنى» (C13) وC16: أهداف + معاينة قراءة فقط +
+// تطبيق يعيد الحساب من البيانات الحية فيتخطى من تغيّر تحته.
+// الهدف: موظف نشط رقم طلب استقالته هو نفسه رقم طلب التحاقه (وتاريخ
+// الطلب منسوخ أيضاً) — غلطة نسخ قديمة، وطلب الاستقالة نفسه غير حقيقي.
+// المستقيلون لا يُمسّوا إطلاقاً: استقالتهم قد تكون حقيقية ولو تطابق
+// الرقم. يُمسح رقم وتاريخ طلب الاستقالة فقط؛ لا يُمسّ تاريخ الالتحاق
+// ولا الرقم التأميني ولا أي حقل آخر.
+export function bulkDupExitReqTargets(emps) {
+  return (emps || [])
+    .filter((e) => e && e.status === 'active' && String(e.reqIn || '').trim() && String(e.reqIn) === String(e.reqOut))
+    .map((e) => ({ id: e.id, name: e.name || '—', insno: String(e.insno || ''), req: String(e.reqIn), reqInDate: String(e.reqInDate || ''), reqOutDate: String(e.reqOutDate || '') }));
+}
+export function previewBulkDupExitReq(emps) {
+  const targets = bulkDupExitReqTargets(emps);
+  if (!targets.length) return { ok: false, error: 'لا يوجد موظفون نشطون رقم طلب استقالتهم هو نفسه رقم طلب التحاقهم' };
+  return {
+    ok: true, checkId: 'dup-exit', title: QUALITY_FIX_LABELS['clear-dup-exit'],
+    summary: `يُمسح رقم وتاريخ طلب الاستقالة من ${targets.length} موظفاً نشطاً رقم طلب استقالتهم هو نفسه رقم طلب التحاقهم — طلب الاستقالة نفسه غير حقيقي (غلطة نسخ). المستقيلون لا يتأثرون.`,
+    count: targets.length,
+    changes: targets.map((t) => ({ label: `${t.name} — تأميني ${t.insno || '—'} — طلب ${t.req}`, from: `استقالة: ${t.req} (${t.reqOutDate || 'بلا تاريخ'})`, to: 'يُمسح', empId: t.id })),
+    ops: targets.map((t) => ({ kind: 'clear-dup-exit', empId: t.id })),
+  };
+}
+export function applyBulkDupExitReq(emps, selectedIds) {
+  const pv = previewBulkDupExitReq(emps);
+  if (!pv.ok) return pv;
+  // قائمة الاختيار من المعاينة: إن مُررت تُصحَّح المحددة فقط؛ وقائمة
+  // فارغة تُرفض (لا تطبيق بلا تحديد)؛ وبلا قائمة تُصحَّح كل الأهداف.
+  const sel = Array.isArray(selectedIds) ? new Set(selectedIds.map(String)) : null;
+  if (sel && sel.size === 0) return { ok: false, error: 'لم تختر أي موظف — حدّد موظفاً واحداً على الأقل' };
+  let applied = 0;
+  for (const op of pv.ops) {
+    if (sel && !sel.has(String(op.empId))) continue;
+    const emp = findEmp(emps, op.empId);
+    if (!emp || emp.status !== 'active' || !String(emp.reqIn || '').trim() || String(emp.reqIn) !== String(emp.reqOut)) continue;
+    emp.reqOut = '';
+    emp.reqOutDate = '';
+    applied++;
+  }
+  if (!applied) return { ok: false, error: 'انتهت صلاحية المعاينة — تغيّرت البيانات تحتها' };
+  const detail = `${pv.title} — تصحيح جماعي: مُسح رقم وتاريخ طلب الاستقالة من ${applied} موظفاً نشطاً (الرقم كان نفسه رقم طلب الالتحاق). ${qualityFixLogToken('dup-exit', 'bulk', 'clear-dup-exit')}`;
+  return { ok: true, checkId: 'dup-exit', title: pv.title, applied, count: applied, log: { action: QUALITY_LOG_ACTION, detail, eid: '' } };
 }
 
 // ---------- صفحة صحة النظام (قراءة واحدة — بلا أفعال مؤثرة) ----------
