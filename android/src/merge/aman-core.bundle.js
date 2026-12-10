@@ -165,6 +165,7 @@ var amanCore = (() => {
     alertsEnabled: () => alertsEnabled,
     annotateRecon: () => annotateRecon,
     appendAudit: () => appendAudit,
+    applyBulkDupExitReq: () => applyBulkDupExitReq,
     applyBulkRaiseMin: () => applyBulkRaiseMin,
     applyBulkShiftStart: () => applyBulkShiftStart,
     applyFix: () => applyFix,
@@ -183,6 +184,7 @@ var amanCore = (() => {
     buildQualityBoard: () => buildQualityBoard,
     buildResolution: () => buildResolution,
     buildReviewQueue: () => buildReviewQueue,
+    bulkDupExitReqTargets: () => bulkDupExitReqTargets,
     bulkRaiseMinTargets: () => bulkRaiseMinTargets,
     bulkShiftStartTargets: () => bulkShiftStartTargets,
     bumpAiQuota: () => bumpAiQuota,
@@ -323,6 +325,7 @@ var amanCore = (() => {
     parseUpdatePubkey: () => parseUpdatePubkey,
     payAlerts: () => payAlerts,
     previewAlertRule: () => previewAlertRule,
+    previewBulkDupExitReq: () => previewBulkDupExitReq,
     previewBulkRaiseMin: () => previewBulkRaiseMin,
     previewBulkShiftStart: () => previewBulkShiftStart,
     previewFix: () => previewFix,
@@ -4602,7 +4605,8 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     "sync-wage": "\u062A\u062D\u062F\u064A\u062B \u0623\u062C\u0631 \u0627\u0644\u0633\u062C\u0644 \u0625\u0644\u0649 \u0623\u062C\u0631 \u0627\u0644\u0643\u0634\u0641",
     "link-row": "\u0631\u0628\u0637 \u0635\u0641 \u0627\u0644\u0643\u0634\u0641 \u0628\u0645\u0648\u0638\u0641",
     "raise-wage-min": "\u0631\u0641\u0639 \u0627\u0644\u0623\u062C\u0631 \u0625\u0644\u0649 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A",
-    "shift-start": "\u0646\u0642\u0644 \u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0644\u062A\u062D\u0627\u0642 \u0625\u0644\u0649 \u0623\u0648\u0644 \u0627\u0644\u0634\u0647\u0631 \u0627\u0644\u062A\u0627\u0644\u064A"
+    "shift-start": "\u0646\u0642\u0644 \u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0644\u062A\u062D\u0627\u0642 \u0625\u0644\u0649 \u0623\u0648\u0644 \u0627\u0644\u0634\u0647\u0631 \u0627\u0644\u062A\u0627\u0644\u064A",
+    "clear-dup-exit": "\u0645\u0633\u062D \u0631\u0642\u0645 \u0648\u062A\u0627\u0631\u064A\u062E \u0637\u0644\u0628 \u0627\u0644\u0627\u0633\u062A\u0642\u0627\u0644\u0629 \u0627\u0644\u0645\u0643\u0631\u0631"
   };
   var CHECK_BY_ID = Object.fromEntries(QUALITY_CHECKS.map((c) => [c.id, c]));
   var RECON_TYPES = ["missing", "nod", "dup", "diff", "wage", "extra", "unk", "ok"];
@@ -5083,6 +5087,40 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     if (!applied) return { ok: false, error: "\u0627\u0646\u062A\u0647\u062A \u0635\u0644\u0627\u062D\u064A\u0629 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u2014 \u062A\u063A\u064A\u0651\u0631\u062A \u0627\u0644\u062A\u0648\u0627\u0631\u064A\u062E \u062A\u062D\u062A\u0647\u0627" };
     const detail = `${pv.title} \u2014 \u062A\u0635\u062D\u064A\u062D \u062C\u0645\u0627\u0639\u064A (C16): \u0646\u064F\u0642\u0644 \u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062A\u062D\u0627\u0642 ${applied} \u0645\u0648\u0638\u0641\u0627\u064B \u0645\u0646 ${pv.from} \u0625\u0644\u0649 ${pv.to}. ${qualityFixLogToken("C16", "bulk", "shift-start")}`;
     return { ok: true, checkId: "C16", title: pv.title, applied, count: applied, log: { action: QUALITY_LOG_ACTION, detail, eid: "" } };
+  }
+  function bulkDupExitReqTargets(emps) {
+    return (emps || []).filter((e) => e && e.status === "active" && String(e.reqIn || "").trim() && String(e.reqIn) === String(e.reqOut)).map((e) => ({ id: e.id, name: e.name || "\u2014", insno: String(e.insno || ""), req: String(e.reqIn), reqInDate: String(e.reqInDate || ""), reqOutDate: String(e.reqOutDate || "") }));
+  }
+  function previewBulkDupExitReq(emps) {
+    const targets = bulkDupExitReqTargets(emps);
+    if (!targets.length) return { ok: false, error: "\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0648\u0638\u0641\u0648\u0646 \u0646\u0634\u0637\u0648\u0646 \u0631\u0642\u0645 \u0637\u0644\u0628 \u0627\u0633\u062A\u0642\u0627\u0644\u062A\u0647\u0645 \u0647\u0648 \u0646\u0641\u0633\u0647 \u0631\u0642\u0645 \u0637\u0644\u0628 \u0627\u0644\u062A\u062D\u0627\u0642\u0647\u0645" };
+    return {
+      ok: true,
+      checkId: "dup-exit",
+      title: QUALITY_FIX_LABELS["clear-dup-exit"],
+      summary: `\u064A\u064F\u0645\u0633\u062D \u0631\u0642\u0645 \u0648\u062A\u0627\u0631\u064A\u062E \u0637\u0644\u0628 \u0627\u0644\u0627\u0633\u062A\u0642\u0627\u0644\u0629 \u0645\u0646 ${targets.length} \u0645\u0648\u0638\u0641\u0627\u064B \u0646\u0634\u0637\u0627\u064B \u0631\u0642\u0645 \u0637\u0644\u0628 \u0627\u0633\u062A\u0642\u0627\u0644\u062A\u0647\u0645 \u0647\u0648 \u0646\u0641\u0633\u0647 \u0631\u0642\u0645 \u0637\u0644\u0628 \u0627\u0644\u062A\u062D\u0627\u0642\u0647\u0645 \u2014 \u0637\u0644\u0628 \u0627\u0644\u0627\u0633\u062A\u0642\u0627\u0644\u0629 \u0646\u0641\u0633\u0647 \u063A\u064A\u0631 \u062D\u0642\u064A\u0642\u064A (\u063A\u0644\u0637\u0629 \u0646\u0633\u062E). \u0627\u0644\u0645\u0633\u062A\u0642\u064A\u0644\u0648\u0646 \u0644\u0627 \u064A\u062A\u0623\u062B\u0631\u0648\u0646.`,
+      count: targets.length,
+      changes: targets.map((t) => ({ label: `${t.name} \u2014 \u062A\u0623\u0645\u064A\u0646\u064A ${t.insno || "\u2014"} \u2014 \u0637\u0644\u0628 ${t.req}`, from: `\u0627\u0633\u062A\u0642\u0627\u0644\u0629: ${t.req} (${t.reqOutDate || "\u0628\u0644\u0627 \u062A\u0627\u0631\u064A\u062E"})`, to: "\u064A\u064F\u0645\u0633\u062D", empId: t.id })),
+      ops: targets.map((t) => ({ kind: "clear-dup-exit", empId: t.id }))
+    };
+  }
+  function applyBulkDupExitReq(emps, selectedIds) {
+    const pv = previewBulkDupExitReq(emps);
+    if (!pv.ok) return pv;
+    const sel = Array.isArray(selectedIds) ? new Set(selectedIds.map(String)) : null;
+    if (sel && sel.size === 0) return { ok: false, error: "\u0644\u0645 \u062A\u062E\u062A\u0631 \u0623\u064A \u0645\u0648\u0638\u0641 \u2014 \u062D\u062F\u0651\u062F \u0645\u0648\u0638\u0641\u0627\u064B \u0648\u0627\u062D\u062F\u0627\u064B \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644" };
+    let applied = 0;
+    for (const op of pv.ops) {
+      if (sel && !sel.has(String(op.empId))) continue;
+      const emp = findEmp2(emps, op.empId);
+      if (!emp || emp.status !== "active" || !String(emp.reqIn || "").trim() || String(emp.reqIn) !== String(emp.reqOut)) continue;
+      emp.reqOut = "";
+      emp.reqOutDate = "";
+      applied++;
+    }
+    if (!applied) return { ok: false, error: "\u0627\u0646\u062A\u0647\u062A \u0635\u0644\u0627\u062D\u064A\u0629 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u2014 \u062A\u063A\u064A\u0651\u0631\u062A \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u062A\u062D\u062A\u0647\u0627" };
+    const detail = `${pv.title} \u2014 \u062A\u0635\u062D\u064A\u062D \u062C\u0645\u0627\u0639\u064A: \u0645\u064F\u0633\u062D \u0631\u0642\u0645 \u0648\u062A\u0627\u0631\u064A\u062E \u0637\u0644\u0628 \u0627\u0644\u0627\u0633\u062A\u0642\u0627\u0644\u0629 \u0645\u0646 ${applied} \u0645\u0648\u0638\u0641\u0627\u064B \u0646\u0634\u0637\u0627\u064B (\u0627\u0644\u0631\u0642\u0645 \u0643\u0627\u0646 \u0646\u0641\u0633\u0647 \u0631\u0642\u0645 \u0637\u0644\u0628 \u0627\u0644\u0627\u0644\u062A\u062D\u0627\u0642). ${qualityFixLogToken("dup-exit", "bulk", "clear-dup-exit")}`;
+    return { ok: true, checkId: "dup-exit", title: pv.title, applied, count: applied, log: { action: QUALITY_LOG_ACTION, detail, eid: "" } };
   }
   var fmtDate = (iso) => String(iso || "").slice(0, 10) + " " + String(iso || "").slice(11, 16);
   var fmtSize = (bytes) => {

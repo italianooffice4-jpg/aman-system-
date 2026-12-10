@@ -23,6 +23,10 @@ const m = reactive({});                    // النموذج (نصوص كما ت
 const orig = ref({});                      // نسخة من الموظف قبل التعديل (للمقارنة)
 const comps = ref([]);
 const rs = ref(false);                     // موظف مستقيل؟ (تظهر حقول الاستقالة)
+// سجل نشط يحمل بيانات استقالة (رقم/تاريخ طلب استقالة مثلاً) تُظهر
+// حقول الاستقالة أيضاً حتى تُرى وتُصحَّح؛ بلا بيانات تُخفى كما كان.
+const hasExit = computed(() => !!(orig.value.reqOut || orig.value.reqOutDate || orig.value.end || orig.value.rtype));
+const showRes = computed(() => rs.value || hasExit.value);
 const step = ref('form');                  // form | review
 const attempted = ref(false);
 const touched = reactive({});
@@ -40,7 +44,7 @@ const acIdx = ref(-1);
 const box = ref(null);
 
 const isNew = computed(() => !props.empId);
-const ctx = computed(() => ({ id: props.empId, rs: rs.value, orig: orig.value }));
+const ctx = computed(() => ({ id: props.empId, rs: rs.value, orig: orig.value, showRes: showRes.value }));
 const res = computed(() => validate(m, ctx.value));
 const errs = computed(() => {
   const o = {};
@@ -57,7 +61,7 @@ const sameName = computed(() => sameNameOthers(m.name, props.empId));
 const acItems = computed(() => (isNew.value && acOpen.value ? nameMatches(m.name, props.empId) : []));
 const moveOn = computed(() => moveIntent(m, ctx.value));
 const showMove = computed(() => !isNew.value && !rs.value && !!orig.value.cid && !!m.cid && m.cid !== orig.value.cid);
-const changes = computed(() => diffModel(orig.value, m, rs.value, isNew.value));
+const changes = computed(() => diffModel(orig.value, m, rs.value, isNew.value, showRes.value));
 const docsExisting = computed(() => (orig.value.docs || []).map(d => ({ ...d, gone: removed.value.includes(d.id) })));
 const warnList = computed(() => Object.keys(warns.value).map(k => (L[k] || (k === 'moveDate' ? 'تاريخ الانتقال' : k)) + ': ' + warns.value[k]));
 const retireTxt = computed(() => (nid.value.state !== 'ok' ? '' : nid.value.retired ? 'بلغ السن' : 'بعد نحو ' + fm(Math.max(nid.value.monthsLeft, 0)) + ' شهر'));
@@ -98,7 +102,7 @@ function init() {
   rs.value = !!(e && e.status === 'resigned');
   comps.value = S.companies.map(c => ({ id: c.id, name: c.name }));
   Object.keys(m).forEach((k) => { delete m[k]; });
-  Object.assign(m, toModel(e || {}, rs.value));
+  Object.assign(m, toModel(e || {}, rs.value, hasExit.value));
   if (!e) m.cid = (comps.value[0] && comps.value[0].id) || '';
   if (!e && props.reqId) {
     const p = prefillFrom({ kind: 'req', id: props.reqId });
@@ -189,7 +193,7 @@ async function doSave() {
   busy.value = true;
   try {
     const files = [...picked.value, ...(typeof SC !== 'undefined' && SC ? SC : [])];
-    const r = await saveEmployee(m, { id: props.empId, rs: rs.value, files, kind: docKind.value, removeDocs: new Set(removed.value), reqId: props.reqId });
+    const r = await saveEmployee(m, { id: props.empId, rs: rs.value, showRes: showRes.value, files, kind: docKind.value, removeDocs: new Set(removed.value), reqId: props.reqId });
     if (!r.ok) {
       step.value = 'form';
       if (r.field) { serverErr[r.field] = r.err; focusField(r.field); } else formErr.value = r.err;
@@ -370,13 +374,13 @@ async function doSave() {
             </div>
           </div>
 
-          <template v-if="rs">
+          <template v-if="showRes">
             <h4 class="ef-sec">بيانات الاستقالة / انتهاء الخدمة</h4>
             <div class="ef-g">
               <div v-for="f in GEN_RES" :key="f.k" class="ef-f" :class="fcls(f.k)">
-                <label :for="'f_' + f.k">{{ L[f.k] }}<b v-if="f.r" class="rq"> *</b></label>
+                <label :for="'f_' + f.k">{{ L[f.k] }}<b v-if="f.r && rs" class="rq"> *</b></label>
                 <input v-if="f.t === 'date'" :id="'f_' + f.k" class="p-inputtext p-component ef-in" dir="ltr" inputmode="numeric" maxlength="10" placeholder="يوم/شهر/سنة" :value="m[f.k]" @input="onDate(f.k, $event)" @blur="touch(f.k)" />
-                <select v-else-if="f.t === 'select'" :id="'f_' + f.k" v-model="m.rtype" class="p-inputtext p-component ef-in"><option v-for="t in RTS" :key="t" :value="t">{{ t }}</option></select>
+                <select v-else-if="f.t === 'select'" :id="'f_' + f.k" v-model="m.rtype" class="p-inputtext p-component ef-in"><option v-if="!rs" value="">—</option><option v-for="t in RTS" :key="t" :value="t">{{ t }}</option></select>
                 <input v-else :id="'f_' + f.k" v-model="m[f.k]" class="p-inputtext p-component ef-in" autocomplete="off" @blur="touch(f.k)" />
                 <div v-if="eMsg(f.k)" class="ef-msg bad">{{ eMsg(f.k) }}</div>
               </div>

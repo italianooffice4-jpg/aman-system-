@@ -32,6 +32,7 @@ import { ref, computed, onMounted } from 'vue';
 import SettingsExtra from './SettingsExtra.vue';
 import { previewBulkRaiseMin, applyBulkRaiseMin } from './core/quality.js';
 import { listMonthEndStartGroups, previewBulkShiftStart, applyBulkShiftStart } from './core/quality.js';
+import { previewBulkDupExitReq, applyBulkDupExitReq } from './core/quality.js';
 
 const ver = ref(0);
 const icon = (n, s) => ic(n, s || 16);
@@ -205,7 +206,7 @@ async function loadPc() {
     pcLoaded.value = true;
   } catch (e) { /* يبقى نص «جارٍ التحميل…» كما في القديم عند الفشل */ }
 }
-onMounted(() => { if (hasLib.value) { loadLib(); loadPc(); } loadBulkPreview(); loadC16Groups(); });
+onMounted(() => { if (hasLib.value) { loadLib(); loadPc(); } loadBulkPreview(); loadC16Groups(); loadDupPreview(); });
 
 // زرار «رفع الكل للحد الأدنى» (C13 جماعي): العدد من معاينة النواة
 // على الحد الأدنى المحفوظ في الإعدادات؛ والتنفيذ عبر بوابة الموافقة
@@ -236,6 +237,23 @@ function loadC16Groups() {
     const r = listMonthEndStartGroups();
     if (r && r.ok && Array.isArray(r.groups)) c16Groups.value = r.groups;
   } catch (e) { c16Groups.value = []; }
+}
+
+// التصحيح الجماعي لأرقام الاستقالة المكررة (بلا لوحة جودة): الأهداف
+// موظفون نشطون رقم طلب استقالتهم هو نفسه رقم طلب التحاقهم؛ المعاينة
+// قائمة اختيار (كلها محددة افتراضياً)، والتنفيذ عبر بوابة الموافقة
+// (bulk-edit مع كتابة «تأكيد»).
+const dupPreview = ref(null);
+const dupPending = ref(false);
+const dupSelected = ref([]);
+const dupError = ref('');
+const dupCount = computed(() => (dupPreview.value && dupPreview.value.ok ? dupPreview.value.count : 0));
+function loadDupPreview() {
+  dupError.value = '';
+  try {
+    const p = previewBulkDupExitReq();
+    dupPreview.value = (p && p.ok) ? p : null;
+  } catch (e) { dupPreview.value = null; }
 }
 
 const A = {
@@ -293,6 +311,39 @@ const A = {
       const r = applyBulkShiftStart(p.companyId, p.from, sel);
       if (r && r.ok) { toast(`تم نقل تاريخ التحاق ${r.applied} موظفاً إلى ${pv.to} وسُجل في سجل العمليات`, 1); A.c16Cancel(); refresh(); }
       else { c16Error.value = (r && r.error) || 'تعذر التطبيق'; refresh(); }
+      return !!(r && r.ok);
+    });
+  },
+  dupOpen: () => {
+    dupPending.value = true;
+    dupSelected.value = [];
+    dupError.value = '';
+    loadDupPreview();
+    if (dupPreview.value && dupPreview.value.ok) dupSelected.value = dupPreview.value.changes.map((c) => c.empId);
+    else dupError.value = 'تعذرت المعاينة';
+  },
+  dupCancel: () => { dupPending.value = false; dupSelected.value = []; dupError.value = ''; loadDupPreview(); },
+  dupSelectAll: () => { dupSelected.value = dupPreview.value ? dupPreview.value.changes.map((c) => c.empId) : []; },
+  dupDeselectAll: () => { dupSelected.value = []; },
+  dupConfirm: () => {
+    const pv = dupPreview.value;
+    const sel = dupSelected.value || [];
+    if (!pv || !pv.ok || !sel.length) return;
+    const rules = (typeof window !== 'undefined' && window.__amanRules) || null;
+    if (!rules || typeof rules.requestApproval !== 'function') { dupError.value = 'نافذة الموافقة غير متاحة — أعد تحميل الصفحة'; return; }
+    const action = {
+      kind: 'bulk-edit',
+      target: 'bulk-dup-exit-req',
+      targetLabel: `مسح رقم وتاريخ طلب الاستقالة من ${sel.length} موظفاً نشطاً (الرقم نفسه رقم طلب الالتحاق)`,
+      changes: [
+        { label: 'الموظفون المتأثرون', from: `${sel.length} موظفاً نشطاً محدداً من أصل ${pv.count}`, to: 'رقم وتاريخ طلب الاستقالة = يُمسح' },
+        { label: 'المستقيلون وباقي الموظفين', from: '—', to: 'بلا تغيير' },
+      ],
+    };
+    rules.requestApproval(action, () => {
+      const r = applyBulkDupExitReq(sel);
+      if (r && r.ok) { toast(`تم مسح رقم وتاريخ طلب الاستقالة من ${r.applied} موظفاً وسُجل في سجل العمليات`, 1); A.dupCancel(); refresh(); }
+      else { dupError.value = (r && r.error) || 'تعذر التطبيق'; refresh(); }
       return !!(r && r.ok);
     });
   },
@@ -389,7 +440,7 @@ const A = {
   pcSave: () => window.A12.pcSave(),
   pcScanners: () => window.A12.pcScanners(),
 };
-function refresh() { ver.value++; loadBulkPreview(); loadC16Groups(); }
+function refresh() { ver.value++; loadBulkPreview(); loadC16Groups(); loadDupPreview(); }
 defineExpose({ refresh });
 </script>
 
@@ -442,6 +493,37 @@ defineExpose({ refresh });
               <button class="btn s" @click="A.c16Cancel">إلغاء</button>
             </div>
             <p v-if="c16Error" class="mut" style="color:var(--bad)">{{ c16Error }}</p>
+          </div>
+        </div>
+        <div style="margin-top:12px;border-top:1px solid var(--bd);padding-top:12px">
+          <h4 style="margin:0 0 6px">تصحيح جماعي لأرقام الاستقالة المكررة</h4>
+          <p class="mut">موظفون نشطون رقم طلب استقالتهم هو نفسه رقم طلب التحاقهم — غلطة نسخ قديمة، وطلب الاستقالة نفسه غير حقيقي. المستقيلون لا يتأثرون. عاين القائمة كاملة قبل التصحيح؛ تقدر تلغي علامة أي اسم مش محتاج تصحيح. التنفيذ بيعرض معاينة وبيحتاج تأكيد بكتابة كلمة «تأكيد».</p>
+          <div v-if="!dupCount" class="mut">لا يوجد موظفون نشطون برقم استقالة مكرر حالياً.</div>
+          <div v-else style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">
+            <span>{{ num(dupCount) }} موظفاً نشطاً رقم طلب استقالتهم هو نفسه رقم طلب التحاقهم</span>
+            <button class="btn s" @click="A.dupOpen">معاينة وتصحيح جماعي</button>
+          </div>
+          <div v-if="dupPending" style="margin-top:12px">
+            <h4 style="margin:0 0 6px">معاينة التصحيح الجماعي — {{ dupPreview ? dupPreview.title : '…' }}</h4>
+            <p v-if="dupPreview" class="mut">{{ dupPreview.summary }}</p>
+            <p class="mut">علّم أو ألغِ علامة أي اسم — التصحيح يشمل المحددين فقط.</p>
+            <div v-if="dupPreview" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">
+              <span class="mut">المحدد: <b>{{ num(dupSelected.length) }} من {{ num(dupPreview.changes.length) }}</b></span>
+              <button class="btn s" @click="A.dupSelectAll">تحديد الكل</button>
+              <button class="btn s" @click="A.dupDeselectAll">إلغاء تحديد الكل</button>
+            </div>
+            <div v-if="dupPreview" style="max-height:300px;overflow:auto;border:1px solid var(--bd)">
+              <label v-for="ch in dupPreview.changes" :key="ch.empId" style="display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--bd)">
+                <input type="checkbox" :value="ch.empId" v-model="dupSelected">
+                <span>{{ ch.label }}</span>
+                <span class="mut" style="margin-inline-start:auto">{{ ch.from }} ← {{ ch.to }}</span>
+              </label>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px">
+              <button v-if="dupPreview" class="btn" :disabled="!dupSelected.length" @click="A.dupConfirm">تأكيد التطبيق</button>
+              <button class="btn s" @click="A.dupCancel">إلغاء</button>
+            </div>
+            <p v-if="dupError" class="mut" style="color:var(--bad)">{{ dupError }}</p>
           </div>
         </div>
       </div>
