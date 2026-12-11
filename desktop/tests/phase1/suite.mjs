@@ -45,7 +45,7 @@ console.log('\n[15/16/17] prefs & themes');
   const dk = await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; const v = getComputedStyle(document.documentElement).getPropertyValue('--pri').trim(); document.documentElement.dataset.theme = 'light'; return v; });
   ok('في الداكن يُستخدم نفس اللون مفتَّحًا (لا يعود للبنفسجي القديم #7c3aed)', dk.includes('2b4fc4') && !dk.includes('7c3aed'), dk);
   ok('--p-primary-500 (PrimeVue) يتبع اللون', a.p500 === '#2b4fc4', a);
-  ok('الشريط الجانبي لا يُمَسّ (يبقى أبيض في الفاتح كما صممه v9)', a.side === '#ffffff', a);
+  ok('الشريط الجانبي لا يُمَسّ (يبقى أبيض الهوية الناعم #f8fafc في الفاتح)', a.side.toLowerCase() === '#f8fafc', a);
   const glow = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--pri-glow').trim());
   ok('توهج الزر/القائمة النشطة (--pri-glow) يتبع الثيم', glow.includes('2b4fc4'), glow);
   const btnBg = await page.evaluate(() => { const b = document.createElement('button'); b.className = 'btn'; document.body.appendChild(b); const v = getComputedStyle(b).backgroundImage; b.remove(); return v; });

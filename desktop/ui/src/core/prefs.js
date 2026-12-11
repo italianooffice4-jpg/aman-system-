@@ -18,6 +18,26 @@ export const BGS = {
   warm:    { name: 'دافئة',        l: '#f7f3ec', d: '#16120e' },
   pure:    { name: 'نقية',         l: '#ffffff', d: '#08080c' }
 };
+// لون الخلفية لكل وضع على حدة (15.11.26 — طلب المستخدم: يختار براحته
+// من الإعدادات). فارغ = الافتراضي الحالي بلا أي تغيير؛ والاختيار
+// يغيّر --bg فقط وتبقى البطاقات/الأسطح كما هي لثبات التباين.
+export const BG_DEFAULTS = { light: '#edf1f7', dark: '#100e17' };
+export const BG_LIGHT_PRESETS = [
+  { name: 'رمادي مزرقّ هادئ (الافتراضي)', value: '#edf1f7' },
+  { name: 'أبيض ناعم', value: '#f8fafc' },
+  { name: 'رمادي فاتح', value: '#e5e7eb' },
+  { name: 'بيج دافئ', value: '#f3ead9' },
+  { name: 'نعناعي باهت', value: '#e3f2ec' },
+  { name: 'لافندر باهت', value: '#ebe7f7' }
+];
+export const BG_DARK_PRESETS = [
+  { name: 'بنفسجي داكن (الافتراضي)', value: '#100e17' },
+  { name: 'كحلي عميق', value: '#0a1f3d' },
+  { name: 'فحمي', value: '#17181c' },
+  { name: 'تركوازي عميق', value: '#062a2a' },
+  { name: 'عنبري داكن', value: '#1d1508' },
+  { name: 'أخضر غابات داكن', value: '#0a2018' }
+];
 export const FONTS = {
   readex: { name: 'Readex Pro (هوية أمان)', css: "'Readex Pro','IBM Plex Sans Arabic','Space Grotesk',Tahoma,sans-serif" },
   cairo:  { name: 'Cairo (القديم)',        css: "Cairo,Tahoma,Arial,sans-serif" },
@@ -28,7 +48,7 @@ export const SIZES = [{ k: 90, l: 'صغير' }, { k: 100, l: 'عادي' }, { k: 
 export const VIEW_MODES = { req: ['kanban', 'list'], cars: ['cards', 'table'] };
 
 const DEFAULTS = {
-  v: 1, theme: 'aman', primary: '#0B2D5B', secondary: '#F4B400', bg: 'default', font: 'readex', size: 100,
+  v: 1, theme: 'aman', primary: '#0B2D5B', secondary: '#F4B400', bg: 'default', bgLight: '', bgDark: '', font: 'readex', size: 100,
   hideNav: [], start: 'dash', last: 'dash', view: {}, views: [], search: [],
   // المرحلة 2 — لوحة التحكم: co الشركة (فارغ = الكل) • per الفترة بالأشهر • auto تحديث تلقائي • summary ملخص يومي عند الفتح • sumDay آخر يوم عُرض فيه الملخص
   dash: { co: '', per: 12, auto: true, summary: true, sumDay: '' },
@@ -59,6 +79,11 @@ function sanitize(o) {
   if (p.theme === 'plum' && p.primary === '#714b67' && p.secondary === '#017e84') { p.theme = 'aman'; p.primary = '#0B2D5B'; p.secondary = '#F4B400'; }
   if (p.font === 'cairo') p.font = 'readex';
   if (BGS[o.bg]) p.bg = o.bg;
+  if (isHex(o.bgLight)) p.bgLight = o.bgLight.toLowerCase();
+  if (isHex(o.bgDark)) p.bgDark = o.bgDark.toLowerCase();
+  // ترحيل الخلفية القديمة (cool/warm/pure) إلى لونين صريحين حتى لا
+  // يتغير مظهر من اختارها قبل 15.11.26؛ الافتراضي يبقى فارغاً.
+  if (!p.bgLight && !p.bgDark && p.bg !== 'default' && BGS[p.bg]) { p.bgLight = BGS[p.bg].l; p.bgDark = BGS[p.bg].d; }
   if (FONTS[o.font]) p.font = o.font;
   if (SIZES.some(s => s.k === +o.size)) p.size = +o.size;
   if (Array.isArray(o.hideNav)) p.hideNav = [...new Set(o.hideNav.filter(x => typeof x === 'string' && ID_RE.test(x) && !NAV_PROTECTED.includes(x)))];
@@ -126,7 +151,7 @@ export function buildCss(p) {
     css += `.kpi .ic[style*="#714b67"]{background:linear-gradient(135deg,var(--pri),${mix('var(--pri)', 73, 'transparent')})!important}`;
     css += `.kpi .ic[style*="#017e84"]{background:linear-gradient(135deg,var(--pri2),${mix('var(--pri2)', 73, 'transparent')})!important}`;
   }
-  if (p.bg !== 'default' && BGS[p.bg]) css += modeVars(`--bg:${BGS[p.bg].l}`, `--bg:${BGS[p.bg].d}`);
+  if (p.bgLight || p.bgDark) css += modeVars(`--bg:${p.bgLight || BG_DEFAULTS.light}`, `--bg:${p.bgDark || BG_DEFAULTS.dark}`);
   if (p.font !== 'cairo') {
     const f = FONTS[p.font].css;
     css += `html:root{--p-font-family:${f}}body,.p-component{font-family:${f}}`;
@@ -161,7 +186,12 @@ export function setColors(primary, secondary) {
   const m = Object.keys(THEMES).find(k => THEMES[k].pri.toLowerCase() === String(primary).toLowerCase() && THEMES[k].pri2.toLowerCase() === String(secondary).toLowerCase());
   return setPrefs({ primary, secondary, theme: m || 'custom' });
 }
-export const resetAppearance = () => setPrefs({ theme: 'aman', primary: THEMES.aman.pri, secondary: THEMES.aman.pri2, bg: 'default', font: 'readex', size: 100 });
+export const effectiveBackground = (p, mode) => (mode === 'dark' ? (p.bgDark || BG_DEFAULTS.dark) : (p.bgLight || BG_DEFAULTS.light));
+export function setBackground(mode, color) {
+  if ((mode !== 'light' && mode !== 'dark') || !isHex(color)) return getPrefs();
+  return setPrefs(mode === 'dark' ? { bg: 'default', bgDark: color } : { bg: 'default', bgLight: color });
+}
+export const resetAppearance = () => setPrefs({ theme: 'aman', primary: THEMES.aman.pri, secondary: THEMES.aman.pri2, bg: 'default', bgLight: '', bgDark: '', font: 'readex', size: 100 });
 
 /* ---------------- القوائم وشاشة البداية (17، 21) ---------------- */
 export function setNavHidden(id, hidden) {

@@ -47,6 +47,7 @@ const EMPS = [
   { id: 'e6', cid: 'c1', name: 'ليلى اختبار', insno: '100000006', nid: '29304011234567', start: '2026-09-05', wage: 5000, status: 'active', docs: [{ kind: 'التحاق', id: 'd6' }, { kind: 'التحاق', id: 'd7' }] },
 ];
 const TINY = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+const LOGO = 'data:image/png;base64,LOGOCOVERLOCKUP'; // شعار اختبار مميز عن صور الاستمارات
 
 // ---------- النواة مصدَّرة ----------
 check('النواة تصدّر monthlyBuild وmonthlyXlsx وmonthlyPdfHtml وmonthlyMonthLabel وmonthlyValidMonth وmonthlyPrevMonth', typeof core.monthlyBuild === 'function' && typeof core.monthlyXlsx === 'function' && typeof core.monthlyPdfHtml === 'function' && typeof core.monthlyMonthLabel === 'function' && typeof core.monthlyValidMonth === 'function' && typeof core.monthlyPrevMonth === 'function');
@@ -62,7 +63,7 @@ const bi = monthly.monthlyBuild({ emps: EMPS, companies: [CO, CO2], month: '2026
 check('الدخول: 4 موظفين في سبتمبر (أحمد، سارة، خالد، ليلى) بلا عمر (أغسطس) ولا منى (نوفمبر)', bi.ok && bi.rows.length === 4 && bi.rows.map((r) => r.id).join(',') === 'e1,e2,e6,e3', bi.rows.map((r) => r.id).join(','));
 check('الدخول: الترتيب بالتاريخ ثم الاسم — 2026-09-05: أحمد ثم سارة ثم ليلى، ثم خالد 2026-09-20', bi.rows.map((r) => r.name).join(',') === 'أحمد اختبار,سارة اختبار,ليلى اختبار,خالد اختبار', bi.rows.map((r) => r.name).join(','));
 check('الدخول: الصف يحمل الرقم التأميني للشركة لا اسمها، والأجر رقماً', bi.rows[0].coNo === '3093072' && !('coName' in bi.rows[0]) && typeof bi.rows[0].wage === 'number' && bi.rows[0].wage === 3000);
-check('الدخول: العنوان بالعدد (4) والتسمية سبتمبر 2026 وأسماء الملفات', bi.title === 'كشف الداخلين عن شهر سبتمبر 2026 — عدد (4)' && bi.fileName === 'دخول-سبتمبر-2026.xlsx' && bi.pdfFileName === 'استمارات-دخول-سبتمبر-2026.pdf', bi.title);
+check('الدخول: العنوان بالعدد (4) والتسمية سبتمبر 2026 وأسماء الملفات', bi.title === 'كشف المنضمين عن شهر سبتمبر 2026 — عدد (4)' && bi.fileName === 'دخول-سبتمبر-2026.xlsx' && bi.pdfFileName === 'استمارات-دخول-سبتمبر-2026.pdf', bi.title);
 check('الدخول: النواقص سارة وخالد فقط — أحمد وليلى لهما التحاق (استقالة سارة لا تحسب)', bi.missing.length === 2 && bi.missing.map((m) => m.id).join(',') === 'e2,e3', JSON.stringify(bi.missing));
 
 // ---------- بناء تقرير الخروج ----------
@@ -75,18 +76,19 @@ const be = monthly.monthlyBuild({ emps: EMPS, companies: [CO, CO2], month: '2025
 check('شهر بلا صفوف: ok وعدد (0) ونواقص فارغة', be.ok && be.rows.length === 0 && be.title.includes('عدد (0)') && be.missing.length === 0);
 
 // ---------- مصنف Excel للدخول ----------
-const wbIn = monthly.monthlyXlsx(ExcelJS, bi);
+const wbIn = monthly.monthlyXlsx(ExcelJS, bi, TINY);
 const wsIn = wbIn.getWorksheet('الكشف');
 check('Excel الدخول: ورقة «الكشف» RTL', !!wsIn && wsIn.views[0] && wsIn.views[0].rightToLeft === true);
-check('Excel الدخول: العنوان مدمج A1:F1 بالعدد (4)', wsIn.getCell('A1').value === bi.title && wsIn.getCell('A1').font.size === 14 && wsIn.getCell('A1').font.bold === true && String(wsIn.getCell('A1').font.color.argb).endsWith('1F3864') && wsIn.getCell('A1').alignment.horizontal === 'center');
-check('Excel الدخول: الترويسة 6 أعمدة بخط أبيض عريض 12 على كحلي #1F3864 وموسّطة', monthly.MONTHLY_ENTRY_HEADERS.every((h, i) => wsIn.getCell(2, i + 1).value === h && wsIn.getCell(2, i + 1).font.bold === true && wsIn.getCell(2, i + 1).font.color.argb === 'FFFFFFFF' && wsIn.getCell(2, i + 1).fill.fgColor.argb === 'FF1F3864' && wsIn.getCell(2, i + 1).alignment.horizontal === 'center'));
-check('Excel الدخول: 4 صفوف بيانات — الاسم يميناً 11pt والباقي موسّط، حدود رفيعة، الأجر رقم', wsIn.rowCount === 6 && wsIn.getCell('A3').value === 'أحمد اختبار' && wsIn.getCell('A3').font.size === 11 && wsIn.getCell('A3').alignment.horizontal === 'right' && wsIn.getCell('B3').alignment.horizontal === 'center' && wsIn.getCell('A3').border.left.style === 'thin' && typeof wsIn.getCell('E3').value === 'number' && wsIn.getCell('E3').value === 3000 && wsIn.getCell('F3').value === '3093072');
-check('Excel الدخول: العروض A32 B16 C16 D13 E13 F20 والارتفاعات 28/22/19 والتوازي الأفقي', [32, 16, 16, 13, 13, 20].every((w, i) => wsIn.getColumn(i + 1).width === w) && wsIn.getRow(1).height === 28 && wsIn.getRow(2).height === 22 && wsIn.getRow(3).height === 19 && wsIn.pageSetup.orientation === 'landscape');
-const wbOut = monthly.monthlyXlsx(ExcelJS, bo);
+check('Excel الدخول (15.11.26): شعار أمان صورة واحدة أعلى الورقة و3 صفوف محجوزة له', wsIn.getImages().length === 1 && monthly.MONTHLY_LOGO_ROWS === 3 && [1, 2, 3].every((r) => wsIn.getRow(r).height === 24));
+check('Excel الدخول: العنوان مدمج A4:F4 تحت الشعار بالعدد (4)', wsIn.getCell('A4').value === bi.title && wsIn.getCell('A4').font.size === 14 && wsIn.getCell('A4').font.bold === true && String(wsIn.getCell('A4').font.color.argb).endsWith('1F3864') && wsIn.getCell('A4').alignment.horizontal === 'center');
+check('Excel الدخول: الترويسة 6 أعمدة بخط أبيض عريض 12 على كحلي #1F3864 وموسّطة', monthly.MONTHLY_ENTRY_HEADERS.every((h, i) => wsIn.getCell(5, i + 1).value === h && wsIn.getCell(5, i + 1).font.bold === true && wsIn.getCell(5, i + 1).font.color.argb === 'FFFFFFFF' && wsIn.getCell(5, i + 1).fill.fgColor.argb === 'FF1F3864' && wsIn.getCell(5, i + 1).alignment.horizontal === 'center'));
+check('Excel الدخول: 4 صفوف بيانات — الاسم يميناً 11pt والباقي موسّط، حدود رفيعة، الأجر رقم', wsIn.getCell('A6').value === 'أحمد اختبار' && wsIn.getCell('A6').font.size === 11 && wsIn.getCell('A6').alignment.horizontal === 'right' && wsIn.getCell('B6').alignment.horizontal === 'center' && wsIn.getCell('A6').border.left.style === 'thin' && typeof wsIn.getCell('E6').value === 'number' && wsIn.getCell('E6').value === 3000 && wsIn.getCell('F6').value === '3093072' && wsIn.getCell('A9').value === 'خالد اختبار');
+check('Excel الدخول: العروض A32 B16 C16 D13 E13 F20 والارتفاعات 28/22/19 والتوازي الأفقي', [32, 16, 16, 13, 13, 20].every((w, i) => wsIn.getColumn(i + 1).width === w) && wsIn.getRow(4).height === 28 && wsIn.getRow(5).height === 30 && wsIn.getRow(6).height === 19 && wsIn.pageSetup.orientation === 'landscape' && wsIn.pageSetup.fitToPage === true && wsIn.pageSetup.fitToWidth === 1);
+const wbOut = monthly.monthlyXlsx(ExcelJS, bo, TINY);
 const wsOut = wbOut.getWorksheet('الكشف');
-check('Excel الخروج: الترويسة والصفوف والعروض (E16 للوظيفة) والوظيفة نصاً', wsOut.getCell('A1').value === bo.title && wsOut.getCell(2, 5).value === 'الوظيفة' && wsOut.getCell('E3').value === 'عامل' && [32, 16, 16, 13, 16, 20].every((w, i) => wsOut.getColumn(i + 1).width === w));
-const wbEmpty = monthly.monthlyXlsx(ExcelJS, be);
-check('Excel شهر بلا صفوف: عنوان بعدد (0) وسطر «لا يوجد داخلون»', wbEmpty.getWorksheet('الكشف').getCell('A1').value.includes('عدد (0)') && String(wbEmpty.getWorksheet('الكشف').getCell('A3').value).includes('لا يوجد'));
+check('Excel الخروج: الترويسة والصفوف والعروض (E16 للوظيفة) والوظيفة نصاً', wsOut.getImages().length === 1 && wsOut.getCell('A4').value === bo.title && wsOut.getCell(5, 5).value === 'الوظيفة' && wsOut.getCell('E6').value === 'عامل' && [32, 16, 16, 13, 16, 20].every((w, i) => wsOut.getColumn(i + 1).width === w));
+const wbEmpty = monthly.monthlyXlsx(ExcelJS, be, TINY);
+check('Excel شهر بلا صفوف: عنوان بعدد (0) وسطر «لا يوجد داخلون»', wbEmpty.getWorksheet('الكشف').getImages().length === 1 && wbEmpty.getWorksheet('الكشف').getCell('A4').value.includes('عدد (0)') && String(wbEmpty.getWorksheet('الكشف').getCell('A6').value).includes('لا يوجد'));
 check('monthlyXlsx يرفض بلا ExcelJS وبلا بيانات صالحة', (() => { try { monthly.monthlyXlsx(null, bi); return false; } catch (e) { /* ok */ } try { monthly.monthlyXlsx(ExcelJS, { ok: false }); return false; } catch (e) { return true; } })());
 
 // ---------- HTML الـ PDF: صور فقط بلا أسماء (15.11.18) ----------
@@ -94,18 +96,18 @@ check('monthlyXlsx يرفض بلا ExcelJS وبلا بيانات صالحة', ((
 // اصلا» — فالـ PDF صار صور استمارات فقط: قسم واحد لكل موظف لديه
 // مستند، والموظف بلا مستند يُتخطَّى (النواقص في قائمة ما قبل
 // التصدير). الترتيب ما زال ترتيب الـ Excel.
-const htmlIn = monthly.monthlyPdfHtml(bi, {});
-check('PDF الدخول (15.11.18): بلا صور لكل الموظفين — قسم احتياطي واحد عام بلا أي اسم موظف وبلا تنبيه نقص', (htmlIn.match(/<section class="msheet">/g) || []).length === 1 && !htmlIn.includes('أحمد اختبار') && !htmlIn.includes('سارة اختبار') && !htmlIn.includes('ليلى اختبار') && !htmlIn.includes('خالد اختبار') && htmlIn.includes('لا توجد صور استمارات مرفوعة لأي موظف في هذا التقرير') && !htmlIn.includes('لا توجد صورة استمارة التحاق مرفوعة لهذا الموظف'), String((htmlIn.match(/<section class="msheet">/g) || []).length));
-const htmlPhotos = monthly.monthlyPdfHtml(bi, { e1: [{ src: TINY, name: 'form1.jpg', isImage: true }, { src: TINY, name: 'form1-back.jpg', isImage: true }], e2: [{ src: '', name: 'form1.pdf', isImage: false }] });
-check('PDF: قسمان فقط للموظفين الموثَّقين (أحمد بصورتين + سارة بملف PDF)، والناقصون (ليلى وخالد) يُتخطَّون بلا أقسام', (htmlPhotos.match(/<section class="msheet">/g) || []).length === 2, String((htmlPhotos.match(/<section class="msheet">/g) || []).length));
+const htmlIn = monthly.monthlyPdfHtml(bi, {}, LOGO);
+check('PDF الدخول (15.11.26): صفحة غلاف بهوية أمان أولاً ثم قسم احتياطي بلا صور وبلا أي اسم موظف', htmlIn.includes('class="msheet mcover"') && htmlIn.indexOf('mcover') < htmlIn.indexOf('لا توجد صور') && htmlIn.includes('تقارير المحاسب القانوني الشهرية') && htmlIn.includes(bi.title) && htmlIn.includes(LOGO) && (htmlIn.match(/<section class="msheet/g) || []).length === 2 && !htmlIn.includes('أحمد اختبار') && !htmlIn.includes('سارة اختبار') && !htmlIn.includes('ليلى اختبار') && !htmlIn.includes('خالد اختبار') && htmlIn.includes('لا توجد صور استمارات مرفوعة لأي موظف في هذا التقرير') && !htmlIn.includes('لا توجد صورة استمارة التحاق مرفوعة لهذا الموظف'), String((htmlIn.match(/<section class="msheet">/g) || []).length));
+const htmlPhotos = monthly.monthlyPdfHtml(bi, { e1: [{ src: TINY, name: 'form1.jpg', isImage: true }, { src: TINY, name: 'form1-back.jpg', isImage: true }], e2: [{ src: '', name: 'form1.pdf', isImage: false }] }, LOGO);
+check('PDF: غلاف + قسمان فقط للموظفين الموثَّقين (أحمد بصورتين + سارة بملف PDF)، والناقصون يُتخطَّون', (htmlPhotos.match(/<section class="msheet/g) || []).length === 3 && htmlPhotos.indexOf('mcover') < htmlPhotos.indexOf(TINY) && htmlPhotos.includes('عدد صفحات الاستمارات في هذا الملف: 2'), String((htmlPhotos.match(/<section class="msheet/g) || []).length));
 check('PDF: صورتان لنفس الموظف (وجه/ظهر) تظهران متتاليتين كـ img', (htmlPhotos.match(new RegExp(`<img src="${TINY.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`, 'g')) || []).length === 2);
 check('PDF: المستند غير المصوَّر (PDF) يظهر كسطر ملاحظة لا كصورة مكسورة', htmlPhotos.includes('المستند ملف PDF: form1.pdf') && !htmlPhotos.includes('<img src=""'));
 check('PDF (15.11.18): لا يظهر أي اسم موظف ولا رقم تأميني ولا تاريخ ولا نوع استمارة في الـ HTML', !htmlPhotos.includes('أحمد اختبار') && !htmlPhotos.includes('سارة اختبار') && !htmlPhotos.includes('ليلى اختبار') && !htmlPhotos.includes('خالد اختبار') && !htmlPhotos.includes('100000001') && !htmlPhotos.includes('2026-09-05') && !htmlPhotos.includes('استمارة التحاق') && !htmlPhotos.includes('<h2>') && !htmlPhotos.includes('class="meta"'));
 check('PDF: الصورة تُقيَّد بارتفاع الصفحة (max-height) والقسم لا يتقسم (break-inside:avoid)', htmlPhotos.includes('max-height:') && htmlPhotos.includes('break-inside:avoid'));
 check('PDF: RTL وبلا flex وبلا ارتفاع ثابت على .msheet (تقسيم صفحات آمن)', htmlIn.includes('<html lang="ar" dir="rtl">') && !htmlIn.includes('display:flex') && !/(?:^|\n)\.msheet\{[^}]*height:/.test(htmlIn));
-const htmlOut = monthly.monthlyPdfHtml(bo, { e5: [{ src: TINY, name: 'f.jpg', isImage: true }], e4: [{ src: 'data:image/png;base64,BBBB', name: 'f.jpg', isImage: true }] });
-check('PDF الخروج: قسمان للموثَّقين (عمر ثم منى بترتيب الـ Excel) بلا أسماء', (htmlOut.match(/<section class="msheet">/g) || []).length === 2 && htmlOut.indexOf(TINY) < htmlOut.indexOf('BBBB') && !htmlOut.includes('عمر اختبار') && !htmlOut.includes('منى اختبار'));
-check('PDF شهر بلا صفوف: قسم احتياطي واحد «لا يوجد موظفون»', (() => { const h = monthly.monthlyPdfHtml(be, {}); return (h.match(/<section class="msheet">/g) || []).length === 1 && h.includes('لا يوجد موظفون في هذا التقرير'); })());
+const htmlOut = monthly.monthlyPdfHtml(bo, { e5: [{ src: TINY, name: 'f.jpg', isImage: true }], e4: [{ src: 'data:image/png;base64,BBBB', name: 'f.jpg', isImage: true }] }, LOGO);
+check('PDF الخروج: غلاف + قسمان للموثَّقين (عمر ثم منى بترتيب الـ Excel) بلا أسماء', (htmlOut.match(/<section class="msheet/g) || []).length === 3 && htmlOut.indexOf(LOGO) < htmlOut.indexOf(TINY) && htmlOut.indexOf(TINY) < htmlOut.indexOf('BBBB') && !htmlOut.includes('عمر اختبار') && !htmlOut.includes('منى اختبار'));
+check('PDF شهر بلا صفوف: غلاف + قسم احتياطي «لا يوجد موظفون»', (() => { const h = monthly.monthlyPdfHtml(be, {}, LOGO); return (h.match(/<section class="msheet/g) || []).length === 2 && h.includes('mcover') && h.includes('لا يوجد موظفون في هذا التقرير'); })());
 check('monthlyPdfHtml يعيد فارغاً لبيانات غير صالحة', monthly.monthlyPdfHtml({ ok: false }, {}) === '' && monthly.monthlyPdfHtml(null, {}) === '');
 
 // ---------- الواجهة: التبويب في شاشة التقارير والطباعة ----------

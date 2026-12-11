@@ -86,6 +86,7 @@ var amanCore = (() => {
     MONTHLY_EXIT_HEADERS: () => MONTHLY_EXIT_HEADERS,
     MONTHLY_EXIT_WIDTHS: () => MONTHLY_EXIT_WIDTHS,
     MONTHLY_HEADER_FILL: () => MONTHLY_HEADER_FILL,
+    MONTHLY_LOGO_ROWS: () => MONTHLY_LOGO_ROWS,
     MONTHLY_TYPE_LABEL: () => MONTHLY_TYPE_LABEL,
     NOSI_CS_RE: () => NOSI_CS_RE,
     NOSI_LOG_ACTION: () => NOSI_LOG_ACTION,
@@ -5601,7 +5602,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     });
     const missing = picked.filter((e) => !(e.docs || []).some((d) => d && d.kind === kind)).map((e) => ({ id: e.id, name: String(e.name || ""), date: String(type === "in" ? e.start || "" : e.end || "") }));
     const n = rows.length;
-    const title = type === "in" ? `\u0643\u0634\u0641 \u0627\u0644\u062F\u0627\u062E\u0644\u064A\u0646 \u0639\u0646 \u0634\u0647\u0631 ${label} \u2014 \u0639\u062F\u062F (${n})` : `\u0643\u0634\u0641 \u0627\u0644\u062E\u0627\u0631\u062C\u064A\u0646 \u0639\u0646 \u0634\u0647\u0631 ${label} \u2014 \u0639\u062F\u062F (${n})`;
+    const title = type === "in" ? `\u0643\u0634\u0641 \u0627\u0644\u0645\u0646\u0636\u0645\u064A\u0646 \u0639\u0646 \u0634\u0647\u0631 ${label} \u2014 \u0639\u062F\u062F (${n})` : `\u0643\u0634\u0641 \u0627\u0644\u062E\u0627\u0631\u062C\u064A\u0646 \u0639\u0646 \u0634\u0647\u0631 ${label} \u2014 \u0639\u062F\u062F (${n})`;
     const fileBase = `${MONTHLY_TYPE_LABEL[type]}-${label.replace(" ", "-")}`;
     return {
       ok: true,
@@ -5628,7 +5629,8 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     return c;
   }
   var COL_LETTER = ["A", "B", "C", "D", "E", "F"];
-  function monthlyXlsx(ExcelJS, build) {
+  var MONTHLY_LOGO_ROWS = 3;
+  function monthlyXlsx(ExcelJS, build, logo) {
     if (!ExcelJS) throw new Error("ExcelJS \u063A\u064A\u0631 \u0645\u062D\u0645\u0651\u0644\u0629");
     if (!build || !build.ok) throw new Error("\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062A\u0642\u0631\u064A\u0631 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629");
     const isIn = build.type === "in";
@@ -5642,14 +5644,33 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     const HDR_FONT = { name: "Calibri", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
     const HDR_FILL = { type: "pattern", pattern: "solid", fgColor: { argb: MONTHLY_HEADER_FILL } };
     const DATA_FONT = { name: "Calibri", size: 11 };
-    ws.getRow(1).height = 28;
-    ws.mergeCells("A1:F1");
-    mCell(ws, "A1", build.title, { font: TITLE_FONT, alignment: { horizontal: "center", vertical: "middle" }, border: false });
-    ws.getRow(2).height = 22;
+    const logoB64 = typeof logo === "string" ? logo.replace(/^data:image\/png;base64,/, "") : "";
+    const top = logoB64 ? MONTHLY_LOGO_ROWS : 0;
+    if (logoB64) {
+      for (let i = 1; i <= MONTHLY_LOGO_ROWS; i++) ws.getRow(i).height = 24;
+      const imgId = wb.addImage({ base64: logoB64, extension: "png" });
+      const px = widths.map((w) => w * 7 + 5);
+      const totalPx = px.reduce((a, b) => a + b, 0);
+      let want = (totalPx - 68) / 2;
+      let nativeCol = 0, nativeColOff = 0;
+      for (let i = 0; i < widths.length; i++) {
+        if (want < px[i]) {
+          nativeCol = i;
+          nativeColOff = Math.round(want * 9525);
+          break;
+        }
+        want -= px[i];
+      }
+      ws.addImage(imgId, { tl: { nativeCol, nativeColOff, nativeRow: 0, nativeRowOff: 38100 }, ext: { width: 186, height: 96 } });
+    }
+    ws.getRow(top + 1).height = 28;
+    ws.mergeCells(`A${top + 1}:F${top + 1}`);
+    mCell(ws, `A${top + 1}`, build.title, { font: TITLE_FONT, alignment: { horizontal: "center", vertical: "middle" }, border: false });
+    ws.getRow(top + 2).height = 30;
     headers.forEach((h, i) => {
-      mCell(ws, `${COL_LETTER[i]}2`, h, { font: HDR_FONT, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle" } });
+      mCell(ws, `${COL_LETTER[i]}${top + 2}`, h, { font: HDR_FONT, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle", wrapText: true } });
     });
-    let r = 3;
+    let r = top + 3;
     const values = (row) => isIn ? [row.name, row.insno, row.nid, row.date, row.wage, row.coNo] : [row.name, row.insno, row.nid, row.date, row.job, row.coNo];
     for (const row of build.rows) {
       ws.getRow(r).height = 19;
@@ -5667,7 +5688,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
       ws.mergeCells(`A${r}:F${r}`);
       mCell(ws, `A${r}`, build.type === "in" ? "\u0644\u0627 \u064A\u0648\u062C\u062F \u062F\u0627\u062E\u0644\u0648\u0646 \u0641\u064A \u0647\u0630\u0627 \u0627\u0644\u0634\u0647\u0631" : "\u0644\u0627 \u064A\u0648\u062C\u062F \u062E\u0627\u0631\u062C\u0648\u0646 \u0641\u064A \u0647\u0630\u0627 \u0627\u0644\u0634\u0647\u0631", { font: DATA_FONT, alignment: { horizontal: "center", vertical: "middle" } });
     }
-    ws.pageSetup = { orientation: "landscape" };
+    ws.pageSetup = { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.25, right: 0.25, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } };
     return wb;
   }
   var escH2 = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -5681,12 +5702,19 @@ body{font-size:11pt;line-height:1.4}
 .msheet img{display:block;max-width:100%;max-height:272mm;margin:0 auto;border:1px solid #999;page-break-inside:avoid;break-inside:avoid}
 .mnote{border:2px dashed #a33;color:#a33;border-radius:4mm;padding:6mm;text-align:center;font-weight:700;margin-top:4mm}
 .mdoc{font-size:10pt;color:#444;text-align:center;margin:2mm 0}
+.mcover{text-align:center;border:3px double #0B2D5B;border-radius:5mm;padding:40mm 12mm 24mm;min-height:268mm}
+.mcover img{border:0;max-width:74mm;max-height:none;margin:0 auto 12mm}
+.mcover h1{font-size:22pt;color:#0B2D5B;margin:0 0 4mm}
+.mcover .mline{width:34mm;height:1.2mm;background:#F4B400;margin:0 auto 7mm}
+.mcover .mtitle{font-size:14pt;font-weight:700;color:#0B2D5B;margin:0 0 3mm}
+.mcover .msub{font-size:11pt;color:#444}
 html.pv{background:#6b6b6b}
 html.pv body{padding:10mm 0}
 html.pv .msheet{background:#fff;margin:0 auto 8mm;padding:10mm;box-shadow:0 2px 14px #0008;width:210mm;min-height:297mm}`;
-  function monthlyPdfHtml(build, photos) {
+  function monthlyPdfHtml(build, photos, logo) {
     if (!build || !build.ok) return "";
     const ph = photos || {};
+    let documented = 0;
     const sections = build.rows.map((row) => {
       const list = Array.isArray(ph[row.id]) ? ph[row.id] : [];
       if (!list.length) return "";
@@ -5696,10 +5724,12 @@ html.pv .msheet{background:#fff;margin:0 auto 8mm;padding:10mm;box-shadow:0 2px 
       const notes = list.filter((p) => p && !p.isImage).map((p) => `<div class="mdoc">\u0627\u0644\u0645\u0633\u062A\u0646\u062F \u0645\u0644\u0641 PDF: ${escH2(p.name || "")} \u2014 \u0627\u0641\u062A\u062D\u0647 \u0645\u0646 \u0645\u0644\u0641 \u0627\u0644\u0645\u0648\u0638\u0641</div>`).join("");
       const body = imgHtml || notes ? imgHtml + notes : "";
       if (!body) return "";
+      documented++;
       return `<section class="msheet">${body}</section>`;
     }).join("");
     const empty = sections ? "" : `<section class="msheet"><h2>${escH2(build.title)}</h2><div class="mnote">${build.rows.length ? "\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0648\u0631 \u0627\u0633\u062A\u0645\u0627\u0631\u0627\u062A \u0645\u0631\u0641\u0648\u0639\u0629 \u0644\u0623\u064A \u0645\u0648\u0638\u0641 \u0641\u064A \u0647\u0630\u0627 \u0627\u0644\u062A\u0642\u0631\u064A\u0631" : "\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0648\u0638\u0641\u0648\u0646 \u0641\u064A \u0647\u0630\u0627 \u0627\u0644\u062A\u0642\u0631\u064A\u0631"}</div></section>`;
-    return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escH2(build.title)}</title><style>${MONTHLY_PDF_CSS}</style></head><body>${sections || empty}</body></html>`;
+    const cover = logo ? `<section class="msheet mcover"><img src="${escH2(logo)}" alt="\u0623\u0645\u0627\u0646 \u2014 AMAN SYSTEM \u2014 \u062A\u0623\u0645\u064A\u0646\u0627\u062A\u0643\u060C \u0641\u064A \u0623\u0645\u0627\u0646"><h1>\u062A\u0642\u0627\u0631\u064A\u0631 \u0627\u0644\u0645\u062D\u0627\u0633\u0628 \u0627\u0644\u0642\u0627\u0646\u0648\u0646\u064A \u0627\u0644\u0634\u0647\u0631\u064A\u0629</h1><div class="mline"></div><div class="mtitle">${escH2(build.title)}</div><div class="msub">\u0639\u062F\u062F \u0635\u0641\u062D\u0627\u062A \u0627\u0644\u0627\u0633\u062A\u0645\u0627\u0631\u0627\u062A \u0641\u064A \u0647\u0630\u0627 \u0627\u0644\u0645\u0644\u0641: ${documented}</div></section>` : "";
+    return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escH2(build.title)}</title><style>${MONTHLY_PDF_CSS}</style></head><body>${cover}${sections || empty}</body></html>`;
   }
 
   // src/share.js

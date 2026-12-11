@@ -8,11 +8,11 @@ import Aura from '@primeuix/themes/aura';
 // الرموز كما في theme-tokens.css (فاتح/داكن).
 export const TOKENS = {
   "light": {
-    "bg": "#f4f5f9",
-    "card": "#fff",
+    "bg": "#edf1f7",
+    "card": "#f8fafc",
     "tx": "#1d2130",
-    "mut": "#707586",
-    "bd": "#e6e8f0",
+    "mut": "#5f6b80",
+    "bd": "#d8dfea",
     "pri": "#0B2D5B",
     "pri2": "#F4B400",
     "ok": "#16a34a",

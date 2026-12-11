@@ -17,8 +17,8 @@ body.fxn-on .fxdock-wrap, body.fxn-on .fxd-hint { display: none !important; }
   transition: box-shadow .3s ease .12s, padding .3s ease .12s, border-radius .3s ease .12s;
 }
 :root[data-theme="light"] .fxnav {
-  background: linear-gradient(180deg, #ffffff, #eef1f8); border-color: #dbe0ee;
-  box-shadow: 0 6px 16px rgba(30,40,80,.12), inset 0 1px 0 #fff;
+  background: linear-gradient(180deg, #f8fafc, #e9eef5); border-color: #d3dcea;
+  box-shadow: 0 6px 16px rgba(30,40,80,.12), inset 0 1px 0 rgba(255,255,255,.65);
 }
 .fxnav:hover, .fxnav:focus-within, .fxnav.open {
   padding: 8px 8px 9px; border-radius: 26px; box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08);
@@ -62,7 +62,7 @@ body.fxn-on .fxdock-wrap, body.fxn-on .fxd-hint { display: none !important; }
   color: var(--tx, #e5e7ef); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 8px; outline: none;
   transition: border-color .2s, box-shadow .2s, background .2s;
 }
-:root[data-theme="light"] .fxn-in { background: #fff; border-color: #cfd6e6; color: #1e293b; }
+:root[data-theme="light"] .fxn-in { background: #f8fafc; border-color: #c9d3e2; color: #1e293b; }
 .fxn-in::placeholder { color: #8b93a7; font-weight: 500; }
 .fxn-in:focus { border-color: var(--acc); box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 45%, transparent); }
 
