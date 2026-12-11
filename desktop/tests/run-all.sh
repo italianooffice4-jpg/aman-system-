@@ -36,6 +36,7 @@ run "golden (share)" node tests/golden/share-run.mjs
 run "golden (voice)" node tests/golden/voice-run.mjs
 run "golden (nosi-notify)" node tests/golden/nosi-notify-run.mjs
 run "golden (dup-exit)" node tests/golden/dup-exit-run.mjs
+run "golden (brand)" node tests/golden/brand-run.mjs
 run "golden (packaging)" node tests/golden/packaging-run.mjs
 run "phase9 lock" python3 tests/phase9/lock.py
 run "phase9 sync" python3 tests/phase9/sync.py

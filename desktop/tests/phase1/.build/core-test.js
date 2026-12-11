@@ -144,7 +144,8 @@
   var PREFS_KEY = "ins_ui_prefs";
   var NAV_PROTECTED = ["dash", "set"];
   var THEMES = {
-    plum: { name: "\u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A (\u0628\u0646\u0641\u0633\u062C\u064A)", pri: "#714b67", pri2: "#017e84" },
+    aman: { name: "\u0623\u0645\u0627\u0646 (\u0627\u0644\u0647\u0648\u064A\u0629 \u0627\u0644\u062C\u062F\u064A\u062F\u0629)", pri: "#0B2D5B", pri2: "#F4B400" },
+    plum: { name: "\u0628\u0646\u0641\u0633\u062C\u064A (\u0627\u0644\u0642\u062F\u064A\u0645)", pri: "#714b67", pri2: "#017e84" },
     royal: { name: "\u0623\u0632\u0631\u0642 \u0645\u0644\u0643\u064A", pri: "#2b4fc4", pri2: "#0b8aa6" },
     emerald: { name: "\u0623\u062E\u0636\u0631 \u0632\u0645\u0631\u062F\u064A", pri: "#0b8a63", pri2: "#0e7490" }
   };
@@ -155,7 +156,8 @@
     pure: { name: "\u0646\u0642\u064A\u0629", l: "#ffffff", d: "#08080c" }
   };
   var FONTS = {
-    cairo: { name: "Cairo (\u0627\u0644\u0623\u0635\u0644\u064A)", css: "Cairo,Tahoma,Arial,sans-serif" },
+    readex: { name: "Readex Pro (\u0647\u0648\u064A\u0629 \u0623\u0645\u0627\u0646)", css: "'Readex Pro','IBM Plex Sans Arabic','Space Grotesk',Tahoma,sans-serif" },
+    cairo: { name: "Cairo (\u0627\u0644\u0642\u062F\u064A\u0645)", css: "Cairo,Tahoma,Arial,sans-serif" },
     plex: { name: "IBM Plex Sans Arabic", css: "'IBM Plex Sans Arabic',Cairo,Tahoma,sans-serif" },
     system: { name: "\u062E\u0637 \u0627\u0644\u0646\u0638\u0627\u0645", css: "'Segoe UI',Tahoma,Arial,sans-serif" }
   };
@@ -163,11 +165,11 @@
   var VIEW_MODES = { req: ["kanban", "list"], cars: ["cards", "table"] };
   var DEFAULTS = {
     v: 1,
-    theme: "plum",
-    primary: "#714b67",
-    secondary: "#017e84",
+    theme: "aman",
+    primary: "#0B2D5B",
+    secondary: "#F4B400",
     bg: "default",
-    font: "cairo",
+    font: "readex",
     size: 100,
     hideNav: [],
     start: "dash",
@@ -194,6 +196,12 @@
       if (p.primary === "#7c3aed") p.primary = "#714b67";
       if (p.secondary === "#0d9488") p.secondary = "#017e84";
     }
+    if (p.theme === "plum" && p.primary === "#714b67" && p.secondary === "#017e84") {
+      p.theme = "aman";
+      p.primary = "#0B2D5B";
+      p.secondary = "#F4B400";
+    }
+    if (p.font === "cairo") p.font = "readex";
     if (BGS[o.bg]) p.bg = o.bg;
     if (FONTS[o.font]) p.font = o.font;
     if (SIZES.some((s) => s.k === +o.size)) p.size = +o.size;
@@ -236,7 +244,7 @@
   var persist = () => lsSet(PREFS_KEY, JSON.stringify(P));
   var getPrefs = () => JSON.parse(JSON.stringify(P));
   var onPrefs = (fn) => bus2.on(fn);
-  var isDefaultColors = (p) => p.primary === THEMES.plum.pri && p.secondary === THEMES.plum.pri2;
+  var isDefaultColors = (p) => String(p.primary).toLowerCase() === THEMES.aman.pri.toLowerCase() && String(p.secondary).toLowerCase() === THEMES.aman.pri2.toLowerCase();
   var mix = (c, pct, base) => `color-mix(in srgb,${c} ${pct}%,${base})`;
   var modeVars = (light, dark) => `html:root,html:root[data-theme="light"]{${light}}html:root[data-theme="dark"]{${dark}}@media (prefers-color-scheme:dark){html:root:not([data-theme="light"]){${dark}}}`;
   function buildCss(p) {
@@ -291,10 +299,10 @@
     return setPrefs({ theme: id, primary: t.pri, secondary: t.pri2 });
   }
   function setColors(primary, secondary) {
-    const m = Object.keys(THEMES).find((k) => THEMES[k].pri === primary && THEMES[k].pri2 === secondary);
+    const m = Object.keys(THEMES).find((k) => THEMES[k].pri.toLowerCase() === String(primary).toLowerCase() && THEMES[k].pri2.toLowerCase() === String(secondary).toLowerCase());
     return setPrefs({ primary, secondary, theme: m || "custom" });
   }
-  var resetAppearance = () => setPrefs({ theme: "plum", primary: THEMES.plum.pri, secondary: THEMES.plum.pri2, bg: "default", font: "cairo", size: 100 });
+  var resetAppearance = () => setPrefs({ theme: "aman", primary: THEMES.aman.pri, secondary: THEMES.aman.pri2, bg: "default", font: "readex", size: 100 });
   function setNavHidden(id, hidden) {
     if (NAV_PROTECTED.includes(id)) return getPrefs();
     const s = new Set(P.hideNav);

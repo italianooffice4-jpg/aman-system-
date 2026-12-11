@@ -156,7 +156,7 @@ html[data-theme] {
 .aman-dash .dv-don2 { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; justify-content: center; }
 .aman-dash .dv-dcv { position: relative; width: 170px; height: 170px; flex: none; }
 .aman-dash .dv-dc { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
-.aman-dash .dv-dc b { font-size: 24px; line-height: 1.1; font-family: Cairo, sans-serif; }
+.aman-dash .dv-dc b { font-size: 24px; line-height: 1.1; font-family: 'Readex Pro', sans-serif; }
 .aman-dash .dv-dc small { color: var(--mut); font-size: 11.5px; }
 .aman-dash .dv-dl { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 170px; display: grid; gap: 4px; }
 .aman-dash .dv-dl button { width: 100%; display: flex; align-items: center; gap: 8px; border: 0; background: none; color: var(--tx); font: inherit; font-size: 13px; padding: 5px 8px; border-radius: 8px; cursor: pointer; text-align: start; }
@@ -222,7 +222,7 @@ html[data-theme] {
 .dv-modal .dv-sm-hi { margin: 0 0 12px; font-size: 15px; }
 .dv-modal .dv-sm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 8px; }
 .dv-modal .dv-sm-k { border: 1.5px solid var(--bd); background: var(--surface, var(--card)); color: var(--tx); border-radius: 14px; padding: 12px; font: inherit; cursor: pointer; text-align: center; display: grid; gap: 2px; }
-.dv-modal .dv-sm-k b { font-size: 24px; font-family: Cairo, sans-serif; }
+.dv-modal .dv-sm-k b { font-size: 24px; font-family: 'Readex Pro', sans-serif; }
 .dv-modal .dv-sm-k span { font-size: 11.5px; color: var(--mut); }
 .dv-modal .dv-sm-k.r { border-color: #dc262666; } .dv-modal .dv-sm-k.r b { color: var(--bad, #dc2626); }
 .dv-modal .dv-sm-k.w { border-color: #d9770666; } .dv-modal .dv-sm-k.w b { color: var(--warn, #d97706); }

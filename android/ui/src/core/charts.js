@@ -7,7 +7,7 @@ import {
 } from 'chart.js';
 
 Chart.register(LineController, BarController, DoughnutController, LineElement, BarElement, PointElement, ArcElement, LinearScale, CategoryScale, Tooltip, Legend, Filler);
-Chart.defaults.font.family = "Cairo,'IBM Plex Sans Arabic',Tahoma,sans-serif";
+Chart.defaults.font.family = "Readex Pro,'IBM Plex Sans Arabic','Space Grotesk',Tahoma,sans-serif";
 Chart.defaults.font.size = 12;
 Chart.defaults.animation.duration = 650;
 Chart.defaults.locale = 'ar-EG';

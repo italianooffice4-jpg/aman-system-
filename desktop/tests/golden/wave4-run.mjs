@@ -1633,7 +1633,7 @@ console.log('\n— W4-8: PWA بلا ازدواج (الكود المشترك فع
   check('W4-8.1a: البيان صالح: name/short_name/start_url/scope/display/lang/dir', !!pwaMan.name && !!pwaMan.short_name && pwaMan.start_url === 'index.html' && pwaMan.scope === '.' && pwaMan.display === 'standalone' && pwaMan.lang === 'ar' && pwaMan.dir === 'rtl', JSON.stringify({ start_url: pwaMan.start_url, scope: pwaMan.scope, display: pwaMan.display }));
   const iconOk = ['192x192', '512x512'].every((s) => (pwaMan.icons || []).some((i) => i.sizes === s)) && (pwaMan.icons || []).every((i) => typeof i.src === 'string' && !i.src.startsWith('/') && existsSync(path.join(ROOT, 'android', i.src)));
   check('W4-8.1b: أيقونتا 192 و512 بمسارات نسبية وملفاتهما موجودة في android/', iconOk, JSON.stringify(pwaMan.icons));
-  check('W4-8.1c: ألوان الهوية الداكنة (#12101a) في البيان', pwaMan.background_color === '#12101a' && pwaMan.theme_color === '#12101a', `${pwaMan.background_color}/${pwaMan.theme_color}`);
+  check('W4-8.1c: ألوان الهوية الكحلية (#0B2D5B) في البيان', pwaMan.background_color === '#0B2D5B' && pwaMan.theme_color === '#0B2D5B', `${pwaMan.background_color}/${pwaMan.theme_color}`);
 
   // W4-8.2: Service Worker.
   const swSrc = readFileSync(path.join(ROOT, 'android', 'sw.js'), 'utf8');

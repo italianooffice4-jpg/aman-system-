@@ -532,6 +532,56 @@ defineExpose({ refresh });
         <p class="mut">بدّل بين الوضع الفاتح والليلي من الزر أعلى الشاشة. اختصار البحث السريع: Ctrl + K</p>
         <button class="btn s" @click="A.th"><span v-html="icon('moon', 15)"></span> تبديل المظهر</button>
       </div>
+      <div class="card">
+        <h3><span v-html="icon('shield', 18)"></span> الهوية البصرية</h3>
+        <p class="mut">هوية أمان الجديدة (15.11.25): قوس الحماية والنقطة الذهبية — «تأميناتك، في أمان». الألوان والخطوط والأصول المعتمدة في التطبيق:</p>
+        <p class="mut" style="font-weight:700;margin-top:14px">الشعار الكامل</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <div style="flex:1;min-width:140px;background:var(--brand-soft);border:1px solid var(--bd);border-radius:12px;padding:12px;text-align:center"><img :src="'src/assets/brand/logo/logo-color-transparent.svg'" alt="شعار أمان الملون" style="width:100%;max-width:190px;height:auto"><div class="mut" style="margin-top:8px">ملوّن — على فاتح</div></div>
+          <div style="flex:1;min-width:140px;background:var(--brand-navy);border-radius:12px;padding:12px;text-align:center"><img :src="'src/assets/brand/logo/logo-white-transparent.svg'" alt="شعار أمان الأبيض" style="width:100%;max-width:190px;height:auto"><div style="margin-top:8px;color:#fff;opacity:.85">أبيض — على كحلي</div></div>
+          <div style="flex:1;min-width:140px;background:var(--brand-soft);border:1px solid var(--bd);border-radius:12px;padding:12px;text-align:center"><img :src="'src/assets/brand/logo/logo-black-transparent.svg'" alt="شعار أمان الأسود" style="width:100%;max-width:190px;height:auto"><div class="mut" style="margin-top:8px">أسود — على أبيض</div></div>
+          <div style="flex:1;min-width:140px;background:var(--brand-soft);border:1px solid var(--bd);border-radius:12px;padding:12px;text-align:center"><img :src="'src/assets/brand/logo/logo-original-colors.svg'" alt="شعار أمان بألوانه الأصلية" style="width:100%;max-width:190px;height:auto"><div class="mut" style="margin-top:8px">الألوان الأصلية</div></div>
+        </div>
+        <p class="mut" style="font-weight:700;margin-top:14px">العلامة (القوس والنقطة)</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <div style="flex:1;min-width:90px;background:var(--brand-soft);border:1px solid var(--bd);border-radius:12px;padding:10px;text-align:center"><img :src="'src/assets/brand/mark/mark-color-transparent.svg'" alt="علامة أمان الملونة" style="width:64px;height:64px"><div class="mut" style="margin-top:6px">ملوّنة</div></div>
+          <div style="flex:1;min-width:90px;background:var(--brand-navy);border-radius:12px;padding:10px;text-align:center"><img :src="'src/assets/brand/mark/mark-white-transparent.svg'" alt="علامة أمان البيضاء" style="width:64px;height:64px"><div style="margin-top:6px;color:#fff;opacity:.85">بيضاء</div></div>
+          <div style="flex:1;min-width:90px;background:var(--brand-soft);border:1px solid var(--bd);border-radius:12px;padding:10px;text-align:center"><img :src="'src/assets/brand/mark/mark-black-transparent.svg'" alt="علامة أمان السوداء" style="width:64px;height:64px"><div class="mut" style="margin-top:6px">سوداء</div></div>
+          <div style="flex:1;min-width:90px;background:var(--brand-gold);border-radius:12px;padding:10px;text-align:center"><img :src="'src/assets/brand/mark/mark-original-on-gold.svg'" alt="علامة أمان على ذهبي" style="width:64px;height:64px"><div style="margin-top:6px">على ذهبي</div></div>
+        </div>
+        <p class="mut" style="font-weight:700;margin-top:14px">أيقونات التطبيق</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <div style="flex:1;min-width:90px;background:var(--brand-soft);border:1px solid var(--bd);border-radius:12px;padding:10px;text-align:center"><img :src="'src/assets/brand/icons/app-icon-navy-512.png'" alt="أيقونة أمان الكحلية" style="width:64px;height:64px;border-radius:14px"><div class="mut" style="margin-top:6px">كحلية</div></div>
+          <div style="flex:1;min-width:90px;background:var(--brand-soft);border:1px solid var(--bd);border-radius:12px;padding:10px;text-align:center"><img :src="'src/assets/brand/icons/app-icon-gold-1024.png'" alt="أيقونة أمان الذهبية" style="width:64px;height:64px;border-radius:14px"><div class="mut" style="margin-top:6px">ذهبية</div></div>
+          <div style="flex:1;min-width:90px;background:var(--brand-soft);border:1px solid var(--bd);border-radius:12px;padding:10px;text-align:center"><img :src="'src/assets/brand/icons/app-icon-paper-1024.png'" alt="أيقونة أمان الورقية" style="width:64px;height:64px;border-radius:14px"><div class="mut" style="margin-top:6px">ورقية</div></div>
+        </div>
+        <p class="mut" style="font-weight:700;margin-top:14px">الأنماط</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <div :style="{ backgroundImage: 'url(src/assets/brand/patterns/pattern-arches.png)' }" style="flex:1;min-width:110px;height:64px;border-radius:12px;background-size:cover;background-position:center"></div>
+          <div :style="{ backgroundImage: 'url(src/assets/brand/patterns/pattern-dots.png)' }" style="flex:1;min-width:110px;height:64px;border-radius:12px;background-size:cover;background-position:center"></div>
+          <div :style="{ backgroundImage: 'url(src/assets/brand/patterns/pattern-nested-arches.png)' }" style="flex:1;min-width:110px;height:64px;border-radius:12px;background-size:cover;background-position:center"></div>
+        </div>
+        <p class="mut" style="text-align:center;margin-top:6px">أقواس · نقط · أقواس متداخلة</p>
+        <p class="mut" style="font-weight:700;margin-top:14px">العناصر</p>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <img :src="'src/assets/brand/elements/element-arch-navy.svg'" alt="عنصر القوس الكحلي" style="height:52px;width:auto">
+          <img :src="'src/assets/brand/elements/element-arch-ink.svg'" alt="عنصر القوس الداكن" style="height:52px;width:auto">
+          <img :src="'src/assets/brand/elements/element-arch-on-navy.svg'" alt="عنصر القوس على كحلي" style="height:52px;width:auto;background:var(--brand-navy);border-radius:8px;padding:4px">
+          <img :src="'src/assets/brand/elements/element-dot.svg'" alt="عنصر النقطة الذهبية" style="height:26px;width:26px">
+        </div>
+        <p class="mut" style="font-weight:700;margin-top:14px">لوحة الألوان</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <div style="text-align:center"><div style="width:44px;height:44px;border-radius:10px;background:var(--brand-navy)"></div><div class="mut" style="margin-top:4px;font-size:11px">&#35;0B2D5B<br>كحلي</div></div>
+          <div style="text-align:center"><div style="width:44px;height:44px;border-radius:10px;background:var(--brand-gold)"></div><div class="mut" style="margin-top:4px;font-size:11px">&#35;F4B400<br>ذهبي</div></div>
+          <div style="text-align:center"><div style="width:44px;height:44px;border-radius:10px;background:var(--brand-royal)"></div><div class="mut" style="margin-top:4px;font-size:11px">&#35;1E5BB8<br>أزرق ملكي</div></div>
+          <div style="text-align:center"><div style="width:44px;height:44px;border-radius:10px;background:var(--brand-gray);border:1px solid var(--bd)"></div><div class="mut" style="margin-top:4px;font-size:11px">&#35;E5E7EB<br>رمادي فاتح</div></div>
+          <div style="text-align:center"><div style="width:44px;height:44px;border-radius:10px;background:var(--brand-soft);border:1px solid var(--bd)"></div><div class="mut" style="margin-top:4px;font-size:11px">&#35;F8FAFC<br>أبيض ناعم</div></div>
+        </div>
+        <p class="mut" style="font-weight:700;margin-top:14px">الخطوط</p>
+        <div style="font-family:'Readex Pro',sans-serif;font-size:20px;font-weight:700">أمان — تأميناتك، في أمان</div>
+        <div style="font-family:'IBM Plex Sans Arabic',sans-serif;margin-top:4px">نص عادي بخط IBM Plex Sans Arabic — خط النصوص العربية في التطبيق.</div>
+        <div style="font-family:'Space Grotesk',sans-serif;letter-spacing:4px;color:var(--brand-gold);background:var(--brand-navy);display:inline-block;padding:6px 12px;border-radius:8px;margin-top:8px;direction:ltr">AMAN SYSTEM</div>
+      </div>
       <div v-if="isAdmin" class="card">
         <h3><span v-html="icon('users', 18)"></span> المستخدمون</h3>
         <div class="tw"><table><tr><th>الاسم</th><th>المستخدم</th><th>الصلاحية</th><th></th></tr><tr v-for="u in users" :key="u.u"><td>{{ u.name }}</td><td>{{ u.u }}</td><td><span class="tag" :class="u.role === 'مدير' ? 'a' : 'i'">{{ u.role }}</span></td><td><button v-if="u.u !== selfU" class="btn s ibt d" title="حذف" @click="A.delU(u.u)"><span v-html="icon('trash', 15)"></span></button></td></tr></table></div>

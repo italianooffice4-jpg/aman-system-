@@ -31,12 +31,17 @@ console.log('\n[15/16/17] prefs & themes');
 {
   const { page, errors } = await open(browser);
   const css = () => page.evaluate(() => document.getElementById('aman-ui-prefs')?.textContent || '');
-  ok('الافتراضي: لا CSS مضاف (الشكل الأصلي كما هو)', (await css()) === '', await css());
+  // الافتراضي الجديد (هوية أمان 15.11.25): ثيم aman وخط readex — فالافتراضي
+  // يحقن CSS خط الهوية فقط، بلا CSS ألوان (الألوان الافتراضية لا تُحقن).
+  const FONT_CSS = `html:root{--p-font-family:'Readex Pro','IBM Plex Sans Arabic','Space Grotesk',Tahoma,sans-serif}body,.p-component{font-family:'Readex Pro','IBM Plex Sans Arabic','Space Grotesk',Tahoma,sans-serif}`;
+  ok('الافتراضي: CSS خط الهوية فقط بلا ألوان مخصصة (ثيم أمان هو الافتراضي)', (await css()) === FONT_CSS, await css());
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
   const pri0 = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--pri').trim());
   await page.evaluate(() => AmanCore.prefs.setTheme('royal'));
   const a = await page.evaluate(() => { const s = getComputedStyle(document.documentElement); return { pri: s.getPropertyValue('--pri').trim(), pri2: s.getPropertyValue('--pri2').trim(), p500: s.getPropertyValue('--p-primary-500').trim(), side: s.getPropertyValue('--side').trim() }; });
-  ok('الثيم الملكي يغيّر --pri (الأصل في الفاتح #6366f1)', pri0 === '#6366f1' && a.pri === '#2b4fc4', { pri0, a });
+  // القيمة المحسوبة قد تأتي بأحرف كبيرة من ورقة الأنماط (#0B2D5B) أو صغيرة من
+  // الـ CSS المحقون — فالمقارنة بلا حساسية لحالة الأحرف.
+  ok('الثيم الملكي يغيّر --pri (الأصل في الفاتح كحلي أمان #0b2d5b)', pri0.toLowerCase() === '#0b2d5b' && a.pri.toLowerCase() === '#2b4fc4', { pri0, a });
   const dk = await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; const v = getComputedStyle(document.documentElement).getPropertyValue('--pri').trim(); document.documentElement.dataset.theme = 'light'; return v; });
   ok('في الداكن يُستخدم نفس اللون مفتَّحًا (لا يعود للبنفسجي القديم #7c3aed)', dk.includes('2b4fc4') && !dk.includes('7c3aed'), dk);
   ok('--p-primary-500 (PrimeVue) يتبع اللون', a.p500 === '#2b4fc4', a);
@@ -66,9 +71,10 @@ console.log('\n[15/16/17] prefs & themes');
   // مدخلات غير صالحة لا تكسر شيئًا ولا تُحقن في CSS
   await page.evaluate(() => AmanCore.prefs.setPrefs({ primary: 'red;}body{display:none', hideNav: ["x'] {}body{display:none;/*", 'cars'], font: 'nope', size: 7 }));
   const bad = await page.evaluate(() => ({ p: AmanCore.prefs.getPrefs(), disp: getComputedStyle(document.body).display }));
-  ok('قيمة لون غير صالحة تُهمَل', /^#[0-9a-f]{6}$/.test(bad.p.primary), bad.p.primary);
+  // اللون الافتراضي الكحلي مكتوب بأحرف كبيرة (#0B2D5B) فالفحص بلا حساسية للحالة.
+  ok('قيمة لون غير صالحة تُهمَل', /^#[0-9a-f]{6}$/i.test(bad.p.primary), bad.p.primary);
   ok('معرّف قائمة خبيث لا يدخل CSS، والسليم يبقى', bad.p.hideNav.length === 1 && bad.p.hideNav[0] === 'cars' && bad.disp !== 'none', bad.p.hideNav);
-  ok('خط/حجم غير معروف يرجع للافتراضي', bad.p.font === 'cairo' && bad.p.size === 100, bad.p);
+  ok('خط/حجم غير معروف يرجع للافتراضي', bad.p.font === 'readex' && bad.p.size === 100, bad.p);
   // إخفاء القوائم
   await page.evaluate(() => { AmanCore.prefs.resetAppearance(); AmanCore.prefs.setNavHidden('cars', true); AmanCore.prefs.setNavHidden('dash', true); AmanCore.prefs.setNavHidden('set', true); go('dash'); });
   await sleep(page, 200);

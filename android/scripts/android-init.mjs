@@ -193,7 +193,7 @@ try {
   writeFileSync(gf, g2);
   console.log('الإصدار', ver, '(versionCode ' + code + ')');
 } catch (e) { console.warn('تعذر ضبط رقم الإصدار:', e.message); }
-try { run('npx capacitor-assets generate --android --iconBackgroundColor "#12101a" --iconBackgroundColorDark "#12101a"'); }
+try { run('npx capacitor-assets generate --android --iconBackgroundColor "#0B2D5B" --iconBackgroundColorDark "#0B2D5B"'); }
 catch (e) { console.warn('تخطي توليد الأيقونة (غير حرج)'); }
 run('npx cap sync android');
 console.log('\nتم. افتح مجلد android في Android Studio أو شغّل: cd android && gradlew assembleDebug');

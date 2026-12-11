@@ -34,7 +34,7 @@ let UPD = null;   // نظام التحديث (انظر updater.js) — يُنش�
 function createWindow() {
   win = new BrowserWindow({
     width: 1400, height: 900, minWidth: 1000, minHeight: 650,
-    title: 'Aman System', backgroundColor: '#12101a',
+    title: 'أمان — Aman System', backgroundColor: '#0B2D5B',
     icon: path.join(ROOT, 'icon-512.png'),
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }

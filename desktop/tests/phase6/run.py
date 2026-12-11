@@ -18,7 +18,8 @@ with sync_playwright() as p:
     pg.on('console', lambda m: errs.append('console: ' + m.text[:160]) if m.type == 'error' and 'Failed to load' not in m.text else None)
     pg.add_init_script("if(!sessionStorage.getItem('__s')){sessionStorage.setItem('__s','1');" + SEED + "}")
     pg.goto(f'http://localhost:{PORT}/index.html'); pg.wait_for_timeout(1000)
-    chk('الشعار واسم البرنامج ظاهران بعد ثانية من الفتح', pg.evaluate("(()=>{const s=document.getElementById('splash');return !!s&&!s.classList.contains('h')&&!!s.querySelector('#sl img')&&/Aman/.test(s.innerText)})()"))
+    # شاشة البداية بهوية أمان الجديدة: العلامة + «أمان» + AMAN SYSTEM (لاتيني بأحرف كبيرة)
+    chk('الشعار واسم البرنامج ظاهران بعد ثانية من الفتح', pg.evaluate("(()=>{const s=document.getElementById('splash');return !!s&&!s.classList.contains('h')&&!!s.querySelector('#sl img')&&/(أمان|AMAN SYSTEM)/.test(s.innerText)})()"))
     pg.wait_for_timeout(2300)
     V = lambda js: pg.evaluate(js)
     chk('الشعار اختفى بعد ~٢٫٢ ثانية', V("(()=>{const s=document.getElementById('splash');return !s||s.classList.contains('h')})()"))
@@ -104,7 +105,8 @@ with sync_playwright() as p:
     chk('74: يعرض الرقم القومي والأجر', V("S.emps[0].nid") in em); pg.keyboard.press('Escape')
     # ---- ربط الزر القديم ----
     V("nv('fin')"); pg.wait_for_timeout(400); pg.evaluate("prt()"); pg.wait_for_timeout(300)
-    chk('75/76: نافذة الطباعة القديمة صار بها معاينة وPDF', V("!!document.querySelector('#modal .rpx-x')") and V("document.querySelectorAll('#modal .rpx-x').length")==2)
+    # ثلاثة أزرار منذ 15.11.20: معاينة + PDF + مشاركة (كان اثنين قبل إضافة المشاركة)
+    chk('75/76: نافذة الطباعة القديمة صار بها معاينة وPDF ومشاركة', V("!!document.querySelector('#modal .rpx-x')") and V("document.querySelectorAll('#modal .rpx-x').length")==3)
     pg.evaluate("AmanRpt.previewCurrent()"); pg.wait_for_timeout(500)
     chk('75: معاينة صفحة التقارير المالية القديمة داخل الصفحة', V("!!document.querySelector('#rpv') && document.getElementById('rpv-f').srcdoc.includes('التقارير المالية')")); pg.keyboard.press('Escape')
     # ---- الشاشة الرئيسية: الضغط على التنبيهات ----
