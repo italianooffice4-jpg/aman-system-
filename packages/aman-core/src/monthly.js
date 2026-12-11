@@ -23,6 +23,10 @@
 //   لديه مستند، فيه صورة الاستمارة وحدها بلا اسم وبلا أي سطر
 //   ترويسة؛ والموظف بلا مستند يُتخطَّى في الـ PDF (النواقص
 //   تُبلَّغ بالاسم في قائمة ما قبل التصدير).
+// - هوية أمان (15.11.26، طلب المستخدم): شعار أمان الكامل الأزرق
+//   يُمرَّر من الواجهة (LOGO_LOCKUP data URL) فيظهر أعلى ورقة
+//   Excel فوق العنوان، وصفحة غلاف أولى في الـ PDF — وصفحات
+//   الاستمارات نفسها كما هي بلا أي تغيير.
 // - الصور تعيش على الديسكتوب فقط (IndexedDB محلي، بلا مزامنة) —
 //   فعلى الأندرويد تكون النواقص كل الموظفين غالباً، وهذا سلوك
 //   صحيح لا خطأ: التقرير لا ينهار أبداً بغياب الصور.
@@ -105,7 +109,7 @@ export function monthlyBuild(input = {}) {
     .map((e) => ({ id: e.id, name: String(e.name || ''), date: String(type === 'in' ? e.start || '' : e.end || '') }));
   const n = rows.length;
   const title = type === 'in'
-    ? `كشف الداخلين عن شهر ${label} — عدد (${n})`
+    ? `كشف المنضمين عن شهر ${label} — عدد (${n})`
     : `كشف الخارجين عن شهر ${label} — عدد (${n})`;
   const fileBase = `${MONTHLY_TYPE_LABEL[type]}-${label.replace(' ', '-')}`;
   return {
@@ -133,7 +137,11 @@ function mCell(ws, addr, value, style = {}) {
   return c;
 }
 const COL_LETTER = ['A', 'B', 'C', 'D', 'E', 'F'];
-export function monthlyXlsx(ExcelJS, build) {
+// صفوف الشعار المحجوزة أعلى الورقة (15.11.26): 3 صفوف × 24pt =
+// 72pt ≈ 96px، والشعار 186×96px موسّطاً أفقياً فوق العنوان —
+// التوسيط يجعل موضعه ثابتاً في الورقة RTL والطباعة الأفقية A4.
+export const MONTHLY_LOGO_ROWS = 3;
+export function monthlyXlsx(ExcelJS, build, logo) {
   if (!ExcelJS) throw new Error('ExcelJS غير محمّلة');
   if (!build || !build.ok) throw new Error('بيانات التقرير غير صالحة');
   const isIn = build.type === 'in';
@@ -147,14 +155,32 @@ export function monthlyXlsx(ExcelJS, build) {
   const HDR_FONT = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
   const HDR_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: MONTHLY_HEADER_FILL } };
   const DATA_FONT = { name: 'Calibri', size: 11 };
-  ws.getRow(1).height = 28;
-  ws.mergeCells('A1:F1');
-  mCell(ws, 'A1', build.title, { font: TITLE_FONT, alignment: { horizontal: 'center', vertical: 'middle' }, border: false });
-  ws.getRow(2).height = 22;
+  const logoB64 = typeof logo === 'string' ? logo.replace(/^data:image\/png;base64,/, '') : '';
+  const top = logoB64 ? MONTHLY_LOGO_ROWS : 0;
+  if (logoB64) {
+    for (let i = 1; i <= MONTHLY_LOGO_ROWS; i++) ws.getRow(i).height = 24;
+    const imgId = wb.addImage({ base64: logoB64, extension: 'png' });
+    // توسيط أفقي: الورقة RTL ومرساة الصورة تنعكس مع اتجاه الورقة
+    // (مُتحقَّق برندر LibreOffice) — الإزاحة المنطقية من العمود A
+    // التي توسّط الشعار 186px هي (العرض الكلي − 68) / 2 تقريباً.
+    const px = widths.map((w) => w * 7 + 5);
+    const totalPx = px.reduce((a, b) => a + b, 0);
+    let want = (totalPx - 68) / 2;
+    let nativeCol = 0, nativeColOff = 0;
+    for (let i = 0; i < widths.length; i++) {
+      if (want < px[i]) { nativeCol = i; nativeColOff = Math.round(want * 9525); break; }
+      want -= px[i];
+    }
+    ws.addImage(imgId, { tl: { nativeCol, nativeColOff, nativeRow: 0, nativeRowOff: 38100 }, ext: { width: 186, height: 96 } });
+  }
+  ws.getRow(top + 1).height = 28;
+  ws.mergeCells(`A${top + 1}:F${top + 1}`);
+  mCell(ws, `A${top + 1}`, build.title, { font: TITLE_FONT, alignment: { horizontal: 'center', vertical: 'middle' }, border: false });
+  ws.getRow(top + 2).height = 30;
   headers.forEach((h, i) => {
-    mCell(ws, `${COL_LETTER[i]}2`, h, { font: HDR_FONT, fill: HDR_FILL, alignment: { horizontal: 'center', vertical: 'middle' } });
+    mCell(ws, `${COL_LETTER[i]}${top + 2}`, h, { font: HDR_FONT, fill: HDR_FILL, alignment: { horizontal: 'center', vertical: 'middle', wrapText: true } });
   });
-  let r = 3;
+  let r = top + 3;
   const values = (row) => (isIn
     ? [row.name, row.insno, row.nid, row.date, row.wage, row.coNo]
     : [row.name, row.insno, row.nid, row.date, row.job, row.coNo]);
@@ -174,7 +200,7 @@ export function monthlyXlsx(ExcelJS, build) {
     ws.mergeCells(`A${r}:F${r}`);
     mCell(ws, `A${r}`, build.type === 'in' ? 'لا يوجد داخلون في هذا الشهر' : 'لا يوجد خارجون في هذا الشهر', { font: DATA_FONT, alignment: { horizontal: 'center', vertical: 'middle' } });
   }
-  ws.pageSetup = { orientation: 'landscape' };
+  ws.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.25, right: 0.25, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } };
   return wb;
 }
 
@@ -202,12 +228,19 @@ body{font-size:11pt;line-height:1.4}
 .msheet img{display:block;max-width:100%;max-height:272mm;margin:0 auto;border:1px solid #999;page-break-inside:avoid;break-inside:avoid}
 .mnote{border:2px dashed #a33;color:#a33;border-radius:4mm;padding:6mm;text-align:center;font-weight:700;margin-top:4mm}
 .mdoc{font-size:10pt;color:#444;text-align:center;margin:2mm 0}
+.mcover{text-align:center;border:3px double #0B2D5B;border-radius:5mm;padding:40mm 12mm 24mm;min-height:268mm}
+.mcover img{border:0;max-width:74mm;max-height:none;margin:0 auto 12mm}
+.mcover h1{font-size:22pt;color:#0B2D5B;margin:0 0 4mm}
+.mcover .mline{width:34mm;height:1.2mm;background:#F4B400;margin:0 auto 7mm}
+.mcover .mtitle{font-size:14pt;font-weight:700;color:#0B2D5B;margin:0 0 3mm}
+.mcover .msub{font-size:11pt;color:#444}
 html.pv{background:#6b6b6b}
 html.pv body{padding:10mm 0}
 html.pv .msheet{background:#fff;margin:0 auto 8mm;padding:10mm;box-shadow:0 2px 14px #0008;width:210mm;min-height:297mm}`;
-export function monthlyPdfHtml(build, photos) {
+export function monthlyPdfHtml(build, photos, logo) {
   if (!build || !build.ok) return '';
   const ph = photos || {};
+  let documented = 0;
   const sections = build.rows.map((row) => {
     const list = Array.isArray(ph[row.id]) ? ph[row.id] : [];
     if (!list.length) return ''; // بلا مستند — يُتخطَّى؛ النواقص في قائمة ما قبل التصدير
@@ -217,8 +250,12 @@ export function monthlyPdfHtml(build, photos) {
     const notes = list.filter((p) => p && !p.isImage).map((p) => `<div class="mdoc">المستند ملف PDF: ${escH(p.name || '')} — افتحه من ملف الموظف</div>`).join('');
     const body = (imgHtml || notes) ? imgHtml + notes : '';
     if (!body) return '';
+    documented++;
     return `<section class="msheet">${body}</section>`;
   }).join('');
   const empty = sections ? '' : `<section class="msheet"><h2>${escH(build.title)}</h2><div class="mnote">${build.rows.length ? 'لا توجد صور استمارات مرفوعة لأي موظف في هذا التقرير' : 'لا يوجد موظفون في هذا التقرير'}</div></section>`;
-  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escH(build.title)}</title><style>${MONTHLY_PDF_CSS}</style></head><body>${sections || empty}</body></html>`;
+  // صفحة غلاف بهوية أمان (15.11.26) — أول صفحة فقط، وصفحات
+  // الاستمارات بعدها كما هي: صور فقط بلا أسماء وبلا ترويسات.
+  const cover = logo ? `<section class="msheet mcover"><img src="${escH(logo)}" alt="أمان — AMAN SYSTEM — تأميناتك، في أمان"><h1>تقارير المحاسب القانوني الشهرية</h1><div class="mline"></div><div class="mtitle">${escH(build.title)}</div><div class="msub">عدد صفحات الاستمارات في هذا الملف: ${documented}</div></section>` : '';
+  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escH(build.title)}</title><style>${MONTHLY_PDF_CSS}</style></head><body>${cover}${sections || empty}</body></html>`;
 }

@@ -23,7 +23,11 @@ html[data-theme] {
 .aman-ui .acts { display: flex; gap: 2px; white-space: nowrap; }
 .aman-ui .acts .p-button { width: 2rem; height: 2rem; padding: 0; }
 .aman-ui .acts svg, .aman-ui .p-button svg { display: block; }
-.aman-ui .fnb2 { display: inline-grid; place-items: center; min-width: 34px; height: 30px; padding: 0 8px; border-radius: 9px; font-weight: 800; color: var(--pri); background: color-mix(in srgb, var(--pri) 14%, var(--card)); border: 1px solid color-mix(in srgb, var(--pri) 40%, var(--bd)); }
+/* مربع رقم الملف بهوية أمان: كحلي #0B2D5B ورقم/حدود ذهبية #F4B400؛
+   في الليلي كحلي أفتح قليلاً حتى لا يذوب المربع في الخلفية الداكنة. */
+.aman-ui .fnb2, .aman-ui .fnbox { display: inline-grid; place-items: center; min-width: 34px; height: 30px; padding: 0 8px; border-radius: 9px; font-weight: 800; color: #F4B400; background: #0B2D5B; border: 1.5px solid #F4B400; }
+html[data-theme="dark"] .aman-ui .fnb2, html[data-theme="dark"] .aman-ui .fnbox { background: #14365f; }
+.aman-ui .fnbox { width: 42px; height: 42px; flex-shrink: 0; }
 .aman-ui .row-out td { opacity: .78; }
 .aman-ui .cfcell { cursor: pointer; }
 .aman-ui .p-datatable-table th, .aman-ui .p-datatable-table td { white-space: nowrap; }
@@ -123,6 +127,13 @@ html[data-theme] {
 .at-colors { display: flex; gap: 18px; align-items: center; }
 .at-colors label { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; }
 .at-colors input[type=color] { width: 42px; height: 30px; padding: 0; border: 1px solid var(--bd); border-radius: 8px; background: none; cursor: pointer; }
+.at-bg-row { display: grid; gap: 6px; margin: 8px 0 12px; }
+.at-bg-mode { font-size: 13px; font-weight: 700; color: var(--tx); }
+.at-bg-swatches { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.at-bg-swatch { width: 34px; height: 34px; border-radius: 10px; border: 1.5px solid var(--bd2); cursor: pointer; padding: 0; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--card) 65%, transparent); }
+.at-bg-swatch.on { border-color: var(--pri); box-shadow: 0 0 0 2px color-mix(in srgb, var(--pri) 35%, transparent), inset 0 0 0 2px color-mix(in srgb, var(--card) 65%, transparent); }
+.at-bg-custom { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--mut); }
+.at-bg-custom input[type=color] { width: 42px; height: 34px; padding: 0; border: 1px solid var(--bd); border-radius: 10px; background: none; cursor: pointer; }
 .at-sizes { display: flex; gap: 6px; flex-wrap: wrap; }
 .at-navs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; }
 .at-nv { display: flex; gap: 6px; align-items: center; font-size: 13px; }
