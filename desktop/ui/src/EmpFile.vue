@@ -125,7 +125,7 @@ const printForm = () => { const id = e.value.id; emit('close'); try { frmFor(id)
     <div v-if="open && e" class="aman-ui ef-ov" @mousedown.self="emit('close')">
       <div class="ef-box ef-wide" role="dialog" aria-modal="true" :aria-label="'ملف ' + e.name">
         <div class="ef-h ff-head">
-          <div class="av">{{ fnoBadge }}</div>
+          <div class="av fnbox">{{ fnoBadge }}</div>
           <div class="ff-who">
             <b>{{ e.name }}</b>
             <span class="ef-mut">{{ e.job || '—' }} · {{ cname(e.cid) }}</span>

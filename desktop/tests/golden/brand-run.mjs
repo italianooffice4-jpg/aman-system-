@@ -137,7 +137,7 @@ check('index.html: شاشة البداية «أمان» + AMAN SYSTEM الذهب
 check('index.html: العلامة الجانبية «أمان» + AMAN SYSTEM', htmlD.includes('<b class="wmb">أمان</b><small>AMAN SYSTEM</small>') && htmlA.includes('<b class="wmb">أمان</b><small>AMAN SYSTEM</small>'));
 check('index.html: تسجيل الدخول يستخدم الشعار الأبيض الكامل (logo-white.svg)', htmlD.includes("src='src/assets/brand/logo/logo-white-transparent.svg'") && htmlA.includes("src='src/assets/brand/logo/logo-white-transparent.svg'"));
 check('index.html: لا أثر لشعار Aman System اللاتيني القديم في الواجهة', !htmlD.includes('مرحبًا بك في Aman System') && !htmlD.includes('<b class="wmb">Aman <span>System</span></b>') && !htmlD.includes('Aman <span>System</span></span></span>'));
-check('index.html: ترويسة الطباعة بالعلامة الملونة (logoC)', htmlD.includes('logoC(44)') && htmlD.includes("LOGOC='src/assets/brand/mark/mark-color-transparent.svg'") && htmlD.includes('أمان · AMAN SYSTEM — نظام إدارة التأمينات'));
+check('index.html: طباعة الشاشات بشعار أمان الكامل الأزرق المضمَّن (logoC)', htmlD.includes('logoC(56)') && htmlD.includes("LOGO_LOCKUP='data:image/png;base64,") && htmlD.includes("alt='أمان — AMAN SYSTEM — تأميناتك، في أمان'") && !htmlD.includes('أمان · AMAN SYSTEM — تأميناتك، في أمان — تاريخ الطباعة:'));
 check('index.html: خلفية .lside كحلية بنمط الأقواس', htmlD.includes('pattern-arches.svg') && htmlD.includes('rgba(11,45,91'));
 
 // ---------- و: تسجيل الدخول الفعلي (aman-v16-fx.js) ----------
@@ -200,7 +200,91 @@ const cssUiA = read('android/src/ui/aman-ui.css');
 check('ملف أنماط الواجهة متطابق بين المنصتين', cssUiD === cssUiA);
 const bundleD = read('desktop/src/merge/aman-core.bundle.js');
 const bundleA = read('android/src/merge/aman-core.bundle.js');
-check('حزمة النواة: الديسكتوب والأندرويد متطابقتان (بلا تغيير نواة في هذا الإصدار)', bundleD === bundleA);
+check('حزمة النواة: الديسكتوب والأندرويد متطابقتان', bundleD === bundleA);
+
+// ---------- ك: هوية الطباعة والتقارير (15.11.26) ----------
+// حافظة ملف الموظف (aman-v9) وتقارير منشئ التقارير وغلاف الملف
+// (aman-v15-reports) وطباعة الشاشات (index rpt): شعار أمان الكامل
+// الأزرق (logo-color-transparent: «أمان» + AMAN SYSTEM + «تأميناتك،
+// في أمان» + القوس والنقطة) مضمَّن base64 (800px) كصورة واحدة —
+// بلا علامة منفصلة وبلا نص هوية مكتوب بجانبها.
+// الاستمارات الرسمية (نموذج 1/2/6) بلا أي هوية أمان — ترويسة رسمية فقط.
+const markB64 = (src) => { const m = src.match(/data:image\/png;base64,([A-Za-z0-9+/=]{1000,})/); return m ? m[1] : ''; };
+const markDims = (b64) => { const b = Buffer.from(b64, 'base64'); return b.length > 29 && b.toString('ascii', 12, 16) === 'IHDR' ? { w: b.readUInt32BE(16), h: b.readUInt32BE(20) } : null; };
+const v9D = read('desktop/src/merge/aman-v9.js');
+const v9A = read('android/src/merge/aman-v9.js');
+const repD = read('desktop/src/merge/aman-v15-reports.js');
+const repA = read('android/src/merge/aman-v15-reports.js');
+check('طباعة: aman-v9 وaman-v15-reports متطابقان بين المنصتين', v9D === v9A && repD === repA);
+const m9 = markB64(v9D), mRep = markB64(repD), mIdx = markB64(htmlD);
+check('طباعة: شعار اللوجو الكامل نفسه في الحافظة والتقارير وطباعة الشاشات', !!m9 && m9 === mRep && m9 === mIdx && m9 === markB64(htmlA));
+const md = markDims(m9);
+check('طباعة: اللوجو الكامل PNG 800×412 (لا علامة مربعة ولا درع قديم)', md && md.w === 800 && md.h === 412 && m9.length < 20000, `${md && md.w}x${md && md.h} b64=${m9.length}`);
+check('حافظة ملف الموظف: الترويسة صورة اللوجو الكامل الأزرق بلا نص مكتوب', v9D.includes("src='${LOGO_LOCKUP}' alt='أمان — AMAN SYSTEM — تأميناتك، في أمان'") && !v9D.includes('<div class=bt>') && !v9D.includes('<div class=ba>') && !v9D.includes('LOGO_MARK'));
+check('حافظة ملف الموظف: تذييل بالهوية الجديدة وبلا نص العلامة القديم', v9D.includes('تمت الطباعة آلياً عبر: أمان · AMAN SYSTEM — تأميناتك، في أمان') && !v9D.includes('نظام إدارة التأمينات') && !v9D.includes('Aman <span>SYSTEM</span>'));
+check('حافظة ملف الموظف: ألوان الترويسة كحلي لا تركوازي قديم وحجم اللوجو 64px', v9D.includes('border-bottom:2.5px solid #0B2D5B') && v9D.includes('.br img{height:64px;width:auto') && !v9D.includes('.ba{'));
+check('التقارير: اللوجو الكامل مضمَّن بلا fetch للعلامة البيضاء', repD.includes("const LOGO_LOCKUP = 'data:image/png;base64,") && !repD.includes("fetch('new-logo-mark-transparent.png')") && repD.includes('alt="أمان — AMAN SYSTEM — تأميناتك، في أمان"') && !repD.includes('LOGO64'));
+check('التقارير: ترويسة وغلاف بصورة اللوجو فقط وبلا نص هوية مكتوب/قديم', repD.includes("const front = '<div class=\"cv\">' + logoImg() + '<h1>ملف المؤمن عليه</h1><div class=\"k\">'") && !repD.includes('أمان</b> · AMAN SYSTEM') && !repD.includes('نظام إدارة التأمينات') && !repD.includes('Aman System —'));
+check('التقارير: ألوان الطباعة كحلي/ذهبي بلا خوخي قديم (#714b67/#51364a)', repD.includes('border-bottom:3px solid #0B2D5B') && repD.includes('border:3px double #0B2D5B') && !repD.includes('#714b67') && !repD.includes('#51364a'));
+check('طباعة الشاشات: LOGO_LOCKUP مضمَّنة (لا مسار نسبي ينكسر في الملف المؤقت)', htmlD.includes("LOGO_LOCKUP='data:image/png;base64,") && htmlA.includes("LOGO_LOCKUP='data:image/png;base64,") && !htmlD.includes('LOGOC') && !htmlA.includes('LOGOC'));
+const form2 = read('packages/aman-core/src/form2.js');
+check('نموذج 2 الرسمي: ترويسة الهيئة والجمهورية فقط', form2.includes('الهيئة القومية للتأمين الاجتماعي') && form2.includes('جمهورية مصر العربية') && form2.includes('وزارة التضامن الاجتماعي') && form2.includes('alt="شعار الهيئة"'));
+check('نموذج 2 الرسمي: بلا أي لوجو/هوية أمان', !form2.includes('أمان') && !form2.includes('AMAN SYSTEM') && !form2.includes('تأميناتك') && !form2.includes('LOGO_LOCKUP') && !form2.includes('LOGO_MARK') && !form2.includes('brand/mark'));
+check('نموذج 2: المعاينة تبني مستند الهيئة الرسمي لا ترويسة التقارير', repD.includes('F2().form2PrintHtml(d, NOSI64') && !repD.includes('docHtml({ title: \'نموذج 2'));
+const fmLine = htmlD.split('\n').find((l) => l.startsWith('function fmDoc')) || '';
+check('استمارتا 1 و6 الرسميتان: مستند fmDoc بلا علامة أمان', !!fmLine && !fmLine.includes('logoC') && !fmLine.includes('LOGO_LOCKUP') && !fmLine.includes('LOGO_MARK') && !fmLine.includes('تأميناتك'));
+
+// ---------- ل: تقارير المحاسب الشهرية بهوية أمان (15.11.26) ----------
+// طلب المستخدم: اللوجو على تقارير المحاسب الشهرية كمان — Excel
+// (صورة الشعار أعلى الورقة فوق العنوان) وPDF (صفحة غلاف أولى)،
+// وصفحات الاستمارات كما هي صوراً فقط بلا أسماء.
+const monthlyCore = read('packages/aman-core/src/monthly.js');
+check('محاسب Excel: النواة تضع صورة الشعار أعلى الورقة (addImage + صفوف محجوزة)', monthlyCore.includes('wb.addImage({ base64: logoB64') && monthlyCore.includes('ws.addImage(imgId') && monthlyCore.includes('MONTHLY_LOGO_ROWS = 3'));
+check('محاسب PDF: النواة تبني صفحة غلاف mcover بالشعار وعنوان التقرير', monthlyCore.includes('class="msheet mcover"') && monthlyCore.includes('تقارير المحاسب القانوني الشهرية') && monthlyCore.includes('.mcover img{'));
+check('محاسب: الواجهة تمرّر LOGO_LOCKUP نفسه للإكسل والـ PDF', repD.includes('monthlyXlsx(EJ, b, LOGO_LOCKUP)') && repD.includes('monthlyPdfHtml(b, photos, LOGO_LOCKUP)'));
+check('محاسب: حزمة النواة المبنية تحوي غلاف الهوية وصفوف الشعار', bundleD.includes('mcover') && bundleD.includes('MONTHLY_LOGO_ROWS'));
+
+// ---------- م: الوضع النهاري الهادئ (15.11.26) ----------
+// ملاحظة المستخدم: «فى الوضع النهارى الابيض فاقع اوى» — الخلفية
+// رمادية مزرقّة هادئة والبطاقات/الأسطح أبيض ناعم #F8FAFC (لون
+// الهوية) بدل الأبيض النقي، والوضع الداكن بلا أي تغيير.
+const tokensCss = read('design-assets/theme-tokens.css');
+check('نهاري: رموز التصميم بخلفية هادئة وبطاقة أبيض ناعم لا أبيض نقي', tokensCss.includes('--bg:#edf1f7;--card:#f8fafc') && tokensCss.includes('--bd:#d8dfea') && !tokensCss.includes('--card:#fff'));
+check('نهاري: index.html على المنصتين بنفس القيم الهادئة', htmlD.includes('--bg:#edf1f7;--card:#f8fafc') && htmlA.includes('--bg:#edf1f7;--card:#f8fafc'));
+const themeJsD = read('desktop/ui/src/core/theme.js');
+const themeJsA = read('android/ui/src/core/theme.js');
+check('نهاري: theme.js المولَّد يحمل القيم الهادئة ومتطابق بين المنصتين', themeJsD === themeJsA && themeJsD.includes('"bg": "#edf1f7"') && themeJsD.includes('"card": "#f8fafc"'));
+const v9cssD = read('desktop/src/merge/aman-v9.css');
+const v9cssA = read('android/src/merge/aman-v9.css');
+check('نهاري: aman-v9.css متطابق وبقيم هادئة (خلفية/بطاقة/سطح/جانبي/مدخلات)', v9cssD === v9cssA && v9cssD.includes('--bg:#edf1f7;--card:#f8fafc') && v9cssD.includes('--side:#f8fafc') && v9cssD.includes('--surface:#f8fafc;--elev:#eef2f7') && !v9cssD.includes('--card:#ffffff') && !v9cssD.includes('--surface:#ffffff'));
+check('داكن: قيم aman-v9.css الداكنة بلا تغيير', v9cssD.includes('--bg:#100e17;--card:#1c182b') && v9cssD.includes('--surface:#181524;--elev:#201c30') && v9cssD.includes('--side:#13111c'));
+const navCss = read('desktop/src/merge/aman-navbar.css');
+const iconCss = read('desktop/src/merge/aman-iconbox.css');
+const fxCss = read('desktop/src/merge/aman-v16-fx.css');
+check('نهاري: الأشرطة العائمة وخانة البحث بلا أبيض نقي', [navCss, iconCss, fxCss].every((c) => c.includes('linear-gradient(180deg, #f8fafc, #e9eef5)') && !c.includes('linear-gradient(180deg, #ffffff')) && navCss.includes('.fxn-in { background: #f8fafc;'));
+
+// ---------- ن: لون الخلفية من الإعدادات + مربع رقم الملف (15.11.26) ----------
+// طلب المستخدم: «خلى الوان الخلفية تكون ف الاعدادات وانا اختار براحتى»
+// و«غيرى لون مربع رقم الملف فى شاشة المؤمن عليهم» — اختياران منفصلان
+// للنهاري والليلي (عينات + مخصص) بلا تغيير أي افتراضي، ومربع رقم
+// الملف كحلي الهوية برقم/حدود ذهبية في الوضعين.
+const bgPrefsD = read('desktop/ui/src/core/prefs.js');
+const bgPrefsA = read('android/ui/src/core/prefs.js');
+const bgSetExtraD = read('desktop/ui/src/SettingsExtra.vue');
+const bgSetExtraA = read('android/ui/src/SettingsExtra.vue');
+const bgStyleD = read('desktop/ui/src/style.css');
+const bgStyleA = read('android/ui/src/style.css');
+check('خلفية: prefs وSettingsExtra وstyle متطابقة بين المنصتين', bgPrefsD === bgPrefsA && bgSetExtraD === bgSetExtraA && bgStyleD === bgStyleA);
+check('خلفية: الافتراضيات بلا تغيير (نهاري #edf1f7 وليلي #100e17 وفارغ = افتراضي)', bgPrefsD.includes("BG_DEFAULTS = { light: '#edf1f7', dark: '#100e17' }") && bgPrefsD.includes("bgLight: '', bgDark: ''"));
+check('خلفية: عينات نهارية وليليّة تشمل الافتراضيين والألوان المطلوبة', ['#edf1f7', '#f8fafc', '#e5e7eb', '#f3ead9', '#e3f2ec', '#ebe7f7', '#100e17', '#0a1f3d', '#17181c', '#062a2a'].every((c) => bgPrefsD.includes(c)));
+check('خلفية: الاختيار يغيّر --bg للوضع المقصود ويبقي الآخر على افتراضيه', bgPrefsD.includes("modeVars(`--bg:${p.bgLight || BG_DEFAULTS.light}`, `--bg:${p.bgDark || BG_DEFAULTS.dark}`)") && bgPrefsD.includes('export function setBackground(mode, color)'));
+check('خلفية: ترحيل cool/warm/pure القديم للونين صريحين بلا تغيير مظهر', bgPrefsD.includes('if (!p.bgLight && !p.bgDark') && bgPrefsD.includes('p.bgLight = BGS[p.bg].l; p.bgDark = BGS[p.bg].d;'));
+check('خلفية: استعادة الافتراضي تمسح اختياري الوضعين', bgPrefsD.includes("bg: 'default', bgLight: '', bgDark: ''"));
+check('إعدادات: قسم «لون الخلفية» بعينات ومخصص للنهاري والليلي', bgSetExtraD.includes('لون الخلفية') && bgSetExtraD.includes('خلفية الوضع النهاري') && bgSetExtraD.includes('خلفية الوضع الليلي') && bgSetExtraD.includes('BG_LIGHT_PRESETS') && bgSetExtraD.includes('BG_DARK_PRESETS') && (bgSetExtraD.match(/type="color"/g) || []).length >= 4 && bgSetExtraD.includes("setBackground('light'") && bgSetExtraD.includes("setBackground('dark'"));
+check('مربع رقم الملف: كحلي #0B2D5B ورقم/حدود ذهبية #F4B400 وشكل مربع مستدير', bgStyleD.includes('.aman-ui .fnb2') && bgStyleD.includes('color: #F4B400; background: #0B2D5B; border: 1.5px solid #F4B400') && bgStyleD.includes('border-radius: 9px'));
+check('مربع رقم الملف: الليلي كحلي أفتح #14365f للوضوح والقديم .fnb بنفس الهوية', bgStyleD.includes('html[data-theme="dark"] .aman-ui .fnb2, html[data-theme="dark"] .aman-ui .fnbox { background: #14365f; }') && read('desktop/ui/src/EmpPage.vue').includes('class="av fnbox"') && htmlD.includes('.fnb{display:inline-grid') && htmlD.includes('background:#0B2D5B;border:1.5px solid #F4B400') && htmlA.includes('background:#0B2D5B;border:1.5px solid #F4B400'));
+check('خلفية/مربع: الحزمتان المبنيتان تحملان الاختيار والهوية', read('desktop/src/ui/aman-ui.js').includes('bgLight') && /#0b2d5b/i.test(read('desktop/src/ui/aman-ui.css')) && read('desktop/src/ui/aman-ui.css').includes('.fnb2'));
+
 
 console.log(`== golden-brand: ${pass} passed • ${fail} failed`);
 process.exit(fail ? 1 : 0);

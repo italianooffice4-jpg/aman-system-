@@ -108,6 +108,9 @@
   var prefs_exports = {};
   __export(prefs_exports, {
     BGS: () => BGS,
+    BG_DARK_PRESETS: () => BG_DARK_PRESETS,
+    BG_DEFAULTS: () => BG_DEFAULTS,
+    BG_LIGHT_PRESETS: () => BG_LIGHT_PRESETS,
     FONTS: () => FONTS,
     NAV_PROTECTED: () => NAV_PROTECTED,
     PREFS_KEY: () => PREFS_KEY,
@@ -117,6 +120,7 @@
     applyPrefs: () => applyPrefs,
     buildCss: () => buildCss,
     clearHistory: () => clearHistory,
+    effectiveBackground: () => effectiveBackground,
     getAlertPrefs: () => getAlertPrefs,
     getForm: () => getForm,
     getHistory: () => getHistory,
@@ -134,6 +138,7 @@
     resolveStart: () => resolveStart,
     saveView: () => saveView,
     setAlertPrefs: () => setAlertPrefs,
+    setBackground: () => setBackground,
     setColors: () => setColors,
     setForm: () => setForm,
     setNavHidden: () => setNavHidden,
@@ -155,6 +160,23 @@
     warm: { name: "\u062F\u0627\u0641\u0626\u0629", l: "#f7f3ec", d: "#16120e" },
     pure: { name: "\u0646\u0642\u064A\u0629", l: "#ffffff", d: "#08080c" }
   };
+  var BG_DEFAULTS = { light: "#edf1f7", dark: "#100e17" };
+  var BG_LIGHT_PRESETS = [
+    { name: "\u0631\u0645\u0627\u062F\u064A \u0645\u0632\u0631\u0642\u0651 \u0647\u0627\u062F\u0626 (\u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A)", value: "#edf1f7" },
+    { name: "\u0623\u0628\u064A\u0636 \u0646\u0627\u0639\u0645", value: "#f8fafc" },
+    { name: "\u0631\u0645\u0627\u062F\u064A \u0641\u0627\u062A\u062D", value: "#e5e7eb" },
+    { name: "\u0628\u064A\u062C \u062F\u0627\u0641\u0626", value: "#f3ead9" },
+    { name: "\u0646\u0639\u0646\u0627\u0639\u064A \u0628\u0627\u0647\u062A", value: "#e3f2ec" },
+    { name: "\u0644\u0627\u0641\u0646\u062F\u0631 \u0628\u0627\u0647\u062A", value: "#ebe7f7" }
+  ];
+  var BG_DARK_PRESETS = [
+    { name: "\u0628\u0646\u0641\u0633\u062C\u064A \u062F\u0627\u0643\u0646 (\u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A)", value: "#100e17" },
+    { name: "\u0643\u062D\u0644\u064A \u0639\u0645\u064A\u0642", value: "#0a1f3d" },
+    { name: "\u0641\u062D\u0645\u064A", value: "#17181c" },
+    { name: "\u062A\u0631\u0643\u0648\u0627\u0632\u064A \u0639\u0645\u064A\u0642", value: "#062a2a" },
+    { name: "\u0639\u0646\u0628\u0631\u064A \u062F\u0627\u0643\u0646", value: "#1d1508" },
+    { name: "\u0623\u062E\u0636\u0631 \u063A\u0627\u0628\u0627\u062A \u062F\u0627\u0643\u0646", value: "#0a2018" }
+  ];
   var FONTS = {
     readex: { name: "Readex Pro (\u0647\u0648\u064A\u0629 \u0623\u0645\u0627\u0646)", css: "'Readex Pro','IBM Plex Sans Arabic','Space Grotesk',Tahoma,sans-serif" },
     cairo: { name: "Cairo (\u0627\u0644\u0642\u062F\u064A\u0645)", css: "Cairo,Tahoma,Arial,sans-serif" },
@@ -169,6 +191,8 @@
     primary: "#0B2D5B",
     secondary: "#F4B400",
     bg: "default",
+    bgLight: "",
+    bgDark: "",
     font: "readex",
     size: 100,
     hideNav: [],
@@ -203,6 +227,12 @@
     }
     if (p.font === "cairo") p.font = "readex";
     if (BGS[o.bg]) p.bg = o.bg;
+    if (isHex(o.bgLight)) p.bgLight = o.bgLight.toLowerCase();
+    if (isHex(o.bgDark)) p.bgDark = o.bgDark.toLowerCase();
+    if (!p.bgLight && !p.bgDark && p.bg !== "default" && BGS[p.bg]) {
+      p.bgLight = BGS[p.bg].l;
+      p.bgDark = BGS[p.bg].d;
+    }
     if (FONTS[o.font]) p.font = o.font;
     if (SIZES.some((s) => s.k === +o.size)) p.size = +o.size;
     if (Array.isArray(o.hideNav)) p.hideNav = [...new Set(o.hideNav.filter((x) => typeof x === "string" && ID_RE.test(x) && !NAV_PROTECTED.includes(x)))];
@@ -266,7 +296,7 @@
       css += `.kpi .ic[style*="#714b67"]{background:linear-gradient(135deg,var(--pri),${mix("var(--pri)", 73, "transparent")})!important}`;
       css += `.kpi .ic[style*="#017e84"]{background:linear-gradient(135deg,var(--pri2),${mix("var(--pri2)", 73, "transparent")})!important}`;
     }
-    if (p.bg !== "default" && BGS[p.bg]) css += modeVars(`--bg:${BGS[p.bg].l}`, `--bg:${BGS[p.bg].d}`);
+    if (p.bgLight || p.bgDark) css += modeVars(`--bg:${p.bgLight || BG_DEFAULTS.light}`, `--bg:${p.bgDark || BG_DEFAULTS.dark}`);
     if (p.font !== "cairo") {
       const f = FONTS[p.font].css;
       css += `html:root{--p-font-family:${f}}body,.p-component{font-family:${f}}`;
@@ -302,7 +332,12 @@
     const m = Object.keys(THEMES).find((k) => THEMES[k].pri.toLowerCase() === String(primary).toLowerCase() && THEMES[k].pri2.toLowerCase() === String(secondary).toLowerCase());
     return setPrefs({ primary, secondary, theme: m || "custom" });
   }
-  var resetAppearance = () => setPrefs({ theme: "aman", primary: THEMES.aman.pri, secondary: THEMES.aman.pri2, bg: "default", font: "readex", size: 100 });
+  var effectiveBackground = (p, mode) => mode === "dark" ? p.bgDark || BG_DEFAULTS.dark : p.bgLight || BG_DEFAULTS.light;
+  function setBackground(mode, color) {
+    if (mode !== "light" && mode !== "dark" || !isHex(color)) return getPrefs();
+    return setPrefs(mode === "dark" ? { bg: "default", bgDark: color } : { bg: "default", bgLight: color });
+  }
+  var resetAppearance = () => setPrefs({ theme: "aman", primary: THEMES.aman.pri, secondary: THEMES.aman.pri2, bg: "default", bgLight: "", bgDark: "", font: "readex", size: 100 });
   function setNavHidden(id, hidden) {
     if (NAV_PROTECTED.includes(id)) return getPrefs();
     const s = new Set(P.hideNav);
@@ -1813,7 +1848,7 @@
     };
   }
 
-  // node_modules/@vue/shared/dist/shared.esm-bundler.js
+  // ../../../brand-15125/repo/desktop/node_modules/@vue/shared/dist/shared.esm-bundler.js
   // @__NO_SIDE_EFFECTS__
   function makeMap(str) {
     const map2 = /* @__PURE__ */ Object.create(null);
@@ -1889,7 +1924,7 @@
     specialBooleanAttrs + `,async,autofocus,autoplay,controls,default,defer,disabled,inert,loop,open,required,reversed,scoped,seamless,checked,muted,multiple,selected`
   );
 
-  // node_modules/@vue/reactivity/dist/reactivity.esm-bundler.js
+  // ../../../brand-15125/repo/desktop/node_modules/@vue/reactivity/dist/reactivity.esm-bundler.js
   function warn(msg, ...args) {
     console.warn(`[Vue warn] ${msg}`, ...args);
   }
@@ -3716,7 +3751,7 @@
     return value;
   }
 
-  // node_modules/@vue/runtime-core/dist/runtime-core.esm-bundler.js
+  // ../../../brand-15125/repo/desktop/node_modules/@vue/runtime-core/dist/runtime-core.esm-bundler.js
   var stack = [];
   function pushWarningContext(vnode) {
     stack.push(vnode);
@@ -5088,7 +5123,7 @@
     }
   }
 
-  // node_modules/vue/dist/vue.runtime.esm-bundler.js
+  // ../../../brand-15125/repo/desktop/node_modules/vue/dist/vue.runtime.esm-bundler.js
   function initDev() {
     {
       initCustomFormatter();
@@ -5113,7 +5148,7 @@
     if (window.desk && typeof desk.onScanFile === "function") desk.onScanFile(onFile);
   }
 
-  // node_modules/vue-demi/lib/index.mjs
+  // ../../../brand-15125/repo/desktop/node_modules/vue-demi/lib/index.mjs
   var isVue2 = false;
   function set(target, key, val) {
     if (Array.isArray(target)) {
@@ -5132,7 +5167,7 @@
     delete target[key];
   }
 
-  // node_modules/pinia/dist/pinia.mjs
+  // ../../../brand-15125/repo/desktop/node_modules/pinia/dist/pinia.mjs
   var activePinia;
   var setActivePinia = (pinia) => activePinia = pinia;
   var piniaSymbol = true ? /* @__PURE__ */ Symbol("pinia") : (
