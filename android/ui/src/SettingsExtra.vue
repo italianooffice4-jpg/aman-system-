@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import ShortcutsSettings from './ShortcutsSettings.vue';
 import { useDataVersion, usePrefs } from './core/bridge.js';
-import { THEMES, BGS, FONTS, SIZES, NAV_PROTECTED, setTheme, setColors, setPrefs, resetAppearance, setNavHidden, setViewMode } from './core/prefs.js';
+import { THEMES, FONTS, SIZES, NAV_PROTECTED, BG_LIGHT_PRESETS, BG_DARK_PRESETS, effectiveBackground, setBackground, setTheme, setColors, setPrefs, resetAppearance, setNavHidden, setViewMode } from './core/prefs.js';
 import { navItems, companies, emps } from './core/legacy.js';
 import { host } from './core/host.js';
 import { setAlertPrefs } from './core/prefs.js';
@@ -33,9 +33,11 @@ async function swChoose() { try { const r = await desk.scanWatchChoose(); if (r 
 async function swStop() { try { await desk.scanWatchStop(); sw.value.msg = ''; await swLoad(); } catch (e) { /* لا شيء */ } }
 swLoad();
 const themeIds = Object.keys(THEMES);
-const bgIds = Object.keys(BGS);
 const fontIds = Object.keys(FONTS);
 const swatch = (t) => ({ background: 'linear-gradient(135deg,' + t.pri + ',' + t.pri2 + ')' });
+const bgLight = computed(() => effectiveBackground(prefs.value, 'light'));
+const bgDark = computed(() => effectiveBackground(prefs.value, 'dark'));
+const bgOn = (mode, value) => effectiveBackground(prefs.value, mode).toLowerCase() === value.toLowerCase();
 
 const newComp = () => editC();
 const editComp = (id) => editC(id);
@@ -76,10 +78,21 @@ const curCars = () => prefs.value.view.cars || (typeof cm !== 'undefined' ? cm :
         <label>الأساسي <input type="color" :value="prefs.primary" @input="setColors($event.target.value, prefs.secondary)" /></label>
         <label>الثانوي <input type="color" :value="prefs.secondary" @input="setColors(prefs.primary, $event.target.value)" /></label>
       </div>
-      <label class="at-lbl">الخلفية</label>
-      <select :value="prefs.bg" @change="setPrefs({ bg: $event.target.value })">
-        <option v-for="id in bgIds" :key="id" :value="id">{{ BGS[id].name }}</option>
-      </select>
+      <label class="at-lbl">لون الخلفية</label>
+      <div class="at-bg-row">
+        <span class="at-bg-mode">خلفية الوضع النهاري</span>
+        <div class="at-bg-swatches">
+          <button v-for="c in BG_LIGHT_PRESETS" :key="c.value" type="button" class="at-bg-swatch" :class="{ on: bgOn('light', c.value) }" :style="{ background: c.value }" :title="c.name" :aria-label="'خلفية الوضع النهاري: ' + c.name" @click="setBackground('light', c.value)"></button>
+          <label class="at-bg-custom" title="لون مخصص للوضع النهاري">مخصص <input type="color" aria-label="لون مخصص لخلفية الوضع النهاري" :value="bgLight" @input="setBackground('light', $event.target.value)" /></label>
+        </div>
+      </div>
+      <div class="at-bg-row">
+        <span class="at-bg-mode">خلفية الوضع الليلي</span>
+        <div class="at-bg-swatches">
+          <button v-for="c in BG_DARK_PRESETS" :key="c.value" type="button" class="at-bg-swatch" :class="{ on: bgOn('dark', c.value) }" :style="{ background: c.value }" :title="c.name" :aria-label="'خلفية الوضع الليلي: ' + c.name" @click="setBackground('dark', c.value)"></button>
+          <label class="at-bg-custom" title="لون مخصص للوضع الليلي">مخصص <input type="color" aria-label="لون مخصص لخلفية الوضع الليلي" :value="bgDark" @input="setBackground('dark', $event.target.value)" /></label>
+        </div>
+      </div>
       <label class="at-lbl">الخط</label>
       <select :value="prefs.font" @change="setPrefs({ font: $event.target.value })">
         <option v-for="id in fontIds" :key="id" :value="id">{{ FONTS[id].name }}</option>
