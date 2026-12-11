@@ -8,25 +8,27 @@
 :root,:root[data-theme="dark"]{
   color-scheme:dark;
   --bg:#100e17;--card:#1c182b;--tx:#f8fafc;--mut:#9d96b8;--bd:#28233d;
-  --pri:#7c3aed;--pri2:#0d9488;--ok:#34d399;--bad:#f87171;--warn:#fbbf24;--info:#38bdf8;
+  --pri:#1E5BB8;--pri2:#F4B400;--ok:#34d399;--bad:#f87171;--warn:#fbbf24;--info:#38bdf8;
   --side:#13111c;--sidetx:#b9b3d1;
   --sh:0 2px 4px rgba(0,0,0,.3),0 8px 20px rgba(0,0,0,.35);
   --surface:#181524;--elev:#201c30;--subtle:#27223b;--bd2:#342e4f;
-  --pri-glow:rgba(124,58,237,.25);--acc-glow:rgba(13,148,136,.25);
+  --pri-glow:rgba(30,91,184,.28);--acc-glow:rgba(244,180,0,.28);
+  /* هوية أمان 15.11.25 — لوحة العلامة (تُستخدم عبر var() في الواجهة) */
+  --brand-navy:#0B2D5B;--brand-gold:#F4B400;--brand-royal:#1E5BB8;--brand-gray:#E5E7EB;--brand-soft:#F8FAFC;
 }
 :root[data-theme="light"]{
   color-scheme:light;
   --bg:#f4f6fa;--card:#ffffff;--tx:#0f172a;--mut:#64748b;--bd:#e2e8f0;
-  --pri:#6366f1;--pri2:#0d9488;--ok:#16a34a;--bad:#dc2626;--warn:#d97706;--info:#0284c7;
+  --pri:#0B2D5B;--pri2:#F4B400;--ok:#16a34a;--bad:#dc2626;--warn:#d97706;--info:#0284c7;
   --side:#ffffff;--sidetx:#475569;
   --sh:0 1px 3px rgba(0,0,0,.05),0 4px 12px rgba(0,0,0,.06);
   --surface:#ffffff;--elev:#f8fafc;--subtle:#e2e8f0;--bd2:#cbd5e1;
-  --pri-glow:rgba(99,102,241,.15);--acc-glow:rgba(13,148,136,.15);
+  --pri-glow:rgba(11,45,91,.15);--acc-glow:rgba(244,180,0,.25);
 }
 
-/* ---------- 2) الخطوط: Plex للنص، Cairo للعناوين والأزرار، monospace للأرقام ---------- */
-body{font-family:'IBM Plex Sans Arabic',Cairo,Tahoma,Arial,sans-serif}
-h1,h2,h3,.btn,.ni,.crumb,.brand b,.wmb,.tag,.kpi b,.chip,.dv h4,.ec-tab,.dvk b{font-family:Cairo,'IBM Plex Sans Arabic',Tahoma,sans-serif}
+/* ---------- 2) الخطوط: هوية أمان — Readex Pro للعناوين، Plex للنص، Space Grotesk للاتيني ---------- */
+body{font-family:'IBM Plex Sans Arabic','Space Grotesk','Readex Pro',Tahoma,Arial,sans-serif}
+h1,h2,h3,.btn,.ni,.crumb,.brand b,.wmb,.tag,.kpi b,.chip,.dv h4,.ec-tab,.dvk b{font-family:'Readex Pro','Space Grotesk','IBM Plex Sans Arabic',Tahoma,sans-serif}
 .mono,td.a9n,.a9n{font-family:ui-monospace,'Cascadia Mono',Consolas,monospace;letter-spacing:.4px;direction:ltr;unicode-bidi:plaintext}
 
 /* ---------- 3) الشريط الجانبي ---------- */
@@ -61,8 +63,9 @@ input,select,textarea{background:var(--surface)}
 .tag.i{background:color-mix(in srgb,var(--info) 16%,transparent);color:var(--info)}
 
 /* ---------- 5) شاشة الدخول والتحميل ---------- */
-.lside{background:linear-gradient(135deg,#1e1b4b,#4c1d95 48%,#0d9488)}
-#splash{background:linear-gradient(135deg,#100e17,#1e1b4b 55%,#0b3b3a)}
+.lside{background:linear-gradient(135deg,rgba(11,45,91,.93),rgba(30,91,184,.90) 55%,rgba(11,45,91,.95)),url(../assets/brand/patterns/pattern-arches.svg) center/cover no-repeat #0B2D5B}
+.brand-lockup{width:min(250px,82%);height:auto;display:block;margin:0 auto 16px}
+#splash{background:linear-gradient(135deg,rgba(11,45,91,.96),rgba(30,91,184,.93) 55%,rgba(11,45,91,.97)),url(../assets/brand/patterns/pattern-nested-arches.svg) center/cover no-repeat #0B2D5B}
 
 /* ---------- 6) لوحة التحكم (dv) ---------- */
 .dv-greet{margin:0 0 4px;font-size:24px;font-weight:800}
@@ -76,7 +79,7 @@ input,select,textarea{background:var(--surface)}
 .dvk .dl{font-size:12px;color:var(--kc);min-height:18px}
 .dvk svg.sp{display:block;width:100%;height:46px;margin-top:6px}
 .dv-quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px;margin-top:16px}
-.dv-quick button{background:var(--surface);color:var(--tx);border:1px solid var(--bd2);border-radius:12px;padding:13px;font:inherit;font-family:Cairo,sans-serif;font-weight:700;cursor:pointer;transition:.18s}
+.dv-quick button{background:var(--surface);color:var(--tx);border:1px solid var(--bd2);border-radius:12px;padding:13px;font:inherit;font-family:'Readex Pro',sans-serif;font-weight:700;cursor:pointer;transition:.18s}
 .dv-quick button:hover{border-color:var(--pri);box-shadow:0 0 16px var(--pri-glow);transform:translateY(-2px)}
 .dv-row{display:grid;gap:16px;margin-top:16px}
 .dv-r2{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
@@ -89,7 +92,7 @@ input,select,textarea{background:var(--surface)}
 .dv-area{width:100%;height:190px;display:block}
 .dv-axis{display:flex;justify-content:space-between;color:var(--mut);font-size:11.5px;margin-top:4px}
 .dv-don{display:flex;align-items:center;gap:22px;flex-wrap:wrap;justify-content:center}
-.dv-don .donut{margin:0;width:128px;height:128px}.dv-don .donut span{width:86px;height:86px;font-size:20px;font-family:Cairo,sans-serif}
+.dv-don .donut{margin:0;width:128px;height:128px}.dv-don .donut span{width:86px;height:86px;font-size:20px;font-family:'Readex Pro',sans-serif}
 .dv-leg{display:grid;gap:8px;font-size:13px}.dv-leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:8px}
 .dv-row3 .it{display:flex;align-items:center;gap:10px;padding:9px 10px;background:var(--surface);border:1px solid var(--bd);border-radius:10px;margin-bottom:8px}
 .dv-row3 .it span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -113,7 +116,7 @@ input,select,textarea{background:var(--surface)}
 
 /* ---------- 7) بطاقة الموظف المنبثقة (ec) ---------- */
 .ec-head{display:flex;gap:14px;align-items:center;margin-bottom:14px}
-.ec-head .av{width:62px;height:62px;border-radius:18px;font-size:22px;font-family:Cairo,sans-serif}
+.ec-head .av{width:62px;height:62px;border-radius:18px;font-size:22px;font-family:'Readex Pro',sans-serif}
 .ec-head h3{margin:0;font-size:19px}
 .ec-head .sp{margin-inline-start:auto;display:flex;gap:8px}
 .ec-tabs{display:flex;gap:4px;border-bottom:1px solid var(--bd);margin-bottom:14px;overflow-x:auto}
@@ -127,7 +130,7 @@ input,select,textarea{background:var(--surface)}
 .ec-calc{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:0 0 12px}
 .ec-calc div{border:1px solid var(--bd2);border-radius:12px;padding:10px 12px;background:var(--surface)}
 .ec-calc div.hl{border-color:var(--pri2);box-shadow:0 0 14px var(--acc-glow)}
-.ec-calc small{color:var(--mut);display:block;font-size:11.5px}.ec-calc b{font-size:17px;font-family:Cairo,sans-serif}
+.ec-calc small{color:var(--mut);display:block;font-size:11.5px}.ec-calc b{font-size:17px;font-family:'Readex Pro',sans-serif}
 .ec-note{font-size:12.5px;color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent);border-radius:10px;padding:8px 12px;margin:8px 0}
 .ec-foot{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--bd)}
 .ec-doc{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd)}
@@ -143,7 +146,7 @@ input,select,textarea{background:var(--surface)}
 :root[data-theme="light"] .ni.on{color:var(--pri)}
 :root[data-theme="light"] .dvk,:root[data-theme="light"] .dvp{box-shadow:var(--sh)}
 :root[data-theme="light"] .dvp.v,:root[data-theme="light"] .dvp.t{box-shadow:var(--sh)}
-:root[data-theme="light"] .lside{background:linear-gradient(135deg,#1e40af,#0d9488)}
+:root[data-theme="light"] .lside{background:linear-gradient(135deg,rgba(11,45,91,.93),rgba(30,91,184,.90) 55%,rgba(11,45,91,.95)),url(../assets/brand/patterns/pattern-arches.svg) center/cover no-repeat #0B2D5B}
 
 @media print{
   aside,.top,#chatfab,#chatbox,.dv-quick{display:none!important}

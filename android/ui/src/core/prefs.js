@@ -7,7 +7,8 @@ export const PREFS_KEY = 'ins_ui_prefs';
 export const NAV_PROTECTED = ['dash', 'set'];          // لا يمكن إخفاؤهما حتى لا يُقفل المستخدم خارج الإعدادات
 
 export const THEMES = {
-  plum:    { name: 'الافتراضي (بنفسجي)', pri: '#714b67', pri2: '#017e84' },
+  aman:    { name: 'أمان (الهوية الجديدة)', pri: '#0B2D5B', pri2: '#F4B400' },
+  plum:    { name: 'بنفسجي (القديم)', pri: '#714b67', pri2: '#017e84' },
   royal:   { name: 'أزرق ملكي',       pri: '#2b4fc4', pri2: '#0b8aa6' },
   emerald: { name: 'أخضر زمردي',      pri: '#0b8a63', pri2: '#0e7490' }
 };
@@ -18,7 +19,8 @@ export const BGS = {
   pure:    { name: 'نقية',         l: '#ffffff', d: '#08080c' }
 };
 export const FONTS = {
-  cairo:  { name: 'Cairo (الأصلي)',        css: "Cairo,Tahoma,Arial,sans-serif" },
+  readex: { name: 'Readex Pro (هوية أمان)', css: "'Readex Pro','IBM Plex Sans Arabic','Space Grotesk',Tahoma,sans-serif" },
+  cairo:  { name: 'Cairo (القديم)',        css: "Cairo,Tahoma,Arial,sans-serif" },
   plex:   { name: 'IBM Plex Sans Arabic',  css: "'IBM Plex Sans Arabic',Cairo,Tahoma,sans-serif" },
   system: { name: 'خط النظام',             css: "'Segoe UI',Tahoma,Arial,sans-serif" }
 };
@@ -26,7 +28,7 @@ export const SIZES = [{ k: 90, l: 'صغير' }, { k: 100, l: 'عادي' }, { k: 
 export const VIEW_MODES = { req: ['kanban', 'list'], cars: ['cards', 'table'] };
 
 const DEFAULTS = {
-  v: 1, theme: 'plum', primary: '#714b67', secondary: '#017e84', bg: 'default', font: 'cairo', size: 100,
+  v: 1, theme: 'aman', primary: '#0B2D5B', secondary: '#F4B400', bg: 'default', font: 'readex', size: 100,
   hideNav: [], start: 'dash', last: 'dash', view: {}, views: [], search: [],
   // المرحلة 2 — لوحة التحكم: co الشركة (فارغ = الكل) • per الفترة بالأشهر • auto تحديث تلقائي • summary ملخص يومي عند الفتح • sumDay آخر يوم عُرض فيه الملخص
   dash: { co: '', per: 12, auto: true, summary: true, sumDay: '' },
@@ -51,6 +53,11 @@ function sanitize(o) {
     if (p.primary === '#7c3aed') p.primary = '#714b67';
     if (p.secondary === '#0d9488') p.secondary = '#017e84';
   }
+  // ترحيل 15.11.25 (هوية أمان): ثيم plum الافتراضي القديم (#714b67/#017e84)
+  // يصبح ثيم أمان (#0B2D5B/#F4B400)، وخط Cairo الافتراضي يصبح Readex Pro —
+  // فقط عندما تكون القيم هي الافتراضيات القديمة (اختيار مخصَّص لا يُمس).
+  if (p.theme === 'plum' && p.primary === '#714b67' && p.secondary === '#017e84') { p.theme = 'aman'; p.primary = '#0B2D5B'; p.secondary = '#F4B400'; }
+  if (p.font === 'cairo') p.font = 'readex';
   if (BGS[o.bg]) p.bg = o.bg;
   if (FONTS[o.font]) p.font = o.font;
   if (SIZES.some(s => s.k === +o.size)) p.size = +o.size;
@@ -88,7 +95,7 @@ const persist = () => lsSet(PREFS_KEY, JSON.stringify(P));
 
 export const getPrefs = () => JSON.parse(JSON.stringify(P));
 export const onPrefs = (fn) => bus.on(fn);
-export const isDefaultColors = (p) => p.primary === THEMES.plum.pri && p.secondary === THEMES.plum.pri2;
+export const isDefaultColors = (p) => p.primary === THEMES.aman.pri && p.secondary === THEMES.aman.pri2;
 
 /* ---------------- بناء الـ CSS ---------------- */
 const mix = (c, pct, base) => `color-mix(in srgb,${c} ${pct}%,${base})`;
@@ -149,7 +156,7 @@ export function setColors(primary, secondary) {
   const m = Object.keys(THEMES).find(k => THEMES[k].pri === primary && THEMES[k].pri2 === secondary);
   return setPrefs({ primary, secondary, theme: m || 'custom' });
 }
-export const resetAppearance = () => setPrefs({ theme: 'plum', primary: THEMES.plum.pri, secondary: THEMES.plum.pri2, bg: 'default', font: 'cairo', size: 100 });
+export const resetAppearance = () => setPrefs({ theme: 'aman', primary: THEMES.aman.pri, secondary: THEMES.aman.pri2, bg: 'default', font: 'readex', size: 100 });
 
 /* ---------------- القوائم وشاشة البداية (17، 21) ---------------- */
 export function setNavHidden(id, hidden) {

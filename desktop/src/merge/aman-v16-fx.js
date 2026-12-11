@@ -30,7 +30,7 @@
       const side = box.querySelector('.lside'), form = box.querySelector('.lform');
       if (!side || !form) return null;
       box.classList.add('fx'); box.dataset.mode = mode;
-      const lg = safe(() => logo(66), '');
+      const lg = '<img class="brand-lockup" src="src/assets/brand/logo/logo-white-transparent.svg" alt="أمان">';
       side.innerHTML = '<div class="fxw">' + lg + '<h2>' + (mode === 'in' ? 'مرحبًا بعودتك!' : 'أهلًا بك!') + '</h2><p>' +
         (mode === 'in' ? 'سجّل دخولك لمتابعة العمل على نظام أمان.' : 'أنشئ حسابك وابدأ إدارة التأمينات في دقائق.') + '</p></div>';
       [...form.querySelectorAll(':scope > label')].forEach((lb) => {

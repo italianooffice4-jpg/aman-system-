@@ -322,7 +322,7 @@ console.log('\n— W3-5: فصل ins_ui_state —');
   check('W3-5.5f: setModal يغلق نافذة', !ui.openModals.includes('bell'), JSON.stringify(ui.openModals));
   const prefs = usePrefsStore();
   prefs.refresh();
-  check('W3-5.5g: usePrefsStore يعكس القيم القانونية (plum/#714b67)', prefs.prefs.theme === 'plum' && prefs.prefs.primary === '#714b67', `${prefs.prefs.theme}/${prefs.prefs.primary}`);
+  check('W3-5.5g: usePrefsStore يعكس القيم القانونية (aman/#0B2D5B)', prefs.prefs.theme === 'aman' && prefs.prefs.primary === '#0B2D5B', `${prefs.prefs.theme}/${prefs.prefs.primary}`);
   const views = useViewsStore();
   views.refresh('req');
   check('W3-5.5h: useViewsStore بلا عروض محفوظة', Array.isArray(views.views) && views.views.length === 0, String(views.views.length));
