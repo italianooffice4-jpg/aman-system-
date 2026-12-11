@@ -112,8 +112,8 @@
   box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08), inset 0 -1px 0 rgba(0,0,0,.4);
 }
 :root[data-theme="light"] .fxdock {
-  background: linear-gradient(180deg, #ffffff, #eef1f8); border-color: #dbe0ee;
-  box-shadow: 0 14px 30px rgba(30,40,80,.14), inset 0 1px 0 #fff;
+  background: linear-gradient(180deg, #f8fafc, #e9eef5); border-color: #d3dcea;
+  box-shadow: 0 14px 30px rgba(30,40,80,.14), inset 0 1px 0 rgba(255,255,255,.65);
 }
 .fxd-it {
   position: relative; z-index: 2; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
