@@ -95,7 +95,10 @@ const persist = () => lsSet(PREFS_KEY, JSON.stringify(P));
 
 export const getPrefs = () => JSON.parse(JSON.stringify(P));
 export const onPrefs = (fn) => bus.on(fn);
-export const isDefaultColors = (p) => p.primary === THEMES.aman.pri && p.secondary === THEMES.aman.pri2;
+// الألوان تُحفظ بصيغة hex صغيرة (sanitize يحوّلها لـ lowercase) بينما ثوابت
+// الهوية مكتوبة بأحرف كبيرة (#0B2D5B) — فالمقارنة هنا بلا حساسية لحالة الأحرف،
+// وإلا اعتُبرت ألوان أمان الافتراضية «مخصصة» وحُقن CSS الألوان كاملًا بلا داعٍ.
+export const isDefaultColors = (p) => String(p.primary).toLowerCase() === THEMES.aman.pri.toLowerCase() && String(p.secondary).toLowerCase() === THEMES.aman.pri2.toLowerCase();
 
 /* ---------------- بناء الـ CSS ---------------- */
 const mix = (c, pct, base) => `color-mix(in srgb,${c} ${pct}%,${base})`;
@@ -153,7 +156,9 @@ export function setTheme(id) {
   return setPrefs({ theme: id, primary: t.pri, secondary: t.pri2 });
 }
 export function setColors(primary, secondary) {
-  const m = Object.keys(THEMES).find(k => THEMES[k].pri === primary && THEMES[k].pri2 === secondary);
+  // مطابقة بلا حساسية لحالة الأحرف: الألوان المخزنة lowercase دائمًا،
+  // وثوابت الثيمات قد تحوي أحرفًا كبيرة (هوية أمان #0B2D5B).
+  const m = Object.keys(THEMES).find(k => THEMES[k].pri.toLowerCase() === String(primary).toLowerCase() && THEMES[k].pri2.toLowerCase() === String(secondary).toLowerCase());
   return setPrefs({ primary, secondary, theme: m || 'custom' });
 }
 export const resetAppearance = () => setPrefs({ theme: 'aman', primary: THEMES.aman.pri, secondary: THEMES.aman.pri2, bg: 'default', font: 'readex', size: 100 });

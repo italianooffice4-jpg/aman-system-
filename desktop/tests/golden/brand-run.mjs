@@ -152,7 +152,7 @@ check('prefs.js: متطابق بين المنصتين', prefsD === prefsA);
 check('prefs.js: ثيم aman (#0B2D5B/#F4B400) وخط readex موجودان', prefsD.includes("aman:    { name: 'أمان (الهوية الجديدة)', pri: '#0B2D5B', pri2: '#F4B400' }") && prefsD.includes("readex: { name: 'Readex Pro (هوية أمان)'"));
 check('prefs.js: الافتراضيات ثيم aman وخط readex', prefsD.includes("theme: 'aman', primary: '#0B2D5B', secondary: '#F4B400'") && prefsD.includes("font: 'readex'"));
 check('prefs.js: ترحيل 15.11.25 — plum القديم الافتراضي يصبح aman وCairo يصبح readex', prefsD.includes('ترحيل 15.11.25') && prefsD.includes("p.theme = 'aman'; p.primary = '#0B2D5B'; p.secondary = '#F4B400';") && prefsD.includes("if (p.font === 'cairo') p.font = 'readex';"));
-check('prefs.js: isDefaultColors وresetAppearance على aman', prefsD.includes('p.primary === THEMES.aman.pri') && prefsD.includes("theme: 'aman', primary: THEMES.aman.pri"));
+check('prefs.js: isDefaultColors وresetAppearance على aman', prefsD.includes('THEMES.aman.pri.toLowerCase()') && prefsD.includes("theme: 'aman', primary: THEMES.aman.pri"));
 const chartsD = read('desktop/ui/src/core/charts.js');
 check('الرسوم البيانية: خط Readex Pro', chartsD.includes("Readex Pro,'IBM Plex Sans Arabic','Space Grotesk'"));
 const styleD = read('desktop/ui/src/style.css');
