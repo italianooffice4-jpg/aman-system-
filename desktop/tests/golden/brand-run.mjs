@@ -286,5 +286,16 @@ check('مربع رقم الملف: الليلي كحلي أفتح #14365f للو
 check('خلفية/مربع: الحزمتان المبنيتان تحملان الاختيار والهوية', read('desktop/src/ui/aman-ui.js').includes('bgLight') && /#0b2d5b/i.test(read('desktop/src/ui/aman-ui.css')) && read('desktop/src/ui/aman-ui.css').includes('.fnb2'));
 
 
+// ---------- س: لون البطاقات من الإعدادات (15.11.27) ----------
+// طلب المستخدم: «القوائم البيضا فاقعة اوى عايز اخلى إمكانية التحكم فى
+// لونها كمان» — اختياران منفصلان للنهاري والليلي (عينات + مخصص) بلا
+// تغيير أي افتراضي، واللون يحرّك أسطح وضعه والأشرطة العائمة فقط.
+check('بطاقات: الافتراضيات بلا تغيير (نهاري #f8fafc وليلي #1c182b وفارغ = افتراضي)', bgPrefsD.includes("CARD_DEFAULTS = { light: '#f8fafc', dark: '#1c182b' }") && bgPrefsD.includes("cardLight: '', cardDark: ''"));
+check('بطاقات: عينات نهارية وليليّة تشمل الافتراضيين أولاً', ['#f8fafc', '#eef2f7', '#e2e8f2', '#f3ead9', '#e3f2ec', '#ebe7f7', '#1c182b', '#16233d', '#1f2126', '#12302e', '#2a2013', '#14281e'].every((c) => bgPrefsD.includes(c)) && bgPrefsD.includes("CARD_LIGHT_PRESETS = [\n  { name: 'أبيض ناعم (الافتراضي)', value: '#f8fafc' }") && bgPrefsD.includes("CARD_DARK_PRESETS = [\n  { name: 'بنفسجي داكن (الافتراضي)', value: '#1c182b' }"));
+check('بطاقات: الاختيار يحرّك متغيرات الأسطح والأشرطة العائمة لوضعه فقط وغير المختار بافتراضياته حرفياً', bgPrefsD.includes('export function setCardColor(mode, color)') && bgPrefsD.includes('--card:${c};--surface:${c};--side:${c}') && bgPrefsD.includes("light: '--card:#f8fafc;--surface:#f8fafc;--side:#f8fafc;--elev:#eef2f7;--subtle:#e2e8f0'") && bgPrefsD.includes("dark: '--card:#1c182b;--surface:#181524;--side:#13111c;--elev:#201c30;--subtle:#27223b'") && bgPrefsD.includes('.fxnav') && bgPrefsD.includes('.fxdock') && bgPrefsD.includes('.fxn-in'));
+check('بطاقات: استعادة الافتراضي تمسح اختياري البطاقات مع الخلفية', bgPrefsD.includes("bgLight: '', bgDark: '', cardLight: '', cardDark: ''"));
+check('إعدادات: قسم «لون البطاقات» بعينات ومخصص للنهاري والليلي', bgSetExtraD.includes('لون البطاقات') && bgSetExtraD.includes('بطاقات الوضع النهاري') && bgSetExtraD.includes('بطاقات الوضع الليلي') && bgSetExtraD.includes('CARD_LIGHT_PRESETS') && bgSetExtraD.includes('CARD_DARK_PRESETS') && (bgSetExtraD.match(/type="color"/g) || []).length >= 6 && bgSetExtraD.includes("setCardColor('light'") && bgSetExtraD.includes("setCardColor('dark'"));
+check('بطاقات: الحزمتان المبنيتان تحملان الاختيار', read('desktop/src/ui/aman-ui.js').includes('cardLight') && read('android/src/ui/aman-ui.js').includes('cardLight'));
+
 console.log(`== golden-brand: ${pass} passed • ${fail} failed`);
 process.exit(fail ? 1 : 0);

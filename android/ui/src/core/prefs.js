@@ -38,6 +38,33 @@ export const BG_DARK_PRESETS = [
   { name: 'عنبري داكن', value: '#1d1508' },
   { name: 'أخضر غابات داكن', value: '#0a2018' }
 ];
+// لون البطاقات لكل وضع على حدة (15.11.27 — طلب المستخدم: البطاقات
+// البيضاء فاقعة في النهاري وعايز يتحكم في لونها زي الخلفية). فارغ =
+// الافتراضي الحالي بلا أي تغيير؛ والاختيار يحرّك متغيرات الأسطح
+// (--card/--surface/--side/--elev/--subtle) والأشرطة العائمة في وضعه فقط.
+export const CARD_DEFAULTS = { light: '#f8fafc', dark: '#1c182b' };
+export const CARD_LIGHT_PRESETS = [
+  { name: 'أبيض ناعم (الافتراضي)', value: '#f8fafc' },
+  { name: 'رمادي مزرقّ', value: '#eef2f7' },
+  { name: 'رمادي أعمق', value: '#e2e8f2' },
+  { name: 'بيج دافئ', value: '#f3ead9' },
+  { name: 'نعناعي باهت', value: '#e3f2ec' },
+  { name: 'لافندر باهت', value: '#ebe7f7' }
+];
+export const CARD_DARK_PRESETS = [
+  { name: 'بنفسجي داكن (الافتراضي)', value: '#1c182b' },
+  { name: 'كحلي', value: '#16233d' },
+  { name: 'فحمي', value: '#1f2126' },
+  { name: 'تركوازي عميق', value: '#12302e' },
+  { name: 'عنبري داكن', value: '#2a2013' },
+  { name: 'أخضر غابات داكن', value: '#14281e' }
+];
+// متغيرات الأسطح الافتراضية كما هي في aman-v9.css حرفياً — تُعاد كما
+// هي للوضع غير المختار حتى لا يتغير مظهره بأي درجة.
+const CARD_VARS_DEFAULT = {
+  light: '--card:#f8fafc;--surface:#f8fafc;--side:#f8fafc;--elev:#eef2f7;--subtle:#e2e8f0',
+  dark: '--card:#1c182b;--surface:#181524;--side:#13111c;--elev:#201c30;--subtle:#27223b'
+};
 export const FONTS = {
   readex: { name: 'Readex Pro (هوية أمان)', css: "'Readex Pro','IBM Plex Sans Arabic','Space Grotesk',Tahoma,sans-serif" },
   cairo:  { name: 'Cairo (القديم)',        css: "Cairo,Tahoma,Arial,sans-serif" },
@@ -48,7 +75,7 @@ export const SIZES = [{ k: 90, l: 'صغير' }, { k: 100, l: 'عادي' }, { k: 
 export const VIEW_MODES = { req: ['kanban', 'list'], cars: ['cards', 'table'] };
 
 const DEFAULTS = {
-  v: 1, theme: 'aman', primary: '#0B2D5B', secondary: '#F4B400', bg: 'default', bgLight: '', bgDark: '', font: 'readex', size: 100,
+  v: 1, theme: 'aman', primary: '#0B2D5B', secondary: '#F4B400', bg: 'default', bgLight: '', bgDark: '', cardLight: '', cardDark: '', font: 'readex', size: 100,
   hideNav: [], start: 'dash', last: 'dash', view: {}, views: [], search: [],
   // المرحلة 2 — لوحة التحكم: co الشركة (فارغ = الكل) • per الفترة بالأشهر • auto تحديث تلقائي • summary ملخص يومي عند الفتح • sumDay آخر يوم عُرض فيه الملخص
   dash: { co: '', per: 12, auto: true, summary: true, sumDay: '' },
@@ -81,6 +108,8 @@ function sanitize(o) {
   if (BGS[o.bg]) p.bg = o.bg;
   if (isHex(o.bgLight)) p.bgLight = o.bgLight.toLowerCase();
   if (isHex(o.bgDark)) p.bgDark = o.bgDark.toLowerCase();
+  if (isHex(o.cardLight)) p.cardLight = o.cardLight.toLowerCase();
+  if (isHex(o.cardDark)) p.cardDark = o.cardDark.toLowerCase();
   // ترحيل الخلفية القديمة (cool/warm/pure) إلى لونين صريحين حتى لا
   // يتغير مظهر من اختارها قبل 15.11.26؛ الافتراضي يبقى فارغاً.
   if (!p.bgLight && !p.bgDark && p.bg !== 'default' && BGS[p.bg]) { p.bgLight = BGS[p.bg].l; p.bgDark = BGS[p.bg].d; }
@@ -152,6 +181,22 @@ export function buildCss(p) {
     css += `.kpi .ic[style*="#017e84"]{background:linear-gradient(135deg,var(--pri2),${mix('var(--pri2)', 73, 'transparent')})!important}`;
   }
   if (p.bgLight || p.bgDark) css += modeVars(`--bg:${p.bgLight || BG_DEFAULTS.light}`, `--bg:${p.bgDark || BG_DEFAULTS.dark}`);
+  if (p.cardLight || p.cardDark) {
+    // المختار يحرّك كل أسطح وضعه؛ وغير المختار يُعاد بافتراضياته حرفياً.
+    // --elev/--subtle مشتقتان بخلط اللون بلون النص فيبقيان أغمق/أفتح
+    // درجة في الوضعين بلا كسر التباين.
+    const vars = (c, mode) => c
+      ? `--card:${c};--surface:${c};--side:${c};--elev:${mix(c, 90, 'var(--tx)')};--subtle:${mix(c, 82, 'var(--tx)')}`
+      : CARD_VARS_DEFAULT[mode];
+    css += modeVars(vars(p.cardLight, 'light'), vars(p.cardDark, 'dark'));
+    // الأشرطة العائمة وخانة بحثها ألوانها مكتوبة حرفياً في aman-navbar.css
+    // وaman-v16-fx.css، فتُعاد كتابتها هنا من اللون المختار لوضعها فقط.
+    if (p.cardLight) css += `html:root[data-theme="light"] .fxnav,html:root[data-theme="light"] .fxdock{background:linear-gradient(180deg,${p.cardLight},${mix(p.cardLight, 88, '#94a3b8')})}html:root[data-theme="light"] .fxn-in{background:${p.cardLight}}`;
+    if (p.cardDark) {
+      const grad = `background:linear-gradient(180deg,${mix(p.cardDark, 88, '#ffffff')},${mix(p.cardDark, 92, '#000000')})`;
+      css += `html:root[data-theme="dark"] .fxnav,html:root[data-theme="dark"] .fxdock{${grad}}@media (prefers-color-scheme:dark){html:root:not([data-theme="light"]) .fxnav,html:root:not([data-theme="light"]) .fxdock{${grad}}}`;
+    }
+  }
   if (p.font !== 'cairo') {
     const f = FONTS[p.font].css;
     css += `html:root{--p-font-family:${f}}body,.p-component{font-family:${f}}`;
@@ -191,7 +236,12 @@ export function setBackground(mode, color) {
   if ((mode !== 'light' && mode !== 'dark') || !isHex(color)) return getPrefs();
   return setPrefs(mode === 'dark' ? { bg: 'default', bgDark: color } : { bg: 'default', bgLight: color });
 }
-export const resetAppearance = () => setPrefs({ theme: 'aman', primary: THEMES.aman.pri, secondary: THEMES.aman.pri2, bg: 'default', bgLight: '', bgDark: '', font: 'readex', size: 100 });
+export const effectiveCard = (p, mode) => (mode === 'dark' ? (p.cardDark || CARD_DEFAULTS.dark) : (p.cardLight || CARD_DEFAULTS.light));
+export function setCardColor(mode, color) {
+  if ((mode !== 'light' && mode !== 'dark') || !isHex(color)) return getPrefs();
+  return setPrefs(mode === 'dark' ? { cardDark: color } : { cardLight: color });
+}
+export const resetAppearance = () => setPrefs({ theme: 'aman', primary: THEMES.aman.pri, secondary: THEMES.aman.pri2, bg: 'default', bgLight: '', bgDark: '', cardLight: '', cardDark: '', font: 'readex', size: 100 });
 
 /* ---------------- القوائم وشاشة البداية (17، 21) ---------------- */
 export function setNavHidden(id, hidden) {

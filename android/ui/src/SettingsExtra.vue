@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import ShortcutsSettings from './ShortcutsSettings.vue';
 import { useDataVersion, usePrefs } from './core/bridge.js';
-import { THEMES, FONTS, SIZES, NAV_PROTECTED, BG_LIGHT_PRESETS, BG_DARK_PRESETS, effectiveBackground, setBackground, setTheme, setColors, setPrefs, resetAppearance, setNavHidden, setViewMode } from './core/prefs.js';
+import { THEMES, FONTS, SIZES, NAV_PROTECTED, BG_LIGHT_PRESETS, BG_DARK_PRESETS, effectiveBackground, setBackground, CARD_LIGHT_PRESETS, CARD_DARK_PRESETS, effectiveCard, setCardColor, setTheme, setColors, setPrefs, resetAppearance, setNavHidden, setViewMode } from './core/prefs.js';
 import { navItems, companies, emps } from './core/legacy.js';
 import { host } from './core/host.js';
 import { setAlertPrefs } from './core/prefs.js';
@@ -38,6 +38,9 @@ const swatch = (t) => ({ background: 'linear-gradient(135deg,' + t.pri + ',' + t
 const bgLight = computed(() => effectiveBackground(prefs.value, 'light'));
 const bgDark = computed(() => effectiveBackground(prefs.value, 'dark'));
 const bgOn = (mode, value) => effectiveBackground(prefs.value, mode).toLowerCase() === value.toLowerCase();
+const cardLight = computed(() => effectiveCard(prefs.value, 'light'));
+const cardDark = computed(() => effectiveCard(prefs.value, 'dark'));
+const cardOn = (mode, value) => effectiveCard(prefs.value, mode).toLowerCase() === value.toLowerCase();
 
 const newComp = () => editC();
 const editComp = (id) => editC(id);
@@ -91,6 +94,21 @@ const curCars = () => prefs.value.view.cars || (typeof cm !== 'undefined' ? cm :
         <div class="at-bg-swatches">
           <button v-for="c in BG_DARK_PRESETS" :key="c.value" type="button" class="at-bg-swatch" :class="{ on: bgOn('dark', c.value) }" :style="{ background: c.value }" :title="c.name" :aria-label="'خلفية الوضع الليلي: ' + c.name" @click="setBackground('dark', c.value)"></button>
           <label class="at-bg-custom" title="لون مخصص للوضع الليلي">مخصص <input type="color" aria-label="لون مخصص لخلفية الوضع الليلي" :value="bgDark" @input="setBackground('dark', $event.target.value)" /></label>
+        </div>
+      </div>
+      <label class="at-lbl">لون البطاقات</label>
+      <div class="at-bg-row">
+        <span class="at-bg-mode">بطاقات الوضع النهاري</span>
+        <div class="at-bg-swatches">
+          <button v-for="c in CARD_LIGHT_PRESETS" :key="c.value" type="button" class="at-bg-swatch" :class="{ on: cardOn('light', c.value) }" :style="{ background: c.value }" :title="c.name" :aria-label="'بطاقات الوضع النهاري: ' + c.name" @click="setCardColor('light', c.value)"></button>
+          <label class="at-bg-custom" title="لون مخصص لبطاقات الوضع النهاري">مخصص <input type="color" aria-label="لون مخصص لبطاقات الوضع النهاري" :value="cardLight" @input="setCardColor('light', $event.target.value)" /></label>
+        </div>
+      </div>
+      <div class="at-bg-row">
+        <span class="at-bg-mode">بطاقات الوضع الليلي</span>
+        <div class="at-bg-swatches">
+          <button v-for="c in CARD_DARK_PRESETS" :key="c.value" type="button" class="at-bg-swatch" :class="{ on: cardOn('dark', c.value) }" :style="{ background: c.value }" :title="c.name" :aria-label="'بطاقات الوضع الليلي: ' + c.name" @click="setCardColor('dark', c.value)"></button>
+          <label class="at-bg-custom" title="لون مخصص لبطاقات الوضع الليلي">مخصص <input type="color" aria-label="لون مخصص لبطاقات الوضع الليلي" :value="cardDark" @input="setCardColor('dark', $event.target.value)" /></label>
         </div>
       </div>
       <label class="at-lbl">الخط</label>
