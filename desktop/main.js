@@ -1,5 +1,5 @@
 // غلاف سطح المكتب (Electron) لنظام Aman — يوفّر الواجهة window.desk التي تتوقعها الصفحة.
-const { app, BrowserWindow, protocol, ipcMain, dialog, shell, Menu, safeStorage, clipboard } = require('electron');
+const { app, BrowserWindow, protocol, ipcMain, dialog, shell, Menu, safeStorage, clipboard, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -32,8 +32,9 @@ let win = null;
 let UPD = null;   // نظام التحديث (انظر updater.js) — يُنشأ في app.whenReady
 
 function createWindow() {
+  const wa = screen.getPrimaryDisplay().workArea;
   win = new BrowserWindow({
-    width: 1400, height: 900, minWidth: 1000, minHeight: 650,
+    x: wa.x, y: wa.y, width: wa.width, height: wa.height, minWidth: 1000, minHeight: 650, show: false,
     title: 'أمان — Aman System', backgroundColor: '#0B2D5B',
     icon: path.join(ROOT, 'icon-512.png'),
     autoHideMenuBar: true,
@@ -41,6 +42,7 @@ function createWindow() {
   });
   Menu.setApplicationMenu(null);
   win.maximize();
+  win.once('ready-to-show', () => { win.maximize(); win.show(); });
   win.loadURL(ORIGIN + 'index.html');
 
   // اختصارات: F12 أدوات المطوّر، Ctrl+R إعادة تحميل

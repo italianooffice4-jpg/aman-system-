@@ -2074,7 +2074,7 @@ console.log('\n— W3-11: لوحة التحكم (تحقق فقط) —');
     const modalA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'DashModal.vue'), 'utf8');
     check('W3-11.4a: DashModal.vue متطابق بايتاً بين المنصتين', modal === modalA);
     check('W3-11.4b: الإغلاق بـ Esc (keydown + Escape + emit close + إيقاف الانتشار)', modal.includes("if (e.key === 'Escape')") && modal.includes("emit('close')") && modal.includes('e.stopPropagation()'));
-    check('W3-11.4c: الإغلاق بالضغط خارج الصندوق (@mousedown.self)', modal.includes('@mousedown.self="emit(\'close\')"'));
+    check('W3-11.4c: لا إغلاق بالضغط خارج الصندوق (15.11.28) — الإغلاق بزر × وEsc فقط', !modal.includes('@mousedown.self') && !modal.includes('@click.self'));
     check('W3-11.4d: التركيز عند الفتح (nextTick + box.focus) وإزالة المستمع عند الإغلاق/الفك', modal.includes('await nextTick()') && modal.includes('box.value.focus()') && modal.includes("window.removeEventListener('keydown', onKey, true)"));
     check('W3-11.4e: دور الحوار (role=dialog + aria-modal + aria-label + tabindex=-1)', modal.includes('role="dialog"') && modal.includes('aria-modal="true"') && modal.includes(':aria-label="title"') && modal.includes('tabindex="-1"'));
     check('W3-11.4f: النافذة Teleport إلى body وتُغلق بزر × (aria-label=إغلاق)', modal.includes('<Teleport to="body">') && modal.includes('aria-label="إغلاق"'));
@@ -2664,7 +2664,7 @@ console.log('\n— W3-20: الدرج الجانبي على اليمين (RTL) ب
     check(`W3-20b: الدرج المفتوح يظهر بلا إزاحة (${plat})`, html.includes('aside.show{transform:none;visibility:visible;transition:width .25s,transform .25s,visibility 0s}'));
     check(`W3-20c: الديسكتوب (>900px) يستعيد السايدبار الثابت داخل الصفحة (${plat})`, html.includes('@media(min-width:901px){aside{position:sticky;inset-block:auto;inset-inline-start:auto;right:auto;left:auto;top:0;transform:none;visibility:visible;width:254px}}'));
     check(`W3-20d: لا قاعدة قديمة تُثبّت الدرج على الشمال أو داخل الصفحة (${plat})`, !html.includes('inset-inline-start:0;transform:translateX(100%)') && !html.includes('aside{right:0;left:auto;visibility:hidden;transform:translateX(105%);transition:transform .25s,visibility 0s linear .25s}'));
-    check(`W3-20e: منع الفيضان الأفقي — html/body و.app و.mainw بـ overflow-x:clip (${plat})`, html.includes('html,body{overflow-x:hidden;overflow-x:clip}') && html.includes('.app{display:flex;min-height:100vh;max-width:100vw;overflow-x:clip}') && html.includes('.mainw{flex:1;min-width:0;display:flex;flex-direction:column;overflow-x:clip}'));
+    check(`W3-20e: منع الفيضان الأفقي — html/body و.app و.mainw بـ overflow-x:clip (${plat})`, html.includes('html,body{overflow-x:hidden;overflow-x:clip}') && html.includes('.app{display:flex;width:100%;min-height:100vh;min-height:100dvh;overflow-x:clip}') && html.includes('.mainw{flex:1;min-width:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;overflow-x:clip}'));
     const css9 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v9.css'), 'utf8');
     check(`W3-20f: .card تنكمش وعناصر شبكة لوحة التحكم تنكمش بدل دفع الصفحة (${plat})`, css9.includes('.card{background:var(--card);border-radius:18px;box-shadow:var(--sh);min-width:0}') && css9.includes('.aman-dash .dv-kpis>*,.aman-dash .dv-r2>*,.aman-dash .dv-r3>*,.aman-dash .dv-bar>*{min-width:0}'));
   }

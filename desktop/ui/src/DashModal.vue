@@ -14,7 +14,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true));
 
 <template>
   <Teleport to="body">
-    <div v-if="open" class="aman-ui dv-modal" @mousedown.self="emit('close')">
+    <div v-if="open" class="aman-ui dv-modal">
       <div ref="box" class="dv-mbox" :class="{ wide }" role="dialog" aria-modal="true" :aria-label="title" tabindex="-1">
         <div class="dv-mh"><b>{{ title }}</b><button type="button" class="dv-x" aria-label="إغلاق" @click="emit('close')">×</button></div>
         <div class="dv-mb"><slot /></div>

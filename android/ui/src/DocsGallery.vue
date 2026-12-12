@@ -124,7 +124,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 </script>
 
 <template>
-  <div v-if="open && emp" class="ef-ov dg-ov" @mousedown.self="emit('close')">
+  <div v-if="open && emp" class="ef-ov dg-ov">
     <div class="ef-box ef-wide dg-box" :class="{ 'dg-over': over }" role="dialog" aria-label="مستندات الموظف" @dragover="onOver" @dragleave.self="over = false" @drop="onDrop">
       <div class="ef-head">
         <div class="ef-id"><b>مستندات {{ emp.name }}</b> <span class="ef-mut">{{ list.length }} مستند</span></div>
@@ -176,12 +176,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
       <p class="ef-mut dg-tip">اسحب البطاقات لإعادة ترتيبها، وأفلت الملفات في أي مكان من النافذة لرفعها. المستند الأحدث = الأبعد في الترتيب عند المقارنة.</p>
       <div v-if="over" class="dg-drop">أفلت الملفات هنا للرفع كـ «{{ kind }}»</div>
 
-      <div v-if="preview" class="dg-pv" @mousedown.self="preview = null">
+      <div v-if="preview" class="dg-pv">
         <div class="dg-pvb"><div class="ef-head"><b>{{ preview.d.name }}</b><span class="ef-sp"></span><button type="button" class="ef-x" @click="preview = null">×</button></div>
           <img v-if="preview.img" :src="preview.url" alt="" /><iframe v-else :src="preview.url" title="معاينة"></iframe></div>
       </div>
 
-      <div v-if="cmp" class="dg-pv" @mousedown.self="cmp = null">
+      <div v-if="cmp" class="dg-pv">
         <div class="dg-pvb dg-cmp">
           <div class="ef-head"><b>مقارنة المستندات</b><span class="ef-sp"></span>
             <label class="ef-mut">تكبير <input v-model.number="zoom" type="range" min="0.5" max="3" step="0.1" /></label>

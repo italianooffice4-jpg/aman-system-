@@ -80,7 +80,7 @@
 
   function openModal() {
     if (ov) return;
-    ov = $e('div'); ov.id = 'au-ov'; ov.onmousedown = (e) => { if (e.target === ov) closeModal(); };
+    ov = $e('div'); ov.id = 'au-ov';
     const md = $e('div'); md.id = 'au-md'; ov.appendChild(md); document.body.appendChild(ov);
     const onEsc = (e) => { if (e.key === 'Escape' && ov) { e.stopPropagation(); closeModal(); } };
     window.addEventListener('keydown', onEsc, true); ov._esc = onEsc;
