@@ -122,7 +122,7 @@ const printForm = () => { const id = e.value.id; emit('close'); try { frmFor(id)
 
 <template>
   <Teleport to="body">
-    <div v-if="open && e" class="aman-ui ef-ov" @mousedown.self="emit('close')">
+    <div v-if="open && e" class="aman-ui ef-ov">
       <div class="ef-box ef-wide" role="dialog" aria-modal="true" :aria-label="'ملف ' + e.name">
         <div class="ef-h ff-head">
           <div class="av fnbox">{{ fnoBadge }}</div>

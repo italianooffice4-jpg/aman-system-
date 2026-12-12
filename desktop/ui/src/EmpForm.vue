@@ -215,7 +215,7 @@ async function doSave() {
 
 <template>
   <Teleport to="body">
-    <div v-if="open" class="aman-ui ef-ov" @mousedown.self="tryClose">
+    <div v-if="open" class="aman-ui ef-ov">
       <div ref="box" class="ef-box" role="dialog" aria-modal="true" :aria-label="title">
         <div class="ef-h">
           <b>{{ title }}</b>

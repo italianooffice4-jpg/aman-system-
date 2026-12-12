@@ -30,7 +30,7 @@ function print() {
 </script>
 
 <template>
-  <div v-if="spec" class="ef-ov" @mousedown.self="emit('close')" @keydown.esc="emit('close')">
+  <div v-if="spec" class="ef-ov" @keydown.esc="emit('close')">
     <div class="ef-box ef-wide rp-box" role="dialog" aria-label="تقرير">
       <div class="ef-head"><div class="ef-id"><b>{{ spec.title }}</b> <span class="ef-mut">{{ total }} صف</span></div><span class="ef-sp"></span>
         <button type="button" class="btn s sm" @click="csv">تصدير Excel (CSV)</button>

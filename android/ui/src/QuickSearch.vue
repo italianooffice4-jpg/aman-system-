@@ -55,12 +55,13 @@ function useHist(t) { q.value = t; nextTick(() => input.value && input.value.foc
 </script>
 
 <template>
-  <div v-if="open" class="at-ov" @click.self="emit('close')" @keydown.esc="emit('close')">
+  <div v-if="open" class="at-ov" @keydown.esc="emit('close')">
     <div class="at-dlg at-qs" role="dialog" aria-label="بحث سريع">
       <div class="sbox"><span v-html="svg('search')"></span>
         <input ref="input" v-model="q" placeholder="ابحث عن موظف أو شركة أو صفحة…" autocomplete="off"
                @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" @keydown.enter.prevent="choose()" @keydown.esc="emit('close')" />
         <button v-if="isNative" type="button" title="بحث صوتي" @click="askVoice" style="background:none;border:0;color:var(--mut);cursor:pointer;padding:4px"><span v-html="svg('mic')"></span></button>
+        <button type="button" class="at-x" aria-label="إغلاق" @click="emit('close')">×</button>
       </div>
       <div v-if="!q.trim() && prefs.search.length" class="at-hist-row">
         <span class="mut">عمليات بحث سابقة:</span>

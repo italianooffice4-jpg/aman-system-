@@ -9,7 +9,7 @@ watch(() => props.open, (o) => { if (o) custom.value = listCustomShortcuts(); })
 </script>
 
 <template>
-  <div v-if="open" class="at-ov" @click.self="emit('close')">
+  <div v-if="open" class="at-ov">
     <div class="at-dlg" role="dialog" aria-label="اختصارات لوحة المفاتيح">
       <div class="at-dh"><h3>اختصارات لوحة المفاتيح</h3><button class="at-x" aria-label="إغلاق" @click="emit('close')">×</button></div>
       <div class="at-sc">
