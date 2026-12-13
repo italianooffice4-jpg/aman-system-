@@ -42,9 +42,11 @@ const boxState = (page) => page.evaluate(() => {
 });
 const labelStyle = (page) => page.evaluate(() => {
   const lb = document.querySelector('.fxb-it[data-k="bell"] .fxb-lb');
-  if (!lb) return null;
+  const box = document.querySelector('.fxb');
+  if (!lb || !box) return null;
   const cs = getComputedStyle(lb);
-  return { maxWidth: cs.maxWidth, opacity: cs.opacity, width: Math.round(lb.getBoundingClientRect().width) };
+  const b = box.getBoundingClientRect();
+  return { position: cs.position, opacity: cs.opacity, width: Math.round(lb.getBoundingClientRect().width), boxW: Math.round(b.width), boxH: Math.round(b.height), boxX: Math.round(b.x) };
 });
 const themeOf = (page) => page.evaluate(() => document.documentElement.dataset.theme || '');
 
@@ -98,17 +100,18 @@ async function openCustom(browser, { hasTouch = false, width = 1280, height = 80
   ok('في بيئة الاختبار (بلا PIN وبلا سحابة): القفل والمزامنة مخفيان بلا فراغ، والأربعة الباقية ظاهرة', st.items.find((i) => i.k === 'lock').hidden === true && st.items.find((i) => i.k === 'sync').hidden === true && ['bell', 'mkb', 'thb', 'ver'].every((k) => st.items.find((i) => i.k === k).hidden === false), st.items);
   ok('عرض الفتحة يساوي عرض المربع منطوياً (بلا فراغ زائد)', st.slotW > 0 && Math.abs(st.slotW - st.boxW) <= 2, [st.slotW, st.boxW]);
 
-  // ---------- 2) التوسع بالماوس: التسميات تظهر وتختفي ----------
+  // ---------- 2) أبعاد ثابتة بالماوس: التسمية تلميح فوقي لا يحرّك المربع (15.11.31) ----------
   const before = await labelStyle(page);
-  ok('منطوياً: التسمية max-width:0 وشفافة', before && before.maxWidth === '0px' && before.opacity === '0', before);
-  await page.hover('.fxb');
+  ok('بلا مرور: التسمية تلميح فوقي شفاف (absolute وopacity:0)', before && before.position === 'absolute' && before.opacity === '0', before);
+  await page.hover('.fxb-it[data-k="bell"]');
   await page.waitForTimeout(700);
   const during = await labelStyle(page);
-  ok('عند مرور الماوس: التسمية تظهر (max-width:170px وopacity:1)', during && during.maxWidth === '170px' && during.opacity === '1', during);
+  ok('عند مرور الماوس على الأيقونة: التلميح يظهر (opacity:1)', during && during.opacity === '1', during);
+  ok('عند مرور الماوس: أبعاد وموضع المربع ثابتة بلا اهتزاز', during && before && during.boxW === before.boxW && during.boxH === before.boxH && during.boxX === before.boxX, [before, during]);
   await page.mouse.move(10, 700);
   await page.waitForTimeout(700);
   const after = await labelStyle(page);
-  ok('بعد مغادرة الماوس: التسمية تعود مخفية', after && after.maxWidth === '0px' && after.opacity === '0', after);
+  ok('بعد مغادرة الماوس: التلميح يعود شفافاً والأبعاد ثابتة', after && after.opacity === '0' && after.boxW === before.boxW && after.boxX === before.boxX, after);
 
   // ---------- 3) المعالجات تعمل بعد النقل: الجرس والسمة ----------
   // نقرة الجرس تمر عبر bellM() ثم host.toggleBell الحقيقي (Vue) فيفتح القائمة —
