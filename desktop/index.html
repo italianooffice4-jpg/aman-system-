@@ -940,10 +940,14 @@ const n=sheets.reduce((a,s)=>a+Math.max(0,(s[1]||[]).length-1),0);return{bytes:X
 let BU=null;
 async function docView(d,back){const img=String(d.type||'').startsWith('image/');let src=d.data;
 if(!img){try{const b=await (await fetch(d.data)).blob();if(BU)URL.revokeObjectURL(BU);BU=URL.createObjectURL(b);src=BU}catch(e){}}
-openM(`<h3>${esc(d.name)}</h3>${img?`<img src='${src}' style='max-width:100%'>`:`<iframe src='${src}' style='width:100%;height:60vh;border:0;background:#fff'></iframe>`}<div class=row><button class='btn s' onclick="${back}">رجوع</button>${window.desk&&desk.openDoc?`<button class=btn id=odb>فتح بالبرنامج الافتراضي</button>`:''}</div>`,760);
+openM(`<h3>${esc(d.name)}</h3>${img?`<img src='${src}' style='max-width:100%'>`:`<iframe src='${src}' style='width:100%;height:60vh;border:0;background:#fff'></iframe>`}<div class=row><button type=button class='btn s' id=docBack>رجوع</button>${window.desk&&desk.openDoc?`<button type=button class=btn id=odb>فتح بالبرنامج الافتراضي</button>`:''}</div>`,760);
+// «رجوع» مربوط برمجياً (15.11.29): كان inline onclick بنص مُركَّب فتعطّل؛
+// الآن دالة مباشرة؛ تُغلق المعاينة أولاً ثم يُفتح الرجوع (معرض المستندات
+// الجديد يفتح تحت #modal فكان يختفي خلف المعاينة ويبدو الزرار ميتاً).
+$('docBack').onclick=()=>{closeM();try{if(typeof back==='function'&&back!==closeM)back()}catch(x){}};
 if($('odb'))$('odb').onclick=()=>desk.openDoc(d.name,d.data)}
-async function vd(eid,id){let d=null;try{d=await dbx('get',id)}catch(x){}if(!d){try{if(window.__amanSync&&__amanSync.fetchDoc)d=await __amanSync.fetchDoc(eid,id)}catch(y){}}if(!d)return toast('تعذر فتح المستند');docView(d,"docs('"+eid+"')")}
-async function vcd(id,did){let d=null;try{d=await dbx('get',did)}catch(x){}if(!d){try{if(window.__amanSync&&__amanSync.fetchDoc)d=await __amanSync.fetchDoc(id,did)}catch(y){}}if(!d)return toast('تعذر فتح المستند');docView(d,'closeM()')}
+async function vd(eid,id){let d=null;try{d=await dbx('get',id)}catch(x){}if(!d){try{if(window.__amanSync&&__amanSync.fetchDoc)d=await __amanSync.fetchDoc(eid,id)}catch(y){}}if(!d)return toast('تعذر فتح المستند');docView(d,()=>docs(eid))}
+async function vcd(id,did){let d=null;try{d=await dbx('get',did)}catch(x){}if(!d){try{if(window.__amanSync&&__amanSync.fetchDoc)d=await __amanSync.fetchDoc(id,did)}catch(y){}}if(!d)return toast('تعذر فتح المستند');docView(d,closeM)}
 
 /* ===== v11 (سطح المكتب): حالة رسالة التأكيد + أرقام ملفات الموظفين لكل شركة ===== */
 const CFS=['بانتظار التأكيد','تم التأكيد','بها مشكلة'];
