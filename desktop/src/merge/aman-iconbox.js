@@ -115,10 +115,13 @@
         if (au && typeof au.check === 'function') { au.check(); }
       } catch (e) {}
     });
+    /* 15.11.31: الانتظار أطول (حتى دقيقة) وإعادة الرسم عند مرور الماوس —
+       كان الرقم يبقى «…» أحياناً إن تأخرت بيانات التحديث عن 6 ثوانٍ. */
     (function verPoll(n) {
       if (paintVer()) return;
-      if (n < 12) setTimeout(function () { verPoll(n + 1); }, 500);
+      if (n < 120) setTimeout(function () { verPoll(n + 1); }, 500);
     })(0);
+    box.addEventListener('mouseenter', paintVer);
 
     /* الحاوية القديمة فارغة الآن — تُخفى (تبقى العقدتان المنقولتان حيّتين). */
     chips.style.display = 'none';

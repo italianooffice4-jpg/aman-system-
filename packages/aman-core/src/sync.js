@@ -48,10 +48,10 @@ export const SYNC_SERVER_LOG_CAP = 100; // سجل عمليات الخادم (_sy
 export const SYNC_REMOTE_CAP = 100; // عمليات الجهاز الآخر في رد واحد
 
 // ---------- المستندات (§4.5 — الخطوة 4-2) ----------
-// الحد 20MB نفسه المطبَّق في addDocs (index.html) — يُعاد التحقق منه
-// هنا (لا ثقة في المتصل وحده)؛ وأي مستند بلا بصمة صالحة أو فوق الحد
-// يُرفض قبل التسجيل (لا عملية بلا بصمة أبداً).
-export const DOC_MAX_BYTES = 20_000_000;
+// حد حجم المستند مفتوح (15.11.31 — طلب المستخدم)؛ الثابت يبقى لتوافق
+// الواجهة بقيمة لا نهائية عملياً، وأي مستند بلا بصمة صالحة يُرفض قبل
+// التسجيل (لا عملية بلا بصمة أبداً).
+export const DOC_MAX_BYTES = Number.MAX_SAFE_INTEGER;
 // جدول المرآة (المالك) ← موضعه في workspace.data (شكل JSON).
 export const DOC_OWNER_TABLES = { employees: 'emps', vehicles: 'cars' };
 export const DOC_OWNER_LISTS = ['employees', 'vehicles'];
@@ -62,7 +62,7 @@ export function validateDocMeta(doc) {
   if (typeof doc.name !== 'string' || !doc.name) throw new Error('sync: المستند بلا اسم');
   if (typeof doc.sha256 !== 'string' || !SHA256_RE.test(doc.sha256)) throw new Error('sync: بصمة SHA-256 غير صالحة للمستند');
   const size = Number(doc.size);
-  if (!Number.isInteger(size) || size < 0 || size > DOC_MAX_BYTES) throw new Error(`sync: حجم المستند غير صالح (0–${DOC_MAX_BYTES})`);
+  if (!Number.isInteger(size) || size < 0 || size > DOC_MAX_BYTES) throw new Error('sync: حجم المستند غير صالح');
   if (doc.kind !== undefined && typeof doc.kind !== 'string') throw new Error('sync: نوع المستند (kind) غير صالح');
   if (doc.type !== undefined && typeof doc.type !== 'string') throw new Error('sync: نوع الملف (type) غير صالح');
   return { id: doc.id, name: doc.name, kind: doc.kind || '', type: doc.type || '', size, sha256: doc.sha256 };
