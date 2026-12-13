@@ -55,6 +55,9 @@ check('searchVoice: كود رقمياً «اثنين اثنين واحد صفر 
 check('searchVoice: رقم طلب رقمياً ← طلب الالتحاق', core.searchVoice('واحد واحد اثنين اثنين ثلاثه ثلاثه اربعه اربعه', DATA, {}).some((r) => r.field === 'طلب الالتحاق'));
 check('searchVoice: الرقم القومي مقفل افتراضياً (بلا allowSensitive) ← بلا نتيجة', (() => { const rs = core.searchVoice('اثنين تسعه تسعه صفر واحد صفر واحد واحد اثنين ثلاثه اربعه خمسه سته سبعه', DATA, {}); return rs.length === 1 && rs[0].type === 'none'; })());
 check('searchVoice: الرقم القومي مع allowSensitive ← يجد الموظف', core.searchVoice('اثنين تسعه تسعه صفر واحد صفر واحد واحد اثنين ثلاثه اربعه خمسه سته سبعه', DATA, { allowSensitive: true }).some((r) => r.id === 'e1'));
+check('searchVoice: رقم مجرد يطابق رقم الملف (ملف 1) وفي المقدمة', (() => { const rs = core.searchVoice('واحد', DATA, {}); return rs.length > 0 && rs[0].id === 'e1' && rs[0].field === 'رقم الملف'; })());
+check('searchVoice: «ملف واحد» بحث برقم الملف فقط', (() => { const rs = core.searchVoice('ملف واحد', DATA, {}); return rs.length === 1 && rs[0].id === 'e1' && rs[0].field === 'رقم الملف'; })());
+check('searchVoice: «#1» بحث برقم الملف', core.searchVoice('#1', DATA, {}).some((r) => r.id === 'e1' && r.field === 'رقم الملف'));
 check('routeVoice: يجرّب 3 بدائل ويأخذ الأقوى', (() => { const r = core.routeVoice('سيد علي', ['سيد علي', 'سيد علي محمود', 'سعيد علي'], DATA, {}); return r.kind === 'search' && r.heard === 'سيد علي محمود' && r.results[0].id === 'e1'; })());
 const MSG = 'الاسم: سيد علي محمود\nالرقم التأميني: 87654321\nالأجر: 2700\nالوظيفة: عامل\nتاريخ الدخول: 12/11/2026';
 const parsed = core.parseSharedText(MSG, [{ id: 'c1', name: 'النور' }]);

@@ -14,6 +14,7 @@
 //   - لا نطق لأرقام قومية ولا أجور بصوت عالٍ أبداً — الرد على الشاشة.
 //   - لا حفظ تلقائي من الإملاء أو المشاركة أو المحادثة — مراجعة ثم «تأكيد».
 import { normalizeSearchText } from './normalize.js';
+import { fileNumberMap } from './fileno.js';
 
 export const VOICE_LANG = 'ar-EG';
 export const VOICE_TTS_KEY = 'ins_voice_tts';
@@ -209,16 +210,27 @@ export function searchVoice(query, data, opts) {
   const push = (r) => { if (r.score > 0) results.push(r); };
 
   // 1) استعلام رقمي: أرقام مكتوبة أو منطوقة (رقماً رقماً أو كلمات).
-  const digits = digitsFromSpeech(q);
-  const qtoks = q.split(' ').filter(Boolean);
+  // «ملف N» / «رقم الملف N» / #N بحث برقم الملف فقط؛ والرقم المجرد
+  // يطابق رقم الملف أيضاً (الأدق أولاً) بجانب الكود وأرقام الطلبات.
+  const fileM = /^(?:ملف|رقم الملف|file|#)\s*(.+)$/i.exec(q);
+  const numQ = fileM ? fileM[1].trim() : q;
+  const digits = digitsFromSpeech(numQ);
+  const qtoks = numQ.split(' ').filter(Boolean);
   const isMostlyDigits = digits.length > 0 && qtoks.every((t) => /^\d+$/.test(t) || arWordsToNumber(t) != null);
   if (isMostlyDigits) {
     const numFields = [
       ['code', 'الكود'], ['reqIn', 'طلب الالتحاق'], ['reqOut', 'طلب الاستقالة'],
     ];
     if (o.allowSensitive) numFields.push(['insno', 'الرقم التأميني'], ['nid', 'الرقم القومي']);
+    const fnm = fileNumberMap({ emps, cfg: d.cfg || {} });
     for (const dg of digits) {
       for (const e of emps) {
+        const fno = String(fnm.get(e.id) || '');
+        if (fno) {
+          if (fno === dg) push({ type: 'emp', id: e.id, label: e.name, sub: (cname(e.cid) || '') + ' · رقم الملف ' + fno, field: 'رقم الملف', score: 110 });
+          else if (!fileM && dg.length >= 2 && fno.startsWith(dg)) push({ type: 'emp', id: e.id, label: e.name, sub: (cname(e.cid) || '') + ' · رقم الملف ' + fno, field: 'رقم الملف', score: 60 });
+        }
+        if (fileM) continue;
         for (const [k, label] of numFields) {
           const v = String(e[k] || '');
           if (!v) continue;

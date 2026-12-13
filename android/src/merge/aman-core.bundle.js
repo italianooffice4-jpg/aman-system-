@@ -3850,6 +3850,7 @@ ${JSON.stringify(sortDeep(rest))}`);
         const d = db();
         const useFts = fts5Available(d);
         const fq = eopts.q ? parseFileQuery(eopts.q) : 0;
+        const pn = !fq && eopts.q && /^\d+$/.test(normalizeSearchText(eopts.q)) ? +normalizeSearchText(eopts.q) : 0;
         const sc = !fq && eopts.q ? searchCondition("employees", "e", eopts.q, useFts) : { join: "", where: "", params: [] };
         const where = ["e.deleted_at IS NULL"];
         const params = [];
@@ -3865,7 +3866,7 @@ ${JSON.stringify(sortDeep(rest))}`);
           where.push(sc.where);
           params.push(...sc.params);
         }
-        const needsJsSort = eopts.sort && eopts.sort !== "_u";
+        const needsJsSort = eopts.sort && eopts.sort !== "_u" || !!pn;
         const storeOrder = eopts.order === "store";
         const order = sc.join ? needsJsSort ? sOrder("e") : byRecentOrder("e") : needsJsSort ? S_ORDER : storeOrder ? S_ORDER : BY_RECENT_ORDER;
         let sql = `SELECT e.${EMP_COLS} FROM employees e ${sc.join} WHERE ${where.join(" AND ")} ORDER BY ${order}`;
@@ -3891,8 +3892,29 @@ ${JSON.stringify(sortDeep(rest))}`);
           const m = fileMap();
           list = list.filter((e) => m.get(e.id) === +eopts.fileNo);
         }
+        if (pn) {
+          const m = fileMap();
+          const seen = new Set(list.map((e) => e.id));
+          const all = query(d, `SELECT ${EMP_COLS} FROM employees WHERE deleted_at IS NULL ORDER BY ${BY_RECENT_ORDER}`).map(empFromRow);
+          let extra = all.filter((e) => m.get(e.id) === pn && !seen.has(e.id));
+          if (eopts.companyId) extra = extra.filter((e) => e.cid === eopts.companyId);
+          if (eopts.status) extra = extra.filter((e) => e.status === eopts.status);
+          if (eopts.xf === "noins") extra = extra.filter((e) => e.status === "active" && !e.insno);
+          if (eopts.xf === "low") {
+            const min = calcRulesAt(today()).min;
+            extra = extra.filter((e) => e.status === "active" && (+e.wage || 0) < min);
+          }
+          if (eopts.xf === "noout") extra = extra.filter((e) => e.status === "resigned" && !e.reqOut);
+          if (eopts.cfs) extra = extra.filter((e) => cfOf(e).st === eopts.cfs);
+          if (eopts.fileNo) extra = extra.filter((e) => m.get(e.id) === +eopts.fileNo);
+          list = [...extra, ...list];
+        }
         if (needsJsSort) {
           list = sortEmployees(list, eopts.sort, eopts.dir);
+          if (pn) {
+            const m = fileMap();
+            list = [...list.filter((e) => m.get(e.id) === pn), ...list.filter((e) => m.get(e.id) !== pn)];
+          }
           if (pageSize > 0) list = list.slice(page * pageSize, page * pageSize + pageSize);
         } else if (eopts.sort) {
           if ((eopts.dir || -1) > 0) list = list.reverse();
@@ -4172,7 +4194,15 @@ ${JSON.stringify(sortDeep(rest))}`);
           const sc = searchCondition("employees", "e", q, useFts);
           const order = sc.join ? byRecentOrder("e") : BY_RECENT_ORDER;
           const sql = `SELECT e.${EMP_COLS} FROM employees e ${sc.join} WHERE e.deleted_at IS NULL ${sc.where ? "AND " + sc.where : ""} ORDER BY ${order}`;
-          emps = attachMoves(query(d, sql, sc.params).map(empFromRow).slice(0, nEmp));
+          let hits = query(d, sql, sc.params).map(empFromRow);
+          if (/^\d+$/.test(normQ)) {
+            const m = fileMap();
+            const all = query(d, `SELECT ${EMP_COLS} FROM employees WHERE deleted_at IS NULL ORDER BY ${BY_RECENT_ORDER}`).map(empFromRow);
+            const exact = all.filter((e) => m.get(e.id) === +normQ);
+            const seen = new Set(exact.map((e) => e.id));
+            hits = [...exact, ...hits.filter((e) => !seen.has(e.id))];
+          }
+          emps = attachMoves(hits.slice(0, nEmp));
         }
         const scR = searchCondition("entry_requests", "q", q, useFts);
         const reqs = query(
@@ -5952,8 +5982,10 @@ html.pv .msheet{background:#fff;margin:0 auto 8mm;padding:10mm;box-shadow:0 2px 
     const push = (r) => {
       if (r.score > 0) results.push(r);
     };
-    const digits = digitsFromSpeech(q);
-    const qtoks = q.split(" ").filter(Boolean);
+    const fileM = /^(?:ملف|رقم الملف|file|#)\s*(.+)$/i.exec(q);
+    const numQ = fileM ? fileM[1].trim() : q;
+    const digits = digitsFromSpeech(numQ);
+    const qtoks = numQ.split(" ").filter(Boolean);
     const isMostlyDigits = digits.length > 0 && qtoks.every((t) => /^\d+$/.test(t) || arWordsToNumber(t) != null);
     if (isMostlyDigits) {
       const numFields = [
@@ -5962,8 +5994,15 @@ html.pv .msheet{background:#fff;margin:0 auto 8mm;padding:10mm;box-shadow:0 2px 
         ["reqOut", "\u0637\u0644\u0628 \u0627\u0644\u0627\u0633\u062A\u0642\u0627\u0644\u0629"]
       ];
       if (o.allowSensitive) numFields.push(["insno", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A"], ["nid", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A"]);
+      const fnm = fileNumberMap({ emps, cfg: d.cfg || {} });
       for (const dg of digits) {
         for (const e of emps) {
+          const fno = String(fnm.get(e.id) || "");
+          if (fno) {
+            if (fno === dg) push({ type: "emp", id: e.id, label: e.name, sub: (cname(e.cid) || "") + " \xB7 \u0631\u0642\u0645 \u0627\u0644\u0645\u0644\u0641 " + fno, field: "\u0631\u0642\u0645 \u0627\u0644\u0645\u0644\u0641", score: 110 });
+            else if (!fileM && dg.length >= 2 && fno.startsWith(dg)) push({ type: "emp", id: e.id, label: e.name, sub: (cname(e.cid) || "") + " \xB7 \u0631\u0642\u0645 \u0627\u0644\u0645\u0644\u0641 " + fno, field: "\u0631\u0642\u0645 \u0627\u0644\u0645\u0644\u0641", score: 60 });
+          }
+          if (fileM) continue;
           for (const [k, label] of numFields) {
             const v = String(e[k] || "");
             if (!v) continue;

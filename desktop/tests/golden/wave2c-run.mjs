@@ -183,20 +183,24 @@ const XF2 = {
 function ELOld(S, flt, es, cn) {
   const FNM = core.fileNumberMap;
   const FQ = () => core.parseFileQuery(flt.q || '');
+  const q = nz(flt.q || '');
+  const pn = !FQ() && /^\d+$/.test(q) ? +q : 0;
+  const fnm = FNM(S);
   const l = S.emps.filter((e) =>
     (!flt.c || e.cid == flt.c) && (!flt.s || e.status == flt.s) && (!flt.x || XF2[flt.x](e, S)) &&
-    (!flt.k || core.cfOf(e).st == flt.k) && (!flt.fn || FNM(S).get(e.id) == +flt.fn) &&
-    (!FQ() || FNM(S).get(e.id) == FQ()) && (!flt.q || FQ() || hayOld(e, cn).includes(nz(flt.q))));
+    (!flt.k || core.cfOf(e).st == flt.k) && (!flt.fn || fnm.get(e.id) == +flt.fn) &&
+    (!FQ() || fnm.get(e.id) == FQ()) && (!flt.q || FQ() || hayOld(e, cn).includes(q) || (pn && fnm.get(e.id) == pn)));
   const k = es.k;
-  if (k == '_u') { const r = byRecent(l); return es.d < 0 ? r : r.reverse(); }
-  if (k == 'fno') {
-    const m = FNM(S);
-    l.sort((a, b) => cn(a.cid).localeCompare(cn(b.cid), 'ar') || m.get(a.id) - m.get(b.id));
-    return es.d < 0 ? l.reverse() : l;
+  let r;
+  if (k == '_u') { const b = byRecent(l); r = es.d < 0 ? b : b.reverse(); }
+  else if (k == 'fno') {
+    l.sort((a, b) => cn(a.cid).localeCompare(cn(b.cid), 'ar') || fnm.get(a.id) - fnm.get(b.id));
+    r = es.d < 0 ? l.reverse() : l;
   }
-  if (k == 'cf') { l.sort((a, b) => core.cfRank(a) - core.cfRank(b)); return es.d < 0 ? l.reverse() : l; }
-  l.sort((a, b) => String(a[k] ?? '').localeCompare(String(b[k] ?? ''), 'ar', { numeric: true }) * es.d);
-  return l;
+  else if (k == 'cf') { l.sort((a, b) => core.cfRank(a) - core.cfRank(b)); r = es.d < 0 ? l.reverse() : l; }
+  else { l.sort((a, b) => String(a[k] ?? '').localeCompare(String(b[k] ?? ''), 'ar', { numeric: true }) * es.d); r = l; }
+  if (pn) r = [...r.filter((e) => fnm.get(e.id) == pn), ...r.filter((e) => fnm.get(e.id) != pn)];
+  return r;
 }
 const tsort = (a, b) => ((a.due || '9') + (a.time || '')).localeCompare((b.due || '9') + (b.time || ''));
 function QOld(S, qf, cn) {
@@ -380,6 +384,8 @@ const upd = (key, value) => { computed[key] = value; };
     ['رقم ملف 2', { fileNo: 2 }, { c: '', s: '', q: '', x: '', k: '', fn: 2 }],
     ['بحث نصي «أحمد»', { q: 'أحمد' }, { c: '', s: '', q: 'أحمد', x: '', k: '', fn: '' }],
     ['استعلام «ملف 2»', { q: 'ملف 2' }, { c: '', s: '', q: 'ملف 2', x: '', k: '', fn: '' }],
+    ['استعلام «#2»', { q: '#2' }, { c: '', s: '', q: '#2', x: '', k: '', fn: '' }],
+    ['بحث برقم مجرد «2» = رقم ملف أولاً', { q: '2' }, { c: '', s: '', q: '2', x: '', k: '', fn: '' }],
     ['مجمّع شركة+بحث', { companyId: 'c1', q: 'أحمد' }, { c: 'c1', s: '', q: 'أحمد', x: '', k: '', fn: '' }],
   ];
   for (const [name, nopts, fopts] of filterCases) {
