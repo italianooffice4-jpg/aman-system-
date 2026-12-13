@@ -175,7 +175,7 @@ localStorage.setItem('ins_sync_v8', '1');     // بروتوكول v8
 ### 1. إنشاء المخزن (Dashboard ← Storage ← Create bucket)
 
 - الاسم: `aman-docs` — **خاص (Public: off)**.
-- حد حجم الملف: 20MB (يطابق حد التطبيق في `addDocs`).
+- حد حجم الملف: مفتوح بلا حد (يطابق التطبيق منذ 15.11.31).
 - أنواع الملفات المسموحة: `image/*` و`application/pdf` (اختياري —
   التطبيق يرفع الصور وPDF فقط عملياً).
 
@@ -183,7 +183,7 @@ localStorage.setItem('ins_sync_v8', '1');     // بروتوكول v8
 
 ```sql
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('aman-docs', 'aman-docs', false, 20971520,
+values ('aman-docs', 'aman-docs', false, null,
         array['image/jpeg','image/png','image/webp','application/pdf'])
 on conflict (id) do nothing;
 ```
