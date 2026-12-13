@@ -25,6 +25,7 @@
     try {
       return {
         emps: (typeof S !== 'undefined' && S.emps) || [],
+        cfg: (typeof S !== 'undefined' && S.cfg) || {},
         companies: (typeof S !== 'undefined' && S.companies) || [],
         reqs: (typeof Q === 'function' ? Q() : ((typeof S !== 'undefined' && S.reqs) || [])),
         cars: (typeof CS === 'function' ? CS() : ((typeof S !== 'undefined' && S.cars) || [])),

@@ -167,10 +167,10 @@ defineExpose({ refresh });
     </div>
 
     <div class="tb">
-      <SearchBox v-model="q" class="grow" placeholder="بحث بالاسم أو الكود أو الرقم التأميني أو القومي" />
+      <SearchBox v-model="q" class="grow" placeholder="بحث بالاسم أو الكود أو رقم الملف أو الرقم التأميني أو القومي" />
       <Select v-model="comp" :options="companies" optionLabel="l" optionValue="v" placeholder="كل الشركات" showClear style="min-width: 11rem" />
       <Select v-model="st" :options="statuses" optionLabel="l" optionValue="v" placeholder="كل الحالات" showClear style="min-width: 9rem" />
-      <InputText v-model="fn" type="number" min="1" placeholder="رقم الملف" title="ابحث برقم الملف (اختر الشركة أولًا)" style="width: 8rem" />
+      <InputText v-model="fn" type="number" min="1" placeholder="رقم الملف" title="ابحث برقم الملف" style="width: 8rem" />
       <div class="dpw">
         <Button size="small" severity="secondary" outlined data-dp-trigger title="إظهار الأعمدة وترتيبها" @click="togglePanel('cols')"><span v-html="icon('list', 14)"></span> الأعمدة ({{ cols.length }})</Button>
         <DropPanel :open="panel === 'cols'" width="300px" @close="panel = ''">

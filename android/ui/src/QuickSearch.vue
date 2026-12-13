@@ -31,7 +31,14 @@ const items = computed(() => {
   }
   const nq = norm(t);
   const has = (o) => hay(o).includes(nq);
-  byRecent(S.emps.filter(has)).slice(0, 8).forEach(e => out.push({ k: 'e' + e.id, icon: 'user', title: e.name, sub: cn(e.cid) + ' · ' + (e.code || ''), run: () => prof(e.id) }));
+  // رقم مجرد أو «ملف N» أو #N يطابق رقم الملف أولاً (الأدق في المقدمة)، ثم باقي الحقول.
+  const fm = /^(?:ملف|رقم الملف|file|#)\s*(\d+)$/i.exec(nq);
+  const fn = fm ? +fm[1] : (/^\d+$/.test(nq) ? +nq : 0);
+  const fnm = fn ? FNM() : null;
+  const exact = fn ? byRecent(S.emps.filter(e => fnm.get(e.id) === fn)) : [];
+  const seen = new Set(exact.map(e => e.id));
+  const empHits = fm ? exact : [...exact, ...byRecent(S.emps.filter(e => !seen.has(e.id) && has(e)))];
+  empHits.slice(0, 8).forEach(e => out.push({ k: 'e' + e.id, icon: 'user', title: e.name, sub: cn(e.cid) + ' · ملف ' + ((fnm && fnm.get(e.id)) || FNM().get(e.id) || '—') + (e.code ? ' · ' + e.code : ''), run: () => prof(e.id) }));
   S.companies.filter(has).forEach(c => out.push({ k: 'c' + c.id, icon: 'building', title: c.name, sub: 'شركة', run: () => empOf(c.id) }));
   byRecent(Q().filter(has)).slice(0, 5).forEach(r => out.push({ k: 'q' + r.id, icon: 'clip', title: r.name, sub: 'طلب دخول', run: () => nv('req') }));
   CS().filter(has).slice(0, 5).forEach(c => out.push({ k: 'k' + c.id, icon: 'car', title: c.plate, sub: 'سيارة', run: () => nv('cars') }));

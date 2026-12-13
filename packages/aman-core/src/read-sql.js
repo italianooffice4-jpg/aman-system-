@@ -203,13 +203,15 @@ export function createSqlReader(getDb, opts = {}) {
       const d = db();
       const useFts = fts5Available(d);
       const fq = eopts.q ? parseFileQuery(eopts.q) : 0;
+      // رقم مجرد يطابق رقم الملف أيضاً (الأدق أولاً) بجانب باقي الحقول — EL().
+      const pn = !fq && eopts.q && /^\d+$/.test(normalizeSearchText(eopts.q)) ? +normalizeSearchText(eopts.q) : 0;
       const sc = !fq && eopts.q ? searchCondition('employees', 'e', eopts.q, useFts) : { join: '', where: '', params: [] };
       const where = ['e.deleted_at IS NULL'];
       const params = [];
       if (eopts.companyId) { where.push('e.company_id = ?'); params.push(eopts.companyId); }
       if (eopts.status) { where.push('e.status = ?'); params.push(eopts.status); }
       if (sc.where) { where.push(sc.where); params.push(...sc.params); }
-      const needsJsSort = eopts.sort && eopts.sort !== '_u';
+      const needsJsSort = (eopts.sort && eopts.sort !== '_u') || !!pn;
       // فرز _u في SQL (ترحيل حقيقي LIMIT/OFFSET)؛ وغيره في JS.
       // مع JOIN (بحث FTS5) يُقيَّد الترتيب بالاسم المستعار (rowid غامض).
       // الموجة 2ج — إصلاح الظل: order:'store' يعيد ترتيب الإدخال
@@ -244,8 +246,23 @@ export function createSqlReader(getDb, opts = {}) {
         const m = fileMap();
         list = list.filter((e) => m.get(e.id) === +eopts.fileNo);
       }
+      if (pn) {
+        const m = fileMap();
+        const seen = new Set(list.map((e) => e.id));
+        const all = query(d, `SELECT ${EMP_COLS} FROM employees WHERE deleted_at IS NULL ORDER BY ${BY_RECENT_ORDER}`).map(empFromRow);
+        let extra = all.filter((e) => m.get(e.id) === pn && !seen.has(e.id));
+        if (eopts.companyId) extra = extra.filter((e) => e.cid === eopts.companyId);
+        if (eopts.status) extra = extra.filter((e) => e.status === eopts.status);
+        if (eopts.xf === 'noins') extra = extra.filter((e) => e.status === 'active' && !e.insno);
+        if (eopts.xf === 'low') { const min = calcRulesAt(today()).min; extra = extra.filter((e) => e.status === 'active' && (+e.wage || 0) < min); }
+        if (eopts.xf === 'noout') extra = extra.filter((e) => e.status === 'resigned' && !e.reqOut);
+        if (eopts.cfs) extra = extra.filter((e) => cfOf(e).st === eopts.cfs);
+        if (eopts.fileNo) extra = extra.filter((e) => m.get(e.id) === +eopts.fileNo);
+        list = [...extra, ...list];
+      }
       if (needsJsSort) {
         list = sortEmployees(list, eopts.sort, eopts.dir);
+        if (pn) { const m = fileMap(); list = [...list.filter((e) => m.get(e.id) === pn), ...list.filter((e) => m.get(e.id) !== pn)]; }
         if (pageSize > 0) list = list.slice(page * pageSize, page * pageSize + pageSize);
       } else if (eopts.sort) {
         // _u صراحةً: SQL رتبها أصلاً؛ وdir الموجب يعكسها (EL).
@@ -511,7 +528,16 @@ export function createSqlReader(getDb, opts = {}) {
         const sc = searchCondition('employees', 'e', q, useFts);
         const order = sc.join ? byRecentOrder('e') : BY_RECENT_ORDER;
         const sql = `SELECT e.${EMP_COLS} FROM employees e ${sc.join} WHERE e.deleted_at IS NULL ${sc.where ? 'AND ' + sc.where : ''} ORDER BY ${order}`;
-        emps = attachMoves(query(d, sql, sc.params).map(empFromRow).slice(0, nEmp));
+        let hits = query(d, sql, sc.params).map(empFromRow);
+        // رقم مجرد: مطابقة رقم الملف الأدق في المقدمة — empSearch().
+        if (/^\d+$/.test(normQ)) {
+          const m = fileMap();
+          const all = query(d, `SELECT ${EMP_COLS} FROM employees WHERE deleted_at IS NULL ORDER BY ${BY_RECENT_ORDER}`).map(empFromRow);
+          const exact = all.filter((e) => m.get(e.id) === +normQ);
+          const seen = new Set(exact.map((e) => e.id));
+          hits = [...exact, ...hits.filter((e) => !seen.has(e.id))];
+        }
+        emps = attachMoves(hits.slice(0, nEmp));
       }
       const scR = searchCondition('entry_requests', 'q', q, useFts);
       const reqs = query(
