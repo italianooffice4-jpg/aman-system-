@@ -1,6 +1,6 @@
 // المرحلة 5 — منطق معرض المستندات (62–65) بلا Vue. نفس التخزين القديم: e.docs[] (بيانات وصفية) + IndexedDB ins_docs (المحتوى) عبر dbx/addDocs القديمتين.
 // لا حقول جديدة على المستند؛ الترتيب = ترتيب المصفوفة e.docs نفسها (64)، والأحدث = الأبعد في المصفوفة (65).
-export const MAX = 8e6;                                   // نفس حد addDocs القديمة (8MB)
+export const MAX = 20e6;                                  // حد رفع المستندات (20MB — رُفع من 8MB في 15.11.29)
 export const KINDS = ['التحاق', 'استقالة', 'بطاقة الرقم القومي', 'أخرى'];
 export const okType = (f) => /^image\//.test(f.type || '') || f.type === 'application/pdf' || /\.(jpe?g|png|gif|bmp|webp|pdf)$/i.test(f.name || '');
 export const isImg = (d) => /^image\//.test(d.type || '') || /\.(jpe?g|png|gif|bmp|webp)$/i.test(d.name || '');
@@ -14,7 +14,7 @@ export function screen(files) {
   const ok = [], bad = [];
   [...files].forEach((f) => {
     if (!okType(f)) bad.push({ name: f.name, why: 'نوع غير مدعوم (صور أو PDF فقط)' });
-    else if (f.size > MAX) bad.push({ name: f.name, why: 'أكبر من 8MB' });
+    else if (f.size > MAX) bad.push({ name: f.name, why: 'أكبر من 20MB' });
     else if (!f.size) bad.push({ name: f.name, why: 'ملف فارغ' });
     else ok.push(f);
   });

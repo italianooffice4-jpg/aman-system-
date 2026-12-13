@@ -124,6 +124,11 @@ body.sbo::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.5);z-in
 .tool input,.tool select{min-width:0;flex:1 1 140px}
 }
 @media print{@page{size:A4 landscape;margin:10mm}aside,.top,.noprint,#modal,#toast,#drawer,#splash,.btn{display:none!important}body,.card{background:#fff!important;color:#000!important;box-shadow:none!important}}
+/* أزرار نافذة الديسكتوب مدمجة (15.11.29): مساحة محجوزة أعلى الشريط
+   الجانبي حتى لا تغطي الأزرار الشعار، والسحب من الشريط العلوي/الجانبي */
+body.desk-win aside{padding-top:36px}
+body.desk-win .top,body.desk-win aside .brand{-webkit-app-region:drag}
+body.desk-win .top button,body.desk-win .top button *,body.desk-win .top input,body.desk-win .top a,body.desk-win .fxnav,body.desk-win .fxnav *{-webkit-app-region:no-drag}
 </style>
 <link rel="stylesheet" href="src/fonts/fonts.css">
 <link rel="stylesheet" href="src/merge/aman-v9.css">
@@ -270,7 +275,7 @@ const er=await ok(v,fl);if(er)return toast('لم يتم الحفظ: '+er);save()
 const DB=new Promise(r=>{try{const q=indexedDB.open('ins_docs',1);q.onupgradeneeded=()=>q.result.createObjectStore('f',{keyPath:'id'});q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(x){r(null)}});
 async function dbx(m,a){const d=await DB;if(!d)throw 0;return new Promise((res,rej)=>{const q=d.transaction('f',m=='get'?'readonly':'readwrite').objectStore('f')[m](a);q.onsuccess=()=>res(q.result);q.onerror=()=>rej()})}
 const rd=f=>new Promise(r=>{const x=new FileReader();x.onload=()=>r(x.result);x.readAsDataURL(f)});
-async function addDocs(e,fl,kind){e.docs=e.docs||[];for(const f of fl){if(f.size>8e6){toast('الملف '+f.name+' أكبر من 8MB وتم تجاهله');continue}try{const id=uid();let sha=null;try{if(typeof f.arrayBuffer==='function'&&window.__amanSync&&__amanSync.sha256Hex)sha=await __amanSync.sha256Hex(await f.arrayBuffer())}catch(x){}if(sha&&window.__amanDocs&&__amanDocs.enabled()){const _du=__amanDocs.checkUpload(e,sha);if(_du&&_du.reject){toast('مستند مكرر — لم يُرفع: '+_du.reason);continue}}await dbx('put',{id,name:f.name,type:f.type,data:await rd(f)});const meta={id,name:f.name,kind,type:f.type,size:f.size};if(sha)meta.sha256=sha;e.docs.push(meta);try{if(window.__amanDocs&&__amanDocs.enabled())__amanDocs.attachUpload(e,meta)}catch(_x){};if(sha){try{if(window.__amanRel&&__amanRel.stageDoc)__amanRel.stageDoc({kind:'add',ownerTable:(e&&e.plate?'vehicles':'employees'),ownerId:e.id,doc:meta})}catch(x){}}}catch(x){toast('تعذر حفظ المستند '+f.name)}}}
+async function addDocs(e,fl,kind){e.docs=e.docs||[];for(const f of fl){if(f.size>20e6){toast('الملف '+f.name+' أكبر من 20MB وتم تجاهله');continue}try{const id=uid();let sha=null;try{if(typeof f.arrayBuffer==='function'&&window.__amanSync&&__amanSync.sha256Hex)sha=await __amanSync.sha256Hex(await f.arrayBuffer())}catch(x){}if(sha&&window.__amanDocs&&__amanDocs.enabled()){const _du=__amanDocs.checkUpload(e,sha);if(_du&&_du.reject){toast('مستند مكرر — لم يُرفع: '+_du.reason);continue}}await dbx('put',{id,name:f.name,type:f.type,data:await rd(f)});const meta={id,name:f.name,kind,type:f.type,size:f.size};if(sha)meta.sha256=sha;e.docs.push(meta);try{if(window.__amanDocs&&__amanDocs.enabled())__amanDocs.attachUpload(e,meta)}catch(_x){};if(sha){try{if(window.__amanRel&&__amanRel.stageDoc)__amanRel.stageDoc({kind:'add',ownerTable:(e&&e.plate?'vehicles':'employees'),ownerId:e.id,doc:meta})}catch(x){}}}catch(x){toast('تعذر حفظ المستند '+f.name)}}}
 const rmDocs=e=>(e.docs||[]).forEach(d=>dbx('delete',d.id).catch(()=>{}));
 const R={};
 function bars(d){if(!d.length)return `<p class=mut>ارفع كشوف المرتبات لعرض اتجاه الخصومات الشهرية.</p>`;const mx=Math.max(1,...d.map(x=>x[1])),w=320/d.length;
@@ -938,10 +943,14 @@ const n=sheets.reduce((a,s)=>a+Math.max(0,(s[1]||[]).length-1),0);return{bytes:X
 let BU=null;
 async function docView(d,back){const img=String(d.type||'').startsWith('image/');let src=d.data;
 if(!img){try{const b=await (await fetch(d.data)).blob();if(BU)URL.revokeObjectURL(BU);BU=URL.createObjectURL(b);src=BU}catch(e){}}
-openM(`<h3>${esc(d.name)}</h3>${img?`<img src='${src}' style='max-width:100%'>`:`<iframe src='${src}' style='width:100%;height:60vh;border:0;background:#fff'></iframe>`}<div class=row><button class='btn s' onclick="${back}">رجوع</button>${window.desk&&desk.openDoc?`<button class=btn id=odb>فتح بالبرنامج الافتراضي</button>`:''}</div>`,760);
+openM(`<h3>${esc(d.name)}</h3>${img?`<img src='${src}' style='max-width:100%'>`:`<iframe src='${src}' style='width:100%;height:60vh;border:0;background:#fff'></iframe>`}<div class=row><button type=button class='btn s' id=docBack>رجوع</button>${window.desk&&desk.openDoc?`<button type=button class=btn id=odb>فتح بالبرنامج الافتراضي</button>`:''}</div>`,760);
+// «رجوع» مربوط برمجياً (15.11.29): كان inline onclick بنص مُركَّب فتعطّل؛
+// الآن دالة مباشرة؛ تُغلق المعاينة أولاً ثم يُفتح الرجوع (معرض المستندات
+// الجديد يفتح تحت #modal فكان يختفي خلف المعاينة ويبدو الزرار ميتاً).
+$('docBack').onclick=()=>{closeM();try{if(typeof back==='function'&&back!==closeM)back()}catch(x){}};
 if($('odb'))$('odb').onclick=()=>desk.openDoc(d.name,d.data)}
-async function vd(eid,id){let d=null;try{d=await dbx('get',id)}catch(x){}if(!d){try{if(window.__amanSync&&__amanSync.fetchDoc)d=await __amanSync.fetchDoc(eid,id)}catch(y){}}if(!d)return toast('تعذر فتح المستند');docView(d,"docs('"+eid+"')")}
-async function vcd(id,did){let d=null;try{d=await dbx('get',did)}catch(x){}if(!d){try{if(window.__amanSync&&__amanSync.fetchDoc)d=await __amanSync.fetchDoc(id,did)}catch(y){}}if(!d)return toast('تعذر فتح المستند');docView(d,'closeM()')}
+async function vd(eid,id){let d=null;try{d=await dbx('get',id)}catch(x){}if(!d){try{if(window.__amanSync&&__amanSync.fetchDoc)d=await __amanSync.fetchDoc(eid,id)}catch(y){}}if(!d)return toast('تعذر فتح المستند');docView(d,()=>docs(eid))}
+async function vcd(id,did){let d=null;try{d=await dbx('get',did)}catch(x){}if(!d){try{if(window.__amanSync&&__amanSync.fetchDoc)d=await __amanSync.fetchDoc(id,did)}catch(y){}}if(!d)return toast('تعذر فتح المستند');docView(d,closeM)}
 
 /* ===== v11 (سطح المكتب): حالة رسالة التأكيد + أرقام ملفات الموظفين لكل شركة ===== */
 const CFS=['بانتظار التأكيد','تم التأكيد','بها مشكلة'];
@@ -1016,7 +1025,7 @@ document.addEventListener('mousedown',()=>{try{if(window.desk&&desk.refocus&&!do
 <script src="src/merge/aman-iconbox.js"></script>
 <script src="src/merge/aman-v16-secure.js"></script>
 <script>
-(function init(){try{const t=localStorage.getItem('ins_theme');document.documentElement.dataset.theme=t||'dark'}catch(x){}
+(function init(){try{if(window.desk)document.body.classList.add('desk-win')}catch(x){}try{const t=localStorage.getItem('ins_theme');document.documentElement.dataset.theme=t||'dark'}catch(x){}
 $('sl').innerHTML=logo(96);$('bl').innerHTML=logo(40);$('mb').innerHTML=ic('menu',19);$('gi').innerHTML=ic('search',16);
 const d=document.documentElement.dataset.theme?document.documentElement.dataset.theme=='dark':matchMedia('(prefers-color-scheme:dark)').matches;$('thb').innerHTML=ic(d?'sun':'moon',18);
 auth();setInterval(tick,30000);/* v15.6: شاشة الإقلاع تبقى ظاهرة ٢٫٢ ثانية على الأقل من بداية التحميل (كانت تختفي بعد ٣٥٠ مللي ثانية فلا يُرى الشعار) */
