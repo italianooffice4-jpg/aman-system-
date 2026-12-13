@@ -206,12 +206,35 @@ export function buildCss(p) {
   return css;
 }
 
+// أزرار نافذة الديسكتوب (15.11.29): شريط عنوان ويندوز الأبيض أُخفي
+// (titleBarOverlay في main.js) والأزرار مدمجة فوق الشريط الجانبي،
+// فلونها = لون الشريط الجانبي (--side) في الوضع الحالي ويتحدث مع
+// تبديل النهاري/الليلي واختيار لون البطاقات. على أندرويد لا desk فلا شيء.
+const SIDE_DEFAULTS = { light: '#f8fafc', dark: '#13111c' };
+export const titleBarColors = (p, mode) => ({
+  color: (mode === 'dark' ? p.cardDark : p.cardLight) || SIDE_DEFAULTS[mode],
+  symbolColor: mode === 'dark' ? '#ecebf2' : '#1d2130'
+});
+let tbObserved = false;
+function notifyTitleBar() {
+  try {
+    if (typeof window === 'undefined' || !window.desk || !window.desk.titleBar) return;
+    const mode = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    window.desk.titleBar(titleBarColors(P, mode));
+    if (!tbObserved && typeof MutationObserver !== 'undefined') {
+      tbObserved = true;
+      new MutationObserver(notifyTitleBar).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    }
+  } catch (e) { /* أندرويد/متصفح: لا أزرار نافذة */ }
+}
+
 export function applyPrefs() {
   if (typeof document === 'undefined') return;
   let st = document.getElementById('aman-ui-prefs');
   if (!st) { st = document.createElement('style'); st.id = 'aman-ui-prefs'; document.head.appendChild(st); }
   st.textContent = buildCss(P);
   document.documentElement.dataset.amanTheme = P.theme;
+  notifyTitleBar();
 }
 
 export function setPrefs(patch) {

@@ -844,14 +844,14 @@ console.log('\n— W4-4: المستندات بالبصمة (§4.5) —');
   const shaB = sha256Hex(docB.bytes);
   check('W4-4D.1a: بصمة الثنائية الوهمية A = المتوقعة', shaA === docA.sha256, shaA);
   check('W4-4D.1b: بصمة الثنائية الوهمية B = المتوقعة', shaB === docB.sha256, shaB);
-  check('W4-4D.1c: حد 8MB ثابت (DOC_MAX_BYTES)', core.DOC_MAX_BYTES === 8000000, String(core.DOC_MAX_BYTES));
+  check('W4-4D.1c: حد 20MB ثابت (DOC_MAX_BYTES)', core.DOC_MAX_BYTES === 20000000, String(core.DOC_MAX_BYTES));
   // التحقق من البيانات الوصفية (بلا بصمة صالحة لا عملية أبداً).
   let threwBad = false;
   try { core.validateDocMeta({ id: 'd1', name: 'x', sha256: 'xyz', size: 10 }); } catch { threwBad = true; }
   check('W4-4D.2a: بصمة غير صالحة تُرفض', threwBad);
   let threwBig = false;
-  try { core.validateDocMeta({ id: 'd1', name: 'x', sha256: docA.sha256, size: 8000001 }); } catch { threwBig = true; }
-  check('W4-4D.2b: حجم فوق 8MB يُرفض', threwBig);
+  try { core.validateDocMeta({ id: 'd1', name: 'x', sha256: docA.sha256, size: 20000001 }); } catch { threwBig = true; }
+  check('W4-4D.2b: حجم فوق 20MB يُرفض', threwBig);
   let threwNoId = false;
   try { core.validateDocMeta({ name: 'x', sha256: docA.sha256, size: 10 }); } catch { threwNoId = true; }
   check('W4-4D.2c: مستند بلا معرّف يُرفض', threwNoId);

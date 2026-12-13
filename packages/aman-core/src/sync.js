@@ -48,10 +48,10 @@ export const SYNC_SERVER_LOG_CAP = 100; // سجل عمليات الخادم (_sy
 export const SYNC_REMOTE_CAP = 100; // عمليات الجهاز الآخر في رد واحد
 
 // ---------- المستندات (§4.5 — الخطوة 4-2) ----------
-// الحد 8MB نفسه المطبَّق في addDocs (index.html) — يُعاد التحقق منه
+// الحد 20MB نفسه المطبَّق في addDocs (index.html) — يُعاد التحقق منه
 // هنا (لا ثقة في المتصل وحده)؛ وأي مستند بلا بصمة صالحة أو فوق الحد
 // يُرفض قبل التسجيل (لا عملية بلا بصمة أبداً).
-export const DOC_MAX_BYTES = 8_000_000;
+export const DOC_MAX_BYTES = 20_000_000;
 // جدول المرآة (المالك) ← موضعه في workspace.data (شكل JSON).
 export const DOC_OWNER_TABLES = { employees: 'emps', vehicles: 'cars' };
 export const DOC_OWNER_LISTS = ['employees', 'vehicles'];

@@ -1593,7 +1593,7 @@ ${canonicalEntry(entry)}`);
   var SYNC_APPLIED_CAP = 500;
   var SYNC_SERVER_LOG_CAP = 100;
   var SYNC_REMOTE_CAP = 100;
-  var DOC_MAX_BYTES = 8e6;
+  var DOC_MAX_BYTES = 2e7;
   var DOC_OWNER_TABLES = { employees: "emps", vehicles: "cars" };
   var DOC_OWNER_LISTS = ["employees", "vehicles"];
   var SHA256_RE = /^[0-9a-f]{64}$/;
