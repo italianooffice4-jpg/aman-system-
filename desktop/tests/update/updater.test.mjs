@@ -92,8 +92,12 @@ c = await u3b.check(); chk('بعد التحديث: uptodate', c.status === 'upto
 
 // ---- رجوع تلقائي ----
 u = mkU('d4'); u.boot(); await u.check(); await u.stage(); u.activate();
-const u4b = mkU('d4'); u4b.boot();    // أُعيد تشغيل البرنامج دون markOk
-chk('تحديث لم يتأكد نجاحه + إعادة تشغيل = رجوع تلقائي للنسخة المثبَّتة', u4b.version() === '15.2.0' && u4b.info().rolledBack && u4b.info().rolledBack.from === '15.3.0' && u4b.info().bad.includes('15.3.0'), u4b.info());
+const u4b = mkU('d4'); u4b.boot();    // إعادة تشغيل دون markOk: مهلة، لا رجوع فوري
+chk('مهلة: إعادة تشغيل أولى بلا تأكيد لا ترجع (15.11.35)', u4b.version() === '15.3.0' && u4b.info().pending === true, u4b.info());
+mkU('d4').boot();
+chk('مهلة: إعادة تشغيل ثانية بلا تأكيد لا ترجع بعد', mkU('d4').version() === '15.3.0');
+u4b.boot();    // الثالثة بلا تأكيد = رجوع
+chk('تحديث لم يتأكد نجاحه + 3 تشغيلات = رجوع تلقائي للنسخة المثبَّتة', u4b.version() === '15.2.0' && u4b.info().rolledBack && u4b.info().rolledBack.from === '15.3.0' && u4b.info().bad.includes('15.3.0'), u4b.info());
 c = await u4b.check(); chk('الإصدار الفاشل يُعلَّم bad عند الفحص', c.status === 'available' && c.bad === true, c);
 // رجوع إلى نسخة محدّثة سابقة (وليس المثبَّتة)
 u = mkU('d5'); u.boot(); await u.check(); await u.stage(); u.activate(); u.markOk();
@@ -101,7 +105,7 @@ fs.cpSync(path.join(tmp, 'rel160'), path.join(tmp, 'rel1531'), { recursive: true
 const man2 = { ...man, version: '15.3.1' }; // نسخة ثانية فعلية
 const src3 = path.join(tmp, 'src1531'); mkApp(src3, '15.3.1'); mk(src3, '15.3.1', path.join(tmp, 'rel1531b'), 'x'); mode.rel = path.join(tmp, 'rel1531b');
 u = mkU('d5'); u.boot(); await u.check(); await u.stage(); u.activate();
-const u5b = mkU('d5'); u5b.boot();
+const u5b = mkU('d5'); u5b.boot(); mkU('d5').boot(); u5b.boot();
 chk('الرجوع يعيد آخر نسخة محدَّثة ناجحة (15.3.0) لا المثبَّتة', u5b.version() === '15.3.0', u5b.info()); mode.rel = out153;
 
 // ---- التطبيق عند التشغيل القادم ----

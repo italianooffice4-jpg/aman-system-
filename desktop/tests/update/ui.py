@@ -17,7 +17,7 @@ SEED = "localStorage.setItem('ins_sys_v1',JSON.stringify({cfg:{emp:11,er:18.75,m
 # updInfo مرة واحدة لمحاكاة فشل IPC لحظي.
 MOCK = """
 window.__calls=[]; let avail=null, prog=null;
-window.desk={ updInfo:async()=>{window.__infoCalls=(window.__infoCalls||0)+1;if(window.__failInfoOnce){window.__failInfoOnce=false;throw new Error('ipc لحظي');}return {version:'15.2.0',bundled:'15.2.0',repo:'o/r',override:false,auto:true,justUpdated:window.__just||'',justNotes:'ملاحظات سابقة',rolledBack:window.__rb||null,lastCheck:Date.now(),pending:true}},
+window.desk={ updInfo:async()=>{window.__infoCalls=(window.__infoCalls||0)+1;if(window.__failInfoOnce){window.__failInfoOnce=false;throw new Error('ipc لحظي');}return {version:'15.2.0',bundled:'15.2.0',repo:'o/r',override:false,auto:true,justUpdated:window.__just||'',justNotes:'ملاحظات سابقة',rolledBack:window.__rb||null,lastCheck:Date.now()}},
  updCheck:async()=>{__calls.push('check');return window.__next||{status:'uptodate',current:'15.2.0'}},
  updInstall:async(o)=>{__calls.push('install:'+o.when);if(prog)prog({pct:50});return window.__inst||{ok:true,when:o.when,version:'15.3.0'}},
  updOk:async()=>{__calls.push('ok');return true},updFail:async(r,d)=>{__calls.push('fail:'+r);return true},updAck:async()=>{__calls.push('ack')},updSkip:async(v)=>{__calls.push('skip:'+v)},updAuto:async(b)=>{__calls.push('auto:'+b)},
