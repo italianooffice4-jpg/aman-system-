@@ -32,6 +32,7 @@ const onKey = (ev) => {
   if ((lm && lm.classList.contains('on')) || document.querySelector('.ocr-ov') || document.querySelector('.ef-ov')) return;
   ev.stopPropagation(); ev.preventDefault(); emit('close');
 };
+watch(() => [props.open, props.empId], () => { bump(); }); // إعادة حساب العدّادات عند الفتح/تغيير الموظف
 watch(() => props.open, (v) => {
   if (v) { tab.value = props.tab || 'data'; resetForms(); window.addEventListener('keydown', onKey, true); }
   else window.removeEventListener('keydown', onKey, true);
@@ -79,7 +80,7 @@ const insNotes = computed(() => {
   }
   return o;
 });
-const docsList = computed(() => { lv.value; dv.value; return (e.value && e.value.docs) || []; });
+const docsList = computed(() => { lv.value; dv.value; return [...((e.value && e.value.docs) || [])]; }); // نسخة جديدة: addDocs يدفع في نفس المصفوفة، وبلا نسخ لا يحسّ تبويب العدّاد بالتغيير
 const onDocs = () => bump();
 window.addEventListener('aman:docs', onDocs);
 const movesList = computed(() => [...((e.value && e.value.moves) || [])].sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.t - a.t));
@@ -92,7 +93,7 @@ const tlChips = computed(() => {
   return Object.keys(c).map(k => ({ k, l: TL_TYPES[k] + ' (' + fm(c[k]) + ')' }));
 });
 const tlList = computed(() => { const l = tlFilter.value ? tlAll.value.filter(x => x.type === tlFilter.value) : tlAll.value; return tlDesc.value ? l : [...l].reverse(); });
-const tabs = computed(() => [['data', 'البيانات'], ['ins', 'التأمينات'], ['docs', 'المستندات (' + fm(docsList.value.length) + ')'], ['tl', 'الخط الزمني'], ['mv', 'الانتقالات (' + fm(movesList.value.length) + ')'], ['nt', 'الملاحظات (' + fm(notesAct.value.length) + ')']]);
+const tabs = computed(() => { lv.value; dv.value; return [['data', 'البيانات'], ['ins', 'التأمينات'], ['docs', 'المستندات (' + fm(docsList.value.length) + ')'], ['tl', 'الخط الزمني'], ['mv', 'الانتقالات (' + fm(movesList.value.length) + ')'], ['nt', 'الملاحظات (' + fm(notesAct.value.length) + ')']]; });
 
 function toggleMask() {
   try { localStorage.setItem('aman_mask', window.a9.masked() ? '0' : '1'); window.a9.syncBtn(); } catch (x) { /* لا شيء */ }
