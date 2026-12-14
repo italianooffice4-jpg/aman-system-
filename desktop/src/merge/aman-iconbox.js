@@ -103,7 +103,7 @@
     function paintVer() {
       var v = readVer();
       if (!v) return false;
-      if (vic.textContent !== v) { vic.textContent = v; vic.style.fontSize = v.length > 4 ? '9px' : ''; }
+      if (vic.textContent !== v) { vic.textContent = v; vic.style.fontSize = ''; }
       var lbl = 'Aman System · الإصدار ' + v;
       if (sf.textContent !== lbl) sf.textContent = lbl;
       return true;
@@ -150,6 +150,8 @@
       try { return !!(window.matchMedia && matchMedia('(hover: none)').matches) && getComputedStyle(box).position === 'absolute'; } catch (e) { return false; }
     }
     box.addEventListener('click', function (e) {
+      /* رقم الإصدار زر تحديثات دائماً — لا يعترضه منطق اللمس أبداً */
+      if (e.target && e.target.closest && e.target.closest('[data-k="ver"]')) return;
       if (touchy() && !box.classList.contains('open')) { e.preventDefault(); e.stopPropagation(); box.classList.add('open'); }
       else box.classList.remove('open');
     }, true);
