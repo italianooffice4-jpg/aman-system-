@@ -208,7 +208,7 @@ a04af1f0b709e2e128e804022dc930a96edf5646329520881fa4c1d206806083  ./AmanSystem_v
 311f2d5339807ac6333bbda499afc2526eaaa71cdcdfc461e97f2f0acb4bc8b2  ./BUILD_AND_RUN.md
 87f8a32817d5304fbd40282e32136686e7006dd316e3129acda4146870e6b9e7  ./FX_NOTES.md
 ab91b8d2131e9767a369bc925f23d377f9431b5848ce8746c9e682dfd9644744  ./HANDOFF.md
-e19c0a8fa5b0decbaa62cad0c3e86d2c2985cdc38fa426670c07c96749ec614e  ./MANIFEST.sha256
+042daf8110e15b9b2265cf7d858630fdf99aacdf5c9d0848e07d2e8e74a2d795  ./MANIFEST.sha256
 bbc5547b71c0d79ef2cb8b400bc5274569229628de9432f07e6797f10427a9d5  ./NEXT_STEPS.md
 c206f18e93eed85f4b05505b4b83f3412c1700d062d21354aef443dc150564ec  ./PHASE1_NOTES.md
 84cc1c9ad5e80f840b7ea6e8df7992fb4f9c24ca01ecc25ca8e1376710cac0ef  ./PHASE2_NOTES.md
@@ -243,6 +243,7 @@ f50b270637af83f79d625ff24ec4a65c79d9d70ebe633606ad75fb49a2e61b80  ./RELEASES/v15
 6ac44a510987b2c059d0c7e76b49429564b522d5eb65aeedb82bf136476d4258  ./RELEASES/v15.11.29.md
 84bbd0bc19fd1e5b3e168a320b1728023b6f717946c71ef86a9bde24c90835d4  ./RELEASES/v15.11.3.md
 5e2250039c80f1005f8c64e07dc76dc56f2b25be78059a9466e54ade04c59cdd  ./RELEASES/v15.11.30.md
+2a11616a84ca1ed1c594dddd79b49c6443471c78bf59e9aa1a9b1efc99e00053  ./RELEASES/v15.11.31.md
 a879b37f158e9743e1587d9cf19b4db319b8147b22bf7947733b5106029362b7  ./RELEASES/v15.11.4.md
 ebbfc204e42700d7bc21d1d952f7cabcd5dd33529cfbf56b456322b4d2234a8d  ./RELEASES/v15.11.5.md
 77d5ec02463293bdea22e075df1219f02038ca77ee5047df4c10c6094e5d219e  ./RELEASES/v15.11.6.md
@@ -296,7 +297,7 @@ c9e23ea1c999ce16fb5dbfef1887ee5fa641dadf086068090eeaad1bb979dd3d  ./android/nati
 a0c4b2b4299719ac6e742c2bcf0c35fd913ade7cbbae75a6ebb83faad6701697  ./android/native/NosiSmsReceiver.java
 5102a37fbef3297492094520142ea0741b4684ff263f37d4eb4132956784d661  ./android/new-logo-mark-transparent.png
 5c9cc5d0c146cde27107f90dd7bdc750b7054b492e97c13ffcd0972325682134  ./android/package-lock.json
-68b2cdd4e522c213eb848c8a6f19940916c2b1caf2bb20af74c9ec57b138398d  ./android/package.json
+ba3b52830ec45351dec611412f2927efbe4b6a83a74466077301f4041d59733b  ./android/package.json
 a9cb7d022dab18a3db080f3c0aad2a609a64fbe9645fe115cc4007ec923f6eff  ./android/scripts/android-init.mjs
 537010b07cd9315cc081fde8a9bfebbe79f43a97abe0c0329273ccea85e7491c  ./android/scripts/lint-vue.mjs
 de0b567e8aca7318c78fb56be0eaf07003a6c52ddf9134ad16e73e240b72ebef  ./android/scripts/prepare-www.mjs
@@ -375,9 +376,9 @@ acba564358ecf7b7fe4f6a5dec7f7efe2c377ac6b0c5097dc3edbd8289309331  ./android/src/
 bcc58b44da5f483d0b7d2e0a1cc656cef024ab163e65559ce9914b765822856b  ./android/src/merge/aman-ai-hard.js
 80c8c2bd499ccd7ef53e9b8c08cfafe3f19d0a6630da1f00cdbbc679c89c5655  ./android/src/merge/aman-android-back.js
 2fc95c7d1518e1a00462cb76974daf892b4940dde7cadb5d7834bbd45c2bfe08  ./android/src/merge/aman-core.bundle.js
-bb841a5aac68d32a9b304b7f56a0b11a7a424c3d63f8362312b32a2b8dd17e73  ./android/src/merge/aman-iconbox.css
-82d7c27680250d0f02e54140a3b35b4c8e753ed75b6881fea4faf12bd8d6b036  ./android/src/merge/aman-iconbox.js
-fc75c943d051f8d8a7c325546e4098a557c707ed392ebe0b3ead99f84e21c781  ./android/src/merge/aman-navbar.css
+5160e7e34c3b2eba9eea4d25e54403040cbae6469e6a49d89be44a898d61c6d4  ./android/src/merge/aman-iconbox.css
+19244675d1bc173a9f37e307fb5304cca65650d03ab9810ab1caeb00df3f7773  ./android/src/merge/aman-iconbox.js
+a00a77cae2c2f72022ca25b3e00a2e3f9e5e7c5098baad302365f49b1e3a0353  ./android/src/merge/aman-navbar.css
 3ccdbcd748eaed3ee42ab9a09811d4661dd9df2508dc7e497675896a2813721f  ./android/src/merge/aman-navbar.js
 e8a4d3844f99d5a3107673a12eca45a09eef606443450b15b8a71d6ad3271b4f  ./android/src/merge/aman-ocr-parse.js
 ffd5b1c7e1d63f5dc8a30997cd049a760043e0d0974693b6088a5584da24562a  ./android/src/merge/aman-pwa.js
@@ -520,8 +521,8 @@ ff8a3d691b80e9d09d4ad32a7178c662fca93fa3026bd4bb20598fc478be95c7  ./desktop/gemi
 937cc3acd7a087fe29254db1dcb2b87d4681c60d009c77f043670f28d785f903  ./desktop/library.js
 6216ba1b60b9ba7a0531d9ca028797c40406e7433d99e6c87cb7a274e5571cde  ./desktop/main.js
 5102a37fbef3297492094520142ea0741b4684ff263f37d4eb4132956784d661  ./desktop/new-logo-mark-transparent.png
-10f0164d7d00400792ab034b438b0968f539ca736fdb2e4b8d9d5b0cf5d33e9b  ./desktop/package-lock.json
-664edd9bd1c5ce2edfade3656c3db1d9818664594dadb091e43ca8452d286595  ./desktop/package.json
+0b96b17092462b90e5a991074cd3f6c48ee4e098569bf4d70b6ea16ff0245c01  ./desktop/package-lock.json
+78e9c4f831fb5fb6bdd3b33e9cd8122525e1fe567f6060bf0a5d6383fbc90c39  ./desktop/package.json
 96ee22085d5fca47ff054b91218a8c9231ad46263ab52e693c5c317d7d161eea  ./desktop/preload.js
 31514039f395d107677bee015c32fdb3846fe0619a8f7cd43f0a29bc7816525f  ./desktop/recover-old-docs.zip
 72575a00cec62688ee0eb897cadaf2cb6ed3fb22b4959c2af6992074a43a9d60  ./desktop/recover-old-docs/5-recover-old-docs.bat
@@ -614,9 +615,9 @@ d19cebbf946e75d409486db636491b86acff05206581b86486be0cf4e97269db  ./desktop/src/
 acba564358ecf7b7fe4f6a5dec7f7efe2c377ac6b0c5097dc3edbd8289309331  ./desktop/src/forms/nosi-logo.png
 bcc58b44da5f483d0b7d2e0a1cc656cef024ab163e65559ce9914b765822856b  ./desktop/src/merge/aman-ai-hard.js
 2fc95c7d1518e1a00462cb76974daf892b4940dde7cadb5d7834bbd45c2bfe08  ./desktop/src/merge/aman-core.bundle.js
-bb841a5aac68d32a9b304b7f56a0b11a7a424c3d63f8362312b32a2b8dd17e73  ./desktop/src/merge/aman-iconbox.css
-82d7c27680250d0f02e54140a3b35b4c8e753ed75b6881fea4faf12bd8d6b036  ./desktop/src/merge/aman-iconbox.js
-fc75c943d051f8d8a7c325546e4098a557c707ed392ebe0b3ead99f84e21c781  ./desktop/src/merge/aman-navbar.css
+5160e7e34c3b2eba9eea4d25e54403040cbae6469e6a49d89be44a898d61c6d4  ./desktop/src/merge/aman-iconbox.css
+19244675d1bc173a9f37e307fb5304cca65650d03ab9810ab1caeb00df3f7773  ./desktop/src/merge/aman-iconbox.js
+a00a77cae2c2f72022ca25b3e00a2e3f9e5e7c5098baad302365f49b1e3a0353  ./desktop/src/merge/aman-navbar.css
 3ccdbcd748eaed3ee42ab9a09811d4661dd9df2508dc7e497675896a2813721f  ./desktop/src/merge/aman-navbar.js
 e8a4d3844f99d5a3107673a12eca45a09eef606443450b15b8a71d6ad3271b4f  ./desktop/src/merge/aman-ocr-parse.js
 369e5d4cd99029522918deedfae2400dba06664bb7bc7c713f8357d65f80b48b  ./desktop/src/merge/aman-update.js
@@ -676,7 +677,7 @@ c1d7831c0efaeb64447c8ab1274f12b60623724faa67805c64b1c81a936ab68f  ./desktop/test
 86c1f356f8739f027ebaaf4318e10581d69f1f73ef2e220c4432ebd532751459  ./desktop/tests/golden/wave2c-run.mjs
 b3de0b79f11a03ba91eeafcbdf4b054a8ae69c661e882ae0e1e32697a85553f9  ./desktop/tests/golden/wave3-cases.json
 49c4b505e71216bc45840cfc2a21c3d5bfee25003a41427fe3bd4de7809d5eb7  ./desktop/tests/golden/wave3-expected.json
-a774caa1beae5da7a7b0088d95f6af63b048604560ef3de4713f77cbd54fdfd7  ./desktop/tests/golden/wave3-run.mjs
+ebce3f48cc07a3827eed21e0cae97846a4ed0924cdfa998d1f4df1396f872386  ./desktop/tests/golden/wave3-run.mjs
 477441e7da9f5b779edffb94edd4916d51fead44379cbd875f927123ba9785a4  ./desktop/tests/golden/wave4-cases.json
 aa4482796edef1af848c069c894cda54bccf71ab42cc83af8d5c4fc9f3b64c7a  ./desktop/tests/golden/wave4-expected.json
 287604411a95d13029ad09cf2adbc76482a9bf39a50c0b262150476a9ff415e4  ./desktop/tests/golden/wave4-run.mjs
@@ -698,7 +699,7 @@ c77123453beed491218900b3032cb372a043d550e0ecf1c053ce7bfd1517376b  ./desktop/test
 9274a2719a37bd4bf7e83ddb4eb6858fcde07c9a8f0b3a6777372ae792192f73  ./desktop/tests/phase1/forms-search.mjs
 3d830f479f6b3194bff7345c7e75f5e13b75ea1ba2c463cbe22aa862dc52972d  ./desktop/tests/phase1/forms.mjs
 257d6ecc0c3662e540dd2e1b5a95b1add9dc756d0ad29a7c09877c1253e3bff4  ./desktop/tests/phase1/gemini.mjs
-3adbe921250ec66e0ffcef53b7b784195b34b25c938ee74cb7558ac826d5d169  ./desktop/tests/phase1/iconbox.mjs
+651e2f0f08f62b842095c9fea06e23f6958d52f87a00e69b1d7c4a6075cb1457  ./desktop/tests/phase1/iconbox.mjs
 7df988bfd8ac96e7fa683edaa9573780b56094f05d369ae654ad103c77c6aff0  ./desktop/tests/phase1/keyboard.mjs
 ed0ebb128bf8cf05065f10168edab719111d65bd2f86c3a332b3d7ad6fa88998  ./desktop/tests/phase1/lib.mjs
 53dad6d0ce1d08be446ba98c43d8fb2c83c080076ef273e9959d39cf6a1ca47e  ./desktop/tests/phase1/lint_sfc.py
@@ -806,7 +807,7 @@ aebbb304551a9d3eea679a45eb60f697cc7e8f1c3d55cd0dd388bcccb270884b  ./desktop/upda
 d32474041538a0af284368d90d8ebfa6b992e3b5970af059a6e66b019639b0fa  ./desktop/v15.5.0.md
 3cab047cabcb30634c595031e5e0732ddd50acd1df27f41bae1864397b67f294  ./desktop/v15.5.1.md
 1b889de5a9d50195c599c2ff0ede6adb15a1c8f7117a07e91e2d062eedf9cc3e  ./desktop/v15.9.0.md
-0c530080e4d49b7c0f7238d4e36bd0a2106644694eda520e3524a92f8df592ff  ./desktop/version.json
+b1600b3e69011c2366bb002738e1f6a1139873e4bbcbec9b4c46234d89437783  ./desktop/version.json
 04c65305d6a73822da9d4429873ad5eeb20538144a4fa2582d5297b04938f657  ./desktop/zip.js
 ea7782d86882c1a908a8fc4ad3c62b16845dcf67ae42be3bd7f074e1b10ca35a  ./docs/wave-0/README.md
 94d2b57c74c48b208fdf06dcd3cb1b41960f93d769c07e6ffdbf667649b3e050  ./docs/wave-0/adrs.md
