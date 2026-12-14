@@ -121,11 +121,9 @@ body.sbo::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.5);z-in
 .tool input,.tool select{min-width:0;flex:1 1 140px}
 }
 @media print{@page{size:A4 landscape;margin:10mm}aside,.top,.noprint,#modal,#toast,#drawer,#splash,.btn{display:none!important}body,.card{background:#fff!important;color:#000!important;box-shadow:none!important}}
-/* أزرار نافذة الديسكتوب مدمجة (15.11.29): مساحة محجوزة أعلى الشريط
-   الجانبي حتى لا تغطي الأزرار الشعار، والسحب من الشريط العلوي/الجانبي */
-body.desk-win aside{padding-top:36px}
-body.desk-win .top,body.desk-win aside .brand{-webkit-app-region:drag}
-body.desk-win .top button,body.desk-win .top button *,body.desk-win .top input,body.desk-win .top a,body.desk-win .fxnav,body.desk-win .fxnav *{-webkit-app-region:no-drag}
+/* 15.11.33: رجع شريط عنوان ويندوز القياسي وأُلغيت مناطق السحب
+   (-webkit-app-region:drag) والمساحة المحجوزة 36px — كانت تهزّ
+   الناف بار عند الوقوف عليه لأن مناطق السحب لا تستقبل hover. */
 </style>
 <link rel="stylesheet" href="src/fonts/fonts.css">
 <link rel="stylesheet" href="src/merge/aman-v9.css">
