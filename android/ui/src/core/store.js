@@ -30,8 +30,7 @@ export function installStore() {
   if (hooked) return; hooked = true;
   const si = Storage.prototype.setItem;
   Storage.prototype.setItem = function (k) {
-    const r = si.apply(this, arguments);
-    if (this === localStorage && k === MAIN_KEY) touch();
-    return r;
+    try { return si.apply(this, arguments); }
+    finally { if (this === localStorage && k === MAIN_KEY) touch(); }
   };
 }
