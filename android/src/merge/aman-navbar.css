@@ -1,7 +1,8 @@
 /* ===================================================================
-   2) شريط الإجراءات السريعة (Navbar) أعلى الشاشة — أبعاد ثابتة لا تتغير بالماوس
-   (15.11.31: كان منطوياً يتوسع عند المرور فيتحرك ويهتز ويتكرر ظل الأيقونات؛
-   الآن الحجم ثابت دائماً والتسمية تلميح فوقي لا يغيّر التخطيط)
+   2) شريط الإجراءات السريعة (Navbar) أعلى الشاشة — منطوٍ ويتوسع بالماوس
+   (15.11.32: رجع الانطواء كما اتُّفق أصلاً حتى لا يغطي خانات الشاشة،
+   بلا اهتزاز: بلا تأخير انتقالات، والتوسع أكبر من المنطوي في كل اتجاه
+   فيبقى مؤشر الماوس داخل الشريط فلا يتذبذب فتحاً وغلقاً)
    =================================================================== */
 .dv-quick, .hq, .dq-grid { display: none !important; }
 /* الشريط مركّب ⇒ أخفِ الـ dock السفلي (يعود لو أوقف المستخدم الشريط ins_nav=0) */
@@ -12,17 +13,18 @@ body.fxn-on .fxdock-wrap, body.fxn-on .fxd-hint { display: none !important; }
   --D: 38px; --acc: #6ee7ff;
   position: absolute; top: 0; left: 50%; transform: translateX(-50%);
   display: inline-flex; align-items: flex-start; gap: 2px; direction: rtl; box-sizing: border-box;
-  padding: 5px 8px; border-radius: 24px; user-select: none; -webkit-user-select: none; white-space: nowrap;
+  padding: 3px 6px; border-radius: 22px; user-select: none; -webkit-user-select: none; white-space: nowrap;
   background: linear-gradient(180deg, rgba(40,44,62,.92), rgba(18,20,32,.96));
   border: 1px solid rgba(255,255,255,.09);
   box-shadow: 0 6px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);
-  transition: box-shadow .25s ease;
+  transition: box-shadow .25s ease, padding .25s ease, border-radius .25s ease;
 }
 :root[data-theme="light"] .fxnav {
   background: linear-gradient(180deg, #f8fafc, #e9eef5); border-color: #d3dcea;
   box-shadow: 0 6px 16px rgba(30,40,80,.12), inset 0 1px 0 rgba(255,255,255,.65);
 }
 .fxnav:hover, .fxnav:focus-within, .fxnav.open {
+  padding: 8px 8px 9px; border-radius: 26px;
   box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08);
 }
 :root[data-theme="light"] .fxnav:hover, :root[data-theme="light"] .fxnav:focus-within, :root[data-theme="light"] .fxnav.open { box-shadow: 0 16px 34px rgba(30,40,80,.2); }
@@ -30,9 +32,10 @@ body.fxn-on .fxdock-wrap, body.fxn-on .fxd-hint { display: none !important; }
 .fxn-it {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0;
   min-width: 38px; padding: 0 3px; border: 0; background: none; cursor: pointer; font: inherit; color: #9aa3b8;
-  -webkit-tap-highlight-color: transparent; transition: color .25s;
+  -webkit-tap-highlight-color: transparent; transition: color .25s, gap .25s ease;
 }
 :root[data-theme="light"] .fxn-it { color: #64708a; }
+.fxnav:hover .fxn-it, .fxnav:focus-within .fxn-it, .fxnav.open .fxn-it { gap: 5px; }
 
 .fxn-ic {
   width: var(--D); height: var(--D); box-sizing: border-box; display: grid; place-items: center; border-radius: 999px;
@@ -48,20 +51,18 @@ body.fxn-on .fxdock-wrap, body.fxn-on .fxd-hint { display: none !important; }
   filter: drop-shadow(0 0 5px color-mix(in srgb, var(--acc) 65%, transparent));
 }
 .fxn-it:focus-visible { outline: none; }
-/* التسمية تلميح فوقي أسفل الأيقونة — لا تدخل في التخطيط فلا يتحرك الشريط أبداً */
+/* التسميات مخفية منطوية وتظهر عند التوسع — بلا تأخير (التأخير كان يهزّ الشريط) */
 .fxn-lb {
-  position: absolute; top: calc(100% + 9px); left: 50%; transform: translateX(-50%) translateY(-2px);
-  display: block; opacity: 0; pointer-events: none; white-space: nowrap; z-index: 40;
-  font-size: 12px; font-weight: 600; letter-spacing: .1px; padding: 3px 10px; border-radius: 999px;
-  background: rgba(18,20,32,.94); color: #e5e7ef; border: 1px solid rgba(255,255,255,.12);
-  box-shadow: 0 8px 20px rgba(0,0,0,.35); transition: opacity .15s ease, transform .15s ease;
+  display: block; max-width: 0; max-height: 0; opacity: 0; overflow: hidden; white-space: nowrap;
+  font-size: 12px; font-weight: 600; letter-spacing: .1px;
+  transition: max-width .25s ease, max-height .25s ease, opacity .18s ease;
 }
-:root[data-theme="light"] .fxn-lb { background: rgba(248,250,252,.97); color: #1e293b; border-color: #d3dcea; }
-.fxn-it:hover .fxn-lb, .fxn-it:focus-visible .fxn-lb { opacity: 1; transform: translateX(-50%) translateY(0); }
+.fxnav:hover .fxn-lb, .fxnav:focus-within .fxn-lb, .fxnav.open .fxn-lb { max-width: 170px; max-height: 20px; opacity: 1; }
 
-/* خانة البحث بجانب أيقونتها (لا تحتها) حتى يبقى ارتفاع الشريط ثابتاً كالمربع */
+/* خانة البحث بجانب أيقونتها، منطوية بعرض صفر وتتوسع مع الشريط */
 .fxn-search { flex-direction: row; align-items: center; gap: 4px; }
-.fxn-sw { line-height: 0; position: static; transform: none; opacity: 1; pointer-events: auto; padding: 0; background: none; border: 0; box-shadow: none; }
+.fxn-sw { line-height: 0; max-width: 0; opacity: 0; overflow: hidden; transition: max-width .25s ease, opacity .18s ease; }
+.fxnav:hover .fxn-sw, .fxnav:focus-within .fxn-sw, .fxnav.open .fxn-sw { max-width: 150px; opacity: 1; }
 .fxn-in {
   width: 124px; height: 30px; box-sizing: border-box; padding: 0 8px; margin: 0; font: inherit; font-size: 12px; font-weight: 600; line-height: 30px;
   color: var(--tx, #e5e7ef); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 8px; outline: none;
@@ -78,13 +79,15 @@ body.fxn-on .fxdock-wrap, body.fxn-on .fxd-hint { display: none !important; }
 .fxn-mic svg { width: 15px; height: 15px; display: block; }
 .fxn-mic:hover, .fxn-mic:focus-visible { color: var(--acc); outline: none; }
 .fxn-search.has-mic .fxn-in { width: 100px; }
+.fxnav:hover .fxn-search.has-mic .fxn-sw, .fxnav:focus-within .fxn-search.has-mic .fxn-sw, .fxnav.open .fxn-search.has-mic .fxn-sw { max-width: 134px; }
 
 
 @media (max-width: 700px) {   /* الشاشات الضيقة: صف كامل العرض في أعلى الهيدر دائماً */
   .fxnav-slot { flex: 1 1 100%; order: -1; height: auto; margin: 0; }
   .fxnav { position: static; transform: none; display: flex; width: 100%; justify-content: space-around; padding: 6px 4px; }
   .fxn-it { padding: 0 2px; gap: 4px; flex: 1 1 0; min-width: 0; }
-  .fxn-lb { position: static; transform: none; max-width: 100%; max-height: 32px; opacity: 1; padding: 0; background: none; border: 0; box-shadow: none; color: inherit; font-size: 10.5px; white-space: normal; text-align: center; line-height: 1.25; }
+  .fxn-lb { max-width: 100%; max-height: 32px; opacity: 1; color: inherit; font-size: 10.5px; white-space: normal; text-align: center; line-height: 1.25; }
+  .fxn-sw { max-width: none; opacity: 1; overflow: visible; }
   .fxn-sw { flex: 1; } .fxn-in { width: 100%; min-width: 60px; }
   .fxn-search.has-mic .fxn-in { flex: 1 1 auto; min-width: 0; width: auto; }
   /* الشاشات الضيقة: توسيع الحقل عند التركيز (134px) كان يفيض عن العمود (61px)
