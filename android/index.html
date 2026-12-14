@@ -362,7 +362,23 @@ function rs(){const i=document.createElement('input');i.type='file';i.accept='.j
 
 const clrx=()=>{flt.x='';go('emp')},setqm=m=>{qm=m;go('req')};
 let SC=[],scBusy=0;
-function scl(){const d=$('scl');if(d)d.innerHTML=SC.map((f,i)=>`<span class='tag i' style='margin:2px'>${esc(f.name)} <a style='cursor:pointer' onclick=rmSc(${i})>✕</a></span>`).join('')}
+function scl(){try{window.dispatchEvent(new Event('aman:sc'))}catch(e){}const d=$('scl');if(!d)return;d.innerHTML=SC.map((f,i)=>`<span class='tag i' style='margin:2px'>${i+1}. ${esc(f.name)} ${i>0?`<a style='cursor:pointer' title='تقديم' onclick=mvSc(${i},-1)>↑</a> `:''}${i<SC.length-1?`<a style='cursor:pointer' title='تأخير' onclick=mvSc(${i},1)>↓</a> `:''}<a style='cursor:pointer' title='حذف' onclick=rmSc(${i})>✕</a></span>`).join('')+(SC.length?`<div style='margin-top:6px'><button type=button class='btn s' onclick=mergeScans()>${ic('file',15)} دمج الكل في ملف PDF واحد</button> <small class=mut>يجمع التغذية التلقائية والزجاج والملفات المختارة بترتيبها، بلا حد لعدد الصفحات أو الحجم</small></div>`:'')}
+function mvSc(i,d){const j=i+d;if(j<0||j>=SC.length)return;const t=SC[i];SC[i]=SC[j];SC[j]=t;scl()}
+async function _pdfJs(){if(window.pdfjsLib)return window.pdfjsLib;await new Promise((res,rej)=>{const s=document.createElement('script');s.src='src/vendor/pdfjs/pdf.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});window.pdfjsLib.GlobalWorkerOptions.workerSrc='src/vendor/pdfjs/pdf.worker.min.js';return window.pdfjsLib}
+async function _filePages(f){const pages=[];const isPdf=f.type=='application/pdf'||/\.pdf$/i.test(f.name);
+if(isPdf){const lib=await _pdfJs();const doc=await lib.getDocument({data:await f.arrayBuffer()}).promise;
+for(let n=1;n<=doc.numPages;n++){const pg=await doc.getPage(n);const vp=pg.getViewport({scale:2});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;pages.push(new Uint8Array(await new Promise(r=>c.toBlob(b=>b.arrayBuffer().then(r),'image/jpeg',.88))))}
+return pages}
+const bmp=await createImageBitmap(f);const c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;c.getContext('2d').drawImage(bmp,0,0);
+pages.push(new Uint8Array(await new Promise(r=>c.toBlob(b=>b.arrayBuffer().then(r),'image/jpeg',.88))));return pages}
+async function mergeScans(){const chosen=[];document.querySelectorAll('input[type=file]').forEach(inp=>{[...inp.files].forEach(f=>chosen.push(f))});
+const all=[...chosen,...SC];if(all.length<2)return toast('اسحب أو اختر ملفين على الأقل أولًا (تغذية تلقائية ثم زجاج مثلًا) ثم اضغط الدمج');
+toast('جارٍ دمج الصفحات في ملف واحد…',1);try{const pages=[];for(const f of all){const ps=await _filePages(f);ps.forEach(p=>pages.push(p))}
+if(!pages.length)return toast('لم توجد صفحات للدمج');
+const d=new Date(),p=n=>String(n).padStart(2,'0');
+SC=[pdfFromJpegs(pages,`merged-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.pdf`)];
+document.querySelectorAll('input[type=file]').forEach(inp=>{try{inp.value=''}catch(e){}});scl();
+toast('تم دمج '+pages.length+' صفحة في ملف PDF واحد. اضغط «حفظ» لإضافته.',1)}catch(e){toast('تعذر الدمج: '+(e&&e.message||e))}}
 function rmSc(i){SC.splice(i,1);scl()}
 async function scanDoc(){if(!(window.desk&&desk.scan))return toast('المسح الضوئي متاح في نسخة البرنامج على سطح المكتب (exe) فقط. هنا اختر الملف من جهازك.');if(scBusy)return;scBusy=1;toast('جارٍ فتح الماسح الضوئي… اتبع النافذة التي ستظهر',1);
 try{const r=await desk.scan();if(r.cancel)toast('تم إلغاء المسح');else if(r.err)toast('لم يتم المسح: '+r.err);else{const bin=atob(r.data.split(',')[1]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const d=new Date(),p=n=>String(n).padStart(2,'0');SC.push(new File([u],`scan-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.jpg`,{type:'image/jpeg'}));scl();toast('تم المسح ('+SC.length+' مستند). اضغط «مسح ضوئي» مرة أخرى لإضافة صفحة أخرى ثم «حفظ».',1)}}catch(e){toast('تعذر تشغيل المسح الضوئي')}scBusy=0}
