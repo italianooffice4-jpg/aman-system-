@@ -36,10 +36,10 @@ function createWindow() {
   win = new BrowserWindow({
     x: wa.x, y: wa.y, width: wa.width, height: wa.height, minWidth: 1000, minHeight: 650, show: false,
     title: 'أمان — Aman System', backgroundColor: '#0B2D5B',
-    // بلا شريط عنوان أبيض (15.11.29): أزرار النافذة مدمجة فوق الشريط
-    // الجانبي وتلوّنها الواجهة بلونه عبر desk:titleBar مع كل تبديل ثيم.
-    titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#13111c', symbolColor: '#ecebf2', height: 36 },
+    // شريط عنوان ويندوز القياسي (رجع في 15.11.33 بقرار المستخدم):
+    // إخفاؤه في 15.11.29 مع مناطق السحب -webkit-app-region:drag فوق
+    // الشريط العلوي سبّب اهتزاز الناف بار عند الوقوف عليه، لأن مناطق
+    // السحب في Electron لا تستقبل أحداث ماوس/hover فكان التوسع يتذبذب.
     icon: path.join(ROOT, 'icon-512.png'),
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
@@ -106,11 +106,9 @@ const mimeOf = (n) => /\.pdf$/i.test(n) ? 'application/pdf' : /\.png$/i.test(n) 
 const tmpDir = () => { const d = path.join(os.tmpdir(), 'aman-system'); fs.mkdirSync(d, { recursive: true }); return d; };
 
 // ---------- refocus: إصلاح فقدان التركيز بعد confirm()/اختيار الملفات ----------
-ipcMain.handle('desk:titleBar', (_e, o = {}) => {
-  const hex = /^#[0-9a-fA-F]{6}$/;
-  if (!win || !hex.test(o.color || '') || !hex.test(o.symbolColor || '')) return false;
-  try { win.setTitleBarOverlay({ color: o.color, symbolColor: o.symbolColor, height: 36 }); return true; } catch (e) { return false; }
-});
+// desk:titleBar: بقايا توافق فقط — شريط العنوان قياسي منذ 15.11.33
+// فلا overlay يُلوَّن؛ الواجهة ما زالت تناديه مع تبديل الثيم بلا أثر.
+ipcMain.handle('desk:titleBar', () => false);
 ipcMain.handle('desk:refocus', () => {
   if (!win) return;
   try { win.blur(); win.focus(); win.webContents.focus(); } catch (e) {}
