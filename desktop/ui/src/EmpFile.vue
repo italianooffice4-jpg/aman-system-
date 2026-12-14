@@ -37,7 +37,7 @@ watch(() => props.open, (v) => {
   else window.removeEventListener('keydown', onKey, true);
 }, { immediate: true });
 watch(e, (v) => { if (props.open && !v) emit('close'); });
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true));
+onBeforeUnmount(() => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('aman:docs', onDocs); });
 
 /* دوال البرنامج القديم للقالب */
 const money = n => mny(n);
@@ -79,7 +79,9 @@ const insNotes = computed(() => {
   }
   return o;
 });
-const docsList = computed(() => (e.value && e.value.docs) || []);
+const docsList = computed(() => { lv.value; dv.value; return (e.value && e.value.docs) || []; });
+const onDocs = () => bump();
+window.addEventListener('aman:docs', onDocs);
 const movesList = computed(() => [...((e.value && e.value.moves) || [])].sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.t - a.t));
 const otherComps = computed(() => (e.value ? S.companies.filter(c => c.id !== e.value.cid) : []));
 const notesAct = computed(() => { lv.value; return e.value ? notesOf(e.value, false) : []; });
