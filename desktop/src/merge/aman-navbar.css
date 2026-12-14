@@ -83,12 +83,25 @@ body.fxn-on .fxdock-wrap, body.fxn-on .fxd-hint { display: none !important; }
 
 
 @media (max-width: 700px) {   /* الشاشات الضيقة: صف كامل العرض في أعلى الهيدر دائماً */
-  .fxnav-slot { flex: 1 1 100%; order: -1; height: auto; margin: 0; }
-  .fxnav { position: static; transform: none; display: flex; width: 100%; justify-content: space-around; padding: 6px 4px; }
-  .fxn-it { padding: 0 2px; gap: 4px; flex: 1 1 0; min-width: 0; }
-  .fxn-lb { max-width: 100%; max-height: 32px; opacity: 1; color: inherit; font-size: 10.5px; white-space: normal; text-align: center; line-height: 1.25; }
-  .fxn-sw { max-width: none; opacity: 1; overflow: visible; }
-  .fxn-sw { flex: 1; } .fxn-in { width: 100%; min-width: 60px; }
+  .fxnav-slot { flex: 1 1 100%; order: -1; height: auto; margin: 0; min-width: 0; }
+  /* 15.11.34: بلا أي انتقالات على الموبايل — التوسع/التركيز فوري فلا تتأخر
+     خانة البحث عن إظهار ما يُكتب، ولا يتحرك الشريط أثناء الكتابة.
+     والشريط محصور بعرض الشاشة (max-width) فلا يفيض عن الحواف. */
+  .fxnav, .fxnav:hover, .fxnav:focus-within, .fxnav.open {
+    position: static; transform: none; display: flex; width: 100%; max-width: 100%;
+    justify-content: space-between; padding: 6px 4px; transition: none; overflow: hidden;
+  }
+  .fxn-it { padding: 0 2px; gap: 4px; flex: 1 1 0; min-width: 0; transition: none; }
+  .fxn-ic { width: 32px; height: 32px; transition: none; }
+  .fxn-ic svg { width: 19px; height: 19px; }
+  .fxn-lb { max-width: 100%; max-height: 32px; opacity: 1; color: inherit; font-size: 10.5px; white-space: normal; text-align: center; line-height: 1.25; transition: none; }
+  /* عنصر البحث أوسع من باقي العناصر، وخانته تنكمش داخل عموده (min-width:0)
+     بدل عرض ثابت 60px كان يدفعها نصفها خارج الشاشة (x=0 عند 412، x=-9 عند 360) */
+  /* خانة البحث تحت أيقونة العدسة (كما اتُّفق)، والمايك بجانب الخانة نفسها */
+  .fxn-search { flex: 2.2 1 0; min-width: 0; flex-direction: column; align-items: center; }
+  .fxn-sw { max-width: none; opacity: 1; overflow: hidden; flex: 0 0 auto; width: 100%; min-width: 0; transition: none; }
+  .fxn-mic { width: 26px; height: 30px; }
+  .fxn-in { width: auto; flex: 1 1 auto; min-width: 0; }
   .fxn-search.has-mic .fxn-in { flex: 1 1 auto; min-width: 0; width: auto; }
   /* الشاشات الضيقة: توسيع الحقل عند التركيز (134px) كان يفيض عن العمود (61px)
      فينزلق الميك خارج الشاشة (x=-16) بعد أول بحث صوتي — أبقِ الحقل داخل العمود.
