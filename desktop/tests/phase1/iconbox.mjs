@@ -100,18 +100,18 @@ async function openCustom(browser, { hasTouch = false, width = 1280, height = 80
   ok('في بيئة الاختبار (بلا PIN وبلا سحابة): القفل والمزامنة مخفيان بلا فراغ، والأربعة الباقية ظاهرة', st.items.find((i) => i.k === 'lock').hidden === true && st.items.find((i) => i.k === 'sync').hidden === true && ['bell', 'mkb', 'thb', 'ver'].every((k) => st.items.find((i) => i.k === k).hidden === false), st.items);
   ok('عرض الفتحة يساوي عرض المربع منطوياً (بلا فراغ زائد)', st.slotW > 0 && Math.abs(st.slotW - st.boxW) <= 2, [st.slotW, st.boxW]);
 
-  // ---------- 2) أبعاد ثابتة بالماوس: التسمية تلميح فوقي لا يحرّك المربع (15.11.31) ----------
+  // ---------- 2) منطوٍ ويتوسع بالماوس بلا اهتزاز (15.11.32) ----------
   const before = await labelStyle(page);
-  ok('بلا مرور: التسمية تلميح فوقي شفاف (absolute وopacity:0)', before && before.position === 'absolute' && before.opacity === '0', before);
+  ok('بلا مرور: التسمية مخفية منطوية (opacity:0)', before && before.opacity === '0', before);
   await page.hover('.fxb-it[data-k="bell"]');
   await page.waitForTimeout(700);
   const during = await labelStyle(page);
-  ok('عند مرور الماوس على الأيقونة: التلميح يظهر (opacity:1)', during && during.opacity === '1', during);
-  ok('عند مرور الماوس: أبعاد وموضع المربع ثابتة بلا اهتزاز', during && before && during.boxW === before.boxW && during.boxH === before.boxH && during.boxX === before.boxX, [before, during]);
+  ok('عند مرور الماوس على الأيقونة: التسمية تظهر (opacity:1)', during && during.opacity === '1', during);
+  ok('عند مرور الماوس: المربع يتوسع (ارتفاع أكبر) وموضعه الأيسر ثابت', during && before && during.boxH > before.boxH && during.boxX === before.boxX, [before, during]);
   await page.mouse.move(10, 700);
   await page.waitForTimeout(700);
   const after = await labelStyle(page);
-  ok('بعد مغادرة الماوس: التلميح يعود شفافاً والأبعاد ثابتة', after && after.opacity === '0' && after.boxW === before.boxW && after.boxX === before.boxX, after);
+  ok('بعد مغادرة الماوس: ينطوي لأبعاده الأولى والتسمية تخفى', after && after.opacity === '0' && after.boxW === before.boxW && after.boxH === before.boxH && after.boxX === before.boxX, after);
 
   // ---------- 3) المعالجات تعمل بعد النقل: الجرس والسمة ----------
   // نقرة الجرس تمر عبر bellM() ثم host.toggleBell الحقيقي (Vue) فيفتح القائمة —
