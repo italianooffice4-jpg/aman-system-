@@ -1459,8 +1459,10 @@ const e7 = { stagedReached: false, outBlocked: false, autoRollback: false };
   check('W4-7.7l: تحديث 99.0.2 يُفعَّل بلا تأكيد (pending)', rF3.status === 'available' && (await uF.stage()).version === '99.0.2' && uF.activate() === '99.0.2' && uF.version() === '99.0.2', uF.version());
   // تشغيل جديد بلا تأكيد = فشل إقلاع → تراجع عند boot.
   const uF2 = new updaterMod.Updater({ root: uF.root, dataDir: uF.dir, shellApi: 4, repo: 'italianooffice4-jpg/aman-system-', fetch: uF.fetch, deviceId: 'dev-c' });
+  uF2.boot(); uF2.boot();
+  check('W4-7.7m0: مهلة تشغيلتين بلا تأكيد لا ترجع (15.11.37)', uF2.version() === '99.0.2' && uF2.info().pending === true, JSON.stringify([uF2.version(), uF2.info().pending]));
   uF2.boot();
-  check('W4-7.7m: إقلاع بلا تأكيد يتراجع تلقائياً عند التشغيل التالي (99.0.0) ويسجّل فشل إقلاع', uF2.version() === '99.0.0' && uF2.info().reportFailed === 2 && uF2.info().rolledBack.from === '99.0.2', JSON.stringify([uF2.version(), uF2.info().reportFailed]));
+  check('W4-7.7m: إقلاع بلا تأكيد يتراجع بعد المهلة (99.0.0) ويسجّل فشل إقلاع', uF2.version() === '99.0.0' && uF2.info().reportFailed === 2 && uF2.info().rolledBack.from === '99.0.2', JSON.stringify([uF2.version(), uF2.info().reportFailed]));
   check('W4-7.7n: failHealth بلا تحديث معلَّق يرفض (لا تراجع وهمي)', uF2.failHealth('ui-errors').ok === false, '');
   check('W4-7.7o: info يكشف معرّف الجهاز وشريحته وعلامة المالك', uF.info().deviceId === 'dev-c' && uF.info().bucket === 0 && uF.info().owner === false, JSON.stringify([uF.info().deviceId, uF.info().bucket]));
 
