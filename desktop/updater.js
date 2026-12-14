@@ -196,7 +196,7 @@ class Updater {
     const reports = Array.isArray(s.runReports) ? s.runReports : [];
     const pk = this.loadPubkey();
     return { version: this.version(), bundled: this.bundledVersion(), shellApi: this.shellApi, repo: this.repo, override: this.usingOverride(),
-      auto: s.auto !== false, skip: s.skip || '', bad: s.bad || [], staged: s.staged || '', justUpdated: s.justUpdated || '', justNotes: s.justNotes || '', rolledBack: s.rolledBack || null, lastCheck: s.lastCheck || 0,
+      pending: s.pending === true, pendingVersion: s.pending ? (s.version || '') : '', auto: s.auto !== false, skip: s.skip || '', bad: s.bad || [], staged: s.staged || '', justUpdated: s.justUpdated || '', justNotes: s.justNotes || '', rolledBack: s.rolledBack || null, lastCheck: s.lastCheck || 0,
       deviceId: this.deviceId, bucket: deviceBucket(this.deviceId),
       owner: !!(s.ownerDeviceId && s.ownerDeviceId === this.deviceId), ownerDeviceId: s.ownerDeviceId || '',
       updFlag: s.updFlag === true, runReports: reports.slice(-5), reportTotal: reports.length, reportFailed: reports.filter(r => r && r.ok === false).length,
@@ -208,7 +208,15 @@ class Updater {
     fs.mkdirSync(this.dir, { recursive: true });
     let s = this.state();
     // 1) تحديث سابق لم يتأكد نجاحه ثم أُعيد تشغيل البرنامج = فشل → رجوع للنسخة السابقة
-    if (s.pending) { this.rollback('لم تنجح النسخة ' + (s.version || '') + ' في العمل فتم الرجوع للنسخة السابقة'); s = this.state(); }
+    if (s.pending) {
+      // مهلة تشغيلتين: النسخة الجديدة قد تعمل فعلاً لكن التأكيد لم يصل
+      // (إغلاق سريع/فشل IPC) — لا رجوع من أول إعادة تشغيل؛ والفشل
+      // الحقيقي في الواجهة يرجع فوراً عبر failHealth، وبعد تشغيلتين
+      // بلا تأكيد يُرجع هنا كما كان.
+      const boots = (Number(s.pendingBoots) || 0) + 1;
+      if (boots <= 2) { this.save({ pendingBoots: boots }); s = this.state(); }
+      else { this.rollback('لم تنجح النسخة ' + (s.version || '') + ' في العمل فتم الرجوع للنسخة السابقة'); s = this.state(); }
+    }
     // 2) نسخة منزَّلة بانتظار التشغيل القادم
     if (this.staged && fs.existsSync(path.join(this.staged, 'index.html'))) {
       try { this.activate(); } catch (e) { this.log('activate staged failed: ' + e.message); rmrf(this.staged); }
@@ -330,7 +338,7 @@ class Updater {
     if (had) fs.renameSync(this.cur, this.prev);
     try { fs.renameSync(this.staged, this.cur); }
     catch (e) { if (had) { try { fs.renameSync(this.prev, this.cur); } catch (x) { /* لا شيء */ } } throw e; }
-    this.save({ version: vj.version, pending: true, staged: '', justUpdated: '', rolledBack: null, activeNotes: this.state().stagedNotes || '' });
+    this.save({ version: vj.version, pending: true, pendingBoots: 0, pendingSince: Date.now(), staged: '', justUpdated: '', rolledBack: null, activeNotes: this.state().stagedNotes || '' });
     return vj.version;
   }
   /* ← رجوع للنسخة السابقة (أو للمثبَّتة لو لا توجد) */
@@ -339,7 +347,7 @@ class Updater {
     rmrf(this.cur);
     if (fs.existsSync(this.prev)) { try { fs.renameSync(this.prev, this.cur); } catch (e) { rmrf(this.prev); } }
     const bad = Array.from(new Set([...(s.bad || []), s.version].filter(Boolean)));
-    this.save({ pending: false, bad, rolledBack: { from: s.version || '', at: Date.now(), reason: reason || '' }, version: this.overrideVersion() || '' });
+    this.save({ pending: false, pendingBoots: 0, bad, rolledBack: { from: s.version || '', at: Date.now(), reason: reason || '' }, version: this.overrideVersion() || '' });
     // تقرير فشل التشغيل (بلا بيانات شخصية — الإصدار + فئة السبب فقط).
     this.recordRunReport({ v: s.version || '', ok: false, reason: code || 'boot-timeout', at: Date.now() });
   }
@@ -348,7 +356,7 @@ class Updater {
     const s = this.state();
     if (!s.pending) return false;
     rmrf(this.prev);
-    this.save({ pending: false, justUpdated: s.version || '', justNotes: s.activeNotes || '' });
+    this.save({ pending: false, pendingBoots: 0, justUpdated: s.version || '', justNotes: s.activeNotes || '' });
     this.recordRunReport({ v: s.version || '', ok: true, reason: 'ok', at: Date.now() });
     return true;
   }

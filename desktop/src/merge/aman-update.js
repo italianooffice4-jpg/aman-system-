@@ -52,7 +52,10 @@
     if (confirmDone) return;
     confirmAttempts++;
     D.updInfo(updOpts()).then((i) => {
-      if (!i || !i.pending) { confirmDone = true; return; }
+      // الغلاف القديم لا يرسل pending في info() أصلاً (سبب رجوع 15.11.35:
+      // التأكيد لم يكن يحدث أبداً) — غياب الحقل لا يعني زوال التعليق؛
+      // نكمل الفحص ونرسل updOk/updFail وهما بلا أثر إن لم يوجد تعليق.
+      if (i && i.pending === false) { confirmDone = true; return; }
       let failures = null;
       try {
         const c = window.amanCore;
