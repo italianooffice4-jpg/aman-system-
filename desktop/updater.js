@@ -387,3 +387,5 @@ class Updater {
 }
 
 module.exports = { Updater, parseVer, cmpVer, isVer, extractTarGz, untar, safeRel, allowed, fnv1a32, deviceBucket, parseRolloutPct, parseManifestRollout, updateEligible, HEALTH_REASONS, UPD_SIG_ALG, UPD_SIG_FIELDS, UPD_SIG_REASONS, canonicalManifestString, parseUpdatePubkey, verifyManifestSignature, ed25519VerifyNode };
+
+// 15.11.37: pending في info() + مهلة تشغيلتين قبل الرجوع.
