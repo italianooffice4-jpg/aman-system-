@@ -99,9 +99,9 @@
   // بعد lg() — تجميع مدخل التدقيق فقط (S.log كُتبت قبلها).
   // الموجة 2ج — إصلاح الظل: قبل الجاهزية تُجمَّع المدخلات في طابور
   // بدل إسقاطها صامتاً (على نمط pendingMirror)، وتُفرَّغ عند الجاهزية.
-  G.stageLog = function (a, d, eid) {
-    if (!ds || !ready) { pendingStageLogs.push([a, d, eid]); return; }
-    try { ds.stageLog(a, d, eid); scheduleFlush(); } catch (e) { log('stageLog failed:', e && e.message); }
+  G.stageLog = function (a, d, eid, ts) {
+    if (!ds || !ready) { pendingStageLogs.push([a, d, eid, ts]); return; }
+    try { ds.stageLog(a, d, eid, { ts: ts }); scheduleFlush(); } catch (e) { log('stageLog failed:', e && e.message); }
   };
   function scheduleFlush() {
     if (writeTimer) return;
@@ -199,6 +199,10 @@
   G.shadowCheck = function () {
     if (!ds || !ready || !ds.sql) return null;
     try {
+      // المرآة تلحق أولاً (مدخلات سجل مجمّعة — ومنها سطر الفحص
+      // السابق نفسه) والتقرير يبدأ من الصفر: الملخص لآخر فحص فقط.
+      try { G.flush(); } catch (e) {}
+      if (ds.shadow.reset) ds.shadow.reset();
       var rep = ds.shadow.report;
       var todayStr = new Date().toISOString().slice(0, 10);
       var mo = todayStr.slice(0, 7);
@@ -459,7 +463,7 @@
           deleteFile: function () { /* L2 يعيد الترحيل فوق القاعدة الحالية (مسح + إعادة كتابة) — لا حاجة لحذف الملف */ },
         },
         device: 'desktop',
-        getActor: function () { try { return window.CU ? { u: CU.u || '', name: CU.name || '', role: CU.role || 'مدير' } : { u: '', name: '', role: 'مدير' }; } catch (e) { return { u: '', name: '', role: 'مدير' }; } },
+        getActor: function () { try { return (typeof CU !== 'undefined' && CU) ? { u: CU.u || '', name: CU.name || '', role: CU.role || 'مدير' } : { u: '', name: '', role: 'مدير' }; } catch (e) { return { u: '', name: '', role: 'مدير' }; } },
         onEvent: function (ev) {
           G.lastEvent = ev;
           if (ev.type === 'drift' || ev.type === 'auto-disabled') log('drift:', ev.group, ev.reason);
@@ -492,7 +496,7 @@
       }
       ready = true;
       if (pendingMirror) { pendingMirror = false; G.mirrorSave(); }
-      if (pendingStageLogs.length) { var slq = pendingStageLogs.splice(0); slq.forEach(function (e) { try { G.stageLog(e[0], e[1], e[2]); } catch (err) { log('stageLog flush failed:', err && err.message); } }); }
+      if (pendingStageLogs.length) { var slq = pendingStageLogs.splice(0); slq.forEach(function (e) { try { G.stageLog(e[0], e[1], e[2], e[3]); } catch (err) { log('stageLog flush failed:', err && err.message); } }); }
       // الموجة 4 — الخطوة 4-2: مصالحة المستندات مرة واحدة عند البدء
       // (ترحيل أي مستند ببصمة فاته التسجيل — لا شيء إن كان المفتاح مغلقاً).
       try { var rc = G.reconcileDocsOnce(); if (rc && rc.staged) log('reconcileDocs:', rc.staged, 'عملية مستند رُحّلت'); } catch (e) { log('reconcileDocs error:', e && e.message); }
@@ -505,6 +509,16 @@
           if (rb.ok) markFileDirty();
         }
       } catch (e) { log('rebuildSearchText error:', e && e.message); }
+      // إصلاح مرة واحدة (15.11.39): مدخلات التدقيق الحيّة سُجّلت
+      // بمستخدم فارغ (window.CU بدل CU) فانحرف فحص السجل دائماً؛
+      // إعادة الترحيل من JSON تصلح الصفوف القديمة وسلسلة التجزئة.
+      try {
+        if (localStorage.getItem('ins_audit_actor_fix_v1') !== '1') {
+          var af = ds.backfill();
+          if (af && af.ok) { localStorage.setItem('ins_audit_actor_fix_v1', '1'); markFileDirty(); log('audit actor fix backfill ok'); }
+          else log('audit actor fix backfill failed:', af && af.error);
+        }
+      } catch (e) { log('audit actor fix error:', e && e.message); }
       // 2ج: الفحص الذاتي للظل (مقارنة مخرجات الشاشات التسع — لا يقلب شيئاً).
       // مؤجل لوقت الخمول (بمهلة قصوى 5 ثوانٍ) فلا يزاحم رسم البدء.
       runIdle(function () { try { G.shadowCheck(); } catch (e) { log('shadowCheck error:', e && e.message); } }, 5000);

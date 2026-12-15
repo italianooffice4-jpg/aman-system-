@@ -3535,6 +3535,11 @@ ${JSON.stringify(sortDeep(rest))}`);
   function createShadowReport() {
     const entries = [];
     return {
+      // كل فحص ذاتي تقريره وحده: بلا تصفير تتراكم نتائج التشغيلات
+      // السابقة في الملخص (انحراف قديم يبقى «2 من 18» بعد إصلاحه).
+      reset() {
+        entries.length = 0;
+      },
       record(screen, query2, result) {
         entries.push({ screen, query: query2, ok: result.ok, diffs: result.diffs, at: Date.now() });
         return result;
@@ -6474,7 +6479,7 @@ html.pv .msheet{background:#fff;margin:0 auto 8mm;padding:10mm;box-shadow:0 2px 
       const entry = buildAuditEntry(action, detail, eid, getActor(), {
         device,
         idFn,
-        ts: now(),
+        ts: typeof extra.ts === "number" ? extra.ts : now(),
         before: extra.before ?? null,
         after: extra.after ?? null,
         companyId: extra.companyId ?? null
@@ -6649,6 +6654,7 @@ html.pv .msheet{background:#fff;margin:0 auto 8mm;padding:10mm;box-shadow:0 2px 
       shadow: {
         screens: SHADOW_SCREENS,
         compare: shadowCompare,
+        reset: () => shadowReport.reset(),
         report: shadowReport,
         readFlip: (screen) => readFlip(storage, screen),
         setFlip: (screen, value) => setFlip(storage, screen, value)

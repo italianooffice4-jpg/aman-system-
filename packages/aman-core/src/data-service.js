@@ -233,7 +233,7 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
   // index.html كتبها قبله في نفس السطر).
   function stageLog(action, detail, eid, extra = {}) {
     const entry = buildAuditEntry(action, detail, eid, getActor(), {
-      device, idFn, ts: now(),
+      device, idFn, ts: typeof extra.ts === 'number' ? extra.ts : now(),
       before: extra.before ?? null,
       after: extra.after ?? null,
       companyId: extra.companyId ?? null,
@@ -407,6 +407,7 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
     shadow: {
       screens: SHADOW_SCREENS,
       compare: shadowCompare,
+      reset: () => shadowReport.reset(),
       report: shadowReport,
       readFlip: (screen) => readFlip(storage, screen),
       setFlip: (screen, value) => setFlip(storage, screen, value),

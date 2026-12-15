@@ -160,6 +160,9 @@ export function formatShadowDiffs(report) {
 export function createShadowReport() {
   const entries = [];
   return {
+    // كل فحص ذاتي تقريره وحده: بلا تصفير تتراكم نتائج التشغيلات
+    // السابقة في الملخص (انحراف قديم يبقى «2 من 18» بعد إصلاحه).
+    reset() { entries.length = 0; },
     record(screen, query, result) {
       entries.push({ screen, query, ok: result.ok, diffs: result.diffs, at: Date.now() });
       return result;
