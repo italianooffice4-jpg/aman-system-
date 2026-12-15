@@ -195,7 +195,7 @@ let S;try{S=JSON.parse(localStorage.getItem(K))}catch(x){}
 if(!S||!S.cfg)S=seed();S.reqs=S.reqs||[];S.pay=S.pay||[];S.log=S.log||[];
 const save=()=>{try{stamp()}catch(x){}try{localStorage.setItem(K,JSON.stringify(S))}catch(x){}try{if(window.cloudDirty)cloudDirty()}catch(x){}try{if(window.__amanRel)__amanRel.mirrorSave()}catch(x){}};
 const Q=()=>S.reqs||(S.reqs=[]),PY=()=>S.pay||(S.pay=[]),TOL=1;
-function lg(a,d,eid){S.log.unshift({t:Date.now(),a,d,eid,u:CU?CU.name:''});if(S.log.length>400)S.log.length=400;try{if(window.__amanRel)__amanRel.stageLog(a,d,eid)}catch(x){}}
+function lg(a,d,eid){const t=Date.now();S.log.unshift({t,a,d,eid,u:CU?CU.name:''});if(S.log.length>400)S.log.length=400;try{if(window.__amanRel)__amanRel.stageLog(a,d,eid,t)}catch(x){}}
 const fm=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:0}),mny=n=>fm(n)+' ج.م',m2=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2})+' ج.م';
 const today=()=>new Date().toISOString().slice(0,10),month0=()=>new Date().toISOString().slice(0,7);
 const pmonth=()=>{const d=new Date();d.setMonth(d.getMonth()-1);return d.toISOString().slice(0,7)};

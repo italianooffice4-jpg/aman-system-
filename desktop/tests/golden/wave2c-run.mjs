@@ -796,6 +796,21 @@ const upd = (key, value) => { computed[key] = value; };
   check('C-9.7a أول 3 فروق فقط لكل شاشة', f !== null && f.includes('emp[0]') && f.includes('emp[2]') && !f.includes('emp[3]'), f || 'formatShadowDiffs غائبة');
   check('C-9.7b الشاشة السليمة بلا تفصيل', f !== null && !f.includes('comp:'), f || 'formatShadowDiffs غائبة');
   check('C-9.7c تقرير فارغ يعيد سلسلة فارغة', typeof core.formatShadowDiffs === 'function' && core.formatShadowDiffs(core.createShadowReport()) === '', typeof core.formatShadowDiffs);
+  // C-9.8: تصفير التقرير + stageLog بطابع lg نفسه وباسم المستخدم.
+  // (انحراف «2 من 18» الحي 2026-12-15: actor فارغ + تراكم التقرير.)
+  const rep8 = core.createShadowReport();
+  rep8.record('log', 'list(50)', { ok: false, diffs: [{ path: 'log[0].u', old: 'ashraf', new: '', kind: 'value' }] });
+  if (typeof rep8.reset === 'function') rep8.reset();
+  check('C-9.8a reset يصفّر التقرير', rep8.summary().total === 0, JSON.stringify(rep8.summary()));
+  let tick8 = 1796000200000;
+  const svc8 = makeService(clone(D), SQLFts5, { now: () => tick8++ });
+  openFresh(svc8);
+  const lgT = 1796000250000;
+  svc8.ds.stageLog('تعديل موظف', 'تفصيل stageLog', 'e1', { ts: lgT });
+  svc8.ds.flushAudit();
+  const a8 = svc8.ds.sql.audit.list({ pageSize: 5 })[0];
+  check('C-9.8b stageLog يحفظ ts الممرَّر واسم المستخدم', !!a8 && a8.t === lgT && a8.u === 'المدير', JSON.stringify(a8));
+  check('C-9.8c shadow.reset مكشوفة في الخدمة', typeof svc8.ds.shadow.reset === 'function', typeof svc8.ds.shadow.reset);
 }
 
 // ---------- الملخص ----------
