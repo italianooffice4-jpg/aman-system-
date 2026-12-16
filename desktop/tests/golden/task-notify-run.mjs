@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -93,6 +93,90 @@ for (const [rem, fire] of [['10', at(8, 50)], ['30', at(8, 30)], ['60', at(8, 0)
 const plug = read('android', 'native', 'AmanTasksPlugin.java');
 const recv = read('android', 'native', 'AmanTaskReceiver.java');
 const init = read('android', 'scripts', 'android-init.mjs');
+const manifestHelper = read('android', 'scripts', 'android-manifest.mjs');
+const { normalizeAmanTaskManifest, normalizeAmanTasksPluginRegistration } = await import(
+  pathToFileURL(path.join(ROOT, 'android', 'scripts', 'android-manifest.mjs')).href
+);
+{
+  const count = (text, re) => (text.match(re) || []).length;
+  const duplicateManifest = `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <application>
+        <receiver
+            android:name="com.aman.system.AmanTaskReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.aman.system.TASK_ALARM" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name="com.aman.system.AmanTaskReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
+`;
+  const once = normalizeAmanTaskManifest(duplicateManifest);
+  const twice = normalizeAmanTaskManifest(once);
+  const actions = [
+    'com.aman.system.TASK_ALARM',
+    'android.intent.action.BOOT_COMPLETED',
+    'android.intent.action.MY_PACKAGE_REPLACED',
+    'android.intent.action.TIME_SET',
+    'android.intent.action.TIMEZONE_CHANGED',
+  ];
+  check('الـmanifest المكرر من 15.11.40: التطبيع يتركه بتعريف AmanTaskReceiver واحد فقط',
+    count(once, /<receiver\b[^>]*android:name="com\.aman\.system\.AmanTaskReceiver"/g) === 1, once);
+  check('الـreceiver الواحد: exported=false ويحوي المنبه وكل أحداث النظام مرة واحدة',
+    once.includes('android:exported="false"') && !once.includes('android:exported="true"')
+    && actions.every((action) => count(once, new RegExp(`android:name="${action.replaceAll('.', '\\.')}"`, 'g')) === 1));
+  check('الـmanifest: إذنا المنبه الدقيق والإقلاع بلا تكرار بعد الإصلاح الذاتي',
+    count(once, /android:name="android\.permission\.SCHEDULE_EXACT_ALARM"/g) === 1
+    && count(once, /android:name="android\.permission\.RECEIVE_BOOT_COMPLETED"/g) === 1);
+  check('تشغيل تطبيع الـmanifest مرتين: النتيجة ثابتة بايتاً بايتاً وبتعريف واحد',
+    twice === once && count(twice, /<receiver\b[^>]*android:name="com\.aman\.system\.AmanTaskReceiver"/g) === 1);
+
+  const fresh = normalizeAmanTaskManifest(`<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+    </application>
+</manifest>
+`);
+  check('الـmanifest الجديد: يُحقن receiver واحد وأذوناته من أول تشغيل',
+    count(fresh, /<receiver\b[^>]*android:name="com\.aman\.system\.AmanTaskReceiver"/g) === 1
+    && actions.every((action) => fresh.includes(`android:name="${action}"`)));
+
+  const duplicateMainActivity = `package com.aman.system;
+
+import com.aman.system.AmanTasksPlugin;
+import com.aman.system.AmanTasksPlugin;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(android.os.Bundle savedInstanceState) {
+        registerPlugin(AmanTasksPlugin.class);
+        registerPlugin(AmanTasksPlugin.class);
+        super.onCreate(savedInstanceState);
+    }
+}
+`;
+  const mainOnce = normalizeAmanTasksPluginRegistration(duplicateMainActivity);
+  const mainTwice = normalizeAmanTasksPluginRegistration(mainOnce);
+  check('MainActivity المكرر: import وتسجيل AmanTasks مرة واحدة وثابت عند إعادة التشغيل',
+    count(mainOnce, /^import com\.aman\.system\.AmanTasksPlugin;$/gm) === 1
+    && count(mainOnce, /registerPlugin\(AmanTasksPlugin\.class\);/g) === 1
+    && mainTwice === mainOnce);
+}
 check('الـ plugin: AmanTasks + إذن notify + sync/getState/request/openExact/consumeLaunch/consumeFired',
   plug.includes('name = "AmanTasks"') && plug.includes('@Permission(alias = "notify"')
   && plug.includes('public void sync(') && plug.includes('public void getState(')
@@ -110,12 +194,15 @@ check('الـ receiver: استمرارية SharedPreferences + إقلاع/تحد
   && recv.includes('ACTION_TIMEZONE_CHANGED') && recv.includes('recomputeReminder'));
 check('الـ receiver: تحقق/سقف عند الحدود ولا انهيار على بيانات تالفة',
   recv.includes('MAX_ITEMS = 500') && recv.includes('sanitize') && recv.includes('catch (Exception ignored)'));
-check('الحقن: أذونات المنبه الدقيق/الإقلاع + نسخ الملفين + تسجيل AmanTasks + receiver بمدخلين idempotent',
+check('الحقن: أذونات المنبه الدقيق/الإقلاع + نسخ الملفين + تطبيع ذاتي الإصلاح لتعريف receiver واحد',
   init.includes('android.permission.SCHEDULE_EXACT_ALARM') && init.includes('android.permission.RECEIVE_BOOT_COMPLETED')
   && init.includes('AmanTasksPlugin.java') && init.includes('AmanTaskReceiver.java')
-  && init.includes('registerPlugin(AmanTasksPlugin.class);')
-  && init.includes('com.aman.system.TASK_ALARM') && init.includes('android:exported="false"')
-  && init.includes('BOOT_COMPLETED') && init.includes('MY_PACKAGE_REPLACED'));
+  && init.includes('normalizeAmanTaskManifest') && init.includes('normalizeAmanTasksPluginRegistration')
+  && !init.includes('android:name="com.aman.system.AmanTaskReceiver"')
+  && (manifestHelper.match(/android:name="com\.aman\.system\.AmanTaskReceiver"/g) || []).length === 1
+  && manifestHelper.includes('com.aman.system.TASK_ALARM') && manifestHelper.includes('android:exported="false"')
+  && manifestHelper.includes('BOOT_COMPLETED') && manifestHelper.includes('MY_PACKAGE_REPLACED')
+  && manifestHelper.includes('TIME_SET') && manifestHelper.includes('TIMEZONE_CHANGED'));
 
 for (const side of ['desktop', 'android']) {
   const index = read(side, 'index.html');

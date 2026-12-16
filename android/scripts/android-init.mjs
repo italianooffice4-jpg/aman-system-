@@ -1,6 +1,7 @@
 // يُنشئ مشروع أندرويد (مرة واحدة) ويضبط الأيقونة وصلاحية الكاميرا.
 import { existsSync, readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
+import { normalizeAmanTaskManifest, normalizeAmanTasksPluginRegistration } from './android-manifest.mjs';
 const run = (c) => execSync(c, { stdio: 'inherit' });
 run('npm run prepare-www');
 if (!existsSync('android')) run('npx cap add android');
@@ -183,10 +184,11 @@ try {
 } catch (e) { console.warn('تعذر حقن intent-filter المشاركة في AndroidManifest.xml:', e.message); }
 // إشعارات مهمات المساعد الشخصي (15.11.40): plugin + receiver
 // يُنسخان من native/ ويُسجَّل الـ plugin يدوياً في MainActivity
-// (Capacitor 8 بلا اكتشاف تلقائي). الـ receiver بمدخلين: منبه
-// المهمة exported=false حتى لا يستطيع تطبيق آخر تزويره، وأحداث
-// النظام المحمية (إقلاع/تحديث/وقت/منطقة زمنية) exported=true.
-// كل الحقن idempotent.
+// (Capacitor 8 بلا اكتشاف تلقائي). الـ receiver تعريف واحد فقط
+// exported=false: النظام يسلّمه أحداث الإقلاع/التحديث/الوقت،
+// والتطبيق نفسه يسلّمه منبه المهمة الصريح، ولا يستطيع تطبيق آخر
+// تزوير TASK_ALARM. التطبيع ذاتي الإصلاح وidempotent: يحذف أي
+// تعريفات/أذونات/تسجيلات مكررة قديمة قبل ترك النسخة القانونية.
 for (const name of ['AmanTasksPlugin.java', 'AmanTaskReceiver.java']) {
   try {
     const src = 'native/' + name;
@@ -204,16 +206,8 @@ for (const name of ['AmanTasksPlugin.java', 'AmanTaskReceiver.java']) {
 try {
   const maPath = 'android/app/src/main/java/com/aman/system/MainActivity.java';
   if (existsSync(maPath)) {
-    let ma = readFileSync(maPath, 'utf8');
-    const maOrig = ma;
-    if (!ma.includes('AmanTasksPlugin')) {
-      ma = ma.replace(/(package\s+[\w.]+;\n)/, '$1\nimport com.aman.system.AmanTasksPlugin;\n');
-      if (/void\s+onCreate\s*\(/.test(ma)) {
-        ma = ma.replace(/(void\s+onCreate\s*\([^)]*\)\s*\{)/, '$1\n        registerPlugin(AmanTasksPlugin.class);');
-      } else {
-        ma = ma.replace(/(public\s+class\s+MainActivity\s+extends\s+BridgeActivity\s*\{)/, '$1\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(AmanTasksPlugin.class);\n        super.onCreate(savedInstanceState);\n    }');
-      }
-    }
+    const maOrig = readFileSync(maPath, 'utf8');
+    const ma = normalizeAmanTasksPluginRegistration(maOrig);
     if (ma !== maOrig) { writeFileSync(maPath, ma); console.log('سُجّل plugin إشعارات المهام (AmanTasks) في MainActivity'); }
   } else {
     console.warn('تحذير: لم يُعثر على MainActivity.java — تُخطَّى تسجيل AmanTasks');
@@ -221,36 +215,13 @@ try {
 } catch (e) { console.warn('تعذر تسجيل AmanTasks في MainActivity:', e.message); }
 try {
   const mf4 = 'android/app/src/main/AndroidManifest.xml';
-  let m4 = readFileSync(mf4, 'utf8');
-  const m4Orig = m4;
-  if (!m4.includes('com.aman.system.TASK_ALARM')) {
-    const recv = `        <receiver
-            android:name="com.aman.system.AmanTaskReceiver"
-            android:enabled="true"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="com.aman.system.TASK_ALARM" />
-            </intent-filter>
-        </receiver>
-        <receiver
-            android:name="com.aman.system.AmanTaskReceiver"
-            android:enabled="true"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.intent.action.TIME_SET" />
-                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-            </intent-filter>
-        </receiver>
-`;
-    if (m4.includes('</application>')) {
-      m4 = m4.replace('</application>', recv + '    </application>');
-    } else {
-      console.warn('تحذير: لم يُعثر على </application> في AndroidManifest.xml — تُخطَّى حقن AmanTaskReceiver');
-    }
+  const m4Orig = readFileSync(mf4, 'utf8');
+  if (!m4Orig.includes('</application>')) {
+    console.warn('تحذير: لم يُعثر على </application> في AndroidManifest.xml — تُخطَّى حقن AmanTaskReceiver');
+  } else {
+    const m4 = normalizeAmanTaskManifest(m4Orig);
+    if (m4 !== m4Orig) { writeFileSync(mf4, m4); console.log('طُبّع receiver إشعارات المهام (AmanTaskReceiver) في AndroidManifest.xml'); }
   }
-  if (m4 !== m4Orig) { writeFileSync(mf4, m4); console.log('حُقن receiver إشعارات المهام (AmanTaskReceiver) في AndroidManifest.xml'); }
 } catch (e) { console.warn('تعذر حقن AmanTaskReceiver في AndroidManifest.xml:', e.message); }
 // رقم الإصدار: لازم يزيد مع كل تحديث وإلا يرفض أندرويد التثبيت فوق القديم
 try {
