@@ -196,7 +196,7 @@ const e=n.map((x,i)=>({id:uid(),cid:c[i%3].id,name:x,code:'E-'+(101+i),insno:Str
 return{cfg:{emp:11,er:18.75,min:2700,max:16700},companies:c,emps:e,reqs:[],pay:[],log:[]}}
 let S;try{S=JSON.parse(localStorage.getItem(K))}catch(x){}
 if(!S||!S.cfg)S=seed();S.reqs=S.reqs||[];S.pay=S.pay||[];S.log=S.log||[];
-const save=()=>{try{stamp()}catch(x){}try{localStorage.setItem(K,JSON.stringify(S))}catch(x){}try{if(window.cloudDirty)cloudDirty()}catch(x){}try{if(window.__amanRel)__amanRel.mirrorSave()}catch(x){}};
+const save=()=>{try{stamp()}catch(x){}try{localStorage.setItem(K,JSON.stringify(S))}catch(x){}try{if(window.cloudDirty)cloudDirty()}catch(x){}try{if(window.__amanRel)__amanRel.mirrorSave()}catch(x){}try{if(window.amanTaskNotifySyncSoon)amanTaskNotifySyncSoon()}catch(x){}};
 const Q=()=>S.reqs||(S.reqs=[]),PY=()=>S.pay||(S.pay=[]),TOL=1;
 function lg(a,d,eid){const t=Date.now();S.log.unshift({t,a,d,eid,u:CU?CU.name:''});if(S.log.length>400)S.log.length=400;try{if(window.__amanRel)__amanRel.stageLog(a,d,eid,t)}catch(x){}}
 const fm=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:0}),mny=n=>fm(n)+' ج.م',m2=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2})+' ج.م';
@@ -690,7 +690,7 @@ function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)
 function remindBox(t){let b=$('remb');if(!b){b=document.createElement('div');b.id='remb';b.style.cssText='position:fixed;bottom:16px;left:16px;z-index:70;display:flex;flex-direction:column;gap:10px;max-width:92vw';document.body.appendChild(b)}
 const d=document.createElement('div');d.className='card';d.style.cssText='width:320px;border-color:var(--warn)';d.innerHTML=`<b>${ic('bell',16)} تذكير</b><div style='margin:6px 0'>${esc(t.title)}</div><div class=mut>${t.due?fd(t.due)+' '+esc(t.time||''):''}</div><div style='display:flex;gap:6px;margin-top:10px;flex-wrap:wrap'><button class='btn sm' data-a=done>تم</button><button class='btn s sm' data-a=snz>تأجيل 10 دقائق</button><button class='btn s sm' data-a=x>إغلاق</button></div>`;
 d.onclick=e=>{const a=e.target.closest('button');if(!a)return;const k=a.dataset.a;if(k=='done')toggleT(t.id);if(k=='snz'){t.sn=Date.now()+600000;save()}d.remove()};b.appendChild(d)}
-function tick(){if(!CU)return;const now=Date.now();let ch=false;TS().forEach(t=>{if(t.done||!t.due)return;t.nf=t.nf||{};const d=new Date(t.due+'T'+(t.time||'09:00')+':00').getTime(),rm=+(t.rem||0);if(t.sn&&now>=t.sn){t.sn=0;ch=true;remindBox(t);beep();return}if(rm<0)return;const f=d-rm*60000,k=String(f);if(now>=f&&!t.nf[k]&&now-f<864e5){t.nf[k]=1;ch=true;remindBox(t);beep();try{if(window.Notification&&Notification.permission=='granted')new Notification('تذكير بمهمة',{body:t.title})}catch(e){}}});if(ch){save();if(cur=='asst')go('asst')}}
+function tick(){if(!CU)return;const now=Date.now();let ch=false;TS().forEach(t=>{if(t.done||!t.due)return;t.nf=t.nf||{};const d=new Date(t.due+'T'+(t.time||'09:00')+':00').getTime(),rm=+(t.rem||0);if(t.sn&&now>=t.sn){t.sn=0;ch=true;remindBox(t);beep();return}if(rm<0)return;const f=d-rm*60000,k=String(f);if(now>=f&&!t.nf[k]&&now-f<864e5){t.nf[k]=1;ch=true;remindBox(t);beep();try{if(!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&Capacitor.Plugins&&Capacitor.Plugins.AmanTasks)&&window.Notification&&Notification.permission=='granted')new Notification('تذكير بمهمة',{body:t.title})}catch(e){}}});if(ch){save();if(cur=='asst')go('asst')}}
 /* ---------- تراخيص السيارات ---------- */
 const CFL=[['plate','رقم اللوحة',1],['type','نوع السيارة'],['model','الموديل / سنة الصنع'],['color','اللون'],['owner','المالك / الجهة'],['chassis','رقم الشاسيه'],['licNo','رقم الرخصة'],['licIssue','تاريخ إصدار الرخصة','date'],['licExp','تاريخ انتهاء الرخصة','date'],['insExp','انتهاء التأمين الإجباري','date'],['inspExp','انتهاء الفحص الفني','date'],['office','وحدة المرور'],['notes','ملاحظات']];
 function dst(d){if(!d)return['—',''];const n=Math.ceil((new Date(d+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5);return n<0?['منتهية منذ '+fm(-n)+' يوم','r']:n<=30?['متبقي '+fm(n)+' يوم','w']:['سارية ('+fm(n)+' يوم)','a']}
@@ -1037,6 +1037,7 @@ document.addEventListener('mousedown',()=>{try{if(window.desk&&desk.refocus&&!do
 <script src="src/merge/aman-v21-docs.js"></script>
 <script src="src/merge/aman-v20-alerts.js"></script>
 <script src="src/merge/aman-v21-rules.js"></script>
+<script src="src/merge/aman-v22-task-notify.js"></script>
 <script src="src/merge/aman-v17-lock.js"></script>
 <script src="src/merge/aman-iconbox.js"></script>
 <script src="src/merge/aman-v16-secure.js"></script>

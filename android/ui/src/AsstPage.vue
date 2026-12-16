@@ -15,7 +15,7 @@
 // يفحص سكربت SFCs كـ JS؛ تعليقات الأنواع تحتاج تحديث الفاحص أولاً.
 // الألوان السداسية الأربعة هنا هي ألوان مؤشرات القديم حرفياً (تُمرَّر
 // إلى kpi() القديم) — استثناء موثق من قاعدة «لا لون حرفي» (انظر W3-7.5g).
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 
 const ver = ref(0);
 const icon = (n, s) => ic(n, s || 16);
@@ -85,7 +85,37 @@ const busyVal = computed(() => {
   ver.value;
   return !!aiBusy;
 });
-function refresh() { ver.value++; }
+const taskNotify = ref({ native: false, notify: 'prompt', exact: false, scheduled: 0, error: '' });
+const taskNotifyBusy = ref(false);
+const taskNotifyMissing = computed(() => taskNotify.value.native && (taskNotify.value.notify !== 'granted' || !taskNotify.value.exact));
+async function loadTaskNotify() {
+  try {
+    if (typeof window.amanTaskNotifyRefresh === 'function') taskNotify.value = await window.amanTaskNotifyRefresh();
+    else if (typeof window.amanTaskNotifyState === 'function') taskNotify.value = window.amanTaskNotifyState();
+  } catch (e) { /* الديسكتوب بلا plugin أندرويد */ }
+}
+async function enableTaskNotify() {
+  if (taskNotifyBusy.value) return;
+  taskNotifyBusy.value = true;
+  try {
+    if (typeof window.amanTaskNotifyEnable === 'function') taskNotify.value = await window.amanTaskNotifyEnable();
+  } catch (e) { /* الحالة تظهر من الغراء */ }
+  taskNotifyBusy.value = false;
+  loadTaskNotify();
+}
+function onTaskNotifyState(ev) {
+  if (ev && ev.detail) taskNotify.value = ev.detail;
+}
+onMounted(() => {
+  loadTaskNotify();
+  window.addEventListener('aman-task-notify-state', onTaskNotifyState);
+  window.addEventListener('focus', loadTaskNotify);
+});
+onUnmounted(() => {
+  window.removeEventListener('aman-task-notify-state', onTaskNotifyState);
+  window.removeEventListener('focus', loadTaskNotify);
+});
+function refresh() { ver.value++; loadTaskNotify(); }
 defineExpose({ refresh });
 </script>
 
@@ -93,6 +123,7 @@ defineExpose({ refresh });
   <div>
     <div class="hero" style="padding:18px 22px"><span v-html="icon('clock', 40)"></span><div><h2 style="font-size:18px">ملخص اليوم</h2><p>{{ briefText }}</p></div></div>
     <div class="grid k4 mt" v-html="kpisHtml"></div>
+    <div v-if="taskNotifyMissing" class="card mt" style="border-color:var(--warn)"><h3><span v-html="icon('bell', 18)"></span> إشعارات المهام على الموبايل</h3><p class="mut" style="margin:8px 0">عشان توصلك إشعار من أمان في وقت المهمة حتى لو التطبيق مقفول، فعّل إذن الإشعارات{{ taskNotify.notify === 'granted' ? '' : ' أولاً' }}{{ taskNotify.exact ? '' : ' وإذن المنبهات الدقيقة' }}. من غير الإذن الدقيق ممكن الإشعار يتأخر عن معاده.</p><button class="btn" :disabled="taskNotifyBusy" @click="enableTaskNotify"><span v-html="icon('bell', 16)"></span> تفعيل إشعارات المهام</button></div>
     <div class="card mt"><div class="sbox"><span v-html="icon('plus', 18)"></span><input placeholder="اكتب مهمتك بالعامية: «ذكرني بتجديد رخصة العربية بكرة الساعة 3 العصر» ثم Enter" @keydown="A.quick"></div><p class="mut" style="margin:8px 0 0">✨ يفهم التاريخ والوقت والأهمية والتكرار من كلامك: اليوم، بكرة، بعد 3 أيام، السبت الجاي، 15/12، الساعة 9 صباحًا، كل أسبوع، عاجل…</p></div>
     <div v-if="sug.length" class="card mt"><h3><span v-html="icon('bell', 18)"></span> اقتراحات ذكية من بيانات النظام <button class="btn sm" style="margin-inline-start:auto" @click="A.sugAll">إضافة الكل</button></h3><div v-for="(x, i) in sug" :key="i" style="display:flex;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--bd)"><span class="tag" :class="x.pri === 'عاجلة' ? 'r' : 'w'">{{ x.pri }}</span><div style="flex:1"><b>{{ x.title }}</b><div class="mut">{{ x.why }} — الموعد {{ dateOf(x.due) }}</div></div><button class="btn sm" @click="A.sug(i)">إضافة</button></div></div>
     <div class="card mt"><div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:6px"><button v-for="w in week" :key="w.key" class="chip" :class="{ on: fdVal === w.key }" style="min-width:82px;border-radius:12px;text-align:center;padding:8px" @click="A.fd(w.key)"><div style="font-size:11.5px">{{ w.label }}</div><b style="font-size:17px">{{ num(w.day) }}</b><div v-if="w.n" class="tag w" style="justify-content:center;margin-top:3px">{{ num(w.n) }}</div></button></div><div class="chips"><button v-for="fl in FILTERS" :key="fl[0]" class="chip" :class="{ on: fkVal === fl[0] && !fdVal }" @click="A.fk(fl[0])">{{ fl[1] }} ({{ num(cnt(fl[0])) }})</button><div class="sbox" style="margin-inline-start:auto;padding:0 10px"><span v-html="icon('search', 15)"></span><input style="padding:6px" placeholder="بحث في المهام" :value="fqVal" @change="A.search"></div></div></div>
