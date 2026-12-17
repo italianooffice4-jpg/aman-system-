@@ -149,9 +149,8 @@ export function closeReturn(c, returnDate, excuse, notes) {
   lg('إغلاق حالة انقطاع — رجوع', (e ? e.name : '') + ' — رجع ' + dmy(returnDate), c.empId); save();
   return { ok: true };
 }
-export function markSent(c, w, sentDate, mailNo, receiptDate) {
+export function markSent(c, w, sentDate, mailNo) {
   w.sentDate = sentDate || todayIso(); w.mailNo = String(mailNo || '').trim();
-  if (receiptDate) w.receiptDate = receiptDate;
   syncTasks();
   const e = S.emps.find((x) => x.id === c.empId);
   lg('إرسال إنذار انقطاع', (e ? e.name : '') + ' — ' + w.title + (w.mailNo ? ' · بريد ' + w.mailNo : ''), c.empId); save();

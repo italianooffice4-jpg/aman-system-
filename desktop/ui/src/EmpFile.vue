@@ -181,7 +181,7 @@ const printForm = () => { const id = e.value.id; emit('close'); try { frmFor(id)
                 — من {{ ABS.dmy(r.ep.start) }}<template v-if="r.ep.returnDate"> إلى الرجوع {{ ABS.dmy(r.ep.returnDate) }}</template>
                 · محسوب {{ num(r.p.episodeDays) }} يوم · المجموع المتقطع {{ num(r.p.total) }} / 20</div>
               <div v-for="w in r.c.warnings" :key="w.key" class="ef-mut">
-                {{ w.title }}: تحريرًا في {{ ABS.dmy(w.draftDate) }} · الإرسال {{ ABS.dmy(w.sendDate) }}<template v-if="w.sentDate"> · اتبعث {{ ABS.dmy(w.sentDate) }}</template><template v-if="w.mailNo"> · بريد {{ w.mailNo }}</template><template v-if="w.receiptDate"> · علم الوصول {{ ABS.dmy(w.receiptDate) }}</template>
+                {{ w.title }}: تحريرًا في {{ ABS.dmy(w.draftDate) }} · الإرسال {{ ABS.dmy(w.sendDate) }}<template v-if="w.sentDate"> · اتبعث {{ ABS.dmy(w.sentDate) }}</template><template v-if="w.mailNo"> · بريد {{ w.mailNo }}</template>
               </div>
               <div v-if="r.c.form6 && r.c.form6.submittedDate" class="ef-mut">استمارة 6 اتسلمت {{ ABS.dmy(r.c.form6.submittedDate) }} · تاريخ الخروج {{ ABS.dmy(r.c.form6.exitDate) }}</div>
             </div>

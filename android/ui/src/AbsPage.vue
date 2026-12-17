@@ -68,7 +68,7 @@ async function printBatch(b) {
 }
 function doSent(c, w) {
   const f = sentForm.value[w.key] || {};
-  A.markSent(c, w, f.date || A.todayIso(), f.mailNo, f.receiptDate);
+  A.markSent(c, w, f.date || A.todayIso(), f.mailNo);
   bump(); toast('اتسجل إرسال الإنذار', 1);
 }
 async function uploadReceipt(c, w, ev) {
@@ -171,7 +171,7 @@ defineExpose({ refresh });
           <div v-for="w in r.c.warnings" :key="w.key" style="border-top:1px solid var(--bd);padding:10px 0">
             <b>{{ w.title }}</b>
             <span class="mut"> — اكتمل {{ w.episodeDays }} يوم في الفترة (المجموع {{ w.total }}) بتاريخ {{ A.dmy(w.date) }} · تحريرًا في {{ A.dmy(w.draftDate) }} · الإرسال {{ A.dmy(w.sendDate) }}</span>
-            <span v-if="w.sentDate" class="tag a">اتبعث {{ A.dmy(w.sentDate) }}<template v-if="w.mailNo"> · بريد {{ w.mailNo }}</template><template v-if="w.receiptDate"> · علم الوصول {{ A.dmy(w.receiptDate) }}</template></span>
+            <span v-if="w.sentDate" class="tag a">اتبعث {{ A.dmy(w.sentDate) }}<template v-if="w.mailNo"> · بريد {{ w.mailNo }}</template></span>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
               <button type="button" class="btn s sm" @click="printWarning(r.c, w)">طباعة الإنذار</button>
               <label class="btn s sm" style="cursor:pointer">رفع صورة الإيصال / علم الوصول
@@ -181,12 +181,7 @@ defineExpose({ refresh });
             <div v-if="!w.sentDate && r.c.status === 'open'" class="ef-g" style="margin-top:8px">
               <div class="ef-f"><label>تاريخ الإرسال الفعلي</label><input v-model="(sentForm[w.key] = sentForm[w.key] || {}).date" type="date" class="p-inputtext p-component ef-in" /></div>
               <div class="ef-f"><label>رقم البريد المسجل</label><input v-model="(sentForm[w.key] = sentForm[w.key] || {}).mailNo" class="p-inputtext p-component ef-in" /></div>
-              <div class="ef-f"><label>تاريخ رجوع علم الوصول</label><input v-model="(sentForm[w.key] = sentForm[w.key] || {}).receiptDate" type="date" class="p-inputtext p-component ef-in" /></div>
               <div class="ef-f"><label>&nbsp;</label><button type="button" class="btn sm" @click="doSent(r.c, w)">تسجيل الإرسال</button></div>
-            </div>
-            <div v-else-if="w.sentDate && !w.receiptDate" class="ef-g" style="margin-top:8px">
-              <div class="ef-f"><label>تاريخ رجوع علم الوصول</label><input v-model="(sentForm[w.key] = sentForm[w.key] || {}).receiptDate" type="date" class="p-inputtext p-component ef-in" /></div>
-              <div class="ef-f"><label>&nbsp;</label><button type="button" class="btn sm" @click="doSent(r.c, w)">تسجيل علم الوصول</button></div>
             </div>
           </div>
           <div v-if="r.c.status === 'open'" style="border-top:1px solid var(--bd);padding:10px 0">
