@@ -1,7 +1,7 @@
 // المرحلة 5 — منطق معرض المستندات (62–65) بلا Vue. نفس التخزين القديم: e.docs[] (بيانات وصفية) + IndexedDB ins_docs (المحتوى) عبر dbx/addDocs القديمتين.
 // لا حقول جديدة على المستند؛ الترتيب = ترتيب المصفوفة e.docs نفسها (64)، والأحدث = الأبعد في المصفوفة (65).
 export const MAX = Infinity;                              // حد رفع المستندات مفتوح (15.11.31 — بلا حد حجم)
-export const KINDS = ['التحاق', 'استقالة', 'بطاقة الرقم القومي', 'أخرى'];
+export const KINDS = ['التحاق', 'استقالة', 'بطاقة الرقم القومي', 'انقطاع', 'أخرى'];
 export const okType = (f) => /^image\//.test(f.type || '') || f.type === 'application/pdf' || /\.(jpe?g|png|gif|bmp|webp|pdf)$/i.test(f.name || '');
 export const isImg = (d) => /^image\//.test(d.type || '') || /\.(jpe?g|png|gif|bmp|webp)$/i.test(d.name || '');
 export const isPdf = (d) => d.type === 'application/pdf' || /\.pdf$/i.test(d.name || '');
