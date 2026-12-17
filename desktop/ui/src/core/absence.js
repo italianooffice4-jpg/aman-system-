@@ -186,7 +186,7 @@ const escH = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/<
 function pageShell(body, lg64) {
   return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>' +
     '@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0;background:#fff}' +
-    'body{font-family:Tahoma,Arial,sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+    'body{font-family:Andalus,"Traditional Arabic",Amiri,serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
     '.pg{width:210mm;height:297mm;position:relative;overflow:hidden;page-break-after:always;break-after:page}' +
     '.pg:last-child{page-break-after:auto;break-after:auto}' +
     '.hd{position:absolute;top:10mm;right:15mm;left:15mm;display:flex;justify-content:space-between;align-items:flex-start}' +

@@ -81,6 +81,20 @@ async function uploadReceipt(c, w, ev) {
   save(); bump();
   toast(r.added ? 'اتحفظت صورة الإيصال في ملف الموظف' : 'تعذر حفظ الصورة', r.added ? 1 : 0);
 }
+async function scanReceipt(c, w, mode) {
+  if (typeof scanDoc !== 'function') { toast('المسح متاح في نسخة سطح المكتب'); return; }
+  try { SC = []; } catch (e) { /* لا شيء */ }
+  await scanDoc(mode);
+  const files = (typeof SC !== 'undefined' && SC ? SC.slice() : []);
+  try { SC = []; if (typeof scl === 'function') scl(); } catch (e) { /* لا شيء */ }
+  if (!files.length) return;
+  const e = S.emps.find((x) => x.id === c.empId); if (!e) return;
+  const before = (e.docs || []).map((d) => d.id);
+  const r = await D.upload(c.empId, files, 'انقطاع');
+  w.docIds = [...(w.docIds || []), ...(e.docs || []).filter((d) => !before.includes(d.id)).map((d) => d.id)];
+  save(); bump();
+  toast(r.added ? 'اتحفظ الاسكان في ملف الموظف' : 'تعذر حفظ الاسكان', r.added ? 1 : 0);
+}
 function doReturn(c) {
   const f = retForm.value[c.id] || {};
   const r = A.closeReturn(c, f.date || A.todayIso(), f.excuse, f.notes);
@@ -174,7 +188,9 @@ defineExpose({ refresh });
             <span v-if="w.sentDate" class="tag a">اتبعث {{ A.dmy(w.sentDate) }}<template v-if="w.mailNo"> · بريد {{ w.mailNo }}</template></span>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
               <button type="button" class="btn s sm" @click="printWarning(r.c, w)">طباعة الإنذار</button>
-              <label class="btn s sm" style="cursor:pointer">رفع صورة الإيصال / علم الوصول
+              <button type="button" class="btn s sm" @click="scanReceipt(r.c, w, 'flat')">اسكان من الزجاج</button>
+              <button type="button" class="btn s sm" @click="scanReceipt(r.c, w, 'adf')">اسكان تغذية تلقائية</button>
+              <label class="btn s sm" style="cursor:pointer">رفع صورة الإيصال / الإنذار
                 <input type="file" accept="image/*,.pdf" multiple hidden @change="uploadReceipt(r.c, w, $event)" /></label>
               <span v-if="(w.docIds || []).length" class="mut">مرفق {{ w.docIds.length }} مستند في ملف الموظف</span>
             </div>
