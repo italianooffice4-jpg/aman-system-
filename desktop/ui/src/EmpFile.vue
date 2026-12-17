@@ -7,6 +7,7 @@ import {
   buildTimeline, TL_TYPES, notesOf, addNote, pinNote, archiveNote, restoreNote, deleteNote, transferEmp,
   nidState, fileInfo, extraFields, maskDate, isoToDmy
 } from './core/empform.js';
+import * as ABS from './core/absence.js';
 
 const props = defineProps({ open: Boolean, empId: { type: String, default: '' }, tab: { type: String, default: 'data' } });
 const emit = defineEmits(['close', 'edit', 'legacy']);
@@ -93,7 +94,8 @@ const tlChips = computed(() => {
   return Object.keys(c).map(k => ({ k, l: TL_TYPES[k] + ' (' + fm(c[k]) + ')' }));
 });
 const tlList = computed(() => { const l = tlFilter.value ? tlAll.value.filter(x => x.type === tlFilter.value) : tlAll.value; return tlDesc.value ? l : [...l].reverse(); });
-const tabs = computed(() => { lv.value; dv.value; return [['data', 'البيانات'], ['ins', 'التأمينات'], ['docs', 'المستندات (' + fm(docsList.value.length) + ')'], ['tl', 'الخط الزمني'], ['mv', 'الانتقالات (' + fm(movesList.value.length) + ')'], ['nt', 'الملاحظات (' + fm(notesAct.value.length) + ')']]; });
+const absCases = computed(() => { lv.value; dv.value; return e.value ? ABS.cases().filter((c) => c.empId === e.value.id).map((c) => ({ c, p: ABS.planCase(c), ep: ABS.episodeOf(c) })) : []; });
+const tabs = computed(() => { lv.value; dv.value; return [['data', 'البيانات'], ['ins', 'التأمينات'], ['docs', 'المستندات (' + fm(docsList.value.length) + ')'], ['abs', 'الانقطاع (' + fm(absCases.value.length) + ')'], ['tl', 'الخط الزمني'], ['mv', 'الانتقالات (' + fm(movesList.value.length) + ')'], ['nt', 'الملاحظات (' + fm(notesAct.value.length) + ')']]; });
 
 function toggleMask() {
   try { localStorage.setItem('aman_mask', window.a9.masked() ? '0' : '1'); window.a9.syncBtn(); } catch (x) { /* لا شيء */ }
@@ -171,6 +173,19 @@ const printForm = () => { const id = e.value.id; emit('close'); try { frmFor(id)
             </div>
             <p v-if="!docsList.length" class="ef-mut">لا توجد مستندات</p>
             <div class="ef-scan"><button type="button" class="btn s sm" @click="manageDocs">إدارة المستندات (رفع / حذف)</button></div>
+          </div>
+
+          <div v-else-if="tab === 'abs'">
+            <div v-for="r in absCases" :key="r.c.id" class="ff-note">
+              <div class="ff-nt"><b>{{ r.c.status === 'open' ? 'حالة جارية' : r.c.status === 'returned' ? 'رجع واتقفلت' : 'خرج باستمارة 6' }}</b>
+                — من {{ ABS.dmy(r.ep.start) }}<template v-if="r.ep.returnDate"> إلى الرجوع {{ ABS.dmy(r.ep.returnDate) }}</template>
+                · محسوب {{ num(r.p.episodeDays) }} يوم · المجموع المتقطع {{ num(r.p.total) }} / 20</div>
+              <div v-for="w in r.c.warnings" :key="w.key" class="ef-mut">
+                {{ w.title }}: تحريرًا في {{ ABS.dmy(w.draftDate) }} · الإرسال {{ ABS.dmy(w.sendDate) }}<template v-if="w.sentDate"> · اتبعث {{ ABS.dmy(w.sentDate) }}</template><template v-if="w.mailNo"> · بريد {{ w.mailNo }}</template><template v-if="w.receiptDate"> · علم الوصول {{ ABS.dmy(w.receiptDate) }}</template>
+              </div>
+              <div v-if="r.c.form6 && r.c.form6.submittedDate" class="ef-mut">استمارة 6 اتسلمت {{ ABS.dmy(r.c.form6.submittedDate) }} · تاريخ الخروج {{ ABS.dmy(r.c.form6.exitDate) }}</div>
+            </div>
+            <p v-if="!absCases.length" class="ef-mut">لا توجد حالات انقطاع مسجلة لهذا الموظف.</p>
           </div>
 
           <div v-else-if="tab === 'tl'">

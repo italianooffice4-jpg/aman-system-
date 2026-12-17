@@ -549,7 +549,7 @@ P.car=`<path d='M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16
 P.form=`<path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><path d='M14 2v6h6M8 13h8M8 17h5'/>`;
 S.tasks=S.tasks||[];S.cars=S.cars||[];S.app=S.app||{};S.fm=S.fm||{modes:{},cal:{},off:{},ar:true,rtl:false};S.nosi=S.nosi||{cancelled:[],unknown:[],processed:[],ambiguous:[]};
 const TS=()=>S.tasks||(S.tasks=[]),CS=()=>S.cars||(S.cars=[]),AP=()=>S.app||(S.app={}),FM=()=>S.fm||(S.fm={modes:{},cal:{},off:{},ar:true,rtl:false});
-const frmG=NAV.find(g=>g[0]=='التأمينات والمالية');frmG[1].splice(1,0,['frm','form','استمارات التأمينات']);frmG[1].splice(2,0,['nosi','mail','رسايل الهيئة']);
+const frmG=NAV.find(g=>g[0]=='التأمينات والمالية');frmG[1].splice(1,0,['frm','form','استمارات التأمينات']);frmG[1].splice(2,0,['nosi','mail','رسايل الهيئة']);frmG[1].splice(3,0,['abs','alert','حالات الانقطاع']);
 NAV.splice(3,0,['أدواتي',[['asst','clock','المساعد الشخصي'],['cars','car','تراخيص السيارات']]]);
 NAV.forEach(g=>g[1].forEach(x=>{VT[x[0]]=x[2];VG[x[0]]=g[0]}));
 const ACTX={asst:`<button class=btn onclick=editT()>${ic('plus',16)} مهمة جديدة</button>`,cars:`<button class=btn onclick=editCar()>${ic('plus',16)} سيارة جديدة</button>`};
@@ -829,7 +829,7 @@ const n0=Q().length;S.reqs=Q().filter(r=>String(r.name||'').trim()!=e.name);lg('
 toast('تم تسجيل «'+e.name+'» مؤمنًا عليه في السجلات'+(Q().length<n0?' وحذف طلب الدخول المطابق من قائمة الانتظار':''),1);if(pr)frmPrint('both');return true}
 function resignPrep(){const ctx=fctx(),e=S.emps.find(x=>x.id==ctx.e.id);if(!e||e.status!='active')return null;const v=ctx.vals||{},end=v.end||today(),rt=v.reason||e.rtype||'استقالة';if(e.start&&end<e.start)return{err:'تاريخ انتهاء الاشتراك قبل تاريخ بدء الاشتراك'};return{e,end,rt,typed:!!v.end}}
 function frmPrint(w){const fk=FS.form,test=w=='test';let ctx=test?SAMPLE:fctx();if(!test&&!ctx.e.id)return toast('اختر موظفًا أولًا');
-const auto=!test&&FM().autoreg!==false&&w!='back';let act=null;
+const auto=!test&&FM().autoreg!==false&&w!='back'&&!(fk=='exit'&&window.__absForm6&&window.__absForm6===FS.emp);let act=null;
 if(auto){if(fk=='entry'&&FS.emp=='new'){const x=newEmpPrep();if(x.err)return toast('لم تتم الطباعة: '+x.err);act='new'}else if(fk=='exit'){const x=resignPrep();if(x&&x.err)return toast('لم تتم الطباعة: '+x.err);if(x){act=x;ctx={...ctx,e:{...ctx.e,rtype:x.rt}}}}}
 const pages=w=='front'?[0]:w=='back'?[1]:[0,1],doc=fmDoc(fk,ctx,pages,{force:test});
 const fin=()=>{if(act==='new')saveNewEmp(0);else if(act){act.e.status='resigned';act.e.end=act.end;act.e.rtype=act.rt;act.e.outSt=act.e.outSt||'بانتظار التأكيد';lg('تسجيل خروج من استمارة انتهاء اشتراك',act.e.name,act.e.id);save();go('frm');toast('تم تسجيل خروج «'+act.e.name+'» بتاريخ '+dmy(act.end)+(act.typed?'':' (تاريخ اليوم لأنك لم تكتب تاريخًا)'),1)}};

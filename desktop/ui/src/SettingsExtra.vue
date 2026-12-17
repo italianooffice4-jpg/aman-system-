@@ -7,6 +7,7 @@ import { navItems, companies, emps } from './core/legacy.js';
 import { host } from './core/host.js';
 import { setAlertPrefs } from './core/prefs.js';
 import { KINDS as ALERT_KINDS } from './core/alerts.js';
+import * as ABS from './core/absence.js';
 
 // بطاقات الإعدادات الجديدة: المنشآت (14)، المظهر والألوان والخط والثيمات (15/16)، القوائم وشاشة البداية (17/21)، العرض المفضل (20).
 // الوضع الفاتح/الداكن (22) يبقى بزره القديم؛ هنا نعرض زرًا يستدعي نفس الدالة th().
@@ -51,6 +52,10 @@ function setReq(v) { setViewMode('req', v); if (typeof qm !== 'undefined') qm = 
 function setCars(v) { setViewMode('cars', v); if (typeof cm !== 'undefined') cm = v; }
 const curReq = () => prefs.value.view.req || (typeof qm !== 'undefined' ? qm : 'kanban');
 const curCars = () => prefs.value.view.cars || (typeof cm !== 'undefined' ? cm : 'cards');
+const holDate = ref(''), holName = ref(''), holVer = ref(0);
+const holList = computed(() => { holVer.value; ver.value; return ABS.holidays(); });
+function holAdd() { const r = ABS.addHoliday(holDate.value, holName.value); if (r.err) { toast(r.err); return; } holDate.value = ''; holName.value = ''; holVer.value++; toast('اتضافت الإجازة واتحدثت حسابات الانقطاع', 1); }
+function holDel(id) { ABS.removeHoliday(id); holVer.value++; }
 </script>
 
 <template>
@@ -158,6 +163,20 @@ const curCars = () => prefs.value.view.cars || (typeof cm !== 'undefined' ? cm :
         <label>التنبيه قبل سن المعاش بـ (يوم)<input type="number" min="30" max="730" :value="al.retDays" @change="alNum('retDays', $event)" /></label>
       </div>
       <label v-for="k in ALERT_KINDS" :key="k[0]" class="mut" style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" style="width:auto" :checked="alOn(k[0])" @change="alToggle(k[0])" /> {{ k[2] }} <small>(بند {{ k[1] }})</small></label>
+    </div>
+    <div class="card">
+      <h3>الإجازات الرسمية (حالات الانقطاع)</h3>
+      <p class="mut">الأيام دي ما بتتحسبش في انقطاع الموظف زي يوم الجمعة، وأي إجراء يقع فيها بيترحل لأول يوم عمل بعدها.</p>
+      <div v-for="h in holList" :key="h.id" style="display:flex;gap:8px;align-items:center;margin:4px 0">
+        <span>{{ ABS.dmy(h.date) }}<template v-if="h.name"> — {{ h.name }}</template></span>
+        <button type="button" class="btn s sm d" @click="holDel(h.id)">حذف</button>
+      </div>
+      <p v-if="!holList.length" class="mut">لا توجد إجازات مسجلة.</p>
+      <div class="row">
+        <label>التاريخ<input v-model="holDate" type="date" /></label>
+        <label>اسم الإجازة<input v-model="holName" /></label>
+      </div>
+      <div class="row"><button type="button" class="btn sm" @click="holAdd">إضافة إجازة</button></div>
     </div>
     <ShortcutsSettings />
     <div class="card">
