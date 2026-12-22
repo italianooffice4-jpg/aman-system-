@@ -38,6 +38,7 @@ run "golden (nosi-notify)" node tests/golden/nosi-notify-run.mjs
 run "golden (task-notify)" node tests/golden/task-notify-run.mjs
 run "golden (absence)" node tests/golden/absence-run.mjs
 run "golden (dup-exit)" node tests/golden/dup-exit-run.mjs
+run "golden (bank-codes)" node tests/golden/bank-codes-run.mjs
 run "golden (brand)" node tests/golden/brand-run.mjs
 run "golden (packaging)" node tests/golden/packaging-run.mjs
 run "phase9 lock" python3 tests/phase9/lock.py

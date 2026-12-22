@@ -33,6 +33,7 @@ import SettingsExtra from './SettingsExtra.vue';
 import { previewBulkRaiseMin, applyBulkRaiseMin } from './core/quality.js';
 import { listMonthEndStartGroups, previewBulkShiftStart, applyBulkShiftStart } from './core/quality.js';
 import { previewBulkDupExitReq, applyBulkDupExitReq } from './core/quality.js';
+import { previewBankCodePhone, applyBankCodePhone } from './core/quality.js';
 
 const ver = ref(0);
 const icon = (n, s) => ic(n, s || 16);
@@ -256,6 +257,42 @@ function loadDupPreview() {
   } catch (e) { dupPreview.value = null; }
 }
 
+// تحديث الأكواد البنكية (Client_No) والتليفونات من ملف نتيجة المطابقة:
+// رفع إكسل، قراءة صفحة «مطابقون» (أو أول صفحة تحمل الأعمدة)، معاينة
+// بالمطابقين والمستبعدين وأسبابهم، وتنفيذ عبر بوابة الموافقة بكتابة «تأكيد».
+const bankRows = ref([]);
+const bankPreview = ref(null);
+const bankSelected = ref([]);
+const bankError = ref('');
+const bankFileName = ref('');
+const bankBusy = ref(false);
+function bankParse(wb) {
+  const names = (wb && wb.SheetNames) || [];
+  const ordered = names.includes('مطابقون') ? ['مطابقون', ...names.filter((n) => n !== 'مطابقون')] : names;
+  for (const sn of ordered) {
+    const ws = wb.Sheets[sn];
+    if (!ws || typeof XLSX === 'undefined') continue;
+    const grid = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+    for (let h = 0; h < Math.min(grid.length, 5); h++) {
+      const head = (grid[h] || []).map((v) => String(v || '').trim());
+      const iNid = head.findIndex((t) => t.includes('الرقم القومي'));
+      const iCode = head.findIndex((t) => t.includes('Client_No'));
+      const iPhone = head.findIndex((t) => t.includes('التليفون'));
+      const iName = head.findIndex((t) => t.includes('الاسم'));
+      if (iNid < 0 || iCode < 0) continue;
+      return grid.slice(h + 1)
+        .filter((r) => r && r.some((v) => String(v == null ? '' : v).trim() !== ''))
+        .map((r) => ({
+          name: iName >= 0 ? String(r[iName] == null ? '' : r[iName]).trim() : '',
+          nid: String(r[iNid] == null ? '' : r[iNid]).trim(),
+          code: String(r[iCode] == null ? '' : r[iCode]).trim(),
+          phone: iPhone >= 0 ? String(r[iPhone] == null ? '' : r[iPhone]).trim() : '',
+        }));
+    }
+  }
+  return null;
+}
+
 const A = {
   saveCfg: () => saveCfg(),
   bulkRaise: () => {
@@ -344,6 +381,51 @@ const A = {
       const r = applyBulkDupExitReq(sel);
       if (r && r.ok) { toast(`تم مسح رقم وتاريخ طلب الاستقالة من ${r.applied} موظفاً وسُجل في سجل العمليات`, 1); A.dupCancel(); refresh(); }
       else { dupError.value = (r && r.error) || 'تعذر التطبيق'; refresh(); }
+      return !!(r && r.ok);
+    });
+  },
+
+  bankFile: async (ev) => {
+    const f = ev.target.files && ev.target.files[0];
+    ev.target.value = '';
+    if (!f) return;
+    bankError.value = ''; bankPreview.value = null; bankRows.value = []; bankSelected.value = [];
+    bankFileName.value = f.name; bankBusy.value = true;
+    try {
+      if (typeof window.amanXlsxRead !== 'function') throw new Error('قارئ Excel غير متاح — أعد تحميل الصفحة');
+      const wb = await window.amanXlsxRead(await f.arrayBuffer());
+      const rows = bankParse(wb);
+      if (!rows || !rows.length) throw new Error('لم أجد أعمدة الرقم القومي وClient_No في الملف');
+      bankRows.value = rows;
+      const pv = previewBankCodePhone(rows);
+      if (!pv || !pv.ok) throw new Error((pv && pv.error) || 'تعذرت المعاينة');
+      bankPreview.value = pv;
+      bankSelected.value = pv.changes.filter((c) => c.codeChanged || c.phoneChanged).map((c) => c.empId);
+    } catch (e) { bankError.value = String((e && e.message) || 'تعذر قراءة الملف'); }
+    bankBusy.value = false;
+  },
+  bankCancel: () => { bankRows.value = []; bankPreview.value = null; bankSelected.value = []; bankError.value = ''; bankFileName.value = ''; },
+  bankSelectAll: () => { bankSelected.value = bankPreview.value ? bankPreview.value.changes.filter((c) => c.codeChanged || c.phoneChanged).map((c) => c.empId) : []; },
+  bankDeselectAll: () => { bankSelected.value = []; },
+  bankConfirm: () => {
+    const pv = bankPreview.value;
+    const sel = bankSelected.value || [];
+    if (!pv || !pv.ok || !sel.length) return;
+    const rules = (typeof window !== 'undefined' && window.__amanRules) || null;
+    if (!rules || typeof rules.requestApproval !== 'function') { bankError.value = 'نافذة الموافقة غير متاحة — أعد تحميل الصفحة'; return; }
+    const action = {
+      kind: 'bulk-edit',
+      target: 'bulk-bank-code-phone',
+      targetLabel: `تحديث الكود البنكي والتليفون لـ ${sel.length} موظفاً نشطاً من ملف المطابقة`,
+      changes: [
+        { label: 'الموظفون المتأثرون', from: `${sel.length} موظفاً محدداً من أصل ${pv.matched} مطابق نشط`, to: 'الكود = Client_No من الشيت، والتليفون الصالح من الشيت' },
+        { label: 'المستبعدون والمستقيلون وباقي الموظفين', from: `${pv.excluded.length} صفاً مستبعداً في المعاينة`, to: 'بلا تغيير' },
+      ],
+    };
+    rules.requestApproval(action, () => {
+      const r = applyBankCodePhone(bankRows.value, sel);
+      if (r && r.ok) { toast(`تم تحديث ${r.applied} موظفاً (أكواد ${r.codes}، تليفونات ${r.phones}) وسُجل في سجل العمليات`, 1); A.bankCancel(); refresh(); }
+      else { bankError.value = (r && r.error) || 'تعذر التطبيق'; refresh(); }
       return !!(r && r.ok);
     });
   },
@@ -525,6 +607,48 @@ defineExpose({ refresh });
             </div>
             <p v-if="dupError" class="mut" style="color:var(--bad)">{{ dupError }}</p>
           </div>
+        </div>
+        <div style="margin-top:12px;border-top:1px solid var(--bd);padding-top:12px">
+          <h4 style="margin:0 0 6px">تحديث الأكواد البنكية والتليفونات من ملف المطابقة</h4>
+          <p class="mut">ارفع ملف إكسل نتيجة المطابقة (صفحة «مطابقون»): المطابقة بالرقم القومي مع الموظفين النشطين فقط، الكود البنكي Client_No يوضع في كود الموظف، ورقم التليفون الصالح يُضاف. المستقيلون وغير الموجودين والمكررات والأكواد المتصادمة مستبعدة وتظهر في المعاينة بأسبابها. التنفيذ يحتاج تأكيد بكتابة كلمة «تأكيد».</p>
+          <label class="btn s" style="display:inline-block;cursor:pointer">
+            {{ bankBusy ? 'جارٍ قراءة الملف…' : 'اختر ملف المطابقة (Excel)' }}
+            <input type="file" accept=".xlsx,.xls" style="display:none" :disabled="bankBusy" @change="A.bankFile">
+          </label>
+          <span v-if="bankFileName" class="mut" style="margin-inline-start:8px">{{ bankFileName }}</span>
+          <div v-if="bankPreview" style="margin-top:12px">
+            <h4 style="margin:0 0 6px">معاينة التحديث — {{ bankPreview.title }}</h4>
+            <p class="mut">{{ bankPreview.summary }}</p>
+            <p class="mut">علّم أو ألغِ علامة أي اسم — التحديث يشمل المحددين فقط.</p>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">
+              <span class="mut">المحدد: <b>{{ num(bankSelected.length) }} من {{ num(bankPreview.count) }}</b> سيتحدّث فعلياً · مطابقون نشطون: {{ num(bankPreview.matched) }} · مستبعدون: {{ num(bankPreview.excluded.length) }}</span>
+              <button class="btn s" @click="A.bankSelectAll">تحديد الكل</button>
+              <button class="btn s" @click="A.bankDeselectAll">إلغاء تحديد الكل</button>
+            </div>
+            <div style="max-height:340px;overflow:auto;border:1px solid var(--bd)">
+              <label v-for="ch in bankPreview.changes" :key="ch.empId" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid var(--bd)">
+                <input type="checkbox" :value="ch.empId" v-model="bankSelected" :disabled="!ch.codeChanged && !ch.phoneChanged">
+                <span>{{ ch.name }}</span>
+                <span class="mut">الكود: {{ ch.oldCode || 'فارغ' }} ← {{ ch.newCode }}</span>
+                <span class="mut">التليفون: {{ ch.oldPhone || 'فارغ' }} ← {{ ch.newPhone || 'فارغ' }}</span>
+                <span v-if="ch.phoneNote" class="mut" style="color:var(--bad)">{{ ch.phoneNote }}</span>
+              </label>
+            </div>
+            <div v-if="bankPreview.excluded.length" style="margin-top:10px">
+              <h4 style="margin:0 0 6px">المستبعدون ({{ num(bankPreview.excluded.length) }}) — لن يتغيروا</h4>
+              <div style="max-height:220px;overflow:auto;border:1px solid var(--bd)">
+                <div v-for="(x, i) in bankPreview.excluded" :key="i" style="display:flex;gap:8px;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid var(--bd)">
+                  <span>{{ x.name }}</span>
+                  <span class="mut">{{ x.reason }}</span>
+                </div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px">
+              <button class="btn" :disabled="!bankSelected.length" @click="A.bankConfirm">تأكيد التطبيق</button>
+              <button class="btn s" @click="A.bankCancel">إلغاء</button>
+            </div>
+          </div>
+          <p v-if="bankError" class="mut" style="color:var(--bad)">{{ bankError }}</p>
         </div>
       </div>
       <div class="card">

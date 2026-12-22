@@ -166,6 +166,7 @@ var amanCore = (() => {
     alertsEnabled: () => alertsEnabled,
     annotateRecon: () => annotateRecon,
     appendAudit: () => appendAudit,
+    applyBankCodePhone: () => applyBankCodePhone,
     applyBulkDupExitReq: () => applyBulkDupExitReq,
     applyBulkRaiseMin: () => applyBulkRaiseMin,
     applyBulkShiftStart: () => applyBulkShiftStart,
@@ -292,6 +293,7 @@ var amanCore = (() => {
     moveFromRow: () => moveFromRow,
     nm: () => nm,
     normalizeAr: () => normalizeAr,
+    normalizeBankPhone: () => normalizeBankPhone,
     normalizeConfirmWord: () => normalizeConfirmWord,
     normalizeMatchName: () => normalizeMatchName,
     normalizeS: () => normalizeS,
@@ -326,6 +328,7 @@ var amanCore = (() => {
     parseUpdatePubkey: () => parseUpdatePubkey,
     payAlerts: () => payAlerts,
     previewAlertRule: () => previewAlertRule,
+    previewBankCodePhone: () => previewBankCodePhone,
     previewBulkDupExitReq: () => previewBulkDupExitReq,
     previewBulkRaiseMin: () => previewBulkRaiseMin,
     previewBulkShiftStart: () => previewBulkShiftStart,
@@ -4643,7 +4646,8 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     "link-row": "\u0631\u0628\u0637 \u0635\u0641 \u0627\u0644\u0643\u0634\u0641 \u0628\u0645\u0648\u0638\u0641",
     "raise-wage-min": "\u0631\u0641\u0639 \u0627\u0644\u0623\u062C\u0631 \u0625\u0644\u0649 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A",
     "shift-start": "\u0646\u0642\u0644 \u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0644\u062A\u062D\u0627\u0642 \u0625\u0644\u0649 \u0623\u0648\u0644 \u0627\u0644\u0634\u0647\u0631 \u0627\u0644\u062A\u0627\u0644\u064A",
-    "clear-dup-exit": "\u0645\u0633\u062D \u0631\u0642\u0645 \u0648\u062A\u0627\u0631\u064A\u062E \u0637\u0644\u0628 \u0627\u0644\u0627\u0633\u062A\u0642\u0627\u0644\u0629 \u0627\u0644\u0645\u0643\u0631\u0631"
+    "clear-dup-exit": "\u0645\u0633\u062D \u0631\u0642\u0645 \u0648\u062A\u0627\u0631\u064A\u062E \u0637\u0644\u0628 \u0627\u0644\u0627\u0633\u062A\u0642\u0627\u0644\u0629 \u0627\u0644\u0645\u0643\u0631\u0631",
+    "bank-code-phone": "\u062A\u062D\u062F\u064A\u062B \u0627\u0644\u0623\u0643\u0648\u0627\u062F \u0627\u0644\u0628\u0646\u0643\u064A\u0629 \u0648\u0627\u0644\u062A\u0644\u064A\u0641\u0648\u0646\u0627\u062A \u0645\u0646 \u0645\u0644\u0641 \u0627\u0644\u0645\u0637\u0627\u0628\u0642\u0629"
   };
   var CHECK_BY_ID = Object.fromEntries(QUALITY_CHECKS.map((c) => [c.id, c]));
   var RECON_TYPES = ["missing", "nod", "dup", "diff", "wage", "extra", "unk", "ok"];
@@ -5158,6 +5162,141 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     if (!applied) return { ok: false, error: "\u0627\u0646\u062A\u0647\u062A \u0635\u0644\u0627\u062D\u064A\u0629 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u2014 \u062A\u063A\u064A\u0651\u0631\u062A \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u062A\u062D\u062A\u0647\u0627" };
     const detail = `${pv.title} \u2014 \u062A\u0635\u062D\u064A\u062D \u062C\u0645\u0627\u0639\u064A: \u0645\u064F\u0633\u062D \u0631\u0642\u0645 \u0648\u062A\u0627\u0631\u064A\u062E \u0637\u0644\u0628 \u0627\u0644\u0627\u0633\u062A\u0642\u0627\u0644\u0629 \u0645\u0646 ${applied} \u0645\u0648\u0638\u0641\u0627\u064B \u0646\u0634\u0637\u0627\u064B (\u0627\u0644\u0631\u0642\u0645 \u0643\u0627\u0646 \u0646\u0641\u0633\u0647 \u0631\u0642\u0645 \u0637\u0644\u0628 \u0627\u0644\u0627\u0644\u062A\u062D\u0627\u0642). ${qualityFixLogToken("dup-exit", "bulk", "clear-dup-exit")}`;
     return { ok: true, checkId: "dup-exit", title: pv.title, applied, count: applied, log: { action: QUALITY_LOG_ACTION, detail, eid: "" } };
+  }
+  var BANK_WORK_PHONE = "01201087984";
+  var digitsOnly2 = (v) => String(v == null ? "" : v).replace(/[٠-٩]/g, (d) => "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669".indexOf(d)).replace(/[۰-۹]/g, (d) => "\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9".indexOf(d)).replace(/\D/g, "");
+  function normalizeBankPhone(v) {
+    let d = digitsOnly2(v);
+    if (d.startsWith("0020")) d = "0" + d.slice(4);
+    else if (d.startsWith("20") && d.length === 12) d = "0" + d.slice(2);
+    if (!/^01[0125]\d{8}$/.test(d)) return "";
+    return d === BANK_WORK_PHONE ? "" : d;
+  }
+  function previewBankCodePhone(emps, rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    if (!list.length) return { ok: false, error: "\u0627\u0644\u0645\u0644\u0641 \u0644\u0627 \u064A\u062D\u0645\u0644 \u0635\u0641\u0648\u0641\u0627\u064B" };
+    const byNid = /* @__PURE__ */ new Map();
+    for (const e of emps || []) {
+      if (!e) continue;
+      const nid = digitsOnly2(e.nid);
+      if (nid.length === 14 && !byNid.has(nid)) byNid.set(nid, e);
+    }
+    const codeOwner = /* @__PURE__ */ new Map();
+    for (const e of emps || []) {
+      const c = String(e && e.code || "").trim();
+      if (c && !codeOwner.has(c)) codeOwner.set(c, e);
+    }
+    const nidCount = /* @__PURE__ */ new Map();
+    const newCodeCount = /* @__PURE__ */ new Map();
+    for (const r of list) {
+      const nid = digitsOnly2(r && r.nid);
+      if (nid) nidCount.set(nid, (nidCount.get(nid) || 0) + 1);
+      const c = String(r && r.code || "").trim();
+      if (c) newCodeCount.set(c, (newCodeCount.get(c) || 0) + 1);
+    }
+    const changes = [];
+    const excluded = [];
+    for (const r of list) {
+      const name = String(r && r.name || "").trim();
+      const nid = digitsOnly2(r && r.nid);
+      const newCode = String(r && r.code || "").trim();
+      const rawPhone = String(r && r.phone || "").trim();
+      const newPhone = normalizeBankPhone(rawPhone);
+      const ex = (reason) => excluded.push({ name: name || "\u2014", nid, code: newCode, phone: rawPhone, reason });
+      if (nid.length !== 14) {
+        ex("\u0631\u0642\u0645 \u0642\u0648\u0645\u064A \u063A\u064A\u0631 \u0635\u0627\u0644\u062D");
+        continue;
+      }
+      if (nidCount.get(nid) > 1) {
+        ex("\u0631\u0642\u0645 \u0642\u0648\u0645\u064A \u0645\u0643\u0631\u0631 \u0641\u064A \u0627\u0644\u0645\u0644\u0641");
+        continue;
+      }
+      const emp = byNid.get(nid);
+      if (!emp) {
+        ex("\u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F \u0641\u064A \u0623\u0645\u0627\u0646");
+        continue;
+      }
+      if (emp.status !== "active") {
+        ex("\u0645\u0648\u062C\u0648\u062F \u0644\u0643\u0646\u0647 \u0645\u0633\u062A\u0642\u064A\u0644");
+        continue;
+      }
+      if (!newCode) {
+        ex("\u0627\u0644\u0643\u0648\u062F \u0627\u0644\u0628\u0646\u0643\u064A \u0641\u0627\u0631\u063A");
+        continue;
+      }
+      if (newCodeCount.get(newCode) > 1) {
+        ex("\u0627\u0644\u0643\u0648\u062F \u0627\u0644\u0628\u0646\u0643\u064A \u0645\u0643\u0631\u0631 \u0641\u064A \u0627\u0644\u0645\u0644\u0641");
+        continue;
+      }
+      const owner = codeOwner.get(newCode);
+      if (owner && String(owner.id) !== String(emp.id)) {
+        ex(`\u0627\u0644\u0643\u0648\u062F \u064A\u0635\u0637\u062F\u0645 \u0628\u0643\u0648\u062F \u0645\u0648\u0638\u0641 \u0622\u062E\u0631 (${owner.name || "\u2014"})`);
+        continue;
+      }
+      const oldCode = String(emp.code || "").trim();
+      const oldPhone = String(emp.phone || "").trim();
+      const phoneToWrite = newPhone && newPhone !== normalizeBankPhone(oldPhone) ? newPhone : "";
+      changes.push({
+        empId: emp.id,
+        name: emp.name || name || "\u2014",
+        nid,
+        oldCode,
+        newCode,
+        codeChanged: oldCode !== newCode,
+        oldPhone,
+        newPhone: phoneToWrite || oldPhone,
+        phoneChanged: !!phoneToWrite,
+        phoneNote: rawPhone && !newPhone ? "\u062A\u0644\u064A\u0641\u0648\u0646 \u0627\u0644\u0634\u064A\u062A \u063A\u064A\u0631 \u0635\u0627\u0644\u062D \u2014 \u0644\u0646 \u064A\u064F\u0643\u062A\u0628" : ""
+      });
+    }
+    const toUpdate = changes.filter((c) => c.codeChanged || c.phoneChanged);
+    return {
+      ok: true,
+      checkId: "bank-code-phone",
+      title: QUALITY_FIX_LABELS["bank-code-phone"],
+      summary: `\u0645\u0646 ${list.length} \u0635\u0641\u0627\u064B: ${changes.length} \u0645\u0637\u0627\u0628\u0642 \u0646\u0634\u0637\u060C \u0633\u064A\u062A\u062D\u062F\u0651\u062B \u0641\u0639\u0644\u064A\u0627\u064B ${toUpdate.length} (\u0643\u0648\u062F ${changes.filter((c) => c.codeChanged).length}\u060C \u062A\u0644\u064A\u0641\u0648\u0646 ${changes.filter((c) => c.phoneChanged).length})\u060C \u0648\u0645\u0633\u062A\u0628\u0639\u062F ${excluded.length}.`,
+      count: toUpdate.length,
+      matched: changes.length,
+      total: list.length,
+      codeCount: changes.filter((c) => c.codeChanged).length,
+      phoneCount: changes.filter((c) => c.phoneChanged).length,
+      changes,
+      excluded,
+      ops: toUpdate.map((c) => ({ kind: "bank-code-phone", empId: c.empId, nid: c.nid, code: c.newCode, phone: c.phoneChanged ? c.newPhone : "" }))
+    };
+  }
+  function applyBankCodePhone(emps, rows, selectedIds, now) {
+    const pv = previewBankCodePhone(emps, rows);
+    if (!pv.ok) return pv;
+    const sel = Array.isArray(selectedIds) ? new Set(selectedIds.map(String)) : null;
+    if (sel && sel.size === 0) return { ok: false, error: "\u0644\u0645 \u062A\u062E\u062A\u0631 \u0623\u064A \u0645\u0648\u0638\u0641 \u2014 \u062D\u062F\u0651\u062F \u0645\u0648\u0638\u0641\u0627\u064B \u0648\u0627\u062D\u062F\u0627\u064B \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644" };
+    const stamp = Number(now) > 0 ? Number(now) : Date.now();
+    let applied = 0;
+    let codes = 0;
+    let phones = 0;
+    for (const op of pv.ops) {
+      if (sel && !sel.has(String(op.empId))) continue;
+      const emp = findEmp2(emps, op.empId);
+      if (!emp || emp.status !== "active" || digitsOnly2(emp.nid) !== op.nid) continue;
+      let touched = false;
+      if (String(emp.code || "").trim() !== op.code) {
+        emp.code = op.code;
+        codes++;
+        touched = true;
+      }
+      if (op.phone && normalizeBankPhone(emp.phone) !== op.phone) {
+        emp.phone = op.phone;
+        phones++;
+        touched = true;
+      }
+      if (touched) {
+        emp._u = stamp;
+        applied++;
+      }
+    }
+    if (!applied) return { ok: false, error: "\u0644\u0627 \u062A\u063A\u064A\u064A\u0631\u0627\u062A \u0642\u0627\u0628\u0644\u0629 \u0644\u0644\u062A\u0637\u0628\u064A\u0642 \u2014 \u0631\u0627\u062C\u0639 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u0648\u0627\u0644\u0645\u0633\u062A\u0628\u0639\u062F\u064A\u0646" };
+    const detail = `${pv.title} \u2014 \u062A\u062D\u062F\u064A\u062B \u062C\u0645\u0627\u0639\u064A: \u062D\u064F\u062F\u0651\u062B ${applied} \u0645\u0648\u0638\u0641\u0627\u064B \u0646\u0634\u0637\u0627\u064B (\u0623\u0643\u0648\u0627\u062F \u0628\u0646\u0643\u064A\u0629 ${codes}\u060C \u062A\u0644\u064A\u0641\u0648\u0646\u0627\u062A ${phones}) \u0628\u0627\u0644\u0645\u0637\u0627\u0628\u0642\u0629 \u0628\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A \u0645\u0646 \u0645\u0644\u0641 \u0627\u0644\u0645\u0637\u0627\u0628\u0642\u0629. ${qualityFixLogToken("bank-code-phone", "bulk", "bank-code-phone")}`;
+    return { ok: true, checkId: "bank-code-phone", title: pv.title, applied, codes, phones, count: applied, excluded: pv.excluded.length, log: { action: QUALITY_LOG_ACTION, detail, eid: "" } };
   }
   var fmtDate = (iso) => String(iso || "").slice(0, 10) + " " + String(iso || "").slice(11, 16);
   var fmtSize = (bytes) => {
