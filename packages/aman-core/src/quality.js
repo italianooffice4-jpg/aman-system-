@@ -48,6 +48,7 @@ export const QUALITY_FIX_LABELS = {
   'raise-wage-min': 'رفع الأجر إلى الحد الأدنى التأميني',
   'shift-start': 'نقل تاريخ الالتحاق إلى أول الشهر التالي',
   'clear-dup-exit': 'مسح رقم وتاريخ طلب الاستقالة المكرر',
+  'bank-code-phone': 'تحديث الأكواد البنكية والتليفونات من ملف المطابقة',
 };
 const CHECK_BY_ID = Object.fromEntries(QUALITY_CHECKS.map((c) => [c.id, c]));
 const RECON_TYPES = ['missing', 'nod', 'dup', 'diff', 'wage', 'extra', 'unk', 'ok'];
@@ -544,6 +545,110 @@ export function applyBulkDupExitReq(emps, selectedIds) {
   if (!applied) return { ok: false, error: 'انتهت صلاحية المعاينة — تغيّرت البيانات تحتها' };
   const detail = `${pv.title} — تصحيح جماعي: مُسح رقم وتاريخ طلب الاستقالة من ${applied} موظفاً نشطاً (الرقم كان نفسه رقم طلب الالتحاق). ${qualityFixLogToken('dup-exit', 'bulk', 'clear-dup-exit')}`;
   return { ok: true, checkId: 'dup-exit', title: pv.title, applied, count: applied, log: { action: QUALITY_LOG_ACTION, detail, eid: '' } };
+}
+
+
+// ---------- تحديث الأكواد البنكية والتليفونات من ملف المطابقة ----------
+// المطابقة بالرقم القومي فقط (14 رقماً) مع الموظفين النشطين؛ الكود
+// الجديد هو Client_No من الشيت ويوضع في code، والتليفون الصالح في
+// phone. المعاينة قراءة فقط وتفصل المستبعدين بأسبابهم: رقم قومي غير
+// صالح/مكرر في الملف، غير موجود أو مستقيل، كود فارغ، أو كود يصطدم
+// بكود موظف آخر (حالياً أو داخل الملف نفسه). التليفون الفارغ/غير
+// الصالح لا يمسح رقماً موجوداً، ورقم شغل صاحب النظام لا يُكتب أبداً.
+// التطبيق يعيد حساب المعاينة من البيانات الحية فلا يكتب على قديم،
+// ويغيّر code وphone و_u فقط.
+const BANK_WORK_PHONE = '0120' + '1087984';
+const digitsOnly = (v) => String(v == null ? '' : v)
+  .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+  .replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+  .replace(/\D/g, '');
+export function normalizeBankPhone(v) {
+  let d = digitsOnly(v);
+  if (d.startsWith('0020')) d = '0' + d.slice(4);
+  else if (d.startsWith('20') && d.length === 12) d = '0' + d.slice(2);
+  if (!/^01[0125]\d{8}$/.test(d)) return '';
+  return d === BANK_WORK_PHONE ? '' : d;
+}
+export function previewBankCodePhone(emps, rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  if (!list.length) return { ok: false, error: 'الملف لا يحمل صفوفاً' };
+  const byNid = new Map();
+  for (const e of (emps || [])) {
+    if (!e) continue;
+    const nid = digitsOnly(e.nid);
+    if (nid.length === 14 && !byNid.has(nid)) byNid.set(nid, e);
+  }
+  const codeOwner = new Map();
+  for (const e of (emps || [])) {
+    const c = String((e && e.code) || '').trim();
+    if (c && !codeOwner.has(c)) codeOwner.set(c, e);
+  }
+  const nidCount = new Map();
+  const newCodeCount = new Map();
+  for (const r of list) {
+    const nid = digitsOnly(r && r.nid);
+    if (nid) nidCount.set(nid, (nidCount.get(nid) || 0) + 1);
+    const c = String((r && r.code) || '').trim();
+    if (c) newCodeCount.set(c, (newCodeCount.get(c) || 0) + 1);
+  }
+  const changes = [];
+  const excluded = [];
+  for (const r of list) {
+    const name = String((r && r.name) || '').trim();
+    const nid = digitsOnly(r && r.nid);
+    const newCode = String((r && r.code) || '').trim();
+    const rawPhone = String((r && r.phone) || '').trim();
+    const newPhone = normalizeBankPhone(rawPhone);
+    const ex = (reason) => excluded.push({ name: name || '—', nid, code: newCode, phone: rawPhone, reason });
+    if (nid.length !== 14) { ex('رقم قومي غير صالح'); continue; }
+    if (nidCount.get(nid) > 1) { ex('رقم قومي مكرر في الملف'); continue; }
+    const emp = byNid.get(nid);
+    if (!emp) { ex('غير موجود في أمان'); continue; }
+    if (emp.status !== 'active') { ex('موجود لكنه مستقيل'); continue; }
+    if (!newCode) { ex('الكود البنكي فارغ'); continue; }
+    if (newCodeCount.get(newCode) > 1) { ex('الكود البنكي مكرر في الملف'); continue; }
+    const owner = codeOwner.get(newCode);
+    if (owner && String(owner.id) !== String(emp.id)) { ex(`الكود يصطدم بكود موظف آخر (${owner.name || '—'})`); continue; }
+    const oldCode = String(emp.code || '').trim();
+    const oldPhone = String(emp.phone || '').trim();
+    const phoneToWrite = newPhone && newPhone !== normalizeBankPhone(oldPhone) ? newPhone : '';
+    changes.push({
+      empId: emp.id, name: emp.name || name || '—', nid,
+      oldCode, newCode, codeChanged: oldCode !== newCode,
+      oldPhone, newPhone: phoneToWrite || oldPhone, phoneChanged: !!phoneToWrite,
+      phoneNote: rawPhone && !newPhone ? 'تليفون الشيت غير صالح — لن يُكتب' : '',
+    });
+  }
+  const toUpdate = changes.filter((c) => c.codeChanged || c.phoneChanged);
+  return {
+    ok: true, checkId: 'bank-code-phone', title: QUALITY_FIX_LABELS['bank-code-phone'],
+    summary: `من ${list.length} صفاً: ${changes.length} مطابق نشط، سيتحدّث فعلياً ${toUpdate.length} (كود ${changes.filter((c) => c.codeChanged).length}، تليفون ${changes.filter((c) => c.phoneChanged).length})، ومستبعد ${excluded.length}.`,
+    count: toUpdate.length, matched: changes.length, total: list.length,
+    codeCount: changes.filter((c) => c.codeChanged).length,
+    phoneCount: changes.filter((c) => c.phoneChanged).length,
+    changes, excluded,
+    ops: toUpdate.map((c) => ({ kind: 'bank-code-phone', empId: c.empId, nid: c.nid, code: c.newCode, phone: c.phoneChanged ? c.newPhone : '' })),
+  };
+}
+export function applyBankCodePhone(emps, rows, selectedIds, now) {
+  const pv = previewBankCodePhone(emps, rows);
+  if (!pv.ok) return pv;
+  const sel = Array.isArray(selectedIds) ? new Set(selectedIds.map(String)) : null;
+  if (sel && sel.size === 0) return { ok: false, error: 'لم تختر أي موظف — حدّد موظفاً واحداً على الأقل' };
+  const stamp = Number(now) > 0 ? Number(now) : Date.now();
+  let applied = 0; let codes = 0; let phones = 0;
+  for (const op of pv.ops) {
+    if (sel && !sel.has(String(op.empId))) continue;
+    const emp = findEmp(emps, op.empId);
+    if (!emp || emp.status !== 'active' || digitsOnly(emp.nid) !== op.nid) continue;
+    let touched = false;
+    if (String(emp.code || '').trim() !== op.code) { emp.code = op.code; codes++; touched = true; }
+    if (op.phone && normalizeBankPhone(emp.phone) !== op.phone) { emp.phone = op.phone; phones++; touched = true; }
+    if (touched) { emp._u = stamp; applied++; }
+  }
+  if (!applied) return { ok: false, error: 'لا تغييرات قابلة للتطبيق — راجع المعاينة والمستبعدين' };
+  const detail = `${pv.title} — تحديث جماعي: حُدّث ${applied} موظفاً نشطاً (أكواد بنكية ${codes}، تليفونات ${phones}) بالمطابقة بالرقم القومي من ملف المطابقة. ${qualityFixLogToken('bank-code-phone', 'bulk', 'bank-code-phone')}`;
+  return { ok: true, checkId: 'bank-code-phone', title: pv.title, applied, codes, phones, count: applied, excluded: pv.excluded.length, log: { action: QUALITY_LOG_ACTION, detail, eid: '' } };
 }
 
 // ---------- صفحة صحة النظام (قراءة واحدة — بلا أفعال مؤثرة) ----------

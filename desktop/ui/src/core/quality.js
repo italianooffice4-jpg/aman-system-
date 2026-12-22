@@ -217,3 +217,23 @@ export function listMonthEndStartGroups() {
   if (!c) return { ok: false, error: 'الحزمة غير محدَّثة — أعد بناء التطبيق' };
   try { return { ok: true, groups: c.listMonthEndStartGroups(S.emps || [], S.companies || []) }; } catch (e) { return { ok: false, error: 'تعذر حساب المجموعات' }; }
 }
+
+// ---------- تحديث الأكواد البنكية والتليفونات من ملف المطابقة ----------
+// نفس مسار التصحيحات الجماعية: معاينة من النواة على صفوف الملف، ثم
+// تطبيق + lg + save؛ والموافقة بكتابة «تأكيد» في الواجهة قبل الاستدعاء.
+export function previewBankCodePhone(rows) {
+  const c = core();
+  if (!c || typeof c.previewBankCodePhone !== 'function') return { ok: false, error: 'الحزمة غير محدَّثة — أعد بناء التطبيق' };
+  try { return c.previewBankCodePhone(S.emps || [], rows || []); } catch (e) { return { ok: false, error: 'تعذرت المعاينة' }; }
+}
+
+export function applyBankCodePhone(rows, selectedIds) {
+  const c = core();
+  if (!c || typeof c.applyBankCodePhone !== 'function') return { ok: false, error: 'الحزمة غير محدَّثة — أعد بناء التطبيق' };
+  let res;
+  try { res = c.applyBankCodePhone(S.emps || [], rows || [], selectedIds, Date.now()); } catch (e) { return { ok: false, error: 'تعذر التطبيق' }; }
+  if (!res || !res.ok) return res || { ok: false, error: 'تعذر التطبيق' };
+  try { if (typeof lg === 'function') lg(res.log.action, res.log.detail, res.log.eid); } catch (e) { /* لا شيء */ }
+  try { if (typeof save === 'function') save(); } catch (e) { /* لا شيء */ }
+  return res;
+}
