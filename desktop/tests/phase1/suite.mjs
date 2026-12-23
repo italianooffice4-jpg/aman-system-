@@ -313,18 +313,21 @@ console.log('\n[20/46] طرق العرض والبحث الفوري في الصف
 }
 
 /* ---------- 8) settings mount ---------- */
-console.log('\n[14] الإعدادات: حاوية البطاقات الجديدة');
+console.log('\n[14] الإعدادات: الشكل الجديد افتراضيًا بحقول المزامنة');
 {
   const { page, errors } = await open(browser, { prelude: null });
-  await page.evaluate(() => { window.__mounted = 0; AmanUI.mountSettings = (el) => { window.__mounted++; el.setAttribute('data-ok', '1'); }; nv('set'); });
-  await sleep(page, 200);
-  const r = await page.evaluate(() => { const el = document.getElementById('vue-set'); return { mounted: window.__mounted, ok: el && el.getAttribute('data-ok'), parentCls: el && el.parentElement.className, spans: el && el.style.gridColumn }; });
-  ok('حاوية vue-set داخل شبكة الإعدادات وتُركَّب مرة واحدة', r.mounted === 1 && r.ok === '1' && /grid/.test(r.parentCls) && /1/.test(r.spans), r);
-  ok('بطاقات الإعدادات القديمة سليمة', await page.evaluate(() => document.getElementById('view').textContent.includes('معدلات الاشتراك')));
+  await page.evaluate(() => nv('set'));
+  await sleep(page, 800);
+  const r = await page.evaluate(() => ({ txt: document.getElementById('view').textContent, fields: ['cl_url', 'cl_key', 'cl_em', 'cl_pw'].every(id => { const i = document.getElementById(id); return i && !i.disabled; }) }));
+  ok('الإعدادات تفتح بالشكل الجديد افتراضيًا (بلا مفتاح محفوظ)', r.txt.includes('الحماية والمظهر والنسخة الاحتياطية') && r.txt.includes('دليل الاستخدام'), r.txt.slice(0, 200));
+  ok('حقول دخول المزامنة كاملة وقابلة للإدخال في الشكل الجديد', r.fields && r.txt.includes('المزامنة السحابية (Supabase)'), r.fields);
+  ok('بطاقات الإعدادات سليمة', r.txt.includes('معدلات الاشتراك'));
   await page.close();
-  const p2 = await open(browser);   // محاكاة حزمة قديمة بدون mountSettings (main.js يعرّفها دائمًا، فنلغيها هنا قبل التنقل)
-  await p2.page.evaluate(() => { window.AmanUI.mountSettings = undefined; nv('set'); }); await sleep(p2.page, 150);
-  ok('بدون mountSettings: الإعدادات القديمة بلا حاوية زائدة', await p2.page.evaluate(() => !document.getElementById('vue-set') && document.getElementById('view').textContent.includes('معدلات الاشتراك')));
+  const p2 = await open(browser);   // الشكل القديم ما زال متاحًا بزر التبديل وبحاوية بطاقاته
+  await p2.page.evaluate(() => { window.__mounted = 0; AmanUI.mountSettings = (el) => { window.__mounted++; el.setAttribute('data-ok', '1'); }; amanSwitchSet(false); });
+  await sleep(p2.page, 400);
+  const r2 = await p2.page.evaluate(() => { const el = document.getElementById('vue-set'); return { mounted: window.__mounted, ok: el && el.getAttribute('data-ok'), txt: document.getElementById('view').textContent }; });
+  ok('الشكل القديم: حاوية vue-set تُركَّب مرة واحدة وبطاقاته سليمة', r2.mounted === 1 && r2.ok === '1' && r2.txt.includes('معدلات الاشتراك'), r2);
   await p2.page.close();
 }
 
