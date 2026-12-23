@@ -66,8 +66,8 @@ const repD = read('desktop/src/merge/aman-v15-reports.js');
 const repA = read('android/src/merge/aman-v15-reports.js');
 check('الغراء متطابق بين الديسكتوب والأندرويد', repD === repA);
 for (const [name, needle] of [
-  ['buildXlsx تبني بلا حفظ', 'function buildXlsx(sheets)'],
-  ['saveXlsx تعيد استخدام buildXlsx', 'const data = buildXlsx(sheets);'],
+  ['buildXlsx تبني بلا حفظ', 'async function buildXlsx(sheets, title, sub)'],
+  ['saveXlsx تعيد استخدام buildXlsx', 'const data = await buildXlsx(sheets, title || filename, sub);'],
   ['doPdf ترجع النتيجة {ok, path}', "return { ok: false, reason: 'print-frame' }"],
   ['shareFile المنفذ موجود', 'async function shareFile(o)'],
   ['shareFile: مسار native عبر Filesystem + Share', "P.Filesystem.writeFile({ path: filename, data: b64Of(bytes), directory: 'CACHE' })"],
@@ -94,7 +94,7 @@ for (const [name, needle] of [
   ['monthlyPdfFile يرجع {ok, path}', 'async function monthlyPdfFile()'],
   ['نافذة مشاركة المحاسب موجودة', 'function monthlyShare()'],
   ['نافذة مشاركة المحاسب تُبنى ولو لم يُعرض التقرير بعد', 'if (!b) { b = monthlyData(); if (!b) return; }'],
-  ['xlsxBytes على تقارير المعاينة (شهري/يناير/مرتبات/إداري/منشئ)', 'xlsxBytes: () => buildXlsx(sheets)'],
+  ['xlsxBytes على تقارير المعاينة (شهري/يناير/مرتبات/إداري/منشئ)', 'xlsxBytes: () => buildXlsx(sheets, title)'],
   ['AmanRpt يصدّر دوال المشاركة', 'shareFile, shareFiles, shareSavedFile, shareCurrent, shareMonthlyXlsx, shareMonthlyPdf, shareMonthlyBoth, monthlyShare, monthlyExportChoice, monthlyExportSave, monthlyExportShare, monthlyXlsxBuffer, monthlyPdfFile'],
   ['window.AmanShare مكشوفة', 'window.AmanShare = { shareFile, shareSavedFile, shareCurrent };'],
   ['رقم المحاسب يُقرأ من ins_wa_acct', "localStorage.getItem('ins_wa_acct')"],
