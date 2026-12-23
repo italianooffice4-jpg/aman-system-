@@ -686,7 +686,7 @@ console.log('\n— W3-8: شاشة الإعدادات —');
   for (const plat of ['desktop', 'android']) {
     const v13 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
     check(`W3-8.2a: التغليف (${plat}) يضم set في amanVuePages`, /amanVuePages = \[[^\]]*'set'[^\]]*\]/.test(v13));
-    check(`W3-8.2b: التغليف (${plat}) يعرّف set بمفتاح افتراضي مفتوح (true)`, /set: \['Set', 'mountSet', 'الإعدادات', true\]/.test(v13));
+    check(`W3-8.2b: التغليف (${plat}) يعرّف set بمفتاح افتراضي مغلق (false)`, /set: \['Set', 'mountSet', 'الإعدادات', false\]/.test(v13));
     check(`W3-8.2c: التغليف (${plat}) يعرّف معالج الفشل وزر التبديل لكل صفحة`, /window\['aman' \+ N \+ 'Fail'\]/.test(v13) && /window\['amanSwitch' \+ N\]/.test(v13));
     const inst = readFileSync(path.join(ROOT, plat, 'ui', 'src', 'core', 'install.js'), 'utf8');
     check(`W3-8.2d: تغليف البطاقات (${plat}) ما زال يلحق vue-set بالقديم عبر mountSettings`, inst.includes('R.set.__amanSettingsWrapped') && inst.includes('mountSettings(el)') && inst.includes('vue-set'));

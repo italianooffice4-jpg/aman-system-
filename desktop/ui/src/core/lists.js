@@ -6,7 +6,7 @@ export const digits = (s) => dig(s).replace(/\D/g, '');
 export const normAr = (s) => dig(s).toLowerCase().replace(/[\u064B-\u065F]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
 export const todayIso = () => (typeof today === 'function' ? today() : new Date().toISOString().slice(0, 10));
 export const dayDiff = (iso, from) => Math.round((new Date(iso + 'T00:00:00') - new Date((from || todayIso()) + 'T00:00:00')) / 864e5);
-export const addMonths = (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); };
+export const addMonths = (iso, n) => { const d = new Date(iso + 'T00:00:00'); if (isNaN(d)) return ''; d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); };
 export const clampWage = (w, cfg) => Math.min(Math.max(+w || 0, +cfg.min || 0), +cfg.max || Infinity);
 export function contrib(wage, cfg) {
   const w = clampWage(wage, cfg);
@@ -50,6 +50,8 @@ export const endServiceEstimate = (e) => { // تقديري داخلي: شهر ع
 export function birthFromNid(nid) {
   const n = digits(nid); if (!/^[23]\d{13}$/.test(n)) return '';
   const y = (n[0] === '2' ? 1900 : 2000) + +n.slice(1, 3);
+  const mo = +n.slice(3, 5), dy = +n.slice(5, 7);
+  if (mo < 1 || mo > 12 || dy < 1 || dy > 31) return '';
   return y + '-' + n.slice(3, 5) + '-' + n.slice(5, 7);
 }
 export function retireDate(e, cfg) {
