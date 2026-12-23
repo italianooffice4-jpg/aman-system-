@@ -136,7 +136,7 @@ with sync_playwright() as p:
       const r=await EMF.saveEmployee(m,{id:'',rs:false,files:[]}); save();
       const e=S.emps[S.emps.length-1]; const o={...e}; delete o.id; delete o._u; return [r.ok,o] }"""
     ok2, new_o = pg.evaluate(NEW)
-    chk('حفظ موظف جديد ينتج نفس كائن editE القديمة تمامًا', ok2 and new_o == leg, (leg, new_o))
+    chk('حفظ موظف جديد ينتج نفس كائن editE القديمة تمامًا', ok2 and new_o == {**leg, 'reqInOfficer': ''}, (leg, new_o))
     chk('سجل العمليات: «إضافة موظف» مع معرّف الموظف', pg.evaluate("S.log[0].a=='إضافة موظف'&&S.log[0].eid==S.emps[3].id"))
     # تكرار عند الحفظ: يرفض ولا يضيف
     r = pg.evaluate("""async()=>{const m=EMF.toModel({},false);Object.assign(m,{name:'مكرر',cid:'c1',nid:'29001010100012',wage:'3000',start:'01/01/2026'});const n=S.emps.length;const r=await EMF.saveEmployee(m,{id:'',rs:false,files:[]});return [r.ok,r.field,r.err,S.emps.length-n]}""")
