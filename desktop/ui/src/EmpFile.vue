@@ -65,9 +65,9 @@ const active = computed(() => !!e.value && e.value.status === 'active');
 const dataRows = computed(() => {
   const x = e.value; if (!x) return [];
   const rows = [['رقم الملف', info.value.fno], ['رسالة التأكيد', info.value.cf], ['الكود', x.code, 'c'], ['الوظيفة', x.job], ['الرقم التأميني', mv(x.insno), 'c'], ['الرقم القومي', mv(x.nid), 'c'],
-    ['تاريخ الالتحاق', isoToDmy(x.start)], ['طلب الالتحاق', [x.reqIn, isoToDmy(x.reqInDate)].filter(Boolean).join(' — ')]];
+    ['تاريخ الالتحاق', isoToDmy(x.start)], ['طلب الالتحاق', [x.reqIn, isoToDmy(x.reqInDate), x.reqInOfficer ? 'عند ' + x.reqInOfficer : ''].filter(Boolean).join(' — ')]];
   if (nid.value.state === 'ok') rows.push(['تاريخ الميلاد والسن', isoToDmy(nid.value.birth) + ' (' + nid.value.age + ' سنة)'], ['النوع · محافظة الميلاد', nid.value.gender + ' · ' + nid.value.gov]);
-  if (x.status === 'resigned') rows.push(['تاريخ انتهاء الخدمة', isoToDmy(x.end)], ['نوع انتهاء الخدمة', x.rtype || 'استقالة'], ['طلب ' + (x.rtype || 'الاستقالة'), [x.reqOut, isoToDmy(x.reqOutDate)].filter(Boolean).join(' — ')]);
+  if (x.status === 'resigned') rows.push(['تاريخ انتهاء الخدمة', isoToDmy(x.end)], ['نوع انتهاء الخدمة', x.rtype || 'استقالة'], ['طلب ' + (x.rtype || 'الاستقالة'), [x.reqOut, isoToDmy(x.reqOutDate), x.reqOutOfficer ? 'عند ' + x.reqOutOfficer : ''].filter(Boolean).join(' — ')]);
   EXTRA.forEach(([k, l]) => { if (x[k]) rows.push([l, x[k]]); });
   return rows;
 });
