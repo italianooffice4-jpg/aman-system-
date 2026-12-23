@@ -18,7 +18,7 @@ window.amanVuePageDefs = {
   log: { key: 'ins_ui_log', defOn: true },
   cars: { key: 'ins_ui_cars', defOn: true },
   asst: { key: 'ins_ui_asst', defOn: false },
-  set: { key: 'ins_ui_set', defOn: false },
+  set: { key: 'ins_ui_set', defOn: true },
   frm: { key: 'ins_ui_frm', defOn: false, guard: () => typeof FSPEC !== 'undefined' && !!FSPEC },
   rec: { key: 'ins_ui_rec', defOn: true },
   // رسايل الهيئة (NOSI): شاشة Vue فقط بلا شكل قديم — defOn: true
@@ -178,7 +178,7 @@ window.amanGoVue = (v) => {
    نفس شبكة الأمان: الحزمة غير مبنية أو خطأ وقت العرض ← الصفحة القديمة كما هي. مفاتيح التبديل: ins_ui_comp / ins_ui_req / ins_ui_fin / ins_ui_log ('0' = القديم).
    الموجة 3، PR 3-1: تراخيص السيارات (cars) بنفس العقد — لكن مفتاحها ins_ui_cars افتراضياً '0' (الشكل القديم) حسب المسودة §4.1/2: لا قلب تلقائي لأي شاشة جديدة؛ القلب بقرار صريح بعد البوابة.
    الموجة 3، PR 3-2: المساعد الشخصي (asst) بنفس العقد ومفتاحه ins_ui_asst افتراضياً '0' (الشكل القديم) — واجهة فقط؛ منطق المحادثة (chatSend → desk.ai) يبقى خارج Vue.
-   الموجة 3، PR 3-3: الإعدادات كاملة (set) بنفس العقد ومفتاحها ins_ui_set افتراضياً '0' (الشكل القديم) — واجهة فقط؛ منطق المصادقة (الدخول/تغيير كلمة السر) والقفل (PIN) يبقى خارج Vue تماماً.
+   الموجة 3، PR 3-3: الإعدادات كاملة (set) بنفس العقد ومفتاحها ins_ui_set افتراضياً الشكل الجديد (حقول المزامنة كاملة في SetPage) — واجهة فقط؛ منطق المصادقة (الدخول/تغيير كلمة السر) والقفل (PIN) يبقى خارج Vue تماماً.
    الموجة 3، PR 3-4: استمارات التأمينات (frm) بنفس العقد ومفتاحها ins_ui_frm افتراضياً '0' (الشكل القديم) — عرض وطباعة فقط؛ منطق الطباعة (frmPrint/fmDoc/fmPage) يبقى خارج Vue، والتحقق من الطباعة A4 يدوي على طابعة فعلية قبل القلب. الحارس guard: لا تُركَّب Vue قبل تحميل FSPEC كسولاً (aman-v15-forms.js يغلّف R.frm قبله) فيُعرض الشكل القديم مع «جارٍ تحميل الاستمارات…» حتى تكتمل.
    الموجة 3، PR 3-5: مطابقة كشوف المرتبات (rec) بنفس العقد ومفتاحها ins_ui_rec افتراضياً '0' (الشكل القديم) — عرض فقط؛ محرك المطابقة (reconAll + TT/GOOD + TOL=1) يبقى خارج Vue، والبوابة مرور الحزمة الذهبية للمطابقة 12/12. بلا قلب قبلها.
    ====================================================================== */
@@ -198,7 +198,7 @@ window.amanGoVue = (v) => {
   R.insp = R.insp || function () {
     return '<div class="card">شاشة «تفتيش» متاحة في الشكل الجديد فقط — حدّث التطبيق إلى أحدث إصدار.</div>';
   };
-  const defs = { comp: ['Comp', 'mountComp', 'الشركات'], req: ['Req', 'mountReq', 'طلبات الدخول'], fin: ['Fin', 'mountFin', 'التقارير المالية'], log: ['Log', 'mountLog', 'سجل العمليات'], cars: ['Cars', 'mountCars', 'تراخيص السيارات', true], asst: ['Asst', 'mountAsst', 'المساعد الشخصي', false], set: ['Set', 'mountSet', 'الإعدادات', false], frm: ['Frm', 'mountFrm', 'استمارات التأمينات', false, () => typeof FSPEC !== 'undefined' && !!FSPEC], rec: ['Rec', 'mountRec', 'مطابقة كشوف المرتبات', true], nosi: ['Nosi', 'mountNosi', 'رسايل الهيئة', true], abs: ['Abs', 'mountAbs', 'حالات الانقطاع', true], lists: ['Lists', 'mountLists', 'مركز الإضافات', true], insp: ['Insp', 'mountInsp', 'تفتيش', true] };
+  const defs = { comp: ['Comp', 'mountComp', 'الشركات'], req: ['Req', 'mountReq', 'طلبات الدخول'], fin: ['Fin', 'mountFin', 'التقارير المالية'], log: ['Log', 'mountLog', 'سجل العمليات'], cars: ['Cars', 'mountCars', 'تراخيص السيارات', true], asst: ['Asst', 'mountAsst', 'المساعد الشخصي', false], set: ['Set', 'mountSet', 'الإعدادات', true], frm: ['Frm', 'mountFrm', 'استمارات التأمينات', false, () => typeof FSPEC !== 'undefined' && !!FSPEC], rec: ['Rec', 'mountRec', 'مطابقة كشوف المرتبات', true], nosi: ['Nosi', 'mountNosi', 'رسايل الهيئة', true], abs: ['Abs', 'mountAbs', 'حالات الانقطاع', true], lists: ['Lists', 'mountLists', 'مركز الإضافات', true], insp: ['Insp', 'mountInsp', 'تفتيش', true] };
   Object.keys(defs).forEach((page) => {
     const [N, mountFn, title, defOn = true, guard] = defs[page], legacy = R[page], boxId = 'vue-' + page, key = 'ins_ui_' + page;
     const on = () => window.amanVuePageOn(page);

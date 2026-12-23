@@ -5,10 +5,11 @@
 // وبيانات مقدم الطلب AP/saveApp، وترقيم الملفات fnFreeze/sortFn،
 // وبطاقات SettingsExtra الملحقة أصلاً بالقديم) ونفس الإجراءات
 // القديمة — بلا تغيير في البيانات ولا في المنطق ولا في الشكل.
-// بطاقات البيانات والبنية التحتية (النسخ الاحتياطي، والمزامنة
-// السحابية، والمرآة العلائقية، وبطاقة التدرج، وتطبيق الويب التقدمي)
-// نُقلت من هنا إلى شاشة «البيانات والنسخ الاحتياطي»
-// (aman-v15-data.js) — بلا تغيير في سلوكها أو مفاتيحها. بطاقتا الطباعة والمكتبة
+// بطاقة المزامنة السحابية بحقول دخولها كاملة هنا في الإعدادات
+// بالشكل الجديد (نفس معرفات القديم cl_url/cl_key/cl_em/cl_pw ونفس
+// دواله cloudConnect/cloudSync/cloudOff/cloudStat بلا أي منطق جديد)،
+// وهي الافتراضية. باقي بطاقات البيانات (المرآة والتدرج وPWA) في
+// شاشة «البيانات والنسخ الاحتياطي» (aman-v15-data.js). بطاقتا الطباعة والمكتبة
 // (aman-v12-library.js، سطح مكتب فقط: لا وجود لهما على أندرويد أصلاً)
 // تُعرضان بشرط window.desk.libInfo نفسه، وتُملآن من desk.libStats()
 // وdesk.cfgGet()/desk.printers() كما يفعل refreshCard/refreshPc،
@@ -103,6 +104,16 @@ const aiExtraSet = computed(() => {
 const waAcctVal = computed(() => {
   ver.value;
   try { return localStorage.getItem('ins_wa_acct') || ''; } catch (e) { return ''; }
+});
+// المزامنة السحابية: نفس حالة القديم (CL) ونفس دواله، بلا منطق جديد.
+const cloudVal = computed(() => {
+  ver.value;
+  try { return (typeof CL !== 'undefined' && CL.get()) || {}; } catch (e) { return {}; }
+});
+const cloudOn = computed(() => !!cloudVal.value.at);
+const cloudStatHtml = computed(() => {
+  ver.value;
+  try { return (typeof cloudStat === 'function') ? cloudStat() : ''; } catch (e) { return ''; }
 });
 // الموجة 5 — المرحلة 5-4: مفتاح لوحة جودة البيانات (في التقارير المالية) وصفحة صحة النظام (في شاشة البيانات والنسخ) — (L1، افتراضياً مغلق).
 // المساعد الصوتي (15.11.21): النطق والبحث الحساس — مقفلان افتراضياً.
@@ -504,6 +515,10 @@ const A = {
     } catch (e) {}
     refresh();
   },
+  cloudLogin: () => cloudConnect('login'),
+  cloudSignup: () => cloudConnect('signup'),
+  cloudSyncNow: () => cloudSync(true),
+  cloudOff: () => cloudOff(),
   old: () => amanSwitchSet(false),
   lockSetup: () => amanLock.setupPin(),
   lockNow: () => amanLock.lock('manual'),
@@ -815,6 +830,21 @@ defineExpose({ refresh });
         <input type="number" min="0" max="600" :value="lockKiosk.rotate || 0" style="max-width:120px" @change="A.lockKRotate">
         <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="lockKiosk.auto" @change="A.lockKAuto"> يستمر وضع Kiosk بعد إعادة تشغيل البرنامج (يلزم «تذكرني على هذا الجهاز» عند الدخول)</label>
         <div style="margin-top:12px"><button class="btn" @click="A.lockKiosk">بدء وضع Kiosk</button></div>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('layers', 18)"></span> المزامنة السحابية (Supabase)</h3>
+        <p class="mut">تجعل بياناتك واحدة بين الكمبيوتر والهاتف. تعمل في نسخة سطح المكتب ونسخة الهاتف (وليس داخل صفحة Claude). المستندات المرفوعة لا تُزامَن.</p>
+        <div id="cl_stat" v-html="cloudStatHtml"></div>
+        <label class="mut">رابط المشروع (Project URL)</label><input id="cl_url" placeholder="https://xxxx.supabase.co" :value="cloudVal.url || ''" :disabled="cloudOn">
+        <label class="mut">المفتاح العام (anon public key)</label><input id="cl_key" :value="cloudVal.key || ''" :disabled="cloudOn">
+        <template v-if="cloudOn">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" @click="A.cloudSyncNow"><span v-html="icon('refresh', 15)"></span> مزامنة الآن</button><button class="btn s d" @click="A.cloudOff">قطع الاتصال</button></div>
+        </template>
+        <template v-else>
+          <label class="mut">البريد الإلكتروني</label><input id="cl_em" type="email">
+          <label class="mut">كلمة سر الحساب السحابي</label><input id="cl_pw" type="password">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" @click="A.cloudLogin">دخول</button><button class="btn s" @click="A.cloudSignup">إنشاء حساب سحابي</button></div>
+        </template>
       </div>
       <div style="grid-column:1/-1"><SettingsExtra /></div>
     </div>
