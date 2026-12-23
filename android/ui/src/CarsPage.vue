@@ -8,6 +8,7 @@
 // ملاحظة: السكربت بصياغة JS متوافقة (بلا تعليقات أنواع) لأن lint_sfc.py
 // يفحص سكربت SFCs كـ JS؛ تعليقات الأنواع تحتاج تحديث الفاحص أولاً.
 import { ref, computed } from 'vue';
+import Addons from './Addons.vue';
 import { getViewMode, setViewMode } from './core/prefs.js';
 
 const ver = ref(0);
@@ -138,5 +139,6 @@ defineExpose({ refresh });
       <p v-if="!rows.length" class="mut">لا توجد سيارات. اضغط «سيارة جديدة».</p>
     </div>
     <div style="text-align:left;margin:10px 0 0"><button class="btn s sm noprint" @click="A.old">الشكل القديم</button></div>
+  <Addons section="cars" />
   </div>
 </template>

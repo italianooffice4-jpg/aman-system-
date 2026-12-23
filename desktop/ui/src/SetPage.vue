@@ -29,6 +29,7 @@
 // ملاحظة: السكربت بصياغة JS متوافقة (بلا تعليقات أنواع) لأن lint_sfc.py
 // يفحص سكربت SFCs كـ JS؛ تعليقات الأنواع تحتاج تحديث الفاحص أولاً.
 import { ref, computed, onMounted } from 'vue';
+import Addons from './Addons.vue';
 import SettingsExtra from './SettingsExtra.vue';
 import { previewBulkRaiseMin, applyBulkRaiseMin } from './core/quality.js';
 import { listMonthEndStartGroups, previewBulkShiftStart, applyBulkShiftStart } from './core/quality.js';
@@ -853,5 +854,6 @@ defineExpose({ refresh });
       </div>
     </div>
     <div style="text-align:left;margin:10px 0 0"><button class="btn s sm noprint" @click="A.old">الشكل القديم</button></div>
+  <Addons section="set" />
   </div>
 </template>

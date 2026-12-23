@@ -39,6 +39,7 @@ const items = computed(() => {
   const seen = new Set(exact.map(e => e.id));
   const empHits = fm ? exact : [...exact, ...byRecent(S.emps.filter(e => !seen.has(e.id) && has(e)))];
   empHits.slice(0, 8).forEach(e => out.push({ k: 'e' + e.id, icon: 'user', title: e.name, sub: cn(e.cid) + ' · ملف ' + ((fnm && fnm.get(e.id)) || FNM().get(e.id) || '—') + (e.code ? ' · ' + e.code : ''), run: () => prof(e.id) }));
+  S.emps.filter(e => t && (String(e.reqIn||'').includes(t) || String(e.reqOut||'').includes(t))).slice(0,5).forEach(e => out.push({ k: 'r' + e.id, icon: 'clip', title: e.name, sub: 'رقم طلب ' + (String(e.reqIn||'').includes(t) ? e.reqIn : e.reqOut) + ' · ' + cn(e.cid), run: () => prof(e.id) }));
   S.companies.filter(has).forEach(c => out.push({ k: 'c' + c.id, icon: 'building', title: c.name, sub: 'شركة', run: () => empOf(c.id) }));
   byRecent(Q().filter(has)).slice(0, 5).forEach(r => out.push({ k: 'q' + r.id, icon: 'clip', title: r.name, sub: 'طلب دخول', run: () => nv('req') }));
   CS().filter(has).slice(0, 5).forEach(c => out.push({ k: 'k' + c.id, icon: 'car', title: c.plate, sub: 'سيارة', run: () => nv('cars') }));

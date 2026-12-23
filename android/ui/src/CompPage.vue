@@ -1,6 +1,7 @@
 <script setup>
 // صفحة «الشركات» — Vue 3 + PrimeVue. نفس البيانات (S.companies) ونفس دوال التعديل والحذف القديمة (editC/delC) والانتقال لقائمة الموظفين (empOf).
 import { ref, computed } from 'vue';
+import Addons from './Addons.vue';
 import Button from 'primevue/button';
 import SearchBox from './SearchBox.vue';
 
@@ -62,5 +63,6 @@ defineExpose({ refresh });
       </div>
     </div>
     <p v-if="!rows.length" class="mut">لا توجد شركات مطابقة.</p>
+  <Addons section="comp" />
   </div>
 </template>

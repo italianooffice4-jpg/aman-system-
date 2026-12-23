@@ -16,11 +16,11 @@ window.amanVuePageDefs = {
   req: { key: 'ins_ui_req', defOn: true },
   fin: { key: 'ins_ui_fin', defOn: true },
   log: { key: 'ins_ui_log', defOn: true },
-  cars: { key: 'ins_ui_cars', defOn: false },
+  cars: { key: 'ins_ui_cars', defOn: true },
   asst: { key: 'ins_ui_asst', defOn: false },
-  set: { key: 'ins_ui_set', defOn: false },
+  set: { key: 'ins_ui_set', defOn: true },
   frm: { key: 'ins_ui_frm', defOn: false, guard: () => typeof FSPEC !== 'undefined' && !!FSPEC },
-  rec: { key: 'ins_ui_rec', defOn: false },
+  rec: { key: 'ins_ui_rec', defOn: true },
   // رسايل الهيئة (NOSI): شاشة Vue فقط بلا شكل قديم — defOn: true
   // (إلا فلا يوجد ما يعرضه الرجوع غير رسالة إرشادية).
   nosi: { key: 'ins_ui_nosi', defOn: true },
@@ -198,7 +198,7 @@ window.amanGoVue = (v) => {
   R.insp = R.insp || function () {
     return '<div class="card">شاشة «تفتيش» متاحة في الشكل الجديد فقط — حدّث التطبيق إلى أحدث إصدار.</div>';
   };
-  const defs = { comp: ['Comp', 'mountComp', 'الشركات'], req: ['Req', 'mountReq', 'طلبات الدخول'], fin: ['Fin', 'mountFin', 'التقارير المالية'], log: ['Log', 'mountLog', 'سجل العمليات'], cars: ['Cars', 'mountCars', 'تراخيص السيارات', false], asst: ['Asst', 'mountAsst', 'المساعد الشخصي', false], set: ['Set', 'mountSet', 'الإعدادات', false], frm: ['Frm', 'mountFrm', 'استمارات التأمينات', false, () => typeof FSPEC !== 'undefined' && !!FSPEC], rec: ['Rec', 'mountRec', 'مطابقة كشوف المرتبات', false], nosi: ['Nosi', 'mountNosi', 'رسايل الهيئة', true], abs: ['Abs', 'mountAbs', 'حالات الانقطاع', true], lists: ['Lists', 'mountLists', 'مركز الإضافات', true], insp: ['Insp', 'mountInsp', 'تفتيش', true] };
+  const defs = { comp: ['Comp', 'mountComp', 'الشركات'], req: ['Req', 'mountReq', 'طلبات الدخول'], fin: ['Fin', 'mountFin', 'التقارير المالية'], log: ['Log', 'mountLog', 'سجل العمليات'], cars: ['Cars', 'mountCars', 'تراخيص السيارات', true], asst: ['Asst', 'mountAsst', 'المساعد الشخصي', false], set: ['Set', 'mountSet', 'الإعدادات', true], frm: ['Frm', 'mountFrm', 'استمارات التأمينات', false, () => typeof FSPEC !== 'undefined' && !!FSPEC], rec: ['Rec', 'mountRec', 'مطابقة كشوف المرتبات', true], nosi: ['Nosi', 'mountNosi', 'رسايل الهيئة', true], abs: ['Abs', 'mountAbs', 'حالات الانقطاع', true], lists: ['Lists', 'mountLists', 'مركز الإضافات', true], insp: ['Insp', 'mountInsp', 'تفتيش', true] };
   Object.keys(defs).forEach((page) => {
     const [N, mountFn, title, defOn = true, guard] = defs[page], legacy = R[page], boxId = 'vue-' + page, key = 'ins_ui_' + page;
     const on = () => window.amanVuePageOn(page);

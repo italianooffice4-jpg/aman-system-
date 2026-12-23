@@ -1,6 +1,7 @@
 <script setup>
 // صفحة «سجل العمليات» — Vue 3 + PrimeVue. نفس S.log (للقراءة فقط)؛ إضافة: بحث فوري وفلاتر العملية/المستخدم/التاريخ.
 import { ref, computed } from 'vue';
+import Addons from './Addons.vue';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import Select from 'primevue/select';
@@ -59,5 +60,6 @@ defineExpose({ refresh });
         <Column field="u" header="المستخدم" sortable><template #body="{ data: r }">{{ r.u || '—' }}</template></Column>
       </DataTable>
     </div>
+  <Addons section="log" />
   </div>
 </template>

@@ -391,3 +391,6 @@ html[data-theme="dark"] .aman-ui .fnb2, html[data-theme="dark"] .aman-ui .fnbox 
 
 .dg-inc { margin: 6px 16px; padding: 8px 10px; border: 1px dashed var(--pri2); border-radius: 10px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 13px; }
 .dg-incf { display: inline-flex; gap: 4px; align-items: center; }
+
+/* وضع عرض تقديمي: إخفاء أسماء الموظفين في بطاقات لوحة التحكم */
+body.aman-present .it > span:first-child, body.aman-present .n > b { filter: blur(6px); }

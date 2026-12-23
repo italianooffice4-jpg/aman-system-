@@ -2,6 +2,7 @@
 // شاشة «حالات الانقطاع» — إنشاء الحالة مرة واحدة، وأمان يحسب المواعيد
 // ويجهز الإنذارات وهيدر البريد واستمارة 6 والتنبيهات.
 import { ref, computed } from 'vue';
+import Addons from './Addons.vue';
 import * as A from './core/absence.js';
 import * as D from './core/docs.js';
 
@@ -224,5 +225,6 @@ defineExpose({ refresh });
         </div>
       </div>
     </div>
+  <Addons section="abs" />
   </div>
 </template>

@@ -155,13 +155,11 @@ export function goBack() {
   return 'dash';
 }
 export function syncStatus() {
-  let pending = 0, last = '';
   try {
-    pending = +(localStorage.getItem('ins_sync_pending') || 0) || 0;
-    last = localStorage.getItem('ins_sync_last') || '';
-    const q = JSON.parse(localStorage.getItem('ins_outbox') || '[]'); if (Array.isArray(q)) pending = Math.max(pending, q.length);
+    const g = window.__amanSync;
+    if (g) return { pending: g.pendingOps ? g.pendingOps() : 0, conflicts: g.openConflicts ? g.openConflicts() : 0, enabled: g.enabled ? !!g.enabled() : false, last: '' };
   } catch (e) {}
-  return { pending, last };
+  return { pending: 0, conflicts: 0, enabled: false, last: '' };
 }
 export function installLists() {
   if (installed) return; installed = true;
@@ -193,7 +191,7 @@ export function installLists() {
     const b = ev.target.closest && ev.target.closest('button,a');
     if (!b) return;
     const t = (b.textContent || '').trim();
-    if (/حذف|حفظ|تعديل|إضافة|جديد|تأكيد|تنفيذ|استيراد|مسح/.test(t) && !/قراءة فقط|إلغاء/.test(t)) { ev.preventDefault(); ev.stopPropagation(); try { toast('وضع القراءة فقط مفعّل — عطّله من مركز الإضافات للتعديل'); } catch (e) {} }
+    if (/حذف|حفظ|تعديل|إضافة|جديد|تأكيد|تنفيذ|استيراد|مسح/.test(t) && !/قراءة فقط|إلغاء/.test(t)) { ev.preventDefault(); ev.stopPropagation(); try { toast('وضع القراءة فقط مفعّل — عطّله من الإعدادات للتعديل'); } catch (e) {} }
   }, true);
   if (hasPin() && !sessionStorage.getItem('aman_unlocked')) {
     const ov = document.createElement('div');

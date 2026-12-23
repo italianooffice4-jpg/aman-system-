@@ -1,6 +1,7 @@
 <script setup>
 // صفحة «التقارير المالية» — Vue 3 + PrimeVue. نفس الحسابات (stats) والنصوص؛ إضافة: فلتر شركات فوري، ترتيب بالضغط على العناوين، ونسبة كل شركة من الإجمالي.
 import { ref, computed, onMounted, watch } from 'vue';
+import Addons from './Addons.vue';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import Select from 'primevue/select';
@@ -267,4 +268,5 @@ defineExpose({ refresh });
       </template>
     </div>
   </template>
+  <Addons section="fin" />
 </template>

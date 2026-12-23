@@ -2,6 +2,7 @@
 // صفحة «الموظفون المؤمن عليهم» — Vue 3 + PrimeVue.
 // تقرأ نفس البيانات والدوال القديمة (S, EL, calc, cn, prof, editE ...) فلا تغيير في البيانات ولا في المنطق.
 import { ref, reactive, computed, watch } from 'vue';
+import Addons from './Addons.vue';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import InputText from 'primevue/inputtext';
@@ -82,7 +83,7 @@ const list = computed(() => {
   // فبدون قراءة هذه القيم هنا لا يُعاد حساب القائمة عند الكتابة/الاختيار إلا بعد مغادرة الشاشة والرجوع.
   ver.value; q.value; comp.value; st.value; fn.value; cfk.value;
   const m = FNM();
-  return EL().map(e => {
+  return EL().filter(e => !e.archived || q.value).map(e => {
     const r = calc(e), c = cfOf(e);
     return {
       id: e.id, fno: m.get(e.id) || 0, code: e.code || '', name: e.name || '', job: e.job || '', company: cn(e.cid),
@@ -280,6 +281,7 @@ defineExpose({ refresh });
       </DataTable>
     </div>
   </div>
+  <Addons section="emp" />
   <!-- حاوية مخفية للطباعة القديمة (تُملأ فقط عند الطباعة) -->
   <div id="rows" class="tw pr-only"></div>
 </template>
