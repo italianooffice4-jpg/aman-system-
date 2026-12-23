@@ -104,13 +104,18 @@
     ['erp', 'حصة صاحب العمل', 'm', (e) => shares(e).b],
     ['tot', 'الإجمالي المستحق', 'm', (e) => shares(e).a + shares(e).b],
     ['reqIn', 'طلب الالتحاق', 't', (e) => e.reqIn],
+    ['reqInDate', 'تاريخ طلب الالتحاق', 'd', (e) => e.reqInDate],
+    ['reqInOfficer', 'موظف التأمينات (دخول)', 't', (e) => e.reqInOfficer, 1],
     ['reqOut', 'طلب الاستقالة', 't', (e) => e.reqOut],
+    ['reqOutDate', 'تاريخ طلب الاستقالة', 'd', (e) => e.reqOutDate],
+    ['reqOutOfficer', 'موظف التأمينات (خروج)', 't', (e) => e.reqOutOfficer, 1],
+    ['statusAt', 'الحالة في تاريخ اللقطة', 't', (e) => { const d = curSnap; if (!d) return isAct(e) ? 'مؤمن عليه' : (e.rtype || 'مستقيل'); if (e.end && e.end <= d) return 'مستقيل حتى التاريخ'; if (e.start && e.start <= d) return 'مؤمن عليه في التاريخ'; return 'لم يكن دخل بعد'; }, 1],
     ['phone', 'التليفون', 't', (e) => (String(e.phone || '').replace(/\D/g, '').endsWith('1201087984') ? '' : e.phone)],
     ['rtype', 'سبب الخروج', 't', (e) => (isAct(e) ? '' : e.rtype || 'استقالة'), 1],
     ['inSt', 'حالة طلب الدخول', 't', (e) => e.inSt, 1],
     ['outSt', 'حالة طلب الخروج', 't', (e) => e.outSt, 1],
     ['ndocs', 'عدد المستندات', 'n', (e) => (e.docs || []).length],
-    ['svc', 'مدة الخدمة (سنة)', 'n', (e) => { const end = (ST.spec.mode == 'snap' && ST.spec.snap) ? ST.spec.snap : (e.end || new Date().toISOString().slice(0, 10)); return e.start ? Math.max(0, Math.floor((new Date(end) - new Date(e.start)) / 31557600000)) : ''; }],
+    ['svc', 'مدة الخدمة (سنة)', 'n', (e) => { const end = curSnap ? curSnap : (e.end || new Date().toISOString().slice(0, 10)); return e.start ? Math.max(0, Math.floor((new Date(end) - new Date(e.start)) / 31557600000)) : ''; }],
     ['age', 'السن', 'n', (e) => { const n = empInfo(e); return n && n.birth ? Math.floor((Date.now() - new Date(n.birth + 'T00:00:00').getTime()) / 31557600000) : ''; }]
   ];
   const REQ_COLS = [
@@ -128,24 +133,25 @@
     ['insExp', 'انتهاء التأمين', 'd', (c) => c.insExp], ['inspExp', 'انتهاء الفحص', 'd', (c) => c.inspExp]
   ];
   const SRC = {
-    emp: { label: 'الموظفون المؤمن عليهم', cols: EMP_COLS, rows: () => S.emps || [], flt: ['co', 'status', 'q'], def: ['name', 'code', 'fno', 'co', 'job', 'start', 'status', 'wage'] },
+    emp: { label: 'الموظفون', cols: EMP_COLS, rows: () => S.emps || [], flt: ['co', 'status', 'q'], def: ['name', 'code', 'fno', 'co', 'job', 'start', 'status', 'wage'] },
     req: { label: 'طلبات الدخول', cols: REQ_COLS, rows: () => (typeof Q === 'function' ? Q() : S.reqs || []), flt: ['co', 'status', 'q'], def: ['name', 'job', 'cname', 'hdate', 'status'] },
     comp: { label: 'الشركات (ملخص مالي)', cols: COMP_COLS, rows: () => (S.companies || []).map((c) => ({ id: c.id, name: c.name, s: stats(c.id) })), flt: [], def: ['name', 'act', 'res', 'w', 'a', 'b', 't', 'y'] },
     cars: { label: 'السيارات والتراخيص', cols: CAR_COLS, rows: () => (typeof CS === 'function' ? CS() : S.cars || []), flt: ['q'], def: ['plate', 'type', 'licExp', 'insExp', 'inspExp'] }
   };
+  let curSnap = ''; // تاريخ لقطة التقرير الجاري تشغيله (لا مواصفة الشاشة) لأعمدة الحالة/الخدمة
   const colOf = (src, k) => SRC[src].cols.find((c) => c[0] == k);
-  const newSpec = (src) => { src = src || 'emp'; return { id: '', name: '', src, cols: SRC[src].def.slice(), co: '', status: '', q: '', sort: '', dir: 1, group: '', mode: 'all', snap: '', snap2: '', from: '', to: '', basis: 'start', wageMin: '', wageMax: '', job: '', reqSt: '', hasPhone: '', hasCode: '', missing: '', absopen: '', excl: [] }; };
+  const newSpec = (src) => { src = src || 'emp'; return { id: '', name: '', src, cols: SRC[src].def.slice(), co: '', status: '', q: '', sort: '', dir: 1, group: '', mode: 'all', snap: '', snap2: '', snapState: 'insured', from: '', to: '', basis: 'start', wageMin: '', wageMax: '', job: '', reqSt: '', hasPhone: '', hasCode: '', missing: '', absopen: '', excl: [] }; };
 
   function applyFilter(src, rows, sp) {
     const F = SRC[src].flt, term = String(sp.q || '').trim().toLowerCase();
     return rows.filter((r) => {
       if (F.includes('co') && sp.co) { if (src == 'emp' ? r.cid != sp.co : (r.cid ? r.cid != sp.co : (r.cname || '') != cnm(sp.co))) return false; }
-      if (F.includes('status') && sp.status) { const st = src == 'emp' ? (isAct(r) ? 'active' : 'resigned') : r.status; if (st != sp.status) return false; }
+      if (F.includes('status') && sp.status && !(src == 'emp' && (sp.mode == 'snap' || sp.mode == 'compare'))) { const st = src == 'emp' ? (isAct(r) ? 'active' : 'resigned') : r.status; if (st != sp.status) return false; }
+      if (sp.mode == 'period' && (sp.from || sp.to)) { const d = r[sp.basis || 'start'] || ''; if (!d || (sp.from && d < sp.from) || (sp.to && d > sp.to)) return false; }
       if (F.includes('q') && term) { const hay = SRC[src].cols.map((c) => String(c[3](r) == null ? '' : c[3](r))).join(' ').toLowerCase(); if (!hay.includes(term)) return false; }
       if (src == 'emp') {
         if ((sp.excl || []).includes(r.id)) return false;
-        if (sp.mode == 'snap' && sp.snap) { if (!(r.start && r.start <= sp.snap && (!r.end || r.end > sp.snap))) return false; }
-        if (sp.mode == 'period' && (sp.from || sp.to)) { const d = r[sp.basis || 'start'] || ''; if (!d || (sp.from && d < sp.from) || (sp.to && d > sp.to)) return false; }
+        if (sp.mode == 'snap' && sp.snap && !snapMatch(r, sp.snap, sp.snapState)) return false;
         if (sp.wageMin !== '' && sp.wageMin != null && (+r.wage || 0) < +sp.wageMin) return false;
         if (sp.wageMax !== '' && sp.wageMax != null && (+r.wage || 0) > +sp.wageMax) return false;
         if (sp.job && r.job != sp.job) return false;
@@ -167,17 +173,33 @@
   const showV = (t, v) => (t == 'm' ? mm(v) : t == 'n' ? num(v) : t == 'd' ? dd(v) : (v == null ? '' : String(v)));
 
   /* يشغّل مواصفة تقرير ويعيد جدولًا جاهزًا للعرض والتصدير */
-  const snapSet = (sp, d) => (S.emps || []).filter((e) => (!sp.co || e.cid == sp.co) && e.start && e.start <= d && (!e.end || e.end > d));
+  // لقطة التاريخ عامة: الحالة يختارها المستخدم، لا مثال واحد جامد.
+  const SNAP_STATES = [['insured', 'مؤمن عليهم في التاريخ'], ['resignedUntil', 'مستقيلين حتى التاريخ'], ['allAsOf', 'الكل حتى التاريخ'], ['notInsured', 'غير مؤمن عليهم في التاريخ'], ['resignedAfter', 'خرجوا بعد التاريخ'], ['joinedAfter', 'دخلوا بعد التاريخ'], ['all', 'الكل بلا قيد تاريخ']];
+  const snapLabel = (st) => (SNAP_STATES.find((x) => x[0] == st) || SNAP_STATES[0])[1];
+  function snapMatch(e, d, st) {
+    if (!d) return true;
+    const insured = !!(e.start && e.start <= d && (!e.end || e.end > d));
+    switch (st || 'insured') {
+      case 'resignedUntil': return !!(e.end && e.end <= d);
+      case 'allAsOf': return !!(e.start && e.start <= d);
+      case 'notInsured': return !insured;
+      case 'resignedAfter': return !!(e.end && e.end > d);
+      case 'joinedAfter': return !!(e.start && e.start > d);
+      case 'all': return true;
+      default: return insured;
+    }
+  }
+  const snapSet = (sp, d) => (S.emps || []).filter((e) => (!sp.co || e.cid == sp.co) && snapMatch(e, d, sp.snapState));
   function runCompare(sp) {
     const a = snapSet(sp, sp.snap), b = snapSet(sp, sp.snap2);
     const aIds = new Set(a.map((e) => e.id)), bIds = new Set(b.map((e) => e.id));
     const entered = b.filter((e) => !aIds.has(e.id)), left = a.filter((e) => !bIds.has(e.id));
     const wsum = (l) => l.reduce((s, e) => s + (+e.wage || 0), 0);
     const cols = [{ k: 'name', l: 'الاسم', t: 't' }, { k: 'co', l: 'الشركة', t: 't' }, { k: 'wage', l: 'الأجر', t: 'm' }, { k: 'chg', l: 'التغيير', t: 't' }];
-    const rows = entered.map((e) => ({ k: 'row', raw: [e.name, cnm(e.cid), +e.wage || 0, 'دخل'], cells: [e.name, cnm(e.cid), mm(e.wage), 'دخل'] }))
-      .concat(left.map((e) => ({ k: 'row', raw: [e.name, cnm(e.cid), +e.wage || 0, 'خرج'], cells: [e.name, cnm(e.cid), mm(e.wage), 'خرج'] })));
+    const rows = entered.map((e) => ({ k: 'row', raw: [e.name, cnm(e.cid), +e.wage || 0, 'ظهر'], cells: [e.name, cnm(e.cid), mm(e.wage), 'ظهر'] }))
+      .concat(left.map((e) => ({ k: 'row', raw: [e.name, cnm(e.cid), +e.wage || 0, 'اختفى'], cells: [e.name, cnm(e.cid), mm(e.wage), 'اختفى'] })));
     rows.push({ k: 'tot', raw: ['الفرق', '', wsum(b) - wsum(a), ''], cells: ['الفرق (' + num(a.length) + ' ← ' + num(b.length) + ')', '', mm(wsum(b) - wsum(a)), ''] });
-    return { title: sp.name || 'مقارنة لقطتين', sub: 'لقطة ' + dd(sp.snap) + ' مقابل لقطة ' + dd(sp.snap2) + (sp.co ? ' • ' + cnm(sp.co) : '') + ' • دخل ' + num(entered.length) + ' • خرج ' + num(left.length) + ' • العدد ' + num(a.length) + ' ← ' + num(b.length) + ' • الأجور ' + mm(wsum(a)) + ' ← ' + mm(wsum(b)), cols, rows, n: entered.length + left.length };
+    return { title: sp.name || 'مقارنة لقطتين', sub: 'لقطة ' + dd(sp.snap) + ' مقابل لقطة ' + dd(sp.snap2) + (sp.co ? ' • ' + cnm(sp.co) : '') + ' • ' + snapLabel(sp.snapState) + ' • ظهر ' + num(entered.length) + ' • اختفى ' + num(left.length) + ' • العدد ' + num(a.length) + ' ← ' + num(b.length) + ' • الأجور ' + mm(wsum(a)) + ' ← ' + mm(wsum(b)), cols, rows, n: entered.length + left.length };
   }
   function dsOf(title, sub, cols, rows) { return { title, sub, cols: cols.map(([k, l, t]) => ({ k, l, t })), rows, n: rows.filter((r) => r.k == 'row').length }; }
   function runMove(sp) {
@@ -240,6 +262,7 @@
   }
   function autoName(sp, ds) { return ds.title + '-' + new Date().toISOString().slice(0, 10) + (sp.co ? '-' + cnm(sp.co) : ''); }
   function runSpec(sp) {
+    curSnap = (sp.mode == 'snap' || sp.mode == 'compare') ? (sp.snap || '') : '';
     if (sp.src == 'emp' && sp.mode == 'compare' && sp.snap && sp.snap2) return runCompare(sp);
     if (sp.src == 'emp' && sp.mode == 'move') return runMove(sp);
     if (sp.src == 'emp' && sp.mode == 'dups') return runDups(sp);
@@ -265,7 +288,7 @@
     } else rows.forEach(body);
     if (rows.length && cols.some((c) => c[2] == 'm' || c[2] == 'n')) line('tot', rows, 'الإجمالي (' + num(rows.length) + ')');
     const co = sp.co ? cnm(sp.co) : '';
-    return { title: sp.name || (def.label + (co ? ' — ' + co : '')), sub: [co, sp.mode == 'snap' && sp.snap && ('لقطة في ' + dd(sp.snap)), sp.mode == 'period' && (sp.from || sp.to) && ('فترة ' + (sp.from ? dd(sp.from) : '…') + ' إلى ' + (sp.to ? dd(sp.to) : '…')), sp.status && (sp.status == 'active' ? 'مؤمن عليهم' : sp.status == 'resigned' ? 'مستقيلون' : sp.status), sp.q && ('بحث: ' + sp.q)].filter(Boolean).join(' • '), cols: cols.map((c) => ({ k: c[0], l: c[1], t: c[2] })), rows: out, n: rows.length };
+    return { title: sp.name || (def.label + (co ? ' — ' + co : '')), sub: [co, sp.mode == 'snap' && sp.snap && ('لقطة في ' + dd(sp.snap) + ' — ' + snapLabel(sp.snapState)), sp.mode == 'period' && (sp.from || sp.to) && ('فترة ' + (sp.from ? dd(sp.from) : '…') + ' إلى ' + (sp.to ? dd(sp.to) : '…')), sp.mode != 'snap' && sp.status && (sp.status == 'active' ? 'مؤمن عليهم' : sp.status == 'resigned' ? 'مستقيلون' : sp.status), sp.q && ('بحث: ' + sp.q)].filter(Boolean).join(' • '), cols: cols.map((c) => ({ k: c[0], l: c[1], t: c[2] })), rows: out, n: rows.length };
   }
   const tableHtml = (ds) => '<table><thead><tr><th>م</th>' + ds.cols.map((c) => '<th>' + E(c.l) + '</th>').join('') + '</tr></thead><tbody>' +
     (() => { let i = 0; return ds.rows.map((r) => '<tr class="' + r.k + '"><td>' + (r.k == 'row' ? ++i : '') + '</td>' + r.cells.map((v, j) => '<td' + ((ds.cols[j].t == 'm' || ds.cols[j].t == 'n') ? ' class=n' : '') + '>' + E(v) + '</td>').join('') + '</tr>').join('') || '<tr><td colspan="' + (ds.cols.length + 1) + '" style="text-align:center">لا توجد بيانات مطابقة</td></tr>'; })() + '</tbody></table>';
@@ -955,31 +978,35 @@
   const saved = () => ld(KEY, []);
 
   const PRESETS = [
-    ['actco', 'نشطين شركة'], ['resmo', 'مستقيلين الشهر'], ['inmo', 'دخول الشهر'], ['snap1', 'لقطة أول الشهر'], ['missing', 'تقرير النواقص'], ['move', 'حركة الشهر'], ['oldnew', 'أقدم وأحدث موظفين'], ['retire', 'قرب المعاش'], ['wagedist', 'توزيع الأجور'], ['dups', 'مكررات محتملة'], ['pending', 'طلبات معلّقة قديمة'], ['absopen', 'حالات انقطاع مفتوحة']
+    ['actco', 'نشطين شركة'], ['resmo', 'مستقيلين الشهر'], ['inmo', 'دخول الشهر'], ['snap1', 'لقطة أول الشهر'], ['resuntil', 'مستقيلين حتى اليوم'], ['missing', 'تقرير النواقص'], ['move', 'حركة الشهر'], ['oldnew', 'أقدم وأحدث موظفين'], ['retire', 'قرب المعاش'], ['wagedist', 'توزيع الأجور'], ['dups', 'مكررات محتملة'], ['pending', 'طلبات معلّقة قديمة'], ['absopen', 'حالات انقطاع مفتوحة']
   ];
   function tabBuild() {
     const sp = ST.spec, def = SRC[sp.src];
     const selCols = sp.cols.map((k) => colOf(sp.src, k)).filter(Boolean);
     const rest = def.cols.filter((c) => !sp.cols.includes(c[0]));
-    const gcols = def.cols.filter((c) => c[4]);
+    const gcols = def.cols;
     const sv0 = saved();
     const jobs = [...new Set((S.emps || []).map((e) => e.job).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
     const reqSts = [...new Set((S.emps || []).flatMap((e) => [e.inSt, e.outSt]).filter(Boolean))];
     let live = null; try { live = runSpec(sp); } catch (e) { live = null; }
     const matched = sp.src == 'emp' ? applyFilter('emp', S.emps || [], { ...sp, excl: [] }) : [];
-    const empUI = sp.src != 'emp' ? '' :
+    const dateCols = def.cols.filter((c) => c[2] == 'd');
+    const periodUI = sp.src == 'emp' || !dateCols.length ? '' :
+      '<div class="rpx-r"><div><label>الوضع</label><select data-f="mode">' + opt('all', 'الكل / الحالة الحالية', sp.mode) + opt('period', 'الفترة من إلى', sp.mode) + '</select></div>' +
+      (sp.mode == 'period' ? '<div><label>أساس الفترة</label><select data-f="basis">' + dateCols.map((c) => opt(c[0], c[1], sp.basis)).join('') + '</select></div><div><label>من</label><input type="date" data-f="from" value="' + E(sp.from || '') + '"></div><div><label>إلى</label><input type="date" data-f="to" value="' + E(sp.to || '') + '"></div>' : '') + '</div>';
+    const empUI = sp.src != 'emp' ? periodUI :
       '<div class="rpx-r"><div><label>الوضع</label><select data-f="mode">' + opt('all', 'الكل / الحالة الحالية', sp.mode) + opt('snap', 'لقطة في تاريخ', sp.mode) + opt('period', 'الفترة من إلى', sp.mode) + opt('compare', 'مقارنة لقطتين', sp.mode) + '</select></div>' +
       (sp.mode == 'snap' || sp.mode == 'compare' ? '<div><label>' + (sp.mode == 'compare' ? 'اللقطة الأولى' : 'تاريخ اللقطة') + '</label><input type="date" data-f="snap" value="' + E(sp.snap || '') + '"></div>' : '') +
       (sp.mode == 'compare' ? '<div><label>اللقطة الثانية</label><input type="date" data-f="snap2" value="' + E(sp.snap2 || '') + '"></div>' : '') +
       (sp.mode == 'period' ? '<div><label>أساس الفترة</label><select data-f="basis">' + opt('start', 'تاريخ بدء التأمين', sp.basis) + opt('end', 'تاريخ الخروج', sp.basis) + opt('reqInDate', 'تاريخ طلب الدخول', sp.basis) + opt('reqOutDate', 'تاريخ طلب الخروج', sp.basis) + '</select></div><div><label>من</label><input type="date" data-f="from" value="' + E(sp.from || '') + '"></div><div><label>إلى</label><input type="date" data-f="to" value="' + E(sp.to || '') + '"></div>' : '') + '</div>' +
-      (sp.mode == 'snap' ? '<p class="mut">كل من كان مؤمنًا عليه فعليًا في تاريخ اللقطة: المستقيل قبل التاريخ يُستبعد، والمستقيل بعده يبقى.</p>' : '') +
+      (sp.mode == 'snap' || sp.mode == 'compare' ? '<div class="rpx-r"><div><label>حالة اللقطة</label><select data-f="snapState">' + SNAP_STATES.map(([v, l]) => opt(v, l, sp.snapState || 'insured')).join('') + '</select></div></div><p class="mut">لقطة التاريخ على الحالة اللي تختارها: مؤمن عليهم في اليوم، أو مستقيلين حتى اليوم (خرج في اليوم أو قبله)، أو الكل، أو غير مؤمن عليهم في اليوم، أو من خرج/دخل بعد اليوم. الشركة والأعمدة والترتيب والفلاتر حرة مع أي حالة.</p>' : '') +
       '<div class="rpx-r"><div><label>الأجر من</label><input type="number" data-f="wageMin" value="' + E(sp.wageMin) + '"></div><div><label>الأجر إلى</label><input type="number" data-f="wageMax" value="' + E(sp.wageMax) + '"></div>' +
       '<div><label>الوظيفة</label><select data-f="job">' + opt('', 'كل الوظائف', sp.job) + jobs.map((j) => opt(j, j, sp.job)).join('') + '</select></div>' +
       '<div><label>حالة طلب الدخول/الخروج</label><select data-f="reqSt">' + opt('', 'الكل', sp.reqSt) + reqSts.map((j) => opt(j, j, sp.reqSt)).join('') + '</select></div></div>' +
       '<div class="rpx-r"><div><label>التليفون</label><select data-f="hasPhone">' + opt('', 'الكل', sp.hasPhone) + opt('yes', 'يوجد تليفون', sp.hasPhone) + opt('no', 'بلا تليفون', sp.hasPhone) + '</select></div>' +
       '<div><label>الكود البنكي</label><select data-f="hasCode">' + opt('', 'الكل', sp.hasCode) + opt('yes', 'يوجد كود', sp.hasCode) + opt('no', 'بلا كود', sp.hasCode) + '</select></div>' +
       '<div><label>النواقص</label><select data-f="missing">' + opt('', 'بدون', sp.missing) + opt('insno', 'ناقص رقم تأميني', sp.missing) + opt('phone', 'ناقص تليفون', sp.missing) + opt('code', 'ناقص كود بنكي', sp.missing) + opt('docs', 'بلا مستندات', sp.missing) + '</select></div></div>' +
-      (matched.length ? '<label>استبعاد أسماء من التقرير (' + num((sp.excl || []).length) + ' مستبعد)</label><div class="rpx-sv" style="max-height:180px;overflow:auto">' + matched.slice(0, 200).map((e) => '<label class="rpx-it"><span>' + E(e.name) + '</span><input type="checkbox" data-excl="' + E(e.id) + '"' + ((sp.excl || []).includes(e.id) ? ' checked' : '') + '></label>').join('') + '</div>' : '');
+      (matched.length ? '<label>استبعاد أسماء من التقرير (' + num((sp.excl || []).length) + ' مستبعد)</label><div class="rpx-sv" style="max-height:180px;overflow:auto">' + matched.map((e) => '<label class="rpx-it"><span>' + E(e.name) + '</span><input type="checkbox" data-excl="' + E(e.id) + '"' + ((sp.excl || []).includes(e.id) ? ' checked' : '') + '></label>').join('') + '</div>' : '');
     return '<div class="rpx-g"><div class="card"><h3>تقارير جاهزة بضغطة</h3><div class="row">' + PRESETS.map(([k, l]) => '<button type="button" class="btn s sm" data-a="preset" data-v="' + k + '">' + l + '</button>').join('') + '</div>' +
       '<h3>تقاريري المحفوظة</h3>' + (() => { const lg = ld('ins_rpt_log', []); return lg.length ? '<p class="mut">سجل التصدير: ' + lg.slice(0, 3).map((x) => E(x.title) + ' (' + E(new Date(x.at).toLocaleDateString('ar-EG')) + (x.who ? ' • ' + E(x.who) : '') + ')').join('، ') + '</p>' : ''; })() + (sv0.length ? '<div class="rpx-sv">' + sv0.map((r) => '<div class="rpx-it"><div><b>' + E(r.name) + '</b><div class="mut">' + E((SRC[r.src] || {}).label || '') + ' • ' + num(r.cols.length) + ' عمود' + (r.lastExport ? ' • آخر تصدير: ' + E(new Date(r.lastExport).toLocaleDateString('ar-EG')) : '') + (r.sched == 'monthly' ? ' • مجدول شهريًا' : '') + '</div></div><div class="rpx-bt"><button type="button" class="btn sm" data-a="run" data-v="' + E(r.id) + '">تشغيل</button><button type="button" class="btn s sm" data-a="edit" data-v="' + E(r.id) + '">تعديل</button><button type="button" class="btn s sm" data-a="dup" data-v="' + E(r.id) + '">نسخ</button><button type="button" class="btn s sm" data-a="sched" data-v="' + E(r.id) + '">' + (r.sched == 'monthly' ? 'إلغاء الجدولة' : 'جدولة شهرية') + '</button><button type="button" class="btn s sm d" data-a="del" data-v="' + E(r.id) + '">حذف</button></div></div>').join('') + '</div>' : '<p class="mut">لا توجد تقارير محفوظة بعد. صمّم تقريرًا من الجانب الآخر واحفظه باسم.</p>') + '</div>' +
       '<div class="card"><h3>' + (sp.id ? 'تعديل تقرير' : 'تقرير جديد') + '</h3>' +
@@ -992,7 +1019,7 @@
       (live ? '<p class="mut">معاينة حية: ' + num(live.n) + ' صف' + (live.sub ? ' • ' + E(live.sub) : '') + '</p>' : '') +
       '<label>الأعمدة (بالترتيب الظاهر)</label><div class="rpx-cols">' + selCols.map((c, i) => '<div class="rpx-c"><span>' + E(c[1]) + '</span><span><button type="button" class="rpx-m" data-a="up" data-v="' + i + '" aria-label="أعلى"' + (i ? '' : ' disabled') + '>↑</button><button type="button" class="rpx-m" data-a="dn" data-v="' + i + '" aria-label="أسفل"' + (i < selCols.length - 1 ? '' : ' disabled') + '>↓</button><button type="button" class="rpx-m" data-a="rm" data-v="' + i + '" aria-label="إزالة">✕</button></span></div>').join('') + '</div>' +
       (rest.length ? '<div class="rpx-add">أضف عمودًا: ' + rest.map((c) => '<button type="button" class="chip" data-a="add" data-v="' + E(c[0]) + '">+ ' + E(c[1]) + '</button>').join('') + '</div>' : '') +
-      '<div class="rpx-r"><div><label>ترتيب حسب</label><select data-f="sort">' + opt('', '— بدون —', sp.sort) + selCols.map((c) => opt(c[0], c[1], sp.sort)).join('') + '</select></div><div><label>الاتجاه</label><select data-f="dir">' + opt(1, 'تصاعدي', sp.dir) + opt(-1, 'تنازلي', sp.dir) + '</select></div>' +
+      '<div class="rpx-r"><div><label>ترتيب حسب</label><select data-f="sort">' + opt('', '— بدون —', sp.sort) + def.cols.map((c) => opt(c[0], c[1], sp.sort)).join('') + '</select></div><div><label>الاتجاه</label><select data-f="dir">' + opt(1, 'تصاعدي', sp.dir) + opt(-1, 'تنازلي', sp.dir) + '</select></div>' +
       (gcols.length ? '<div><label>تجميع حسب</label><select data-f="group">' + opt('', '— بدون —', sp.group) + gcols.map((c) => opt(c[0], c[1], sp.group)).join('') + '</select></div>' : '') + '</div>' +
       '<div class="row"><button type="button" class="btn" data-a="preview">معاينة وطباعة</button><button type="button" class="btn s" data-a="bxlsx">تصدير Excel</button><button type="button" class="btn s" data-a="gxlsx">Excel بورقة لكل شركة</button><button type="button" class="btn s" data-a="bshare">مشاركة واتساب</button><button type="button" class="btn s" data-a="bcsv">تصدير CSV</button><button type="button" class="btn s" data-a="bprint">طباعة مباشرة</button><button type="button" class="btn s" data-a="bpin">قفل الأعمدة الحساسة</button><button type="button" class="btn s" data-a="save">' + (sp.id ? 'حفظ التعديلات' : 'حفظ باسم') + '</button>' + (sp.id ? '<button type="button" class="btn s" data-a="new">تقرير جديد</button>' : '') + '</div></div></div>';
   }
@@ -1055,7 +1082,8 @@
       if (v == 'actco') ST.spec = { ...base, name: 'نشطين شركة', status: 'active' };
       else if (v == 'resmo') ST.spec = { ...base, name: 'مستقيلين الشهر', mode: 'period', basis: 'end', from: first, to: last, status: 'resigned' };
       else if (v == 'inmo') ST.spec = { ...base, name: 'دخول الشهر', mode: 'period', basis: 'start', from: first, to: last };
-      else if (v == 'snap1') ST.spec = { ...base, name: 'لقطة أول الشهر', mode: 'snap', snap: first };
+      else if (v == 'snap1') ST.spec = { ...base, name: 'لقطة أول الشهر', mode: 'snap', snap: first, snapState: 'insured' };
+      else if (v == 'resuntil') ST.spec = { ...base, name: 'مستقيلين حتى اليوم', mode: 'snap', snap: today(), snapState: 'resignedUntil', cols: ['name', 'code', 'fno', 'co', 'job', 'start', 'end', 'rtype', 'statusAt'] };
       else if (v == 'move') ST.spec = { ...base, name: 'حركة الشهر', mode: 'move', from: first };
       else if (v == 'oldnew') ST.spec = { ...base, name: 'أقدم موظفين', status: 'active', sort: 'start', dir: 1, cols: ['name', 'co', 'job', 'start', 'svc', 'age'] };
       else if (v == 'retire') ST.spec = { ...base, name: 'قرب المعاش', status: 'active', sort: 'age', dir: -1, cols: ['name', 'co', 'job', 'age', 'start', 'svc'] };
@@ -1155,7 +1183,7 @@
     if (f == 'src') { ST.spec = { ...newSpec(v), id: sp.id, name: sp.name }; paintBody(); return; }
     if (f == 'dir') v = +v;
     sp[f] = v;
-    sv('ins_rpt_last', sp); if (['co', 'status', 'sort', 'group', 'dir', 'mode', 'basis', 'job', 'reqSt', 'hasPhone', 'hasCode', 'missing', 'snap', 'snap2', 'from', 'to'].includes(f)) paintBody();
+    sv('ins_rpt_last', sp); if (['co', 'status', 'sort', 'group', 'dir', 'mode', 'basis', 'job', 'reqSt', 'hasPhone', 'hasCode', 'missing', 'snap', 'snap2', 'snapState', 'from', 'to'].includes(f)) paintBody();
   }
   const root = () => q$('#view');
   document.addEventListener('click', (ev) => {
