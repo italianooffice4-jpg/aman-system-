@@ -89,7 +89,7 @@
   const shares = (e) => (isAct(e) ? calc(e) : { w: 0, a: 0, b: 0 });
   const EMP_COLS = [
     ['name', 'الاسم', 't', (e) => e.name],
-    ['code', 'الكود', 't', (e) => e.code],
+    ['code', 'الكود البنكي', 't', (e) => e.code],
     ['fno', 'رقم الملف', 'n', (e) => (typeof FNM === 'function' ? FNM().get(e.id) : '') || ''],
     ['co', 'الشركة', 't', (e) => cnm(e.cid), 1],
     ['job', 'الوظيفة', 't', (e) => e.job, 1],
@@ -105,7 +105,13 @@
     ['tot', 'الإجمالي المستحق', 'm', (e) => shares(e).a + shares(e).b],
     ['reqIn', 'طلب الالتحاق', 't', (e) => e.reqIn],
     ['reqOut', 'طلب الاستقالة', 't', (e) => e.reqOut],
-    ['ndocs', 'عدد المستندات', 'n', (e) => (e.docs || []).length]
+    ['phone', 'التليفون', 't', (e) => (String(e.phone || '').replace(/\D/g, '').endsWith('1201087984') ? '' : e.phone)],
+    ['rtype', 'سبب الخروج', 't', (e) => (isAct(e) ? '' : e.rtype || 'استقالة'), 1],
+    ['inSt', 'حالة طلب الدخول', 't', (e) => e.inSt, 1],
+    ['outSt', 'حالة طلب الخروج', 't', (e) => e.outSt, 1],
+    ['ndocs', 'عدد المستندات', 'n', (e) => (e.docs || []).length],
+    ['svc', 'مدة الخدمة (سنة)', 'n', (e) => { const end = (ST.spec.mode == 'snap' && ST.spec.snap) ? ST.spec.snap : (e.end || new Date().toISOString().slice(0, 10)); return e.start ? Math.max(0, Math.floor((new Date(end) - new Date(e.start)) / 31557600000)) : ''; }],
+    ['age', 'السن', 'n', (e) => { const n = empInfo(e); return n && n.birth ? Math.floor((Date.now() - new Date(n.birth + 'T00:00:00').getTime()) / 31557600000) : ''; }]
   ];
   const REQ_COLS = [
     ['name', 'الاسم', 't', (r) => r.name], ['code', 'الكود', 't', (r) => r.code], ['nid', 'الرقم القومي', 't', (r) => r.nid],
@@ -128,7 +134,7 @@
     cars: { label: 'السيارات والتراخيص', cols: CAR_COLS, rows: () => (typeof CS === 'function' ? CS() : S.cars || []), flt: ['q'], def: ['plate', 'type', 'licExp', 'insExp', 'inspExp'] }
   };
   const colOf = (src, k) => SRC[src].cols.find((c) => c[0] == k);
-  const newSpec = (src) => { src = src || 'emp'; return { id: '', name: '', src, cols: SRC[src].def.slice(), co: '', status: '', q: '', sort: '', dir: 1, group: '' }; };
+  const newSpec = (src) => { src = src || 'emp'; return { id: '', name: '', src, cols: SRC[src].def.slice(), co: '', status: '', q: '', sort: '', dir: 1, group: '', mode: 'all', snap: '', snap2: '', from: '', to: '', basis: 'start', wageMin: '', wageMax: '', job: '', reqSt: '', hasPhone: '', hasCode: '', missing: '', absopen: '', excl: [] }; };
 
   function applyFilter(src, rows, sp) {
     const F = SRC[src].flt, term = String(sp.q || '').trim().toLowerCase();
@@ -136,13 +142,108 @@
       if (F.includes('co') && sp.co) { if (src == 'emp' ? r.cid != sp.co : (r.cid ? r.cid != sp.co : (r.cname || '') != cnm(sp.co))) return false; }
       if (F.includes('status') && sp.status) { const st = src == 'emp' ? (isAct(r) ? 'active' : 'resigned') : r.status; if (st != sp.status) return false; }
       if (F.includes('q') && term) { const hay = SRC[src].cols.map((c) => String(c[3](r) == null ? '' : c[3](r))).join(' ').toLowerCase(); if (!hay.includes(term)) return false; }
+      if (src == 'emp') {
+        if ((sp.excl || []).includes(r.id)) return false;
+        if (sp.mode == 'snap' && sp.snap) { if (!(r.start && r.start <= sp.snap && (!r.end || r.end > sp.snap))) return false; }
+        if (sp.mode == 'period' && (sp.from || sp.to)) { const d = r[sp.basis || 'start'] || ''; if (!d || (sp.from && d < sp.from) || (sp.to && d > sp.to)) return false; }
+        if (sp.wageMin !== '' && sp.wageMin != null && (+r.wage || 0) < +sp.wageMin) return false;
+        if (sp.wageMax !== '' && sp.wageMax != null && (+r.wage || 0) > +sp.wageMax) return false;
+        if (sp.job && r.job != sp.job) return false;
+        if (sp.reqSt && r.inSt != sp.reqSt && r.outSt != sp.reqSt) return false;
+        const ph = String(r.phone || '').replace(/\D/g, ''); const hasPh = ph && !ph.endsWith('1201087984');
+        if (sp.hasPhone == 'yes' && !hasPh) return false;
+        if (sp.hasPhone == 'no' && hasPh) return false;
+        if (sp.hasCode == 'yes' && !r.code) return false;
+        if (sp.hasCode == 'no' && r.code) return false;
+        if (sp.missing == 'insno' && r.insno) return false;
+        if (sp.missing == 'phone' && hasPh) return false;
+        if (sp.missing == 'code' && r.code) return false;
+        if (sp.missing == 'docs' && (r.docs || []).length) return false;
+        if (sp.absopen) { const cases = S.abs || S.absences || ld('ins_abs', []) || ld('ins_absence', []) || []; if (!cases.some((c) => (c.empId || c.eid || c.id) == r.id && !c.closed && c.status != 'closed')) return false; }
+      }
       return true;
     });
   }
   const showV = (t, v) => (t == 'm' ? mm(v) : t == 'n' ? num(v) : t == 'd' ? dd(v) : (v == null ? '' : String(v)));
 
   /* يشغّل مواصفة تقرير ويعيد جدولًا جاهزًا للعرض والتصدير */
+  const snapSet = (sp, d) => (S.emps || []).filter((e) => (!sp.co || e.cid == sp.co) && e.start && e.start <= d && (!e.end || e.end > d));
+  function runCompare(sp) {
+    const a = snapSet(sp, sp.snap), b = snapSet(sp, sp.snap2);
+    const aIds = new Set(a.map((e) => e.id)), bIds = new Set(b.map((e) => e.id));
+    const entered = b.filter((e) => !aIds.has(e.id)), left = a.filter((e) => !bIds.has(e.id));
+    const wsum = (l) => l.reduce((s, e) => s + (+e.wage || 0), 0);
+    const cols = [{ k: 'name', l: 'الاسم', t: 't' }, { k: 'co', l: 'الشركة', t: 't' }, { k: 'wage', l: 'الأجر', t: 'm' }, { k: 'chg', l: 'التغيير', t: 't' }];
+    const rows = entered.map((e) => ({ k: 'row', raw: [e.name, cnm(e.cid), +e.wage || 0, 'دخل'], cells: [e.name, cnm(e.cid), mm(e.wage), 'دخل'] }))
+      .concat(left.map((e) => ({ k: 'row', raw: [e.name, cnm(e.cid), +e.wage || 0, 'خرج'], cells: [e.name, cnm(e.cid), mm(e.wage), 'خرج'] })));
+    rows.push({ k: 'tot', raw: ['الفرق', '', wsum(b) - wsum(a), ''], cells: ['الفرق (' + num(a.length) + ' ← ' + num(b.length) + ')', '', mm(wsum(b) - wsum(a)), ''] });
+    return { title: sp.name || 'مقارنة لقطتين', sub: 'لقطة ' + dd(sp.snap) + ' مقابل لقطة ' + dd(sp.snap2) + (sp.co ? ' • ' + cnm(sp.co) : '') + ' • دخل ' + num(entered.length) + ' • خرج ' + num(left.length) + ' • العدد ' + num(a.length) + ' ← ' + num(b.length) + ' • الأجور ' + mm(wsum(a)) + ' ← ' + mm(wsum(b)), cols, rows, n: entered.length + left.length };
+  }
+  function dsOf(title, sub, cols, rows) { return { title, sub, cols: cols.map(([k, l, t]) => ({ k, l, t })), rows, n: rows.filter((r) => r.k == 'row').length }; }
+  function runMove(sp) {
+    const mo = (sp.from || mo0() + '-01').slice(0, 7), rows = [];
+    let ti = 0, to = 0;
+    (S.companies || []).filter((c) => !sp.co || c.id == sp.co).forEach((c) => {
+      const em = (S.emps || []).filter((e) => e.cid == c.id);
+      const inn = em.filter((e) => (e.start || '').slice(0, 7) == mo).length;
+      const out = em.filter((e) => (e.end || '').slice(0, 7) == mo).length;
+      ti += inn; to += out;
+      rows.push({ k: 'row', cells: [c.name, num(inn), num(out), num(inn - out)], raw: [c.name, inn, out, inn - out] });
+    });
+    rows.push({ k: 'tot', cells: ['الإجمالي', num(ti), num(to), num(ti - to)], raw: ['', ti, to, ti - to] });
+    return dsOf(sp.name || 'حركة الشهر', 'شهر ' + mo, [['co', 'الشركة', 's'], ['in', 'دخول', 'n'], ['out', 'خروج', 'n'], ['net', 'الصافي', 'n']], rows);
+  }
+  function runDups(sp) {
+    const rows = [];
+    [['nid', 'رقم قومي'], ['insno', 'رقم تأميني'], ['phone', 'تليفون']].forEach(([f, label]) => {
+      const map = {};
+      (S.emps || []).forEach((e) => { const v = String(e[f] || '').replace(/\D/g, ''); if (v.length < 7 || v.endsWith('1201087984')) return; (map[v] = map[v] || []).push(e); });
+      Object.entries(map).filter(([, l]) => l.length > 1).forEach(([v, l]) => l.forEach((e) => rows.push({ k: 'row', cells: [label, v, e.name, cnm(e.cid), e.status == 'active' ? 'نشط' : 'مستقيل'], raw: [label, v, e.name, '', ''] })));
+    });
+    return dsOf(sp.name || 'مكررات محتملة', num(rows.length) + ' سجل مكرر محتمل', [['f', 'وجه التكرار', 's'], ['v', 'القيمة', 's'], ['name', 'الاسم', 's'], ['co', 'الشركة', 's'], ['st', 'الحالة', 's']], rows);
+  }
+  function runWageDist(sp) {
+    const rows = [], bands = [[0, 2700], [2700, 4000], [4000, 6000], [6000, 10000], [10000, 1e9]];
+    (S.companies || []).filter((c) => !sp.co || c.id == sp.co).forEach((c) => {
+      const em = (S.emps || []).filter((e) => e.cid == c.id && e.status == 'active');
+      if (!em.length) return;
+      const avg = em.reduce((a, e) => a + (+e.wage || 0), 0) / em.length;
+      const dist = bands.map(([a, b]) => em.filter((e) => (+e.wage || 0) >= a && (+e.wage || 0) < b).length);
+      rows.push({ k: 'row', cells: [c.name, num(em.length), mm(avg), ...dist.map(num)], raw: [c.name, em.length, avg, ...dist] });
+    });
+    return dsOf(sp.name || 'توزيع الأجور ومتوسط كل شركة', 'للنشطين', [['co', 'الشركة', 's'], ['n', 'العدد', 'n'], ['avg', 'المتوسط', 'm'], ['b1', 'حتى 2700', 'n'], ['b2', '2700–4000', 'n'], ['b3', '4000–6000', 'n'], ['b4', '6000–10000', 'n'], ['b5', 'فوق 10000', 'n']], rows);
+  }
+  function chartHtml(ds) {
+    const counts = {};
+    ds.rows.filter((r) => r.k == 'row').forEach((r) => { const k = r.cells[1] || r.cells[0]; counts[k] = (counts[k] || 0) + 1; });
+    const entries = Object.entries(counts).slice(0, 10); if (entries.length < 2) return '';
+    const max = Math.max(...entries.map(([, v]) => v));
+    return '<div style="margin:10px 0">' + entries.map(([k, v]) => '<div style="display:flex;align-items:center;gap:8px;margin:3px 0"><span style="min-width:110px;font-size:12px">' + E(k) + '</span><span style="height:14px;background:#0B2D5B;border-radius:3px;width:' + Math.round(v / max * 55) + '%"></span><b>' + num(v) + '</b></div>').join('') + '</div>';
+  }
+  function illogical(sp) {
+    if (sp.src != 'emp') return [];
+    return applyFilter('emp', S.emps || [], sp).filter((e) => (e.end && e.start && e.end < e.start) || !(+e.wage) || (e.start && e.start > new Date().toISOString().slice(0, 10))).map((e) => e.name);
+  }
+  function exportGuard(sp, ds, kind) {
+    const bad = illogical(sp);
+    if (bad.length) toastX('تنبيه بيانات غير منطقية قبل التصدير (' + num(bad.length) + '): ' + bad.slice(0, 8).join('، '));
+    const sens = sp.cols && sp.cols.some((c) => ['nid', 'phone', 'wage'].includes(c));
+    const pin = ld('ins_rpt_pin', '');
+    if (sens && pin) { const v = window.prompt ? window.prompt('أدخل الرقم السري لتصدير الأعمدة الحساسة') : ''; if (v !== pin) { toastX('رقم سري غير صحيح — أُلغي التصدير'); return false; } }
+    markExport(sp, ds);
+    const who = (() => { try { return (JSON.parse(sessionStorage.getItem('ins_sess') || '{}').u) || ''; } catch (e) { return ''; } })();
+    const log = ld('ins_rpt_log', []); log.unshift({ at: Date.now(), who, kind, title: ds.title, n: ds.n, filters: { mode: sp.mode, co: sp.co, status: sp.status, from: sp.from, to: sp.to, snap: sp.snap } });
+    sv('ins_rpt_log', log.slice(0, 100));
+    const copies = ld('ins_rpt_exports', []); copies.unshift({ at: Date.now(), title: ds.title, sub: ds.sub, filters: log[0].filters, rows: ds.rows.filter((r) => r.k == 'row').slice(0, 500).map((r) => r.cells) });
+    sv('ins_rpt_exports', copies.slice(0, 20));
+    return true;
+  }
+  function autoName(sp, ds) { return ds.title + '-' + new Date().toISOString().slice(0, 10) + (sp.co ? '-' + cnm(sp.co) : ''); }
   function runSpec(sp) {
+    if (sp.src == 'emp' && sp.mode == 'compare' && sp.snap && sp.snap2) return runCompare(sp);
+    if (sp.src == 'emp' && sp.mode == 'move') return runMove(sp);
+    if (sp.src == 'emp' && sp.mode == 'dups') return runDups(sp);
+    if (sp.src == 'emp' && sp.mode == 'wagedist') return runWageDist(sp);
     const def = SRC[sp.src] || SRC.emp;
     const cols = sp.cols.map((k) => colOf(sp.src, k)).filter(Boolean);
     let rows = applyFilter(sp.src, def.rows(), sp);
@@ -164,7 +265,7 @@
     } else rows.forEach(body);
     if (rows.length && cols.some((c) => c[2] == 'm' || c[2] == 'n')) line('tot', rows, 'الإجمالي (' + num(rows.length) + ')');
     const co = sp.co ? cnm(sp.co) : '';
-    return { title: sp.name || (def.label + (co ? ' — ' + co : '')), sub: [co, sp.status && (sp.status == 'active' ? 'مؤمن عليهم' : sp.status == 'resigned' ? 'مستقيلون' : sp.status), sp.q && ('بحث: ' + sp.q)].filter(Boolean).join(' • '), cols: cols.map((c) => ({ k: c[0], l: c[1], t: c[2] })), rows: out, n: rows.length };
+    return { title: sp.name || (def.label + (co ? ' — ' + co : '')), sub: [co, sp.mode == 'snap' && sp.snap && ('لقطة في ' + dd(sp.snap)), sp.mode == 'period' && (sp.from || sp.to) && ('فترة ' + (sp.from ? dd(sp.from) : '…') + ' إلى ' + (sp.to ? dd(sp.to) : '…')), sp.status && (sp.status == 'active' ? 'مؤمن عليهم' : sp.status == 'resigned' ? 'مستقيلون' : sp.status), sp.q && ('بحث: ' + sp.q)].filter(Boolean).join(' • '), cols: cols.map((c) => ({ k: c[0], l: c[1], t: c[2] })), rows: out, n: rows.length };
   }
   const tableHtml = (ds) => '<table><thead><tr><th>م</th>' + ds.cols.map((c) => '<th>' + E(c.l) + '</th>').join('') + '</tr></thead><tbody>' +
     (() => { let i = 0; return ds.rows.map((r) => '<tr class="' + r.k + '"><td>' + (r.k == 'row' ? ++i : '') + '</td>' + r.cells.map((v, j) => '<td' + ((ds.cols[j].t == 'm' || ds.cols[j].t == 'n') ? ' class=n' : '') + '>' + E(v) + '</td>').join('') + '</tr>').join('') || '<tr><td colspan="' + (ds.cols.length + 1) + '" style="text-align:center">لا توجد بيانات مطابقة</td></tr>'; })() + '</tbody></table>';
@@ -214,22 +315,59 @@
     printViaFrame(html);
     return { ok: false, reason: 'print-frame' };
   }
-  /* بناء مصنف Excel كبايتات بلا حفظ (15.11.20 — تشاركه المشاركة العامة). */
-  function buildXlsx(sheets) {
-    if (!window.XLSX) return null;
-    const wb = XLSX.utils.book_new();
-    sheets.forEach((s, i) => {
-      const aoa = [s.cols.map((c) => c.l)].concat(s.rows.map((r) => r.raw));
-      const ws = XLSX.utils.aoa_to_sheet(aoa);
-      ws['!cols'] = s.cols.map((c, j) => ({ wch: Math.min(38, Math.max(c.l.length + 2, ...s.rows.slice(0, 200).map((r) => String(r.raw[j] == null ? '' : r.raw[j]).length + 2))) }));
-      XLSX.utils.book_append_sheet(wb, ws, String(s.name || ('ورقة' + (i + 1))).replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || ('ورقة' + (i + 1)));
+  /* بناء مصنف Excel بهوية أمان (15.11.44): اللوجو الكامل الأزرق أعلى
+     كل ورقة، العنوان والوصف (الفترة/اللقطة/الشركة)، ترويسة كحلي
+     #0B2D5B بخط أبيض عريض، حدود رفيعة، RTL، طباعة A4. الاستمارات
+     الرسمية ونموذج 2 لا يمران من هنا أبداً. */
+  async function buildXlsx(sheets, title, sub) {
+    let EJ;
+    try { EJ = await loadExcelJS(); } catch (e) { return null; }
+    const wb = new EJ.Workbook(); wb.creator = 'Aman System';
+    const logoB64 = LOGO_LOCKUP.replace(/^data:image\/png;base64,/, '');
+    const imgId = wb.addImage({ base64: logoB64, extension: 'png' });
+    const thin = { style: 'thin', color: { argb: 'FFB0B0B0' } };
+    const border = { top: thin, left: thin, bottom: thin, right: thin };
+    sheets.forEach((sh, i) => {
+      const ws = wb.addWorksheet(String(sh.name || ('ورقة' + (i + 1))).replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || ('ورقة' + (i + 1)), { views: [{ rightToLeft: true }] });
+      const widths = sh.cols.map((c, j) => Math.min(38, Math.max((c.t == 'm' ? 16 : 10), (c.l || c.label || '').length + 2, ...sh.rows.slice(0, 200).map((r) => String(r.raw[j] == null ? '' : r.raw[j]).length + 2))));
+      ws.columns = widths.map((w) => ({ width: w }));
+      for (let r = 1; r <= 3; r++) ws.getRow(r).height = 24;
+      const px = widths.map((w) => w * 7 + 5), totalPx = px.reduce((a, b) => a + b, 0);
+      let want = (totalPx - 68) / 2, nativeCol = 0, nativeColOff = 0;
+      for (let j = 0; j < widths.length; j++) { if (want < px[j]) { nativeCol = j; nativeColOff = Math.round(want * 9525); break; } want -= px[j]; }
+      ws.addImage(imgId, { tl: { nativeCol, nativeColOff, nativeRow: 0, nativeRowOff: 38100 }, ext: { width: 186, height: 96 } });
+      const last = String.fromCharCode(64 + Math.min(sh.cols.length, 26));
+      ws.mergeCells('A4:' + last + '4');
+      const tc = ws.getCell('A4'); tc.value = title || sh.name || 'تقرير';
+      tc.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FF0B2D5B' } };
+      tc.alignment = { horizontal: 'center', vertical: 'middle' }; ws.getRow(4).height = 28;
+      let hr = 5;
+      if (sub) { ws.mergeCells('A5:' + last + '5'); const sc = ws.getCell('A5'); sc.value = sub; sc.font = { name: 'Calibri', size: 11, color: { argb: 'FF555555' } }; sc.alignment = { horizontal: 'center', vertical: 'middle' }; hr = 6; }
+      sh.cols.forEach((c, j) => {
+        const cell = ws.getRow(hr).getCell(j + 1); cell.value = c.l;
+        cell.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B2D5B' } };
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; cell.border = border;
+      });
+      ws.getRow(hr).height = 30;
+      sh.rows.forEach((r, ri) => {
+        const row = ws.getRow(hr + 1 + ri); row.height = 19;
+        r.raw.forEach((v, j) => {
+          const cell = row.getCell(j + 1); cell.value = v;
+          cell.font = { name: 'Calibri', size: 11, bold: r.k == 'tot' || r.k == 'sub' };
+          if (r.k == 'tot' || r.k == 'sub') cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4B400' } };
+          cell.alignment = { horizontal: j === 0 ? 'right' : 'center', vertical: 'middle' }; cell.border = border;
+          if (sh.cols[j] && sh.cols[j].t == 'm') cell.numFmt = '#,##0.00';
+        });
+      });
+      ws.pageSetup = { orientation: sh.cols.length > 6 ? 'landscape' : 'portrait', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.25, right: 0.25, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } };
+      ws.printTitleRows = hr + ':' + hr;
     });
-    wb.Workbook = { Views: [{ RTL: true }] };
-    return XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+    return wb.xlsx.writeBuffer();
   }
-  async function saveXlsx(sheets, filename) {
-    if (!window.XLSX) return toastX('تعذر تحميل مكتبة Excel');
-    const data = buildXlsx(sheets);
+  async function saveXlsx(sheets, filename, title, sub) {
+    const data = await buildXlsx(sheets, title || filename, sub);
+    if (!data) return toastX('تعذر تحميل مكتبة Excel');
     try { const dl = await getDL(); await dl.save({ filename: safeName(filename) + '.xlsx', data }); toastX('تم حفظ ملف Excel', 1); } catch (e) { if (!e || e.code != 'declined') toastX('تعذر الحفظ'); }
   }
 
@@ -321,7 +459,7 @@
     closeM();
     try {
       if (typeof window.reportXlsxBytes === 'function') {
-        const b = window.reportXlsxBytes();
+        const b = await window.reportXlsxBytes();
         if (b && b.bytes) return shareFile({ filename: b.filename, data: b.bytes, mime: XLSX_MIME });
       }
     } catch (e) { /* لا شيء — ننتقل لمشاركة HTML */ }
@@ -336,7 +474,7 @@
     }
     if (typeof o.xlsxBytes === 'function') {
       try {
-        const b = o.xlsxBytes();
+        const b = await o.xlsxBytes();
         if (b) return shareFile({ filename: safeName(o.title) + '.xlsx', data: b, mime: XLSX_MIME });
       } catch (e) { /* لا شيء — ننتقل لمشاركة HTML */ }
     }
@@ -398,7 +536,7 @@
       '<h2>ملخص الشركات</h2>' + tableHtml(dsC) + '<h2>الالتحاقات الجديدة (' + num(hires.length) + ')</h2>' + tableHtml(dsH) + '<h2>الاستقالات (' + num(leaves.length) + ')</h2>' + tableHtml(dsL);
     const sheets = [{ name: 'ملخص الشركات', ...dsC }, { name: 'الالتحاقات', ...dsH }, { name: 'الاستقالات', ...dsL }, { name: 'كشف الشهر', ...dsR }];
     const fname = 'تقرير-شهري-' + mo + (co ? '-' + cnm(co) : '');
-    return { title, sub: 'تقرير شهري', body, xlsx: () => saveXlsx(sheets, fname), xlsxBytes: () => buildXlsx(sheets) };
+    return { title, sub: 'تقرير شهري', body, xlsx: () => saveXlsx(sheets, fname, title), xlsxBytes: () => buildXlsx(sheets, title) };
   }
 
   /* ============================ توقع زيادات يناير (73) ============================ */
@@ -427,7 +565,7 @@
       '<p class="note">الفروض: الحد الأدنى ' + mny(fc.min) + ' • الحد الأقصى ' + mny(fc.max) + ' • حصة العامل ' + num(fc.emp) + '٪ • حصة صاحب العمل ' + num(fc.er) + '٪' + (+fc.raise ? ' • زيادة أجور ' + num(fc.raise) + '٪' : '') + ' (مقابل الحالي: ' + mny(f.cur.min) + ' / ' + mny(f.cur.max) + ' / ' + num(f.cur.emp) + '٪ / ' + num(f.cur.er) + '٪). تقدير للتخطيط وليس إشعارًا رسميًا؛ يُراجَع مع الهيئة القومية للتأمين الاجتماعي (القانون 148 لسنة 2019).</p>' +
       '<h2>حسب الشركة</h2>' + tableHtml(dsC) + '<h2>الموظفون الذين تتغير اشتراكاتهم (' + num(f.affected.length) + ')</h2>' + tableHtml(dsE);
     const sheets = [{ name: 'حسب الشركة', ...dsC }, { name: 'الموظفون', ...dsE }];
-    return { title: 'توقع زيادات يناير 2027 على الاشتراكات' + (fc.co ? ' — ' + cnm(fc.co) : ''), sub: 'القانون 148 لسنة 2019', body, xlsx: () => saveXlsx(sheets, 'توقع-زيادات-يناير'), xlsxBytes: () => buildXlsx(sheets) };
+    return { title: 'توقع زيادات يناير 2027 على الاشتراكات' + (fc.co ? ' — ' + cnm(fc.co) : ''), sub: 'القانون 148 لسنة 2019', body, xlsx: () => saveXlsx(sheets, 'توقع-زيادات-يناير', 'توقع زيادات يناير'), xlsxBytes: () => buildXlsx(sheets, 'توقع زيادات يناير') };
   }
 
   /* ============================ ملف الموظف الكامل (74) ============================ */
@@ -789,7 +927,7 @@
     const t = 'كشف مرتبات — ' + (typeof my === 'function' ? my(mo) : mo) + (co ? ' — ' + cnm(co) : '');
     const sheets = [{ name: 'كشف المرتبات', ...ds }];
     const fname = 'كشف-مرتبات-' + mo + (co ? '-' + cnm(co) : '');
-    return { title: t, sub: 'محتسب بالأجور الحالية المسجّلة بالبرنامج', body: tableHtml(ds) + '<div class="sig"><div>المحاسب</div><div>مدير الموارد البشرية</div><div>المدير العام</div></div>', xlsx: () => saveXlsx(sheets, fname), xlsxBytes: () => buildXlsx(sheets) };
+    return { title: t, sub: 'محتسب بالأجور الحالية المسجّلة بالبرنامج', body: tableHtml(ds) + '<div class="sig"><div>المحاسب</div><div>مدير الموارد البشرية</div><div>المدير العام</div></div>', xlsx: () => saveXlsx(sheets, fname, t), xlsxBytes: () => buildXlsx(sheets, t) };
   }
   function adminDoc(co) {
     const cs = (S.companies || []).filter((c) => !co || c.id == co), st = co ? stats(co) : stats();
@@ -805,35 +943,58 @@
       '<h2>التنبيهات الحالية (' + num(al.length) + ')</h2>' + (al.length ? tableHtml({ cols: [{ l: 'الأهمية', t: 't' }, { l: 'التنبيه', t: 't' }], rows: al.slice(0, 40).map((a) => ({ k: 'row', cells: [rk[a.s] || '', String(a.t).replace(/<[^>]*>/g, '')] })) }) : '<p class="note">لا توجد تنبيهات.</p>') +
       '<div class="sig"><div>إعداد</div><div>اعتماد</div></div>';
     const sheets = [{ name: 'الشركات', ...ds }];
-    return { title: 'تقرير إداري' + (co ? ' — ' + cnm(co) : ''), sub: 'ملخص لحالة التأمينات والموظفين', body, xlsx: () => saveXlsx(sheets, 'تقرير-إداري'), xlsxBytes: () => buildXlsx(sheets) };
+    return { title: 'تقرير إداري' + (co ? ' — ' + cnm(co) : ''), sub: 'ملخص لحالة التأمينات والموظفين', body, xlsx: () => saveXlsx(sheets, 'تقرير-إداري', 'تقرير إداري'), xlsxBytes: () => buildXlsx(sheets, 'تقرير إداري') };
   }
 
   /* ============================ صفحة «التقارير والطباعة» ============================ */
-  const ST = { tab: 'build', spec: newSpec(), mo: prevMo(), mco: '', fc: null, tpl: 'folder', tco: '', temp: '', tmo: prevMo(), fe: '', ee: '', f2: { co: '', mo: '2027-01', issued: '', excl: [] }, acct: { mo: '', tp: 'in', build: null } };
+  const ST = { tab: 'build', spec: Object.assign(newSpec(), ld('ins_rpt_last', {}) || {}), mo: prevMo(), mco: '', fc: null, tpl: 'folder', tco: '', temp: '', tmo: prevMo(), fe: '', ee: '', f2: { co: '', mo: '2027-01', issued: '', excl: [] }, acct: { mo: '', tp: 'in', build: null } };
   const TABS = [['build', 'منشئ التقارير'], ['month', 'تقرير شهري'], ['acct', 'تقارير المحاسب القانوني الشهرية'], ['jan', 'زيادات يناير'], ['form2', 'نموذج 2'], ['tpl', 'القوالب والطباعة'], ['emp', 'ملف موظف كامل']];
   const opt = (v, l, sel) => '<option value="' + E(v) + '"' + (String(sel) == String(v) ? ' selected' : '') + '>' + E(l) + '</option>';
   const coOpts = (sel, all) => opt('', all || 'كل الشركات', sel) + (S.companies || []).map((c) => opt(c.id, c.name, sel)).join('');
   const empOpts = (sel, co) => opt('', '— اختر موظفًا —', sel) + (S.emps || []).filter((e) => !co || e.cid == co).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar')).map((e) => opt(e.id, e.name + ' — ' + cnm(e.cid), sel)).join('');
   const saved = () => ld(KEY, []);
 
+  const PRESETS = [
+    ['actco', 'نشطين شركة'], ['resmo', 'مستقيلين الشهر'], ['inmo', 'دخول الشهر'], ['snap1', 'لقطة أول الشهر'], ['missing', 'تقرير النواقص'], ['move', 'حركة الشهر'], ['oldnew', 'أقدم وأحدث موظفين'], ['retire', 'قرب المعاش'], ['wagedist', 'توزيع الأجور'], ['dups', 'مكررات محتملة'], ['pending', 'طلبات معلّقة قديمة'], ['absopen', 'حالات انقطاع مفتوحة']
+  ];
   function tabBuild() {
     const sp = ST.spec, def = SRC[sp.src];
     const selCols = sp.cols.map((k) => colOf(sp.src, k)).filter(Boolean);
     const rest = def.cols.filter((c) => !sp.cols.includes(c[0]));
     const gcols = def.cols.filter((c) => c[4]);
     const sv0 = saved();
-    return '<div class="rpx-g"><div class="card"><h3>تقاريري المحفوظة</h3>' + (sv0.length ? '<div class="rpx-sv">' + sv0.map((r) => '<div class="rpx-it"><div><b>' + E(r.name) + '</b><div class="mut">' + E((SRC[r.src] || {}).label || '') + ' • ' + num(r.cols.length) + ' عمود</div></div><div class="rpx-bt"><button type="button" class="btn sm" data-a="run" data-v="' + E(r.id) + '">تشغيل</button><button type="button" class="btn s sm" data-a="edit" data-v="' + E(r.id) + '">تعديل</button><button type="button" class="btn s sm" data-a="dup" data-v="' + E(r.id) + '">نسخ</button><button type="button" class="btn s sm d" data-a="del" data-v="' + E(r.id) + '">حذف</button></div></div>').join('') + '</div>' : '<p class="mut">لا توجد تقارير محفوظة بعد. صمّم تقريرًا من الجانب الآخر واحفظه باسم.</p>') + '</div>' +
+    const jobs = [...new Set((S.emps || []).map((e) => e.job).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
+    const reqSts = [...new Set((S.emps || []).flatMap((e) => [e.inSt, e.outSt]).filter(Boolean))];
+    let live = null; try { live = runSpec(sp); } catch (e) { live = null; }
+    const matched = sp.src == 'emp' ? applyFilter('emp', S.emps || [], { ...sp, excl: [] }) : [];
+    const empUI = sp.src != 'emp' ? '' :
+      '<div class="rpx-r"><div><label>الوضع</label><select data-f="mode">' + opt('all', 'الكل / الحالة الحالية', sp.mode) + opt('snap', 'لقطة في تاريخ', sp.mode) + opt('period', 'الفترة من إلى', sp.mode) + opt('compare', 'مقارنة لقطتين', sp.mode) + '</select></div>' +
+      (sp.mode == 'snap' || sp.mode == 'compare' ? '<div><label>' + (sp.mode == 'compare' ? 'اللقطة الأولى' : 'تاريخ اللقطة') + '</label><input type="date" data-f="snap" value="' + E(sp.snap || '') + '"></div>' : '') +
+      (sp.mode == 'compare' ? '<div><label>اللقطة الثانية</label><input type="date" data-f="snap2" value="' + E(sp.snap2 || '') + '"></div>' : '') +
+      (sp.mode == 'period' ? '<div><label>أساس الفترة</label><select data-f="basis">' + opt('start', 'تاريخ بدء التأمين', sp.basis) + opt('end', 'تاريخ الخروج', sp.basis) + opt('reqInDate', 'تاريخ طلب الدخول', sp.basis) + opt('reqOutDate', 'تاريخ طلب الخروج', sp.basis) + '</select></div><div><label>من</label><input type="date" data-f="from" value="' + E(sp.from || '') + '"></div><div><label>إلى</label><input type="date" data-f="to" value="' + E(sp.to || '') + '"></div>' : '') + '</div>' +
+      (sp.mode == 'snap' ? '<p class="mut">كل من كان مؤمنًا عليه فعليًا في تاريخ اللقطة: المستقيل قبل التاريخ يُستبعد، والمستقيل بعده يبقى.</p>' : '') +
+      '<div class="rpx-r"><div><label>الأجر من</label><input type="number" data-f="wageMin" value="' + E(sp.wageMin) + '"></div><div><label>الأجر إلى</label><input type="number" data-f="wageMax" value="' + E(sp.wageMax) + '"></div>' +
+      '<div><label>الوظيفة</label><select data-f="job">' + opt('', 'كل الوظائف', sp.job) + jobs.map((j) => opt(j, j, sp.job)).join('') + '</select></div>' +
+      '<div><label>حالة طلب الدخول/الخروج</label><select data-f="reqSt">' + opt('', 'الكل', sp.reqSt) + reqSts.map((j) => opt(j, j, sp.reqSt)).join('') + '</select></div></div>' +
+      '<div class="rpx-r"><div><label>التليفون</label><select data-f="hasPhone">' + opt('', 'الكل', sp.hasPhone) + opt('yes', 'يوجد تليفون', sp.hasPhone) + opt('no', 'بلا تليفون', sp.hasPhone) + '</select></div>' +
+      '<div><label>الكود البنكي</label><select data-f="hasCode">' + opt('', 'الكل', sp.hasCode) + opt('yes', 'يوجد كود', sp.hasCode) + opt('no', 'بلا كود', sp.hasCode) + '</select></div>' +
+      '<div><label>النواقص</label><select data-f="missing">' + opt('', 'بدون', sp.missing) + opt('insno', 'ناقص رقم تأميني', sp.missing) + opt('phone', 'ناقص تليفون', sp.missing) + opt('code', 'ناقص كود بنكي', sp.missing) + opt('docs', 'بلا مستندات', sp.missing) + '</select></div></div>' +
+      (matched.length ? '<label>استبعاد أسماء من التقرير (' + num((sp.excl || []).length) + ' مستبعد)</label><div class="rpx-sv" style="max-height:180px;overflow:auto">' + matched.slice(0, 200).map((e) => '<label class="rpx-it"><span>' + E(e.name) + '</span><input type="checkbox" data-excl="' + E(e.id) + '"' + ((sp.excl || []).includes(e.id) ? ' checked' : '') + '></label>').join('') + '</div>' : '');
+    return '<div class="rpx-g"><div class="card"><h3>تقارير جاهزة بضغطة</h3><div class="row">' + PRESETS.map(([k, l]) => '<button type="button" class="btn s sm" data-a="preset" data-v="' + k + '">' + l + '</button>').join('') + '</div>' +
+      '<h3>تقاريري المحفوظة</h3>' + (() => { const lg = ld('ins_rpt_log', []); return lg.length ? '<p class="mut">سجل التصدير: ' + lg.slice(0, 3).map((x) => E(x.title) + ' (' + E(new Date(x.at).toLocaleDateString('ar-EG')) + (x.who ? ' • ' + E(x.who) : '') + ')').join('، ') + '</p>' : ''; })() + (sv0.length ? '<div class="rpx-sv">' + sv0.map((r) => '<div class="rpx-it"><div><b>' + E(r.name) + '</b><div class="mut">' + E((SRC[r.src] || {}).label || '') + ' • ' + num(r.cols.length) + ' عمود' + (r.lastExport ? ' • آخر تصدير: ' + E(new Date(r.lastExport).toLocaleDateString('ar-EG')) : '') + (r.sched == 'monthly' ? ' • مجدول شهريًا' : '') + '</div></div><div class="rpx-bt"><button type="button" class="btn sm" data-a="run" data-v="' + E(r.id) + '">تشغيل</button><button type="button" class="btn s sm" data-a="edit" data-v="' + E(r.id) + '">تعديل</button><button type="button" class="btn s sm" data-a="dup" data-v="' + E(r.id) + '">نسخ</button><button type="button" class="btn s sm" data-a="sched" data-v="' + E(r.id) + '">' + (r.sched == 'monthly' ? 'إلغاء الجدولة' : 'جدولة شهرية') + '</button><button type="button" class="btn s sm d" data-a="del" data-v="' + E(r.id) + '">حذف</button></div></div>').join('') + '</div>' : '<p class="mut">لا توجد تقارير محفوظة بعد. صمّم تقريرًا من الجانب الآخر واحفظه باسم.</p>') + '</div>' +
       '<div class="card"><h3>' + (sp.id ? 'تعديل تقرير' : 'تقرير جديد') + '</h3>' +
       '<label>اسم التقرير</label><input data-f="name" value="' + E(sp.name) + '" placeholder="مثال: مستقيلو شركة النيل">' +
       '<div class="rpx-r"><div><label>المصدر</label><select data-f="src">' + Object.keys(SRC).map((k) => opt(k, SRC[k].label, sp.src)).join('') + '</select></div>' +
       (def.flt.includes('co') ? '<div><label>الشركة</label><select data-f="co">' + coOpts(sp.co) + '</select></div>' : '') +
       (def.flt.includes('status') ? '<div><label>الحالة</label><select data-f="status">' + (sp.src == 'emp' ? opt('', 'الكل', sp.status) + opt('active', 'مؤمن عليهم', sp.status) + opt('resigned', 'مستقيلون', sp.status) : opt('', 'الكل', sp.status) + QS.map((s) => opt(s, s, sp.status)).join('')) + '</select></div>' : '') + '</div>' +
-      (def.flt.includes('q') ? '<label>بحث نصي (اختياري)</label><input data-f="q" value="' + E(sp.q) + '" placeholder="اسم، كود، رقم…">' : '') +
+      empUI +
+      (def.flt.includes('q') ? '<label>بحث بالاسم داخل التقرير</label><input data-f="q" value="' + E(sp.q) + '" placeholder="اسم، كود، رقم…">' : '') +
+      (live ? '<p class="mut">معاينة حية: ' + num(live.n) + ' صف' + (live.sub ? ' • ' + E(live.sub) : '') + '</p>' : '') +
       '<label>الأعمدة (بالترتيب الظاهر)</label><div class="rpx-cols">' + selCols.map((c, i) => '<div class="rpx-c"><span>' + E(c[1]) + '</span><span><button type="button" class="rpx-m" data-a="up" data-v="' + i + '" aria-label="أعلى"' + (i ? '' : ' disabled') + '>↑</button><button type="button" class="rpx-m" data-a="dn" data-v="' + i + '" aria-label="أسفل"' + (i < selCols.length - 1 ? '' : ' disabled') + '>↓</button><button type="button" class="rpx-m" data-a="rm" data-v="' + i + '" aria-label="إزالة">✕</button></span></div>').join('') + '</div>' +
       (rest.length ? '<div class="rpx-add">أضف عمودًا: ' + rest.map((c) => '<button type="button" class="chip" data-a="add" data-v="' + E(c[0]) + '">+ ' + E(c[1]) + '</button>').join('') + '</div>' : '') +
       '<div class="rpx-r"><div><label>ترتيب حسب</label><select data-f="sort">' + opt('', '— بدون —', sp.sort) + selCols.map((c) => opt(c[0], c[1], sp.sort)).join('') + '</select></div><div><label>الاتجاه</label><select data-f="dir">' + opt(1, 'تصاعدي', sp.dir) + opt(-1, 'تنازلي', sp.dir) + '</select></div>' +
       (gcols.length ? '<div><label>تجميع حسب</label><select data-f="group">' + opt('', '— بدون —', sp.group) + gcols.map((c) => opt(c[0], c[1], sp.group)).join('') + '</select></div>' : '') + '</div>' +
-      '<div class="row"><button type="button" class="btn" data-a="preview">معاينة وطباعة</button><button type="button" class="btn s" data-a="save">' + (sp.id ? 'حفظ التعديلات' : 'حفظ باسم') + '</button>' + (sp.id ? '<button type="button" class="btn s" data-a="new">تقرير جديد</button>' : '') + '</div></div></div>';
+      '<div class="row"><button type="button" class="btn" data-a="preview">معاينة وطباعة</button><button type="button" class="btn s" data-a="bxlsx">تصدير Excel</button><button type="button" class="btn s" data-a="gxlsx">Excel بورقة لكل شركة</button><button type="button" class="btn s" data-a="bshare">مشاركة واتساب</button><button type="button" class="btn s" data-a="bcsv">تصدير CSV</button><button type="button" class="btn s" data-a="bprint">طباعة مباشرة</button><button type="button" class="btn s" data-a="bpin">قفل الأعمدة الحساسة</button><button type="button" class="btn s" data-a="save">' + (sp.id ? 'حفظ التعديلات' : 'حفظ باسم') + '</button>' + (sp.id ? '<button type="button" class="btn s" data-a="new">تقرير جديد</button>' : '') + '</div></div></div>';
   }
   function tabMonth() {
     return '<div class="card"><h3>تقرير شهري بضغطة زر</h3><div class="rpx-r"><div><label>الشهر</label><input type="month" data-f="mo" value="' + E(ST.mo) + '"></div><div><label>الشركة</label><select data-f="mco">' + coOpts(ST.mco) + '</select></div></div>' +
@@ -867,12 +1028,19 @@
   const tabsHtml = () => '<div class="rpx-tabs" role="tablist">' + TABS.map(([k, l]) => '<button type="button" role="tab" aria-selected="' + (ST.tab == k) + '" class="rpx-tab' + (ST.tab == k ? ' on' : '') + '" data-a="tab" data-v="' + k + '">' + l + '</button>').join('') + '</div>';
   let painting = false;
   const paintBody = () => { if (painting) return; painting = true; try { paintBody0(); } finally { painting = false; } };
-  const paintBody0 = () => { const b = q$('#rpx-body'); if (b) b.innerHTML = BODY[ST.tab](); const t = q$('#rpx-tabs'); if (t) t.innerHTML = tabsHtml(); };
+  const paintBody0 = () => { try { sv('ins_rpt_last', ST.spec); } catch (e) {} const b = q$('#rpx-body'); if (b) b.innerHTML = BODY[ST.tab](); const t = q$('#rpx-tabs'); if (t) t.innerHTML = tabsHtml(); };
 
   /* ---- الإجراءات ---- */
   const getSaved = (id) => saved().find((r) => r.id == id);
   function specOk() { if (!ST.spec.cols.length) { toastX('اختر عمودًا واحدًا على الأقل'); return false; } return true; }
-  function reportPreview(sp) { const ds = runSpec(sp); const sheets = [{ name: ds.title.slice(0, 28), ...ds }]; const o = { title: ds.title, sub: ds.sub, body: tableHtml(ds) + '<p class="note">عدد الصفوف: ' + num(ds.n) + '</p>', xlsx: () => saveXlsx(sheets, ds.title), xlsxBytes: () => buildXlsx(sheets) }; previewDoc(o, ds.cols.length > 6 ? 'landscape' : 'portrait'); }
+  function markExport(sp, ds) {
+    if (!sp.id) return;
+    const l = saved(), r = l.find((x) => x.id == sp.id); if (!r) return;
+    const wage = ds.rows.filter((x) => x.k == 'row').reduce((a, x) => a + (ds.cols.some((c) => c.k == 'wage') ? +x.raw[ds.cols.findIndex((c) => c.k == 'wage')] || 0 : 0), 0);
+    if (r.lastN != null && (r.lastN != ds.n || Math.abs((r.lastWage || 0) - wage) > 0.01)) toastX('تنبيه: تغيّر التقرير عن آخر تصدير — العدد ' + num(r.lastN) + ' ← ' + num(ds.n) + '، الأجور ' + mm(r.lastWage || 0) + ' ← ' + mm(wage));
+    r.lastExport = Date.now(); r.lastN = ds.n; r.lastWage = wage; sv(KEY, l);
+  }
+  function reportPreview(sp) { const ds = runSpec(sp); const sheets = [{ name: ds.title.slice(0, 28), ...ds }]; const o = { title: ds.title, sub: ds.sub, body: chartHtml(ds) + tableHtml(ds) + '<p class="note">عدد الصفوف: ' + num(ds.n) + '</p>', xlsx: async () => { if (!exportGuard(sp, ds, 'excel')) return; await saveXlsx(sheets, autoName(sp, ds), ds.title, ds.sub); }, xlsxBytes: () => buildXlsx(sheets, ds.title, ds.sub) }; previewDoc(o, ds.cols.length > 6 ? 'landscape' : 'portrait'); }
   const act = {
     tab: (v) => { ST.tab = v; paintBody(); },
     up: (v) => { const i = +v, c = ST.spec.cols; if (i > 0) { [c[i - 1], c[i]] = [c[i], c[i - 1]]; paintBody(); } },
@@ -881,6 +1049,42 @@
     add: (v) => { if (!ST.spec.cols.includes(v)) ST.spec.cols.push(v); paintBody(); },
     new: () => { ST.spec = newSpec(); paintBody(); },
     preview: () => { if (specOk()) reportPreview(ST.spec); },
+    preset: (v) => {
+      const mo = mo0(), first = mo + '-01', last = mo + '-31';
+      const base = { ...newSpec('emp'), co: ST.spec.co || '' };
+      if (v == 'actco') ST.spec = { ...base, name: 'نشطين شركة', status: 'active' };
+      else if (v == 'resmo') ST.spec = { ...base, name: 'مستقيلين الشهر', mode: 'period', basis: 'end', from: first, to: last, status: 'resigned' };
+      else if (v == 'inmo') ST.spec = { ...base, name: 'دخول الشهر', mode: 'period', basis: 'start', from: first, to: last };
+      else if (v == 'snap1') ST.spec = { ...base, name: 'لقطة أول الشهر', mode: 'snap', snap: first };
+      else if (v == 'move') ST.spec = { ...base, name: 'حركة الشهر', mode: 'move', from: first };
+      else if (v == 'oldnew') ST.spec = { ...base, name: 'أقدم موظفين', status: 'active', sort: 'start', dir: 1, cols: ['name', 'co', 'job', 'start', 'svc', 'age'] };
+      else if (v == 'retire') ST.spec = { ...base, name: 'قرب المعاش', status: 'active', sort: 'age', dir: -1, cols: ['name', 'co', 'job', 'age', 'start', 'svc'] };
+      else if (v == 'wagedist') ST.spec = { ...base, name: 'توزيع الأجور', mode: 'wagedist' };
+      else if (v == 'dups') ST.spec = { ...base, name: 'مكررات محتملة', mode: 'dups' };
+      else if (v == 'pending') { const d = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10); ST.spec = { ...base, name: 'طلبات معلّقة أقدم من 30 يوم', mode: 'period', basis: 'reqInDate', from: '', to: d, reqSt: 'قيد المراجعة', cols: ['name', 'co', 'reqIn', 'reqInDate', 'inSt', 'reqOut', 'outSt'] }; }
+      else if (v == 'absopen') ST.spec = { ...base, name: 'حالات انقطاع مفتوحة', absopen: '1' };
+      else if (v == 'missing') ST.spec = { ...base, name: 'تقرير النواقص', status: 'active', missing: 'insno', cols: ['name', 'co', 'job', 'insno', 'phone', 'code', 'ndocs'] };
+      paintBody();
+    },
+    sched: (v) => { const l = saved(), r = l.find((x) => x.id == v); if (!r) return; r.sched = r.sched == 'monthly' ? '' : 'monthly'; r.lastSched = mo0(); sv(KEY, l); toastX(r.sched ? 'تمت جدولة التقرير شهريًا — سيظهر إشعار إنه جاهز أول كل شهر' : 'أُلغيت الجدولة', 1); paintBody(); },
+    bxlsx: async () => { if (!specOk()) return; const ds = runSpec(ST.spec); if (!exportGuard(ST.spec, ds, 'excel')) return; await saveXlsx([{ name: ds.title.slice(0, 28), ...ds }], autoName(ST.spec, ds), ds.title, ds.sub); },
+    bcsv: async () => { if (!specOk()) return; const ds = runSpec(ST.spec); if (!exportGuard(ST.spec, ds, 'csv')) return; const csv = '\uFEFF' + [ds.cols.map((c) => c.label), ...ds.rows.map((r) => r.cells)].map((r) => r.map((c) => '"' + String(c ?? '').replace(/"/g, '""') + '"').join(',')).join('\n'); const dl = await getDL(); await dl.save({ filename: safeName(autoName(ST.spec, ds)) + '.csv', data: new TextEncoder().encode(csv) }); toastX('تم حفظ ملف CSV', 1); },
+    bprint: () => { if (specOk()) reportPreview(ST.spec); },
+    bpin: () => { const v = window.prompt ? window.prompt('رقم سري اختياري لقفل الأعمدة الحساسة (القومي/التليفون/الأجر) — اتركه فارغًا للإلغاء') : ''; sv('ins_rpt_pin', v || ''); toastX(v ? 'تم تفعيل قفل الأعمدة الحساسة' : 'أُلغي القفل', 1); },
+    gxlsx: async () => {
+      if (!specOk()) return;
+      const cos = ST.spec.co ? (S.companies || []).filter((c) => c.id == ST.spec.co) : (S.companies || []);
+      const sheets = cos.map((c) => { const ds = runSpec({ ...ST.spec, co: c.id }); return { name: c.name.slice(0, 28), ...ds }; }).filter((x) => x.n);
+      if (!sheets.length) return toastX('لا توجد بيانات');
+      const ds = runSpec(ST.spec); if (!exportGuard(ST.spec, ds, 'excel')) return;
+      await saveXlsx(sheets, autoName(ST.spec, ds) + '-بالشركات', ds.title, ds.sub);
+    },
+    bshare: async () => {
+      if (!specOk()) return; const ds = runSpec(ST.spec); if (!exportGuard(ST.spec, ds, 'share')) return;
+      const sheets = [{ name: ds.title.slice(0, 28), ...ds }];
+      const o = { title: ds.title, sub: ds.sub, body: tableHtml(ds), xlsxBytes: () => buildXlsx(sheets, ds.title, ds.sub), build: (or, pv) => docHtml(o, or, pv) };
+      await sharePreview(o, ds.cols.length > 6 ? 'landscape' : 'portrait');
+    },
     save: () => {
       if (!specOk()) return;
       const sp = ST.spec; let name = String(sp.name || '').trim();
@@ -951,20 +1155,25 @@
     if (f == 'src') { ST.spec = { ...newSpec(v), id: sp.id, name: sp.name }; paintBody(); return; }
     if (f == 'dir') v = +v;
     sp[f] = v;
-    if (['co', 'status', 'sort', 'group', 'dir'].includes(f)) paintBody();
+    sv('ins_rpt_last', sp); if (['co', 'status', 'sort', 'group', 'dir', 'mode', 'basis', 'job', 'reqSt', 'hasPhone', 'hasCode', 'missing', 'snap', 'snap2', 'from', 'to'].includes(f)) paintBody();
   }
   const root = () => q$('#view');
   document.addEventListener('click', (ev) => {
     const b = ev.target.closest && ev.target.closest('#view [data-a]'); if (!b || !q$('#rpx-body')) return;
     const a = b.dataset.a; if (act[a]) { ev.preventDefault(); try { act[a](b.dataset.v); } catch (e) { console.error('[rpx]', e); toastX('تعذر تنفيذ الإجراء'); } }
   });
-  document.addEventListener('change', (ev) => { const el = ev.target; if (el && el.dataset && el.dataset.f && q$('#rpx-body') && el.closest('#view')) { try { onChange(el); } catch (e) { console.error('[rpx]', e); } } });
+  document.addEventListener('keydown', (ev) => { if (ev.ctrlKey && ev.shiftKey && (ev.key == 'R' || ev.key == 'r')) { const t = ev.target; if (t && /INPUT|TEXTAREA|SELECT/.test(t.tagName || '')) return; ev.preventDefault(); if (typeof go == 'function') go('rpx'); } });
+  document.addEventListener('change', (ev) => { const el = ev.target; if (!el || !q$('#rpx-body') || !el.closest || !el.closest('#view')) return;
+    if (el.dataset && el.dataset.excl) { const sp = ST.spec; sp.excl = sp.excl || []; if (el.checked && !sp.excl.includes(el.dataset.excl)) sp.excl.push(el.dataset.excl); if (!el.checked) sp.excl = sp.excl.filter((x) => x != el.dataset.excl); paintBody(); return; }
+    if (el.dataset && el.dataset.f) { try { onChange(el); } catch (e) { console.error('[rpx]', e); } } });
 
   /* ---- تسجيل الصفحة في القائمة ---- */
   const grp = NAV.find((g) => g[0] == 'التأمينات والمالية') || NAV[NAV.length - 1];
   if (!grp[1].some((x) => x[0] == 'rpx')) grp[1].push(['rpx', 'sheet', 'التقارير والطباعة']);
   VT.rpx = 'التقارير والطباعة'; VG.rpx = grp[0];
-  R.rpx = function () { return '<div class="rpx"><div id="rpx-tabs">' + tabsHtml() + '</div><div id="rpx-body">' + BODY[ST.tab]() + '</div></div>'; };
+  R.rpx = function () {
+    try { const l = saved(); let changed = false; l.forEach((r) => { if (r.sched == 'monthly' && r.lastSched != mo0()) { r.lastSched = mo0(); changed = true; setTimeout(() => toastX('تقريرك الشهري «' + r.name + '» جاهز — شغّله من تقاريري المحفوظة', 1), 300); } }); if (changed) sv(KEY, l); } catch (e) {}
+    return '<div class="rpx"><div id="rpx-tabs">' + tabsHtml() + '</div><div id="rpx-body">' + BODY[ST.tab]() + '</div></div>'; };
   const _go = go;
   go = function (v) { const r = _go.apply(this, arguments); if (v == 'rpx') { try { const a = $('act'); if (a) a.innerHTML = ''; } catch (e) { /* لا شيء */ } } return r; };
 

@@ -2558,7 +2558,7 @@ console.log('\n— W3-16: عمود رقم الملف في تقرير الموظ�
   const numAr = (n) => Number(n).toLocaleString('ar-EG', { maximumFractionDigits: 0 });
   for (const plat of ['desktop', 'android']) {
     const { src, AmanRpt } = loadReports(plat);
-    check(`W3-16a: EMP_COLS يضم عمود رقم الملف نوعه عدد (n) بعد الكود (${plat})`, src.includes("['fno', 'رقم الملف', 'n'") && src.includes('FNM().get(e.id)') && src.indexOf("'fno'") > src.indexOf("['code', 'الكود'"));
+    check(`W3-16a: EMP_COLS يضم عمود رقم الملف نوعه عدد (n) بعد الكود (${plat})`, src.includes("['fno', 'رقم الملف', 'n'") && src.includes('FNM().get(e.id)') && src.indexOf("'fno'") > src.indexOf("['code', 'الكود البنكي'"));
     check(`W3-16b: الأعمدة الافتراضية لتقرير الموظفين: الاسم، الكود، رقم الملف، الشركة، الوظيفة، … (${plat})`, src.includes("def: ['name', 'code', 'fno', 'co', 'job', 'start', 'status', 'wage']"));
     const ds = AmanRpt.runSpec({ src: 'emp', cols: F16_DEF, co: '', status: '', q: '', sort: '', dir: 1, group: '' });
     check(`W3-16c: runSpec: العمود الثالث رقم الملف (n) وصفوف الموظفين تحمل الرقم الصحيح (${plat})`, ds && ds.n === 4 && ds.cols.map((c) => c.k).join(',') === F16_DEF.join(',') && ds.cols[2].l === 'رقم الملف' && ds.cols[2].t === 'n' &&
