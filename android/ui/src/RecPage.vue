@@ -32,6 +32,7 @@
 // ملاحظة: السكربت بصياغة JS متوافقة (بلا تعليقات أنواع) لأن lint_sfc.py
 // يفحص سكربت SFCs كـ JS؛ تعليقات الأنواع تحتاج تحديث الفاحص أولاً.
 import { ref, computed } from 'vue';
+import Addons from './Addons.vue';
 import { dataVersion } from './core/store.js';
 
 const ver = ref(0);
@@ -311,5 +312,6 @@ defineExpose({ refresh });
       </div>
     </div>
     <div style="text-align:left;margin:10px 0 0"><button class="btn s sm noprint" @click="A.old">الشكل القديم</button></div>
+  <Addons section="rec" />
   </div>
 </template>

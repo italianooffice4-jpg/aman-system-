@@ -2,6 +2,7 @@
 // (42) ملف الموظف الإلكتروني المتكامل مع خط زمني • (43) سجل الانتقال بين المنشآت • (44) ملاحظات مؤرشفة ومثبّتة على الملف.
 // بديل prof() القديمة (بنفس بياناتها وتبويباتها) + تبويبات جديدة. المنطق في core/empform.js.
 import { ref, computed, watch, onBeforeUnmount } from 'vue';
+import Addons from './Addons.vue';
 import { useDataVersion } from './core/bridge.js';
 import {
   buildTimeline, TL_TYPES, notesOf, addNote, pinNote, archiveNote, restoreNote, deleteNote, transferEmp,
@@ -147,6 +148,7 @@ const printForm = () => { const id = e.value.id; emit('close'); try { frmFor(id)
         </div>
 
         <div class="ef-b">
+          <Addons v-if="tab === 'data'" section="empfile" :emp-id="e.id" />
           <div v-if="tab === 'data'" class="ff-grid">
             <div v-for="r in dataRows" :key="r[0]"><small>{{ r[0] }}</small><b :class="r[2] === 'c' ? 'a9n' : ''">{{ r[1] || '—' }}</b></div>
           </div>

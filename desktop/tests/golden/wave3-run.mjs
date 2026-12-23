@@ -376,7 +376,7 @@ console.log('\n— W3-6: شاشة السيارات —');
   for (const plat of ['desktop', 'android']) {
     const v13 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
     check(`W3-6.3a: التغليف (${plat}) يضم cars في amanVuePages`, /amanVuePages = \[[^\]]*'cars'[^\]]*\]/.test(v13));
-    check(`W3-6.3b: التغليف (${plat}) يعرّف cars بمفتاح افتراضي مغلق (false)`, /cars: \['Cars', 'mountCars', 'تراخيص السيارات', false\]/.test(v13));
+    check(`W3-6.3b: التغليف (${plat}) يعرّف cars بمفتاح افتراضي مفتوح (true)`, /cars: \['Cars', 'mountCars', 'تراخيص السيارات', true\]/.test(v13));
     check(`W3-6.3c: التغليف (${plat}) يفرّق الافتراضي (مغلق ← '1' فقط)`, /d\.defOn \? val !== '0' : val === '1'/.test(v13) && /defOn: true/.test(v13) && /defOn: false/.test(v13));
     check(`W3-6.3d: التغليف (${plat}) يعرّف معالج الفشل وزر التبديل لكل صفحة`, /window\['aman' \+ N \+ 'Fail'\]/.test(v13) && /window\['amanSwitch' \+ N\]/.test(v13));
   }
@@ -1523,7 +1523,7 @@ console.log('\n— W3-10: شاشة مطابقة كشوف المرتبات —');
   for (const plat of ['desktop', 'android']) {
     const v13 = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v13-ui.js'), 'utf8');
     check(`W3-10.3a: التغليف (${plat}) يضم rec في amanVuePages`, /amanVuePages = \[[^\]]*'rec'[^\]]*\]/.test(v13));
-    check(`W3-10.3b: التغليف (${plat}) يعرّف rec بمفتاح افتراضي مغلق (false)`, /rec: \['Rec', 'mountRec', 'مطابقة كشوف المرتبات', false\]/.test(v13));
+    check(`W3-10.3b: التغليف (${plat}) يعرّف rec بمفتاح افتراضي مفتوح (true)`, /rec: \['Rec', 'mountRec', 'مطابقة كشوف المرتبات', true\]/.test(v13));
     check(`W3-10.3c: التغليف (${plat}) يعرّف معالج الفشل وزر التبديل لكل صفحة`, /window\['aman' \+ N \+ 'Fail'\]/.test(v13) && /window\['amanSwitch' \+ N\]/.test(v13));
     check(`W3-10.3d: التغليف (${plat}) بلا أثر لـ «لم تُحوَّل بعد» على rec`, !v13.includes('لم تُحوَّل بعد'));
   }

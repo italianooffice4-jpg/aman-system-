@@ -2,6 +2,7 @@
 // الشاشة الرئيسية (لوحة التحكم) — Vue 3 + PrimeVue. المرحلة 2: بنود 23–33.
 // تقرأ نفس البيانات والدوال القديمة (S, stats, Q, TS, CS, alerts …) عبر core/dash.js — لا تغيير في التخزين.
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
+import Addons from './Addons.vue';
 import Button from 'primevue/button';
 import Tag from 'primevue/tag';
 import DataTable from 'primevue/datatable';
@@ -337,5 +338,6 @@ defineExpose({ refresh });
       </template>
       <template #foot><button v-if="curCat" type="button" class="btn" @click="viewCat">فتح القائمة في صفحة الموظفين</button><button type="button" class="btn s" @click="reviewOpen = false">إغلاق</button></template>
     </DashModal>
+  <Addons section="dash" />
   </div>
 </template>

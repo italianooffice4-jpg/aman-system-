@@ -3,6 +3,7 @@
 //  1) قائمة الانتظار: نفس طلبات الدخول القديمة (قيد الانتظار/معتمد/مرفوض) بلوحة Kanban أو قائمة — نفس البيانات S.reqs ونفس دوال التعديل (editQ/delQ/regQ).
 //  2) متابعة التقديم (50): مسودة ← قُدِّم ← مؤكَّد لطلبات الدخول (الالتحاق) والخروج (الاستقالة) — انظر core/filings.js.
 import { ref, computed, watch } from 'vue';
+import Addons from './Addons.vue';
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
 import Select from 'primevue/select';
@@ -207,4 +208,5 @@ defineExpose({ refresh });
       <div style="display:flex;gap:8px;margin-top:16px"><Button label="حفظ ونقل" @click="dlgOk" /><Button severity="secondary" outlined label="إلغاء" @click="dlg.open = false" /></div>
     </Dialog>
   </div>
+  <Addons section="req" />
 </template>

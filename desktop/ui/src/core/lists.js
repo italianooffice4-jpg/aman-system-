@@ -6,7 +6,7 @@ export const digits = (s) => dig(s).replace(/\D/g, '');
 export const normAr = (s) => dig(s).toLowerCase().replace(/[\u064B-\u065F]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
 export const todayIso = () => (typeof today === 'function' ? today() : new Date().toISOString().slice(0, 10));
 export const dayDiff = (iso, from) => Math.round((new Date(iso + 'T00:00:00') - new Date((from || todayIso()) + 'T00:00:00')) / 864e5);
-export const addMonths = (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); };
+export const addMonths = (iso, n) => { const d = new Date(iso + 'T00:00:00'); if (isNaN(d)) return ''; d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); };
 export const clampWage = (w, cfg) => Math.min(Math.max(+w || 0, +cfg.min || 0), +cfg.max || Infinity);
 export function contrib(wage, cfg) {
   const w = clampWage(wage, cfg);
@@ -50,6 +50,8 @@ export const endServiceEstimate = (e) => { // تقديري داخلي: شهر ع
 export function birthFromNid(nid) {
   const n = digits(nid); if (!/^[23]\d{13}$/.test(n)) return '';
   const y = (n[0] === '2' ? 1900 : 2000) + +n.slice(1, 3);
+  const mo = +n.slice(3, 5), dy = +n.slice(5, 7);
+  if (mo < 1 || mo > 12 || dy < 1 || dy > 31) return '';
   return y + '-' + n.slice(3, 5) + '-' + n.slice(5, 7);
 }
 export function retireDate(e, cfg) {
@@ -155,13 +157,11 @@ export function goBack() {
   return 'dash';
 }
 export function syncStatus() {
-  let pending = 0, last = '';
   try {
-    pending = +(localStorage.getItem('ins_sync_pending') || 0) || 0;
-    last = localStorage.getItem('ins_sync_last') || '';
-    const q = JSON.parse(localStorage.getItem('ins_outbox') || '[]'); if (Array.isArray(q)) pending = Math.max(pending, q.length);
+    const g = window.__amanSync;
+    if (g) return { pending: g.pendingOps ? g.pendingOps() : 0, conflicts: g.openConflicts ? g.openConflicts() : 0, enabled: g.enabled ? !!g.enabled() : false, last: '' };
   } catch (e) {}
-  return { pending, last };
+  return { pending: 0, conflicts: 0, enabled: false, last: '' };
 }
 export function installLists() {
   if (installed) return; installed = true;
@@ -193,7 +193,7 @@ export function installLists() {
     const b = ev.target.closest && ev.target.closest('button,a');
     if (!b) return;
     const t = (b.textContent || '').trim();
-    if (/حذف|حفظ|تعديل|إضافة|جديد|تأكيد|تنفيذ|استيراد|مسح/.test(t) && !/قراءة فقط|إلغاء/.test(t)) { ev.preventDefault(); ev.stopPropagation(); try { toast('وضع القراءة فقط مفعّل — عطّله من مركز الإضافات للتعديل'); } catch (e) {} }
+    if (/حذف|حفظ|تعديل|إضافة|جديد|تأكيد|تنفيذ|استيراد|مسح/.test(t) && !/قراءة فقط|إلغاء/.test(t)) { ev.preventDefault(); ev.stopPropagation(); try { toast('وضع القراءة فقط مفعّل — عطّله من الإعدادات للتعديل'); } catch (e) {} }
   }, true);
   if (hasPin() && !sessionStorage.getItem('aman_unlocked')) {
     const ov = document.createElement('div');

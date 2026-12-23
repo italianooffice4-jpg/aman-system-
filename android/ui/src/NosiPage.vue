@@ -134,10 +134,12 @@
       </div>
     </div>
   </div>
+  <Addons section="nosi" />
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue';
+import Addons from './Addons.vue';
 import {
   nosiCoreReady, nosiLists, nosiAuto, setNosiAuto, nosiLastScan,
   previewNosiMessages, applyNosiMessages, inspectNosiMessage,

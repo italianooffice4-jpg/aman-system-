@@ -167,7 +167,7 @@ with sync_playwright() as p:
     frows = lambda: pg.locator('.aman-ui table tbody tr:not(.p-datatable-empty-message)').count()
     chk('13: التقارير المالية بـ Vue: صفّان للشركتين وأربع بطاقات', frows() == 2 and pg.locator('.grid.k4 .kpi').count() == 4, (frows(), pg.locator('.grid.k4 .kpi').count()))
     pg.locator('.p-select').first.click(); pg.wait_for_timeout(250)
-    pg.get_by_role('option', name='مصنع الدلتا').click(); pg.wait_for_timeout(450)
+    pg.locator('.p-select-option', has_text='مصنع الدلتا').click(); pg.wait_for_timeout(450)
     chk('13: فلتر الشركة في التقارير المالية فوري', frows() == 1, frows())
     V("lg('عملية اختبار','تفاصيل س1');lg('عملية أخرى','تفاصيل س2');save();go('log')"); pg.wait_for_timeout(700)
     lrows = lambda: pg.locator('.aman-ui table tbody tr:not(.p-datatable-empty-message)').count()
