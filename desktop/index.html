@@ -546,7 +546,7 @@ P.car=`<path d='M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16
 P.form=`<path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><path d='M14 2v6h6M8 13h8M8 17h5'/>`;
 S.tasks=S.tasks||[];S.cars=S.cars||[];S.app=S.app||{};S.fm=S.fm||{modes:{},cal:{},off:{},ar:true,rtl:false};S.nosi=S.nosi||{cancelled:[],unknown:[],processed:[],ambiguous:[]};
 const TS=()=>S.tasks||(S.tasks=[]),CS=()=>S.cars||(S.cars=[]),AP=()=>S.app||(S.app={}),FM=()=>S.fm||(S.fm={modes:{},cal:{},off:{},ar:true,rtl:false});
-const frmG=NAV.find(g=>g[0]=='التأمينات والمالية');frmG[1].splice(1,0,['frm','form','استمارات التأمينات']);frmG[1].splice(2,0,['nosi','mail','رسايل الهيئة']);frmG[1].splice(3,0,['abs','alert','حالات الانقطاع']);
+const frmG=NAV.find(g=>g[0]=='التأمينات والمالية');frmG[1].splice(1,0,['frm','form','استمارات التأمينات']);frmG[1].splice(2,0,['nosi','mail','رسايل الهيئة']);frmG[1].splice(3,0,['abs','alert','حالات الانقطاع']);frmG[1].splice(4,0,['lists','grid','مركز الإضافات']);
 NAV.splice(3,0,['أدواتي',[['asst','clock','المساعد الشخصي'],['cars','car','تراخيص السيارات']]]);
 NAV.forEach(g=>g[1].forEach(x=>{VT[x[0]]=x[2];VG[x[0]]=g[0]}));
 const ACTX={asst:`<button class=btn onclick=editT()>${ic('plus',16)} مهمة جديدة</button>`,cars:`<button class=btn onclick=editCar()>${ic('plus',16)} سيارة جديدة</button>`};
@@ -964,7 +964,7 @@ async function vd(eid,id){let d=null;try{d=await dbx('get',id)}catch(x){}if(!d){
 async function vcd(id,did){let d=null;try{d=await dbx('get',did)}catch(x){}if(!d){try{if(window.__amanSync&&__amanSync.fetchDoc)d=await __amanSync.fetchDoc(id,did)}catch(y){}}if(!d)return toast('تعذر فتح المستند');docView(d,closeM)}
 
 /* ===== v11 (سطح المكتب): حالة رسالة التأكيد + أرقام ملفات الموظفين لكل شركة ===== */
-const CFS=['بانتظار التأكيد','تم التأكيد','بها مشكلة'];
+const CFS=['بانتظار التأكيد','تم التأكيد','بها مشكلة','غير مفهوم'];
 let FNC=null,fk2=v=>{flt.k=v;ep=0;go('emp')};
 const cfOf=e=>{const o=e.status=='resigned'?'out':'in';return{k:o,st:e[o+'St']||'',dt:e[o+'Dt']||'',note:e[o+'Note']||''}};
 const cfRank=e=>({[CFS[2]]:0,[CFS[0]]:1,[CFS[1]]:2})[cfOf(e).st]??3;

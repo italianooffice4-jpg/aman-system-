@@ -91,8 +91,8 @@ function dictate(key) { try { if (window.voiceDictate) window.voiceDictate(key, 
 
 /* الحقول العامة (النص/التاريخ) */
 const GEN_JOB = [{ k: 'job' }];
-const GEN_REQ = [{ k: 'start', t: 'date', r: true }, { k: 'reqIn' }, { k: 'reqInDate', t: 'date' }];
-const GEN_RES = [{ k: 'end', t: 'date', r: true }, { k: 'rtype', t: 'select' }, { k: 'reqOut' }, { k: 'reqOutDate', t: 'date' }];
+const GEN_REQ = [{ k: 'start', t: 'date', r: true }, { k: 'reqIn' }, { k: 'reqInDate', t: 'date' }, { k: 'reqInOfficer' }];
+const GEN_RES = [{ k: 'end', t: 'date', r: true }, { k: 'rtype', t: 'select' }, { k: 'reqOut' }, { k: 'reqOutDate', t: 'date' }, { k: 'reqOutOfficer' }];
 
 /* ---------------- فتح/تهيئة ---------------- */
 function init() {

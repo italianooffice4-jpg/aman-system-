@@ -7,6 +7,10 @@
 //   «تم إضافة المؤمن عليه» → رسالة التأكيد «تم التأكيد»
 //   الاستقالة «تم اكتمال الطلب» → رسالة التأكيد «تم التأكيد»
 //   «قيد المراجعة» → رسالة التأكيد «بها مشكلة»
+//   صيغة غير مفهومة وفيها رقم CS- → رسالة التأكيد «غير مفهوم»
+//     (CFS[3]) على طلب الموظف المرتبط، ويمسح تاريخ التأكيد؛
+//     بلا موظف → كشف «غير موجودة» بحالة «غير مفهوم»، وغامض →
+//     كشف «تحتاج مراجعة» كالمعتاد. لا تُتجاهل أبداً.
 //   «تم الغاء الطلب» → كشف «طلبات ملغاة» (بلا تغيير في الموظف)
 //   رقم طلب غير موجود في أمان → كشف «طلبات مش موجودة»
 //     (برقم الطلب + تاريخ الطلب المكتوب في الرسالة نفسها، لا تاريخ الوصول)
@@ -32,12 +36,14 @@ export const NOSI_STATUS = {
   completed: 'completed', // «تم اكتمال الطلب» (استقالة — أو أي طلب اكتمل)
   review: 'review', // «قيد المراجعة»
   cancelled: 'cancelled', // «تم الغاء الطلب»
+  ununderstood: 'ununderstood', // رقم CS- موجود والصيغة غير مفهومة
 };
 export const NOSI_STATUS_AR = {
   added: 'تم إضافة المؤمن عليه',
   completed: 'تم اكتمال الطلب',
   review: 'قيد المراجعة',
   cancelled: 'تم الغاء الطلب',
+  ununderstood: 'غير مفهوم',
 };
 
 // تطبيع عربي للمطابقة (نفس nm في quality.js): إزالة التشكيل،
@@ -82,15 +88,18 @@ export function detectNosiStatus(text) {
 
 // تحليل رسالة كاملة: رقم الطلب + تاريخ الطلب + الحالة.
 // ok:false إن لم يوجد رقم CS- صالح (ليست رسالة هيئة قابلة للمعالجة).
+// رقم CS- موجود والصيغة غير معروفة (detectNosiStatus فارغة) ←
+// status = ununderstood: الرسالة تُعالَج وتُعلَّم «غير مفهوم» على
+// طلب الموظف المرتبط بدل تجاهلها كـ «متخطَّاة».
 export function parseNosiMessage(text) {
   const raw = String(text || '');
   const cs = parseCsNumber(raw);
   if (!cs) return { ok: false, error: 'لا يوجد رقم طلب (CS-) في الرسالة', raw };
-  const status = detectNosiStatus(raw);
+  const status = detectNosiStatus(raw) || NOSI_STATUS.ununderstood;
   return {
     ok: true, raw,
     cs: cs.cs, reqNo: cs.reqNo, reqDate: cs.reqDate,
-    status, statusAr: status ? NOSI_STATUS_AR[status] : '',
+    status, statusAr: NOSI_STATUS_AR[status] || '',
   };
 }
 
@@ -162,13 +171,16 @@ const F = (kind) => (kind === 'out'
   : { num: 'reqIn', date: 'reqInDate', st: 'inSt', dt: 'inDt' });
 export const nosiConfirmValue = () => CFS[1]; // «تم التأكيد»
 export const nosiProblemValue = () => CFS[2]; // «بها مشكلة»
+export const nosiUnunderstoodValue = () => CFS[3]; // «غير مفهوم»
 
 // تصنيف رسالة محللة واحدة مقابل سجلات الموظفين.
-// outcome: confirm | problem | cancelled | unknown | ambiguous | skipped | invalid
+// outcome: confirm | problem | ununderstood | cancelled | unknown |
+//          ambiguous | invalid
+// status فارغة (مُحلِّل قديم) تُعامل كـ ununderstood لا كمتخطَّاة.
 export function classifyNosiMessage(parsed, emps) {
   if (!parsed || !parsed.ok) return { outcome: 'invalid', error: (parsed && parsed.error) || 'رسالة غير صالحة' };
-  const { reqNo, reqDate, status } = parsed;
-  if (!status) return { outcome: 'skipped', reason: 'الحالة غير معروفة — تُراجَع يدوياً', reqNo, reqDate, status: '' };
+  const { reqNo, reqDate } = parsed;
+  const status = parsed.status || NOSI_STATUS.ununderstood;
   if (status === NOSI_STATUS.cancelled) {
     // الملغي كشف فقط — بلا تغيير في أي موظف.
     return { outcome: 'cancelled', reqNo, reqDate, status, statusAr: NOSI_STATUS_AR[status] };
@@ -193,11 +205,13 @@ export function classifyNosiMessage(parsed, emps) {
       field: f.st, dateField: f.dt, from, to: CFS[1],
     };
   }
-  // review → «بها مشكلة»، ويمسح تاريخ التأكيد (الطلب غير مؤكَّد).
+  // review → «بها مشكلة»؛ ununderstood → «غير مفهوم» (CFS[3]).
+  // كلاهما يمسح تاريخ التأكيد (الطلب غير مؤكَّد).
+  const un = status === NOSI_STATUS.ununderstood;
   return {
-    outcome: 'problem', kind: m.kind, empId: emp.id || '', empName: emp.name || '—',
+    outcome: un ? 'ununderstood' : 'problem', kind: m.kind, empId: emp.id || '', empName: emp.name || '—',
     companyId: emp.cid || '', reqNo, reqDate, status, statusAr: NOSI_STATUS_AR[status],
-    field: f.st, dateField: f.dt, from, to: CFS[2],
+    field: f.st, dateField: f.dt, from, to: un ? CFS[3] : CFS[2],
   };
 }
 
@@ -243,6 +257,7 @@ export function previewNosiMessages(emps, messages, store, selectedEmpIds) {
   const expectedByEmpField = new Map();
   let confirmCount = 0;
   let problemCount = 0;
+  let ununderstoodCount = 0;
   for (const m of messages || []) {
     const text = (m && typeof m.text === 'string') ? m.text : String((m && m.raw) || '');
     const at = (m && m.at) || '';
@@ -253,7 +268,7 @@ export function previewNosiMessages(emps, messages, store, selectedEmpIds) {
     if (seenInBatch.has(key)) { skipped.push({ reqNo: parsed.reqNo, reqDate: parsed.reqDate, statusAr: parsed.statusAr, reason: 'مكررة في نفس الدفعة', at }); continue; }
     seenInBatch.add(key);
     const c = classifyNosiMessage(parsed, emps);
-    if (c.outcome === 'confirm' || c.outcome === 'problem') {
+    if (c.outcome === 'confirm' || c.outcome === 'problem' || c.outcome === 'ununderstood') {
       const fkey = `${c.empId}|${c.field}`;
       const fromChained = expectedByEmpField.has(fkey) ? expectedByEmpField.get(fkey) : c.from;
       expectedByEmpField.set(fkey, c.to);
@@ -274,6 +289,7 @@ export function previewNosiMessages(emps, messages, store, selectedEmpIds) {
       if (picked) {
         ops.push({ kind: c.outcome, empId: c.empId, field: c.field, dateField: c.dateField, from: fromChained, to: c.to, reqNo: c.reqNo, reqDate: c.reqDate, status: c.status, msgKey: key, at });
         if (c.outcome === 'confirm') confirmCount++;
+        else if (c.outcome === 'ununderstood') ununderstoodCount++;
         else problemCount++;
       } else {
         skipped.push({ reqNo: c.reqNo, reqDate: c.reqDate, statusAr: c.statusAr, reason: 'ألغيت من القائمة', at });
@@ -293,7 +309,7 @@ export function previewNosiMessages(emps, messages, store, selectedEmpIds) {
       skipped.push({ reqNo: c.reqNo || '', reqDate: c.reqDate || '', statusAr: c.statusAr || '', reason: c.reason || c.error || 'تُخطَّى', at });
     }
   }
-  const empUpdates = confirmCount + problemCount;
+  const empUpdates = confirmCount + problemCount + ununderstoodCount;
   if (!empUpdates && !cancelled.length && !unknown.length && !ambiguous.length) {
     return {
       ok: false, error: skipped.length ? 'لا توجد رسائل قابلة للتطبيق في هذه الدفعة' : 'لا توجد رسائل هيئة في هذه الدفعة',
@@ -303,6 +319,7 @@ export function previewNosiMessages(emps, messages, store, selectedEmpIds) {
   const parts = [];
   if (confirmCount) parts.push(`تأكيد ${confirmCount} موظفاً`);
   if (problemCount) parts.push(`«بها مشكلة» لـ ${problemCount} موظفاً`);
+  if (ununderstoodCount) parts.push(`«غير مفهوم» لـ ${ununderstoodCount} موظفاً`);
   if (cancelled.length) parts.push(`${cancelled.length} طلب ملغي في الكشف`);
   if (unknown.length) parts.push(`${unknown.length} طلب غير موجود في الكشف`);
   if (ambiguous.length) parts.push(`${ambiguous.length} رقم يحتاج مراجعة`);
@@ -310,7 +327,7 @@ export function previewNosiMessages(emps, messages, store, selectedEmpIds) {
   return {
     ok: true, title: 'رسايل الهيئة',
     summary: `معالجة رسايل الهيئة: ${parts.join('، ')}.`,
-    count: empUpdates, confirmCount, problemCount,
+    count: empUpdates, confirmCount, problemCount, ununderstoodCount,
     cancelledCount: cancelled.length, unknownCount: unknown.length, ambiguousCount: ambiguous.length, skippedCount: skipped.length,
     changes, cancelled, unknown, ambiguous, skipped, ops,
   };
@@ -331,19 +348,22 @@ export function applyNosiMessages(emps, store, messages, opts = {}) {
   if (!pv.ok) return pv;
   const findEmp = (id) => (emps || []).find((e) => e && String(e.id) === String(id)) || null;
   let applied = 0;
+  let ununderstoodN = 0;
   let cancelledN = 0;
   let unknownN = 0;
   let ambiguousN = 0;
   const appliedKeys = [];
   for (const op of pv.ops) {
-    if (op.kind === 'confirm' || op.kind === 'problem') {
+    if (op.kind === 'confirm' || op.kind === 'problem' || op.kind === 'ununderstood') {
       const emp = findEmp(op.empId);
       if (!emp) continue;
       // إعادة التحقق لحظة التطبيق: لا تطبيق على بيانات تغيرت تحت المعاينة.
       if (String(emp[op.field] || '') !== String(op.from || '')) continue;
       emp[op.field] = op.to;
+      // «غير مفهوم» مثل «بها مشكلة»: يمسح تاريخ التأكيد.
       emp[op.dateField] = op.kind === 'confirm' ? today : '';
       applied++;
+      if (op.kind === 'ununderstood') ununderstoodN++;
       appliedKeys.push({ key: op.msgKey, reqNo: op.reqNo, status: op.status, reqDate: op.reqDate, at: today, empId: op.empId, outcome: op.kind });
     } else if (op.kind === 'cancelled') {
       if (!s.cancelled.some((x) => x && msgKey(x.reqNo, 'cancelled', x.reqDate) === op.msgKey)) {
@@ -378,14 +398,84 @@ export function applyNosiMessages(emps, store, messages, opts = {}) {
   }
   const bits = [];
   if (applied) bits.push(`حُدِّثت رسالة التأكيد لـ ${applied} موظفاً`);
+  if (ununderstoodN) bits.push(`منها ${ununderstoodN} «غير مفهوم»`);
   if (cancelledN) bits.push(`أُضيف ${cancelledN} طلباً ملغياً إلى الكشف`);
   if (unknownN) bits.push(`أُضيف ${unknownN} طلباً غير موجود إلى الكشف`);
   if (ambiguousN) bits.push(`سُجِّل ${ambiguousN} رقماً يحتاج مراجعة`);
   const detail = `رسايل الهيئة: ${bits.join('، ')}. ${nosiLogToken('bulk', `a${applied}c${cancelledN}u${unknownN}`)}`;
   return {
-    ok: true, title: 'رسايل الهيئة', applied, count: applied,
+    ok: true, title: 'رسايل الهيئة', applied, count: applied, ununderstood: ununderstoodN,
     cancelled: cancelledN, unknown: unknownN, ambiguous: ambiguousN,
     log: { action: NOSI_LOG_ACTION, detail, eid: '' },
+  };
+}
+
+// ---------- إعادة معالجة الغامضة ----------
+// بعد تصحيح البيانات (مثال: إزالة رقم طلب مكرر من موظف) تُعاد
+// معالجة عناصر S.nosi.ambiguous: تُزال مفاتيح processed الخاصة
+// بها (وإلا تخطّاها التطبيق كـ «سبق معالجتها»)، ويُركَّب نص رسالة
+// من reqNo/status/reqDate (أو statusAr) ويُمرَّر لـ applyNosiMessages
+// مروراً واحداً على لقطة من القائمة — بلا حلقة وبلا استدعاء ذاتي،
+// فما ظل غامضاً يبقى في القائمة (ويُسجَّل processed من جديد فلا
+// يتكرر في كل فحص) وما حُسم (تأكيد/مشكلة/غير مفهوم/غير موجود/
+// ملغي) يُزال منها. إن فشل التطبيق كله تُستعاد مفاتيح processed
+// المزالة فلا تضيع حالة «سبق معالجتها».
+// يرجع { ok, reprocessed, resolved, remaining, skippedItems,
+//         removedKeys, apply } — apply نتيجة applyNosiMessages أو null.
+export function reprocessAmbiguous(emps, store, opts = {}) {
+  const s = ensureNosiStore(store);
+  const items = s.ambiguous.slice(); // لقطة — التطبيق قد يضيف للقائمة
+  if (!items.length) {
+    return { ok: true, reprocessed: 0, resolved: 0, remaining: 0, skippedItems: 0, removedKeys: 0, apply: null };
+  }
+  const seen = new Set();
+  const targets = []; // { item, key, text }
+  let skippedItems = 0;
+  for (const item of items) {
+    const reqNo = reqNoOf(item && item.reqNo);
+    const reqDate = String((item && item.reqDate) || '').trim();
+    const status = String((item && item.status) || '');
+    const key = msgKey(reqNo, status, reqDate);
+    // بلا رقم/تاريخ صالح لا يمكن تركيب CS- — يبقى العنصر كما هو.
+    if (!reqNo || !/^\d{4}-\d{2}-\d{2}$/.test(reqDate) || seen.has(key)) { skippedItems++; continue; }
+    seen.add(key);
+    const phrase = NOSI_STATUS_AR[status] || String((item && item.statusAr) || '');
+    targets.push({ item, key, status, text: `CS-${reqDate.replace(/-/g, '')}-${reqNo}${phrase ? ' ' + phrase : ''}` });
+  }
+  if (!targets.length) {
+    return { ok: true, reprocessed: 0, resolved: 0, remaining: s.ambiguous.length, skippedItems, removedKeys: 0, apply: null };
+  }
+  const targetKeys = new Set(targets.map((t) => t.key));
+  const removed = [];
+  s.processed = s.processed.filter((p) => {
+    const hit = p && (targetKeys.has(String(p.key || ''))
+      || (p.outcome === 'ambiguous' && targets.some((t) => String(p.reqNo || '') === reqNoOf(t.item.reqNo) && String(p.reqDate || '') === String(t.item.reqDate || ''))));
+    if (hit) removed.push(p);
+    return !hit;
+  });
+  const messages = targets.map((t) => ({ text: t.text, at: (t.item && t.item.at) || '' }));
+  const apply = applyNosiMessages(emps, s, messages, opts);
+  if (!apply.ok) {
+    // لا شيء طُبِّق — استعد مفاتيح منع التكرار كما كانت.
+    for (const p of removed) {
+      if (!s.processed.some((x) => x && String(x.key || '') === String(p.key || ''))) s.processed.push(p);
+    }
+    return { ok: false, error: apply.error || 'تعذرت إعادة المعالجة', reprocessed: targets.length, resolved: 0, remaining: s.ambiguous.length, skippedItems, removedKeys: 0, apply };
+  }
+  // الحسم = processed جديد لنفس المفتاح بنتيجة غير ambiguous
+  // (أو بمفتاح الحالة الفعلية إن اختلفت عن المخزنة، مثال status
+  // فارغة قديمة صارت ununderstood عند التركيب).
+  const doneByKey = new Map(s.processed.map((p) => [String((p && p.key) || ''), p]));
+  const resolvedItems = new Set();
+  for (const t of targets) {
+    const effStatus = t.status || NOSI_STATUS.ununderstood;
+    const p = doneByKey.get(t.key) || doneByKey.get(msgKey(reqNoOf(t.item.reqNo), effStatus, t.item.reqDate));
+    if (p && p.outcome && p.outcome !== 'ambiguous') resolvedItems.add(t.item);
+  }
+  if (resolvedItems.size) s.ambiguous = s.ambiguous.filter((x) => !resolvedItems.has(x));
+  return {
+    ok: true, reprocessed: targets.length, resolved: resolvedItems.size,
+    remaining: s.ambiguous.length, skippedItems, removedKeys: removed.length, apply,
   };
 }
 

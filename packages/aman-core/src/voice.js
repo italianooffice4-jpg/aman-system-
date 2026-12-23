@@ -299,10 +299,47 @@ export function searchVoice(query, data, opts) {
   return kept.slice(0, 8);
 }
 
+// ---------- الأوامر التنفيذية ----------
+// توجيه فقط — التنفيذ الفعلي في غراء الواجهة (خارج النواة):
+//   { kind:'action', action:'open-emp-file', name, rest:name }
+//     «افتح ملف <اسم>» — الغراء يبحث بالاسم ويفتح ملف الموظف.
+//   { kind:'action', action:'print-form', form:'1'|'6', name, rest:name }
+//     «اطبع استمارة 1/6 <اسم>» — الغراء يطبع الاستمارة للموظف.
+//   { kind:'action', action:'open-lists', page:'lists', label, name:'', rest:'' }
+//     «افتح مركز الإضافات» — الغراء يفتح صفحة lists.
+// name هو الاسم المطبَّع كما سُمع (rest مرادف له لنمط الأوامر).
+const PRINT_FORM_WORDS = { 1: '1', 6: '6', واحد: '1', واحده: '1', سته: '6', ست: '6' };
+export function routeVoiceAction(text) {
+  const q = normalizeVoiceText(text);
+  if (!q) return null;
+  // مركز الإضافات (صفحة lists) — بفعل أو بدونه.
+  if (q === 'مركز الاضافات' || CMD_VERBS.some((v) => q === v + ' مركز الاضافات')) {
+    return { kind: 'action', action: 'open-lists', page: 'lists', label: 'مركز الإضافات', name: '', rest: '' };
+  }
+  // «اطبع استمارة 1/6 <اسم>» (الاسم اختياري — الغراء يسأل إن غاب).
+  let m = /^(?:اطبع|اطبعي|طباعه)\s+(?:استماره|نموذج)\s+(?:رقم\s+)?(1|6|واحد|واحده|سته|ست)(?:\s+(?:للموظف|ل)\s+|\s+)?(.*)$/.exec(q);
+  if (m) {
+    const name = (m[2] || '').trim();
+    return { kind: 'action', action: 'print-form', form: PRINT_FORM_WORDS[m[1]], name, rest: name };
+  }
+  // «افتح ملف <اسم>» — الاسم لازم، وإلا بحث عادي («ملف N» بحث برقم الملف).
+  m = /^(?:افتح|افتحي|هات|اعرض|اعرضي)\s+ملف\s+(?:الموظف\s+)?(.+)$/.exec(q);
+  if (m) {
+    const name = m[1].trim();
+    if (name) return { kind: 'action', action: 'open-emp-file', name, rest: name };
+  }
+  return null;
+}
+
 // يختار أقوى نتيجة من بدائل التعرف (حتى 3) — يجربها كلها ويأخذ
-// الأعلى مطابقة. يرجع {route} أو {results} أو {none:true}.
+// الأعلى مطابقة. يرجع {kind:'action',...} أو {kind:'command',...}
+// أو {kind:'search',results} أو {kind:'none'}.
 export function routeVoice(text, alternatives, data, opts) {
   const cands = [text, ...(alternatives || [])].filter(Boolean).slice(0, 3);
+  for (const c of cands) {
+    const act = routeVoiceAction(c);
+    if (act) return { ...act, heard: c };
+  }
   for (const c of cands) {
     const cmd = routeVoiceCommand(c);
     if (cmd) return { kind: 'command', page: cmd.page, label: cmd.label, rest: cmd.rest || '', heard: c };

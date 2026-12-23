@@ -34,8 +34,8 @@ export function parseDate(s) {
 export const isoToDmy = (s) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
 
 /* ---------------- الحقول ---------------- */
-export const BASE_KEYS = ['name', 'code', 'cid', 'insno', 'job', 'nid', 'wage', 'start', 'reqIn', 'reqInDate'];
-export const RES_KEYS = ['end', 'rtype', 'reqOut', 'reqOutDate'];
+export const BASE_KEYS = ['name', 'code', 'cid', 'insno', 'job', 'nid', 'wage', 'start', 'reqIn', 'reqInDate', 'reqInOfficer'];
+export const RES_KEYS = ['end', 'rtype', 'reqOut', 'reqOutDate', 'reqOutOfficer'];
 export const DATE_KEYS = ['start', 'reqInDate', 'end', 'reqOutDate'];
 const EXTRA_FALLBACK = [['nat', 'الجنسية'], ['qual', 'المؤهل'], ['sector', 'القطاع'], ['subcode', 'كود الاشتراك'], ['ptype', 'نوع المدة'], ['phone', 'رقم تليفون المؤمن عليه'], ['addr_b', 'محل الإقامة: عقار رقم'], ['addr_s', 'الشارع'], ['addr_v', 'القرية'], ['addr_d', 'القسم / المركز'], ['addr_g', 'المحافظة']];
 /* الحقول الإضافية تُقرأ من EXTRA() القديمة حتى لا تنحرف عنها لو تغيّرت */
@@ -45,7 +45,7 @@ export function extraFields() {
 }
 export const LABELS = () => ({
   name: 'الاسم', code: 'كود الموظف', cid: 'الشركة (المسجل بها تأمينيًا)', insno: 'الرقم التأميني', job: 'الوظيفة', nid: 'الرقم القومي', wage: 'الأجر الشهري',
-  start: 'تاريخ الالتحاق', reqIn: 'رقم طلب الالتحاق', reqInDate: 'تاريخ طلب الالتحاق', end: 'تاريخ الاستقالة', rtype: 'نوع انتهاء الخدمة', reqOut: 'رقم طلب الاستقالة', reqOutDate: 'تاريخ طلب الاستقالة',
+  start: 'تاريخ الالتحاق', reqIn: 'رقم طلب الالتحاق', reqInDate: 'تاريخ طلب الالتحاق', reqInOfficer: 'موظف التأمينات (طلب الالتحاق)', end: 'تاريخ الاستقالة', rtype: 'نوع انتهاء الخدمة', reqOut: 'رقم طلب الاستقالة', reqOutDate: 'تاريخ طلب الاستقالة', reqOutOfficer: 'موظف التأمينات (طلب الاستقالة)',
   ...Object.fromEntries(extraFields())
 });
 export const DOC_KINDS = ['التحاق', 'استقالة', 'عقد العمل', 'بطاقة الرقم القومي', 'شهادة الميلاد', 'المؤهل الدراسي', 'تقرير الكشف الطبي 111', 'صحيفة الحالة الجنائية (فيش)', 'أخرى'];
@@ -184,6 +184,17 @@ export function sameNameOthers(name, selfId) {
   return emps().filter(x => x.id !== selfId && norm(x.name) === nm);
 }
 
+/* الاسم الثلاثي: أول 3 كلمات مطبَّعة عربيًا (تشكيل/تطويل يزال،
+   أإآ←ا، ى←ي، ة←ه، ؤ←و، ئ←ي) — '' إن أقل من 3 كلمات. */
+export function tripleNameKey(name) {
+  const words = String(name == null ? '' : name)
+    .replace(/[ً-ٰٟـ]/g, '')
+    .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+    .split(/\s+/).filter(Boolean);
+  return words.length >= 3 ? words.slice(0, 3).join(' ') : '';
+}
+
 /* ---------------- التحقق (35/39) ----------------
    يعيد { err: {حقل: {m, req}}, warn: {حقل: نص} }.  req=true ⇒ رسالة «مطلوب» (تظهر بعد لمس الحقل أو محاولة الحفظ فقط).
    الأخطاء تمنع الحفظ؛ التحذيرات لا. القواعد الصارمة هي نفسها في editE/chk القديمة (14 رقمًا، تكرار الموظفين المؤمن عليهم). */
@@ -214,8 +225,19 @@ export function validate(m, ctx) {
       }
     }
   }
-  // الرقم التأميني
-  if (v.insno && !/^\d+$/.test(v.insno)) W('insno', 'الرقم التأميني عادةً أرقام فقط');
+  // الرقم التأميني — غيابه تحذير نقص لا منع (يُسجَّل ويُستكمل لاحقاً)
+  if (!v.insno) W('insno', 'بلا رقم تأميني — يمكن الحفظ، لكن استكمله لاحقاً');
+  else if (!/^\d+$/.test(v.insno)) W('insno', 'الرقم التأميني عادةً أرقام فقط');
+
+  // التليفون — غيابه تحذير نقص لا منع
+  if ('phone' in m && !String(v.phone || '').trim()) W('phone', 'بلا رقم تليفون — يمكن الحفظ، لكن استكمله لاحقاً');
+
+  // تكرار الاسم الثلاثي مع موظف آخر غير نفسه — تحذير لا منع
+  const triple = tripleNameKey(v.name);
+  if (triple) {
+    const other = emps().find(x => x.id !== ctx.id && tripleNameKey(x.name) === triple);
+    if (other) W('name', 'يوجد موظف آخر بنفس الاسم الثلاثي «' + other.name + '» (' + cname(other.cid) + ') — تأكد أنه ليس نفس الشخص');
+  }
 
   // التكرار — نفس قاعدة chk القديمة: يُمنع للموظف المؤمن عليه فقط
   const d = dupInfo(v.nid, v.insno, ctx.id);

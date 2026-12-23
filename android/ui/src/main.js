@@ -17,6 +17,7 @@ import FrmPage from './FrmPage.vue';
 import RecPage from './RecPage.vue';
 import NosiPage from './NosiPage.vue';
 import AbsPage from './AbsPage.vue';
+import ListsPage from './ListsPage.vue';
 import GlobalHost from './GlobalHost.vue';
 import { installAll } from './core/install.js';
 import { host } from './core/host.js';
@@ -31,6 +32,7 @@ import * as formnav from './core/formnav.js';
 import * as customShortcuts from './core/custom-shortcuts.js';
 import * as stores from './core/stores.js';
 import { initNosiGlobal } from './core/nosi.js';
+import { installLists } from './core/lists.js';
 import './style.css';
 
 // تهيئة Plum مولَّدة من design-assets/theme-tokens.css (المصدر الواحد) —
@@ -55,11 +57,11 @@ setActivePinia(pinia);
 // PrimeVue والثيم من جديد عند كل تنقلة، وبلا إفراغ #view قبل جاهزية الجديد.
 // (قبل هذا الإصلاح: كل تنقلة كانت تنشئ تطبيقاً جديداً كاملاً بعد إفراغ العرض
 // وعرض «جارٍ تحميل...»، فتظهر شاشة فاضية ~ثانية.)
-const PAGES = { dash: DashPage, emp: EmpPage, comp: CompPage, req: ReqPage, fin: FinPage, log: LogPage, cars: CarsPage, asst: AsstPage, set: SetPage, frm: FrmPage, rec: RecPage, nosi: NosiPage, abs: AbsPage };
-const FAIL = { dash: 'amanDashFail', emp: 'amanUIFail', comp: 'amanCompFail', req: 'amanReqFail', fin: 'amanFinFail', log: 'amanLogFail', cars: 'amanCarsFail', asst: 'amanAsstFail', set: 'amanSetFail', frm: 'amanFrmFail', rec: 'amanRecFail', nosi: 'amanNosiFail', abs: 'amanAbsFail' };
+const PAGES = { dash: DashPage, emp: EmpPage, comp: CompPage, req: ReqPage, fin: FinPage, log: LogPage, cars: CarsPage, asst: AsstPage, set: SetPage, frm: FrmPage, rec: RecPage, nosi: NosiPage, abs: AbsPage, lists: ListsPage };
+const FAIL = { dash: 'amanDashFail', emp: 'amanUIFail', comp: 'amanCompFail', req: 'amanReqFail', fin: 'amanFinFail', log: 'amanLogFail', cars: 'amanCarsFail', asst: 'amanAsstFail', set: 'amanSetFail', frm: 'amanFrmFail', rec: 'amanRecFail', nosi: 'amanNosiFail', abs: 'amanAbsFail', lists: 'amanListsFail' };
 // معرّفات صناديق التركيب لكل صفحة (نفس شكل التركيب القديم): الاختبارات
 // والكود القديم يبحث عن #vue-<page>؛ التطبيق الدائم يرسم الصفحة داخل صندوقها.
-const PAGE_IDS = { dash: 'vue-dash', emp: 'vue-emp', comp: 'vue-comp', req: 'vue-req', fin: 'vue-fin', log: 'vue-log', cars: 'vue-cars', asst: 'vue-asst', set: 'vue-set', frm: 'vue-frm', rec: 'vue-rec', nosi: 'vue-nosi', abs: 'vue-abs' };
+const PAGE_IDS = { dash: 'vue-dash', emp: 'vue-emp', comp: 'vue-comp', req: 'vue-req', fin: 'vue-fin', log: 'vue-log', cars: 'vue-cars', asst: 'vue-asst', set: 'vue-set', frm: 'vue-frm', rec: 'vue-rec', nosi: 'vue-nosi', abs: 'vue-abs', lists: 'vue-lists' };
 const pageRef = ref(null);
 const currentPage = ref(null);
 const AmanShell = defineComponent({
@@ -141,6 +143,8 @@ const mountRec = (el) => mountRoot('rec', el);
 // رسايل الهيئة (NOSI): شاشة Vue فقط بلا شكل قديم — تُسجَّل هنا وفي aman-v13-ui.js.
 const mountNosi = (el) => mountRoot('nosi', el);
 const mountAbs = (el) => mountRoot('abs', el);
+// مركز الإضافات: شاشة Vue فقط بلا شكل قديم — تُسجَّل هنا وفي aman-v13-ui.js.
+const mountLists = (el) => mountRoot('lists', el);
 // بطاقات الإعدادات الملحقة بالقديم: تطبيق صغير مستقل (انظر أعلاه) — لا يبدّل
 // صفحة التطبيق الدائم ولا يفكّه. لو فشلت تُترك الإعدادات القديمة كما هي
 // (أما amanSetFail فهو معالج الصفحة الكاملة ويولّده aman-v13-ui.js)
@@ -174,7 +178,7 @@ function mountGlobal() {
 }
 
 window.AmanUI = {
-  mountEmp, mountDash, mountSettings, mountComp, mountReq, mountFin, mountLog, mountCars, mountAsst, mountSet, mountFrm, mountRec, mountNosi, mountAbs, mountGlobal, unmount, showPage,
+  mountEmp, mountDash, mountSettings, mountComp, mountReq, mountFin, mountLog, mountCars, mountAsst, mountSet, mountFrm, mountRec, mountNosi, mountAbs, mountLists, mountGlobal, unmount, showPage,
   hostReady: () => !!host.ready,
   openEmpForm: (id, o) => { if (!host.openEmpForm) throw new Error('empform host not ready'); host.openEmpForm(id, o); },
   openEmpFile: (id, tab) => { if (!host.openEmpFile) throw new Error('empfile host not ready'); host.openEmpFile(id, tab); },
@@ -190,6 +194,7 @@ installAll();    // تغليف الدوال القديمة (toast، الجرس،
 // تشغيل التطبيق (15.11.13 — الاستقبال التلقائي الكامل: مفتوح/خلفية/مقفول،
 // بلا شرط على الشاشة المعروضة ولا على حالة التطبيق). على الديسكتوب
 // لا يوجد plugin فيُتجاهل بصمت.
+try { installLists(); } catch (e) { console.error('[AmanUI] lists', e); }
 try { initNosiGlobal(); } catch (e) { console.error('[AmanUI] nosi global', e); }
 // تركيب التطبيق العام (إشعارات/جرس/بحث) يُؤجَّل لما بعد أول رسم لشاشة الدخول: بناء ثيم PrimeVue ثقيل ويجمّد الشعار.
 // حتى يجهز تعمل الدوال القديمة (toast…) تلقائيًا لأن host.ready يكون false.
