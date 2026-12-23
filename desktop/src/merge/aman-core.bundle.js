@@ -303,6 +303,7 @@ var amanCore = (() => {
     nosiLists: () => nosiLists,
     nosiLogToken: () => nosiLogToken,
     nosiProblemValue: () => nosiProblemValue,
+    nosiUnunderstoodValue: () => nosiUnunderstoodValue,
     onboardNextStep: () => onboardNextStep,
     onboardStepAfter: () => onboardStepAfter,
     onboardSummary: () => onboardSummary,
@@ -340,6 +341,7 @@ var amanCore = (() => {
     readFlip: () => readFlip,
     reconAll: () => reconAll,
     reportDue: () => reportDue,
+    reprocessAmbiguous: () => reprocessAmbiguous,
     requestFromRow: () => requestFromRow,
     requiresSecondConfirm: () => requiresSecondConfirm,
     resignEmployee: () => resignEmployee,
@@ -350,6 +352,7 @@ var amanCore = (() => {
     reviewQueueKey: () => reviewQueueKey,
     roundHalfUp: () => roundHalfUp,
     routeVoice: () => routeVoice,
+    routeVoiceAction: () => routeVoiceAction,
     routeVoiceCommand: () => routeVoiceCommand,
     rowMatchConfidence: () => rowMatchConfidence,
     ruleAt: () => ruleAt,
@@ -418,7 +421,7 @@ var amanCore = (() => {
 
   // src/rules.js
   var TOL = 1;
-  var CFS = ["\u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0627\u0644\u062A\u0623\u0643\u064A\u062F", "\u062A\u0645 \u0627\u0644\u062A\u0623\u0643\u064A\u062F", "\u0628\u0647\u0627 \u0645\u0634\u0643\u0644\u0629"];
+  var CFS = ["\u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0627\u0644\u062A\u0623\u0643\u064A\u062F", "\u062A\u0645 \u0627\u0644\u062A\u0623\u0643\u064A\u062F", "\u0628\u0647\u0627 \u0645\u0634\u0643\u0644\u0629", "\u063A\u064A\u0631 \u0645\u0641\u0647\u0648\u0645"];
   var DEFAULT_RULES = { emp: 11, er: 18.75, min: 2700, max: 16700 };
   var SEED_RULE_ROW = {
     id: "seed",
@@ -5345,14 +5348,17 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     // «تم اكتمال الطلب» (استقالة — أو أي طلب اكتمل)
     review: "review",
     // «قيد المراجعة»
-    cancelled: "cancelled"
+    cancelled: "cancelled",
     // «تم الغاء الطلب»
+    ununderstood: "ununderstood"
+    // رقم CS- موجود والصيغة غير مفهومة
   };
   var NOSI_STATUS_AR = {
     added: "\u062A\u0645 \u0625\u0636\u0627\u0641\u0629 \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647",
     completed: "\u062A\u0645 \u0627\u0643\u062A\u0645\u0627\u0644 \u0627\u0644\u0637\u0644\u0628",
     review: "\u0642\u064A\u062F \u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0629",
-    cancelled: "\u062A\u0645 \u0627\u0644\u063A\u0627\u0621 \u0627\u0644\u0637\u0644\u0628"
+    cancelled: "\u062A\u0645 \u0627\u0644\u063A\u0627\u0621 \u0627\u0644\u0637\u0644\u0628",
+    ununderstood: "\u063A\u064A\u0631 \u0645\u0641\u0647\u0648\u0645"
   };
   function normalizeAr(s) {
     return String(s || "").replace(/[\s\u064B-\u065F]/g, "").replace(/[أإآ]/g, "\u0627").replace(/ى/g, "\u064A").replace(/ة/g, "\u0647");
@@ -5385,7 +5391,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     const raw = String(text || "");
     const cs = parseCsNumber(raw);
     if (!cs) return { ok: false, error: "\u0644\u0627 \u064A\u0648\u062C\u062F \u0631\u0642\u0645 \u0637\u0644\u0628 (CS-) \u0641\u064A \u0627\u0644\u0631\u0633\u0627\u0644\u0629", raw };
-    const status = detectNosiStatus(raw);
+    const status = detectNosiStatus(raw) || NOSI_STATUS.ununderstood;
     return {
       ok: true,
       raw,
@@ -5393,7 +5399,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
       reqNo: cs.reqNo,
       reqDate: cs.reqDate,
       status,
-      statusAr: status ? NOSI_STATUS_AR[status] : ""
+      statusAr: NOSI_STATUS_AR[status] || ""
     };
   }
   var reqNoOf = (v) => String(v == null ? "" : v).trim();
@@ -5453,10 +5459,11 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
   var F2 = (kind) => kind === "out" ? { num: "reqOut", date: "reqOutDate", st: "outSt", dt: "outDt" } : { num: "reqIn", date: "reqInDate", st: "inSt", dt: "inDt" };
   var nosiConfirmValue = () => CFS[1];
   var nosiProblemValue = () => CFS[2];
+  var nosiUnunderstoodValue = () => CFS[3];
   function classifyNosiMessage(parsed, emps) {
     if (!parsed || !parsed.ok) return { outcome: "invalid", error: parsed && parsed.error || "\u0631\u0633\u0627\u0644\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629" };
-    const { reqNo, reqDate, status } = parsed;
-    if (!status) return { outcome: "skipped", reason: "\u0627\u0644\u062D\u0627\u0644\u0629 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641\u0629 \u2014 \u062A\u064F\u0631\u0627\u062C\u064E\u0639 \u064A\u062F\u0648\u064A\u0627\u064B", reqNo, reqDate, status: "" };
+    const { reqNo, reqDate } = parsed;
+    const status = parsed.status || NOSI_STATUS.ununderstood;
     if (status === NOSI_STATUS.cancelled) {
       return { outcome: "cancelled", reqNo, reqDate, status, statusAr: NOSI_STATUS_AR[status] };
     }
@@ -5488,8 +5495,9 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
         to: CFS[1]
       };
     }
+    const un = status === NOSI_STATUS.ununderstood;
     return {
-      outcome: "problem",
+      outcome: un ? "ununderstood" : "problem",
       kind: m.kind,
       empId: emp.id || "",
       empName: emp.name || "\u2014",
@@ -5501,7 +5509,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
       field: f.st,
       dateField: f.dt,
       from,
-      to: CFS[2]
+      to: un ? CFS[3] : CFS[2]
     };
   }
   function ensureNosiStore(store) {
@@ -5532,6 +5540,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     const expectedByEmpField = /* @__PURE__ */ new Map();
     let confirmCount = 0;
     let problemCount = 0;
+    let ununderstoodCount = 0;
     for (const m of messages || []) {
       const text = m && typeof m.text === "string" ? m.text : String(m && m.raw || "");
       const at = m && m.at || "";
@@ -5551,7 +5560,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
       }
       seenInBatch.add(key);
       const c = classifyNosiMessage(parsed, emps);
-      if (c.outcome === "confirm" || c.outcome === "problem") {
+      if (c.outcome === "confirm" || c.outcome === "problem" || c.outcome === "ununderstood") {
         const fkey = `${c.empId}|${c.field}`;
         const fromChained = expectedByEmpField.has(fkey) ? expectedByEmpField.get(fkey) : c.from;
         expectedByEmpField.set(fkey, c.to);
@@ -5575,6 +5584,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
         if (picked) {
           ops.push({ kind: c.outcome, empId: c.empId, field: c.field, dateField: c.dateField, from: fromChained, to: c.to, reqNo: c.reqNo, reqDate: c.reqDate, status: c.status, msgKey: key, at });
           if (c.outcome === "confirm") confirmCount++;
+          else if (c.outcome === "ununderstood") ununderstoodCount++;
           else problemCount++;
         } else {
           skipped.push({ reqNo: c.reqNo, reqDate: c.reqDate, statusAr: c.statusAr, reason: "\u0623\u0644\u063A\u064A\u062A \u0645\u0646 \u0627\u0644\u0642\u0627\u0626\u0645\u0629", at });
@@ -5592,7 +5602,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
         skipped.push({ reqNo: c.reqNo || "", reqDate: c.reqDate || "", statusAr: c.statusAr || "", reason: c.reason || c.error || "\u062A\u064F\u062E\u0637\u064E\u0651\u0649", at });
       }
     }
-    const empUpdates = confirmCount + problemCount;
+    const empUpdates = confirmCount + problemCount + ununderstoodCount;
     if (!empUpdates && !cancelled.length && !unknown.length && !ambiguous.length) {
       return {
         ok: false,
@@ -5608,6 +5618,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     const parts = [];
     if (confirmCount) parts.push(`\u062A\u0623\u0643\u064A\u062F ${confirmCount} \u0645\u0648\u0638\u0641\u0627\u064B`);
     if (problemCount) parts.push(`\xAB\u0628\u0647\u0627 \u0645\u0634\u0643\u0644\u0629\xBB \u0644\u0640 ${problemCount} \u0645\u0648\u0638\u0641\u0627\u064B`);
+    if (ununderstoodCount) parts.push(`\xAB\u063A\u064A\u0631 \u0645\u0641\u0647\u0648\u0645\xBB \u0644\u0640 ${ununderstoodCount} \u0645\u0648\u0638\u0641\u0627\u064B`);
     if (cancelled.length) parts.push(`${cancelled.length} \u0637\u0644\u0628 \u0645\u0644\u063A\u064A \u0641\u064A \u0627\u0644\u0643\u0634\u0641`);
     if (unknown.length) parts.push(`${unknown.length} \u0637\u0644\u0628 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F \u0641\u064A \u0627\u0644\u0643\u0634\u0641`);
     if (ambiguous.length) parts.push(`${ambiguous.length} \u0631\u0642\u0645 \u064A\u062D\u062A\u0627\u062C \u0645\u0631\u0627\u062C\u0639\u0629`);
@@ -5619,6 +5630,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
       count: empUpdates,
       confirmCount,
       problemCount,
+      ununderstoodCount,
       cancelledCount: cancelled.length,
       unknownCount: unknown.length,
       ambiguousCount: ambiguous.length,
@@ -5641,18 +5653,20 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     if (!pv.ok) return pv;
     const findEmp3 = (id) => (emps || []).find((e) => e && String(e.id) === String(id)) || null;
     let applied = 0;
+    let ununderstoodN = 0;
     let cancelledN = 0;
     let unknownN = 0;
     let ambiguousN = 0;
     const appliedKeys = [];
     for (const op of pv.ops) {
-      if (op.kind === "confirm" || op.kind === "problem") {
+      if (op.kind === "confirm" || op.kind === "problem" || op.kind === "ununderstood") {
         const emp = findEmp3(op.empId);
         if (!emp) continue;
         if (String(emp[op.field] || "") !== String(op.from || "")) continue;
         emp[op.field] = op.to;
         emp[op.dateField] = op.kind === "confirm" ? today : "";
         applied++;
+        if (op.kind === "ununderstood") ununderstoodN++;
         appliedKeys.push({ key: op.msgKey, reqNo: op.reqNo, status: op.status, reqDate: op.reqDate, at: today, empId: op.empId, outcome: op.kind });
       } else if (op.kind === "cancelled") {
         if (!s.cancelled.some((x) => x && msgKey(x.reqNo, "cancelled", x.reqDate) === op.msgKey)) {
@@ -5682,6 +5696,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     }
     const bits = [];
     if (applied) bits.push(`\u062D\u064F\u062F\u0650\u0651\u062B\u062A \u0631\u0633\u0627\u0644\u0629 \u0627\u0644\u062A\u0623\u0643\u064A\u062F \u0644\u0640 ${applied} \u0645\u0648\u0638\u0641\u0627\u064B`);
+    if (ununderstoodN) bits.push(`\u0645\u0646\u0647\u0627 ${ununderstoodN} \xAB\u063A\u064A\u0631 \u0645\u0641\u0647\u0648\u0645\xBB`);
     if (cancelledN) bits.push(`\u0623\u064F\u0636\u064A\u0641 ${cancelledN} \u0637\u0644\u0628\u0627\u064B \u0645\u0644\u063A\u064A\u0627\u064B \u0625\u0644\u0649 \u0627\u0644\u0643\u0634\u0641`);
     if (unknownN) bits.push(`\u0623\u064F\u0636\u064A\u0641 ${unknownN} \u0637\u0644\u0628\u0627\u064B \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F \u0625\u0644\u0649 \u0627\u0644\u0643\u0634\u0641`);
     if (ambiguousN) bits.push(`\u0633\u064F\u062C\u0650\u0651\u0644 ${ambiguousN} \u0631\u0642\u0645\u0627\u064B \u064A\u062D\u062A\u0627\u062C \u0645\u0631\u0627\u062C\u0639\u0629`);
@@ -5691,10 +5706,69 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
       title: "\u0631\u0633\u0627\u064A\u0644 \u0627\u0644\u0647\u064A\u0626\u0629",
       applied,
       count: applied,
+      ununderstood: ununderstoodN,
       cancelled: cancelledN,
       unknown: unknownN,
       ambiguous: ambiguousN,
       log: { action: NOSI_LOG_ACTION, detail, eid: "" }
+    };
+  }
+  function reprocessAmbiguous(emps, store, opts = {}) {
+    const s = ensureNosiStore(store);
+    const items = s.ambiguous.slice();
+    if (!items.length) {
+      return { ok: true, reprocessed: 0, resolved: 0, remaining: 0, skippedItems: 0, removedKeys: 0, apply: null };
+    }
+    const seen = /* @__PURE__ */ new Set();
+    const targets = [];
+    let skippedItems = 0;
+    for (const item of items) {
+      const reqNo = reqNoOf(item && item.reqNo);
+      const reqDate = String(item && item.reqDate || "").trim();
+      const status = String(item && item.status || "");
+      const key = msgKey(reqNo, status, reqDate);
+      if (!reqNo || !/^\d{4}-\d{2}-\d{2}$/.test(reqDate) || seen.has(key)) {
+        skippedItems++;
+        continue;
+      }
+      seen.add(key);
+      const phrase = NOSI_STATUS_AR[status] || String(item && item.statusAr || "");
+      targets.push({ item, key, status, text: `CS-${reqDate.replace(/-/g, "")}-${reqNo}${phrase ? " " + phrase : ""}` });
+    }
+    if (!targets.length) {
+      return { ok: true, reprocessed: 0, resolved: 0, remaining: s.ambiguous.length, skippedItems, removedKeys: 0, apply: null };
+    }
+    const targetKeys = new Set(targets.map((t) => t.key));
+    const removed = [];
+    s.processed = s.processed.filter((p) => {
+      const hit = p && (targetKeys.has(String(p.key || "")) || p.outcome === "ambiguous" && targets.some((t) => String(p.reqNo || "") === reqNoOf(t.item.reqNo) && String(p.reqDate || "") === String(t.item.reqDate || "")));
+      if (hit) removed.push(p);
+      return !hit;
+    });
+    const messages = targets.map((t) => ({ text: t.text, at: t.item && t.item.at || "" }));
+    const apply = applyNosiMessages(emps, s, messages, opts);
+    if (!apply.ok) {
+      for (const p of removed) {
+        if (!s.processed.some((x) => x && String(x.key || "") === String(p.key || ""))) s.processed.push(p);
+      }
+      return { ok: false, error: apply.error || "\u062A\u0639\u0630\u0631\u062A \u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u0645\u0639\u0627\u0644\u062C\u0629", reprocessed: targets.length, resolved: 0, remaining: s.ambiguous.length, skippedItems, removedKeys: 0, apply };
+    }
+    const doneByKey = new Map(s.processed.map((p) => [String(p && p.key || ""), p]));
+    const resolvedItems = /* @__PURE__ */ new Set();
+    for (const t of targets) {
+      const effStatus = t.status || NOSI_STATUS.ununderstood;
+      const p = doneByKey.get(t.key) || doneByKey.get(msgKey(reqNoOf(t.item.reqNo), effStatus, t.item.reqDate));
+      if (p && p.outcome && p.outcome !== "ambiguous") resolvedItems.add(t.item);
+    }
+    if (resolvedItems.size) s.ambiguous = s.ambiguous.filter((x) => !resolvedItems.has(x));
+    return {
+      ok: true,
+      reprocessed: targets.length,
+      resolved: resolvedItems.size,
+      remaining: s.ambiguous.length,
+      skippedItems,
+      removedKeys: removed.length,
+      apply
     };
   }
   function inspectNosiMessage(text, emps, store) {
@@ -6211,8 +6285,31 @@ html.pv .msheet{background:#fff;margin:0 auto 8mm;padding:10mm;box-shadow:0 2px 
     kept.sort((a, b) => b.score - a.score || String(a.label).localeCompare(String(b.label), "ar"));
     return kept.slice(0, 8);
   }
+  var PRINT_FORM_WORDS = { 1: "1", 6: "6", \u0648\u0627\u062D\u062F: "1", \u0648\u0627\u062D\u062F\u0647: "1", \u0633\u062A\u0647: "6", \u0633\u062A: "6" };
+  function routeVoiceAction(text) {
+    const q = normalizeVoiceText(text);
+    if (!q) return null;
+    if (q === "\u0645\u0631\u0643\u0632 \u0627\u0644\u0627\u0636\u0627\u0641\u0627\u062A" || CMD_VERBS.some((v) => q === v + " \u0645\u0631\u0643\u0632 \u0627\u0644\u0627\u0636\u0627\u0641\u0627\u062A")) {
+      return { kind: "action", action: "open-lists", page: "lists", label: "\u0645\u0631\u0643\u0632 \u0627\u0644\u0625\u0636\u0627\u0641\u0627\u062A", name: "", rest: "" };
+    }
+    let m = /^(?:اطبع|اطبعي|طباعه)\s+(?:استماره|نموذج)\s+(?:رقم\s+)?(1|6|واحد|واحده|سته|ست)(?:\s+(?:للموظف|ل)\s+|\s+)?(.*)$/.exec(q);
+    if (m) {
+      const name = (m[2] || "").trim();
+      return { kind: "action", action: "print-form", form: PRINT_FORM_WORDS[m[1]], name, rest: name };
+    }
+    m = /^(?:افتح|افتحي|هات|اعرض|اعرضي)\s+ملف\s+(?:الموظف\s+)?(.+)$/.exec(q);
+    if (m) {
+      const name = m[1].trim();
+      if (name) return { kind: "action", action: "open-emp-file", name, rest: name };
+    }
+    return null;
+  }
   function routeVoice(text, alternatives, data, opts) {
     const cands = [text, ...alternatives || []].filter(Boolean).slice(0, 3);
+    for (const c of cands) {
+      const act = routeVoiceAction(c);
+      if (act) return { ...act, heard: c };
+    }
     for (const c of cands) {
       const cmd = routeVoiceCommand(c);
       if (cmd) return { kind: "command", page: cmd.page, label: cmd.label, rest: cmd.rest || "", heard: c };
