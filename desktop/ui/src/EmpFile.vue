@@ -68,6 +68,7 @@ const dataRows = computed(() => {
     ['تاريخ الالتحاق', isoToDmy(x.start)], ['طلب الالتحاق', [x.reqIn, isoToDmy(x.reqInDate), x.reqInOfficer ? 'عند ' + x.reqInOfficer : ''].filter(Boolean).join(' — ')]];
   if (nid.value.state === 'ok') rows.push(['تاريخ الميلاد والسن', isoToDmy(nid.value.birth) + ' (' + nid.value.age + ' سنة)'], ['النوع · محافظة الميلاد', nid.value.gender + ' · ' + nid.value.gov]);
   if (x.status === 'resigned') rows.push(['تاريخ انتهاء الخدمة', isoToDmy(x.end)], ['نوع انتهاء الخدمة', x.rtype || 'استقالة'], ['طلب ' + (x.rtype || 'الاستقالة'), [x.reqOut, isoToDmy(x.reqOutDate), x.reqOutOfficer ? 'عند ' + x.reqOutOfficer : ''].filter(Boolean).join(' — ')]);
+  if (x.inspMark) rows.push(['دخول التأمينات', 'دخل عن طريق تفتيش بتاريخ ' + isoToDmy(x.inspMark.date) + (x.inspMark.comp ? ' — ' + x.inspMark.comp : '')]);
   EXTRA.forEach(([k, l]) => { if (x[k]) rows.push([l, x[k]]); });
   return rows;
 });
