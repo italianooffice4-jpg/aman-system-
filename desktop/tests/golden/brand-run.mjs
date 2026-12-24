@@ -158,25 +158,12 @@ check('الرسوم البيانية: خط Readex Pro', chartsD.includes("Readex
 const styleD = read('desktop/ui/src/style.css');
 check('أنماط Vue: بلا Cairo في المواضع المحدَّثة', !styleD.includes('font-family: Cairo'));
 
-// ---------- ح: الإعدادات — بطاقة الهوية البصرية ----------
+// ---------- ح: الإعدادات — بطاقة الهوية البصرية محذوفة بأمر المستخدم ----------
 const setD = read('desktop/ui/src/SetPage.vue');
 const setA = read('android/ui/src/SetPage.vue');
 check('الإعدادات: متطابقة بين المنصتين', setD === setA);
-check('الإعدادات: بطاقة «الهوية البصرية» موجودة', setD.includes('الهوية البصرية') && setD.includes('تأميناتك، في أمان'));
-const cardAssets = [
-  'src/assets/brand/logo/logo-color-transparent.svg', 'src/assets/brand/logo/logo-white-transparent.svg',
-  'src/assets/brand/logo/logo-black-transparent.svg', 'src/assets/brand/logo/logo-original-colors.svg',
-  'src/assets/brand/mark/mark-color-transparent.svg', 'src/assets/brand/mark/mark-white-transparent.svg',
-  'src/assets/brand/mark/mark-black-transparent.svg', 'src/assets/brand/mark/mark-original-on-gold.svg',
-  'src/assets/brand/icons/app-icon-navy-512.png', 'src/assets/brand/icons/app-icon-gold-1024.png',
-  'src/assets/brand/icons/app-icon-paper-1024.png',
-  'src/assets/brand/patterns/pattern-arches.png', 'src/assets/brand/patterns/pattern-dots.png',
-  'src/assets/brand/patterns/pattern-nested-arches.png',
-  'src/assets/brand/elements/element-arch-navy.svg', 'src/assets/brand/elements/element-arch-ink.svg',
-  'src/assets/brand/elements/element-arch-on-navy.svg', 'src/assets/brand/elements/element-dot.svg',
-];
-check('الإعدادات: البطاقة تعرض كل أصول الهوية (شعار/علامة/أيقونات/أنماط/عناصر)', cardAssets.every((a) => setD.includes(a)), cardAssets.filter((a) => !setD.includes(a)).join(', '));
-check('الإعدادات: البطاقة تعرض الألوان الخمسة بـ HEX (ككيان &#35; حتى لا يكسر حارس W3-8.4g) والخطوط الثلاثة', ['&#35;0B2D5B', '&#35;F4B400', '&#35;1E5BB8', '&#35;E5E7EB', '&#35;F8FAFC'].every((h) => setD.includes(h)) && ['var(--brand-navy)', 'var(--brand-gold)', 'var(--brand-royal)', 'var(--brand-gray)', 'var(--brand-soft)'].every((v) => setD.includes(v)) && setD.includes("'Readex Pro'") && setD.includes("'IBM Plex Sans Arabic'") && setD.includes("'Space Grotesk'"));
+check('الإعدادات: بطاقة «الهوية البصرية» محذوفة', !setD.includes('الهوية البصرية'));
+check('الإعدادات: لا أصول هوية معروضة في البطاقة المحذوفة', !setD.includes('src/assets/brand/logo/'));
 check('aman-v9.css: يعرّف متغيرات لوحة الهوية الخمسة', ['--brand-navy:#0B2D5B', '--brand-gold:#F4B400', '--brand-royal:#1E5BB8', '--brand-gray:#E5E7EB', '--brand-soft:#F8FAFC'].every((v) => cssD.includes(v)));
 
 // ---------- ط: أندرويد والديسكتوب — الأيقونة والألوان ----------
@@ -193,7 +180,7 @@ check('desktop main.js: عنوان «أمان» وخلفية نافذة كحلي
 const uiD = read('desktop/src/ui/aman-ui.js');
 const uiA = read('android/src/ui/aman-ui.js');
 check('حزمة الواجهة: الديسكتوب والأندرويد متطابقتان', uiD === uiA);
-check('حزمة الواجهة: تحوي بطاقة الهوية والشعار والخطوط الجديدة', uiD.includes('الهوية البصرية') && uiD.includes('logo-white-transparent.svg') && uiD.includes('Readex Pro') && uiD.includes('#0B2D5B'));
+check('حزمة الواجهة: بلا بطاقة هوية، والخطوط والألوان باقية', !uiD.includes('الهوية البصرية') && uiD.includes('Readex Pro') && uiD.includes('#0B2D5B'));
 check('حزمة الواجهة: بلا رابط Google Fonts', !uiD.includes('fonts.googleapis.com'));
 const cssUiD = read('desktop/src/ui/aman-ui.css');
 const cssUiA = read('android/src/ui/aman-ui.css');

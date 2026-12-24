@@ -183,10 +183,7 @@
     try { if (typeof window !== 'undefined' && window.__amanRel && window.__amanRel.statusCardHtml) { const h = window.__amanRel.statusCardHtml(); return h || ''; } } catch (e) { /* لا بطاقة */ }
     return '';
   }
-  function secCloud() {
-    try { if (typeof cloudCard === 'function') return cloudCard(); } catch (e) { /* لا بطاقة */ }
-    return '';
-  }
+  // بطاقة المزامنة السحابية في الإعدادات فقط (SetPage) — لا تكرار هنا.
   function secUpdates() {
     let updBtn = '';
     try { if (window.amanUpdate && typeof window.amanUpdate.open === 'function') updBtn = '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn" data-a="updOpen">فتح نافذة التحديثات</button></div>'; else if (window.amanUpdate && typeof window.amanUpdate.check === 'function') updBtn = '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn" data-a="updCheck">فحص التحديثات الآن</button></div>'; } catch (e) { /* لا زر */ }
@@ -213,7 +210,7 @@
       (update ? '<p class="mut">يتوفر إصدار جديد — أعد تحميل الصفحة للتحديث.</p>' : '');
     return card('تطبيق الويب التقدمي (PWA)', body, 'dx-pwa');
   }
-  const paint = () => { const b = q$('#dx-body'); if (!b) return; const f = document.activeElement && document.activeElement.id; b.innerHTML = secStatus() + secHealth() + secBackupCard() + secBackup() + secMirror() + secCloud() + secUpdates() + secPwa() + secIO() + secSearch() + secAudit(); if (f == 'dx-q') { const i = q$('#dx-q'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } };
+  const paint = () => { const b = q$('#dx-body'); if (!b) return; const f = document.activeElement && document.activeElement.id; b.innerHTML = secStatus() + secHealth() + secBackupCard() + secBackup() + secMirror() + secUpdates() + secPwa() + secIO() + secSearch() + secAudit(); if (f == 'dx-q') { const i = q$('#dx-q'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } };
   async function load() { const d = D(); if (d) { try { ST.st = await d.dbStatus(); } catch (e) { ST.st = { ok: false, err: String(e.message || e) }; } } paint(); }
 
   /* ---------------- الإجراءات ---------------- */
@@ -278,7 +275,7 @@
   const grp = NAV.find((g) => g[1].some((x) => x[0] == 'set')) || NAV[NAV.length - 1];
   if (!grp[1].some((x) => x[0] == 'data')) grp[1].push(['data', 'shield', 'البيانات والنسخ']);
   VT.data = 'البيانات والنسخ الاحتياطي'; VG.data = grp[0];
-  R.data = function () { return '<div class="dx"><div id="dx-body">' + secStatus() + secHealth() + secBackupCard() + secBackup() + secMirror() + secCloud() + secUpdates() + secPwa() + secIO() + secSearch() + secAudit() + '</div></div>'; };
+  R.data = function () { return '<div class="dx"><div id="dx-body">' + secStatus() + secHealth() + secBackupCard() + secBackup() + secMirror() + secUpdates() + secPwa() + secIO() + secSearch() + secAudit() + '</div></div>'; };
   const _go = go;
   go = function (v) { const r = _go.apply(this, arguments); if (v == 'data') { try { const a = $('act'); if (a) a.innerHTML = ''; } catch (e) { /* لا شيء */ } load(); } return r; };
   window.AmanData = { memSearch, runSearch, norm, load, state: ST };

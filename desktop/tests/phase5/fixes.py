@@ -42,7 +42,7 @@ with sync_playwright() as p:
     chk('كل تنبيهات اللوحة تُفتح بلا رجوع للشكل القديم (%d)' % n, n > 0 and not any(res), res)
     V("go('set')"); pg.wait_for_timeout(2500)
     heads = V("[...document.querySelectorAll('#vue-set h3,#vue-set h4,#vue-set summary')].map(x=>x.innerText.trim())")
-    chk('الإعدادات: بطاقات المنشآت والمظهر والقوائم والتنبيهات ومراقبة الماسح ظاهرة', all(any(k in h for h in heads) for k in ['المنشآت', 'المظهر', 'القوائم', 'التنبيهات']), heads)
+    chk('الإعدادات: بطاقات المظهر والقوائم والتنبيهات ظاهرة وبلا منشآت مكررة', all(any(k in h for h in heads) for k in ['المظهر', 'القوائم', 'التنبيهات']) and not any('المنشآت (الشركات)' in h for h in heads), heads)
     chk('لا أخطاء JS أثناء الاختبار', not errs, errs)
     b.close()
 print(f'\n{ok} نجح • {bad} فشل'); sys.exit(1 if bad else 0)

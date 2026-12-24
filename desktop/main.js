@@ -11,6 +11,7 @@ const SW = require('./scanwatch');
 const SEC = require('./security');
 const GEM = require('./gemini');
 const { Vault, electronBackend } = require('./secrets');
+const AP = require('./apppaths');
 
 const ROOT = app.getAppPath();
 const SCHEME = 'app';
@@ -29,6 +30,12 @@ const MIME = {
 };
 
 let win = null;
+// مكان مكتبة المستندات: كل ملفات البرنامج المحلية جواها (_البيانات)
+// بدل قرص النظام. المؤشر الصغير في userData فيه العنوان فقط.
+let LIBDIR = null;
+const defaultLibDir = () => path.join(app.getPath('documents'), 'Aman Library');
+function libraryDir() { return LIBDIR || defaultLibDir(); }
+const paths = () => AP.appPaths(libraryDir());
 let UPD = null;   // نظام التحديث (انظر updater.js) — يُنشأ في app.whenReady
 
 function createWindow() {
@@ -75,6 +82,7 @@ function createWindow() {
 }
 
 app.whenReady().then(async () => {
+  await firstRunLibrary();
   initUpdater();
   protocol.handle(SCHEME, (req) => {
     try {
@@ -90,7 +98,6 @@ app.whenReady().then(async () => {
       return new Response(buf, { headers: { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Security-Policy': SEC.CSP, 'X-Content-Type-Options': 'nosniff' } });
     } catch (e) { return new Response('error: ' + e.message, { status: 500 }); }
   });
-  await firstRunLibrary();
   await openDS();
   createWindow();
   scheduleDbBackups();
@@ -211,7 +218,7 @@ ipcMain.handle('desk:openDoc', async (_e, name, dataUrl) => {
 // ---------- الخزنة (secrets.js): مفاتيح الذكاء الاصطناعي مشفّرة بحماية النظام ----------
 let VAULT = null;
 function vault() {
-  if (!VAULT) VAULT = new Vault(path.join(app.getPath('userData'), 'secrets.json'), electronBackend(safeStorage));
+  if (!VAULT) VAULT = new Vault(paths().secrets, electronBackend(safeStorage));
   return VAULT;
 }
 ipcMain.handle('desk:secretStatus', async () => { try { return await vault().status(); } catch (e) { return { available: false, count: 0, names: [] }; } });
@@ -241,15 +248,15 @@ ipcMain.handle('desk:latestScan', async (_e, dir) => {
 // ---------- المسح الضوئي (Windows WIA عبر PowerShell، بدون الشاشات القديمة) ----------
 const SCRIPT = () => path.join(ROOT, 'scripts', 'scan.ps1');
 let psChild = null;                       // عملية PowerShell الجارية (للإلغاء)
-const scanLog = () => path.join(app.getPath('userData'), 'scan.log');
-const logScan = (m) => { try { fs.appendFileSync(scanLog(), new Date().toISOString() + ' ' + m + '\n'); } catch (e) { /* لا شيء */ } };
+const scanLog = () => paths().scanLog;
+const logScan = (m) => { try { fs.mkdirSync(path.dirname(scanLog()), { recursive: true }); fs.appendFileSync(scanLog(), new Date().toISOString() + ' ' + m + '\n'); } catch (e) { /* لا شيء */ } };
 // سجل تشخيص OCR (بجانب scan.log): نجاح/فشل تحميل Paddle وسببه، نصوص
 // الشرائط الخام، مرشحات الرقم وحكمها، الاسم المختار ومصدره — محلي فقط
 // على الجهاز ولا يُرفع أبداً. يُقصَّر إلى آخر 128KB عند تجاوز 256KB.
-const ocrLogPath = () => path.join(app.getPath('userData'), 'ocr.log');
+const ocrLogPath = () => paths().ocrLog;
 const OCR_LOG_MAX = 256 * 1024;
 const logOcr = (m) => { try {
-  const p = ocrLogPath();
+  const p = ocrLogPath(); fs.mkdirSync(path.dirname(p), { recursive: true });
   try { const st = fs.statSync(p); if (st.size > OCR_LOG_MAX) { const tail = fs.readFileSync(p, 'utf8').slice(-Math.floor(OCR_LOG_MAX / 2)); fs.writeFileSync(p, tail); } } catch (e) {}
   fs.appendFileSync(p, new Date().toISOString() + ' ' + String(m == null ? '' : m).replace(/\r?\n/g, ' ') + '\n');
 } catch (e) { /* لا شيء */ } };
@@ -447,34 +454,48 @@ ipcMain.handle('desk:ai', async (_e, o = {}) => {
 // ======================================================================
 // مكتبة المستندات + نسخة البيانات الاحتياطية
 // ======================================================================
-const cfgFile = () => path.join(app.getPath('userData'), 'aman-config.json');
-const readCfg = () => { try { return JSON.parse(fs.readFileSync(cfgFile(), 'utf8')); } catch (e) { return {}; } };
-const writeCfg = (c) => { try { fs.mkdirSync(path.dirname(cfgFile()), { recursive: true }); fs.writeFileSync(cfgFile(), JSON.stringify(c)); } catch (e) {} };
-const defaultLibDir = () => path.join(app.getPath('documents'), 'Aman Library');
+const cfgFile = () => paths().cfg;
+const readCfg = () => {
+  try { return JSON.parse(fs.readFileSync(cfgFile(), 'utf8')); } catch (e) {}
+  // احتياط الترحيل: الإعداد القديم على قرص النظام
+  try { return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'aman-config.json'), 'utf8')); } catch (e) { return {}; }
+};
+const writeCfg = (c) => {
+  try { fs.mkdirSync(path.dirname(cfgFile()), { recursive: true }); fs.writeFileSync(cfgFile(), JSON.stringify(c)); } catch (e) {}
+  AP.savePointer(app.getPath('userData'), libraryDir());
+};
 let LIB = null;
 function lib() {
   if (LIB) return LIB;
-  const dir = readCfg().libraryDir || defaultLibDir();
-  try { LIB = new Library(dir); }
-  catch (e) { LIB = new Library(defaultLibDir()); }
+  try { LIB = new Library(libraryDir()); }
+  catch (e) { LIBDIR = defaultLibDir(); LIB = new Library(LIBDIR); }
   return LIB;
 }
 
-// أول تشغيل: اسأل عن مكان المكتبة (أو استخدم الافتراضي)
+// معرفة مكان المكتبة عند كل تشغيل: مؤشر/إعداد قديم/افتراضي قائم،
+// وإن لم يُعرف (ويندوز جديد أو نقل المجلد) نسأل المستخدم: مكتبة موجودة
+// يدلّنا عليها فتُعتمد كما هي بلا فقد، أو مكان جديد/افتراضي.
+// بعد الحسم: ترحيل ملفات قرص النظام القديمة للمكتبة (نسخ، بلا حذف).
 async function firstRunLibrary() {
-  const c = readCfg();
-  if (c.libraryDir) return;
-  const r = dialog.showMessageBoxSync({
-    type: 'question', title: 'Aman System', buttons: ['اختيار مجلد المكتبة', 'استخدام المكان الافتراضي'], defaultId: 0, cancelId: 1,
-    message: 'أين تريد حفظ مستندات الموظفين (مكتبة الملفات)؟',
-    detail: 'سيُنشأ داخل المجلد: مجلد لكل شركة ثم موظف ثم نوع المستند، ومعها نسخة احتياطية تلقائية للبيانات.\nالمكان الافتراضي: ' + defaultLibDir() + '\nيمكنك تغييره لاحقاً من الإعدادات.'
-  });
-  let dir = defaultLibDir();
-  if (r === 0) {
-    const p = dialog.showOpenDialogSync({ title: 'اختر مجلد المكتبة', properties: ['openDirectory', 'createDirectory'], defaultPath: app.getPath('documents') });
-    if (p && p[0]) dir = p[0];
+  const userData = app.getPath('userData');
+  LIBDIR = AP.resolveLibraryDir({ userData, documents: app.getPath('documents') });
+  if (!LIBDIR) {
+    const r = dialog.showMessageBoxSync({
+      type: 'question', title: 'Aman System', buttons: ['اختيار مجلد المكتبة', 'استخدام المكان الافتراضي'], defaultId: 0, cancelId: 1,
+      message: 'أين مكتبة مستندات أمان؟',
+      detail: 'لو عندك مكتبة موجودة من قبل (مثلًا على قرص تاني بعد تغيير ويندوز) اختار مجلدها وسيعتمدها البرنامج كما هي بكل مستنداتها وإعداداتها.\nالمكان الافتراضي: ' + defaultLibDir() + '\nكل ملفات البرنامج (الإعدادات والأسرار والتحديثات والسجلات) هتكون جوه المكتبة، ويمكنك تغيير مكانها لاحقاً من الإعدادات.'
+    });
+    let dir = defaultLibDir();
+    if (r === 0) {
+      const p = dialog.showOpenDialogSync({ title: 'اختر مجلد مكتبة أمان (موجودة أو جديدة)', properties: ['openDirectory', 'createDirectory'], defaultPath: app.getPath('documents') });
+      if (p && p[0]) dir = p[0];
+    }
+    LIBDIR = dir;
   }
-  writeCfg({ ...c, libraryDir: dir });
+  try { AP.migrateFromUserData(userData, LIBDIR); } catch (e) { /* لا يوقف البرنامج */ }
+  AP.savePointer(userData, LIBDIR);
+  const c = readCfg();
+  if (c.libraryDir !== LIBDIR) writeCfg({ ...c, libraryDir: LIBDIR });
 }
 
 ipcMain.handle('desk:libInfo', () => ({ on: true, dir: lib().dir }));
@@ -501,7 +522,9 @@ ipcMain.handle('desk:libChoose', async () => {
         nl.rebuild(); copied = true;
       }
     }
-    LIB = nl; nl.rebuild(); await openDS();
+    AP.copyAppFiles(old, nd);
+    LIBDIR = nd; LIB = nl; nl.rebuild(); VAULT = null;
+    await openDS(); initUpdater();
     writeCfg({ ...readCfg(), libraryDir: nd });
     return { ok: true, dir: nd, copied };
   } catch (e) { return { err: String(e.message || e) }; }
@@ -602,7 +625,7 @@ function initUpdater() {
     let conf = {}; try { conf = JSON.parse(fs.readFileSync(path.join(ROOT, 'update-config.json'), 'utf8')); } catch (e) {}
     const uc = (readCfg().update || {});
     UPD = new Updater({
-      root: ROOT, dataDir: path.join(app.getPath('userData'), 'updates'), shellApi: pkg.amanShellApi || 1,
+      root: ROOT, dataDir: paths().updates, shellApi: pkg.amanShellApi || 1,
       repo: uc.repo || conf.repo || '', token: uc.token || conf.token || '',
       log: (m) => console.log('[update] ' + m),
       onProgress: (p) => { try { if (win) win.webContents.send('desk:updProgress', p); } catch (e) {} }
