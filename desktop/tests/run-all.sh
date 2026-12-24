@@ -46,6 +46,7 @@ run "phase9 sync" python3 tests/phase9/sync.py
 run "recover" node tests/recover/recover.test.mjs
 run "recover page" python3 tests/recover/page.py
 run "security: secrets vault" node tests/sec/secrets.test.mjs
+run "app paths in library" node tests/sec/apppaths.test.mjs
 run "security: rules" node tests/sec/security.test.mjs
 run "security: gemini client" node tests/sec/gemini.test.mjs
 if [ -x node_modules/electron/dist/electron ] && { [ -n "$DISPLAY" ] || command -v xvfb-run >/dev/null; }; then

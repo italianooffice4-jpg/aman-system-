@@ -55,6 +55,8 @@ try:
         chk('window.open لـ file:// مرفوض', V("window.open('file:///etc/passwd')") is None)
         # IPC صالح من صفحة التطبيق
         chk('IPC من صفحة التطبيق يعمل (libInfo)', isinstance(V("desk.libInfo()"), dict))
+        chk('ملف الإعداد رُحّل لمكتبة المستندات', os.path.exists(os.path.join(ud, 'lib', '_البيانات', 'aman-config.json')))
+        chk('المؤشر الصغير فقط على قرص النظام', os.path.exists(os.path.join(ud, 'aman-library-pointer.json')))
         r = V("desk.openDoc('evil.exe','data:application/octet-stream;base64,AAAA')")
         chk('فتح ملف تنفيذي مرفوض من الغلاف', r.get('ok') is False and 'غير مسموح' in str(r.get('err')), r)
         r = V("desk.openDoc('a.pdf.bat','data:application/octet-stream;base64,AAAA')")
@@ -68,10 +70,10 @@ try:
         chk('اسم سرّ غير صالح مرفوض', V("desk.secretSet('../x','v')")['ok'] is False)
         if st['available']:
             chk('حفظ/وجود/حذف مفتاح بالخزنة الحقيقية', V("desk.secretSet('ai.claude','sk-test-123')")['ok'] and 'ai.claude' in V("desk.secretStatus()")['names'] and V("desk.secretDelete('ai.claude')")['ok'] and 'ai.claude' not in V("desk.secretStatus()")['names'])
-            sec = open(os.path.join(ud, 'secrets.json'), encoding='utf8').read() if os.path.exists(os.path.join(ud, 'secrets.json')) else ''
+            sec = open(os.path.join(ud, 'lib', '_البيانات', 'secrets.json'), encoding='utf8').read() if os.path.exists(os.path.join(ud, 'lib', '_البيانات', 'secrets.json')) else ''
             chk('ملف secrets.json لا يحوي المفتاح نصًا', 'sk-test' not in sec)
         else:
-            chk('التشفير غير متاح هنا ⇒ الحفظ يُرفض ولا يُكتب نصًا', V("desk.secretSet('ai.claude','sk-x')")['ok'] is False and not os.path.exists(os.path.join(ud, 'secrets.json')) or 'sk-x' not in open(os.path.join(ud, 'secrets.json'), encoding='utf8').read())
+            chk('التشفير غير متاح هنا ⇒ الحفظ يُرفض ولا يُكتب نصًا', V("desk.secretSet('ai.claude','sk-x')")['ok'] is False and not os.path.exists(os.path.join(ud, 'lib', '_البيانات', 'secrets.json')) or 'sk-x' not in open(os.path.join(ud, 'lib', '_البيانات', 'secrets.json'), encoding='utf8').read())
         # الواجهة: دخول ثم صفحة الموظفين
         V("""(()=>{const S={cfg:{emp:11,er:18.75,min:2700,max:16700,retAge:60},companies:[{id:'c1',name:'ش'}],emps:[{id:'e1',cid:'c1',name:'أحمد',code:'1',job:'م',insno:'1',wage:3000,start:'2020-01-01',status:'active',docs:[]}],reqs:[],pay:[],log:[],cars:[],tasks:[]};
            localStorage.setItem('ins_sys_v1',JSON.stringify(S));localStorage.setItem('ins_users',JSON.stringify([{u:'t',n:'T',name:'T',p:'x',r:'admin',role:'admin'}]));sessionStorage.setItem('ins_sess','t');

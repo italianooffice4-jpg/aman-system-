@@ -52,13 +52,16 @@
     try { if (window.amanLock && typeof amanLock.isLocked === 'function' && amanLock.isLocked()) return; } catch (e) {}
     if (closeOverlay()) { exitAt = 0; return; }
     var now = pageNow();
+    // الشاشة الرئيسية أولًا: ضغطتان للخروج، وسجل الصفحات لا يتدخل هنا أبدًا
+    if (now === HOME) {
+      stack.length = 0;
+      if (Date.now() - exitAt < 2000) { try { App.exitApp(); } catch (e) {} return; }
+      exitAt = Date.now(); say('اضغط رجوع مرة أخرى للخروج'); return;
+    }
     var prev = null;
     while (stack.length) { var p = stack.pop(); if (p && p !== now) { prev = p; break; } }
     if (prev) { exitAt = 0; replaying = true; try { go(prev); } finally { replaying = false; } return; }
-    if (now !== HOME) { exitAt = 0; replaying = true; try { go(HOME); } finally { replaying = false; } return; }
-    // الشاشة الرئيسية: ضغطتان للخروج
-    if (Date.now() - exitAt < 2000) { try { App.exitApp(); } catch (e) {} return; }
-    exitAt = Date.now(); say('اضغط رجوع مرة أخرى للخروج');
+    exitAt = 0; replaying = true; try { go(HOME); } finally { replaying = false; }
   }
 
   try { var h = App.addListener('backButton', onBack); if (h && h.catch) h.catch(function () {}); } catch (e) {}

@@ -715,9 +715,9 @@ console.log('\n— W3-8: شاشة الإعدادات —');
   check('W3-8.4g: لا لون حرفي سداسي في SetPage.vue إطلاقاً', !/#[0-9a-fA-F]{6}/.test(setSfcD));
   const dataD3 = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v15-data.js'), 'utf8');
   const dataA3 = readFileSync(path.join(ROOT, 'android', 'src', 'merge', 'aman-v15-data.js'), 'utf8');
-  check('W3-8.4h: بطاقة السحابة بحقول دخولها في إعدادات الشكل الجديد والمرآة في شاشة البيانات (المنصتان متطابقتان)', dataD3 === dataA3 && dataD3.includes('cloudCard()') && dataD3.includes('statusCardHtml()') && setSfcD.includes('id="cl_url"') && setSfcD.includes('id="cl_pw"') && !setSfcD.includes('v-html="relHtml"'));
+  check('W3-8.4h: بطاقة السحابة في الإعدادات فقط لا مكررة في البيانات، والمرآة في شاشة البيانات (المنصتان متطابقتان)', dataD3 === dataA3 && !dataD3.includes('cloudCard()') && dataD3.includes('statusCardHtml()') && setSfcD.includes('id="cl_url"') && setSfcD.includes('id="cl_pw"') && !setSfcD.includes('v-html="relHtml"'));
   check('W3-8.4k: بطاقة النسخ الاحتياطي في شاشة البيانات والنسخ لا في الإعدادات', ['البيانات والنسخ الاحتياطي', 'انقل بياناتك بين نسخة Claude', 'استعادة نسخة', 'حذف كل الموظفين', 'بيانات تجريبية'].every((t) => dataD3.includes(t)) && !setSfcD.includes('انقل بياناتك بين نسخة Claude') && !setSfcD.includes('حذف كل الموظفين'));
-  check('W3-8.4l: إجراءات النسخ والسحابة والمرآة تُستدعى من شاشة البيانات والنسخ', ['bk()', 'rs()', 'delAll()', 'resetAll()', 'cloudCard()', 'statusCardHtml()'].every((t) => dataD3.includes(t)));
+  check('W3-8.4l: إجراءات النسخ والمرآة تُستدعى من شاشة البيانات والنسخ (بلا سحابة مكررة)', ['bk()', 'rs()', 'delAll()', 'resetAll()', 'statusCardHtml()'].every((t) => dataD3.includes(t)));
   check('W3-8.4i: بطاقتا الطباعة والمكتبة سطح مكتب فقط بشرط desk.libInfo نفسه', setSfcD.includes('window.desk && window.desk.libInfo') && setSfcD.includes('id="pccard"') && setSfcD.includes('id="libcard"') && setSfcD.includes('id="pc_body"') && setSfcD.includes('id="lib_info"'));
   check('W3-8.4j: Vue لا تعيد تنفيذ المصادقة (بلا hpVerify/checkPin/derive في الصفحة)', !setSfcD.includes('hpVerify(') && !setSfcD.includes('checkPin(') && !setSfcD.includes('derive('));
 

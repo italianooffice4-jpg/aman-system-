@@ -3,23 +3,18 @@ import { computed, ref } from 'vue';
 import ShortcutsSettings from './ShortcutsSettings.vue';
 import { useDataVersion, usePrefs } from './core/bridge.js';
 import { THEMES, FONTS, SIZES, NAV_PROTECTED, BG_LIGHT_PRESETS, BG_DARK_PRESETS, effectiveBackground, setBackground, CARD_LIGHT_PRESETS, CARD_DARK_PRESETS, effectiveCard, setCardColor, setTheme, setColors, setPrefs, resetAppearance, setNavHidden, setViewMode } from './core/prefs.js';
-import { navItems, companies, emps } from './core/legacy.js';
+import { navItems } from './core/legacy.js';
 import { host } from './core/host.js';
 import { setAlertPrefs } from './core/prefs.js';
 import { KINDS as ALERT_KINDS } from './core/alerts.js';
 import * as ABS from './core/absence.js';
 
-// بطاقات الإعدادات الجديدة: المنشآت (14)، المظهر والألوان والخط والثيمات (15/16)، القوائم وشاشة البداية (17/21)، العرض المفضل (20).
+// بطاقات الإعدادات الجديدة: المظهر والألوان والخط والثيمات (15/16)، القوائم وشاشة البداية (17/21)، العرض المفضل (20).
 // الوضع الفاتح/الداكن (22) يبقى بزره القديم؛ هنا نعرض زرًا يستدعي نفس الدالة th().
 const ver = useDataVersion();
 const prefs = usePrefs();
 const svg = (n) => (typeof ic === 'function' ? ic(n, 18) : '');
 
-const rows = computed(() => {
-  ver.value;
-  const E = emps();
-  return companies().map(c => ({ id: c.id, name: c.name || '', no: c.no || '', sector: c.sector || '', n: E.filter(e => e.cid == c.id).length }));
-});
 const pages = computed(() => navItems().map(x => ({ ...x, locked: NAV_PROTECTED.includes(x.id) })));
 const startOptions = computed(() => pages.value.filter(p => !prefs.value.hideNav.includes(p.id) || p.id === prefs.value.start));
 
@@ -43,9 +38,6 @@ const cardLight = computed(() => effectiveCard(prefs.value, 'light'));
 const cardDark = computed(() => effectiveCard(prefs.value, 'dark'));
 const cardOn = (mode, value) => effectiveCard(prefs.value, mode).toLowerCase() === value.toLowerCase();
 
-const newComp = () => editC();
-const editComp = (id) => editC(id);
-const delComp = (id) => delC(id);
 const toggleMode = () => { if (typeof th === 'function') th(); };
 
 function setReq(v) { setViewMode('req', v); if (typeof qm !== 'undefined') qm = v; }
@@ -60,18 +52,6 @@ function holDel(id) { ABS.removeHoliday(id); holVer.value++; }
 
 <template>
   <div class="grid k3 at-set">
-    <!-- 14: المنشآت -->
-    <div class="card">
-      <h3><span v-html="svg('building')"></span> المنشآت (الشركات)</h3>
-      <p v-if="!rows.length" class="mut">لا توجد منشآت بعد.</p>
-      <div v-for="c in rows" :key="c.id" class="at-crow">
-        <div class="at-cinfo"><b>{{ c.name }}</b><span class="mut">رقم المنشأة: {{ c.no }}<template v-if="c.sector"> · {{ c.sector }}</template> · {{ c.n }} موظف</span></div>
-        <button class="btn s sm" @click="editComp(c.id)">تعديل</button>
-        <button class="btn s sm d" @click="delComp(c.id)">حذف</button>
-      </div>
-      <div class="row"><button class="btn" @click="newComp">+ منشأة جديدة</button></div>
-    </div>
-
     <!-- 15 + 16: المظهر -->
     <div class="card">
       <h3><span v-html="svg('sliders')"></span> المظهر والتخصيص</h3>

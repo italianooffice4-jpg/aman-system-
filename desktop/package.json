@@ -55,6 +55,7 @@
       "scanwatch.js",
       "security.js",
       "secrets.js",
+      "apppaths.js",
       "gemini.js",
       "index.html",
       "version.json",
