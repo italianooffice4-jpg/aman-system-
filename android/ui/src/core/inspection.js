@@ -43,11 +43,13 @@ export function attendanceRows(ins, emps, date, cfg) {
   (ins.names || []).forEach((n) => { if (!rows.some((r) => r.name === n.name)) rows.push({ name: n.name, dept: n.dept || '', inT: cfg.inTime, outT: cfg.outTime, extra: true }); });
   return rows;
 }
-// كشف أجور يناير: لقطة 31 يناير، بدلات 30% وإجمالي 1.3
+// كشف أجور يناير: كل من كان مؤمنًا عليه خلال يناير (حتى لو خرج في نصه)،
+// بالأجر الكامل من غير تنسيب، بدلات 30% وإجمالي 1.3
 export function wageRows(ins, emps, cfg) {
-  const jan31 = String(ins.date).slice(0, 4) + '-01-31';
+  const year = String(ins.date).slice(0, 4);
+  const jan01 = year + '-01-01', jan31 = year + '-01-31';
   const pct = (+cfg.allowancePct || 30) / 100;
-  return snapshot(emps, ins.cid, jan31).map((e) => {
+  return (emps || []).filter((e) => e.cid === ins.cid && e.start && e.start <= jan31 && (!e.end || e.end >= jan01)).map((e) => {
     const wage = Math.round(+e.wage || 0), allow = Math.round(wage * pct);
     return { name: e.name, dept: e.job || '', wage, allow, total: wage + allow };
   });

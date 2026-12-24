@@ -218,7 +218,7 @@ const setLines = (obj, key, v) => { obj[key] = v.split('\n').map((s) => s.trim()
         <span class="mut">حضور {{ I.dmy(prevDay) }} ({{ attCount(prevDay) }} اسم):</span>
         <button type="button" class="btn s sm" @click="I.exportSheetXlsx('att', sel, cname(sel.cid), cfg, prevDay)">Excel حضور اليوم اللي قبله</button>
         <button type="button" class="btn s sm" @click="I.printSheet('att', sel, cname(sel.cid), cfg, prevDay)">طباعة / PDF حضور اليوم اللي قبله</button>
-        <span class="mut">أجور يناير بلقطة 31 يناير ({{ wage.length }} اسم):</span>
+        <span class="mut">أجور يناير — كل من كان مؤمنًا عليه خلال يناير ({{ wage.length }} اسم):</span>
         <button type="button" class="btn s sm" @click="I.exportSheetXlsx('wage', sel, cname(sel.cid), cfg)">Excel كشف الأجور</button>
         <button type="button" class="btn s sm" @click="I.printSheet('wage', sel, cname(sel.cid), cfg)">طباعة / PDF كشف الأجور</button>
         <span class="mut">خزينة بإجمالي {{ num(treasury) }}:</span>
