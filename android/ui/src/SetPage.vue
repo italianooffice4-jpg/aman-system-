@@ -228,7 +228,25 @@ const datedForm = ref({ from: '2027-01-01', min: 3200, max: 19300, emp: 11.5, er
 const datedCorrectId = ref('');
 const datedError = ref('');
 const datedRules = computed(() => { ver.value; try { ensureDated(); return window.amanCore.normalizeRules(S.cfg, today()); } catch (e) { return (cfgVal.value.rules || []); } });
-const transition = computed(() => { ver.value; try { ensureDated(); return window.amanCore.transitionPreview(S.emps || [], S.cfg, '2027-01-01', today()); } catch (e) { return null; } });
+const nextRule = computed(() => { ver.value; const rs = datedRules.value || []; return rs.find((r) => r.from > today()) || rs.find((r) => r.from === '2027-01-01') || rs[rs.length - 1] || null; });
+const transition = computed(() => { ver.value; try { ensureDated(); return window.amanCore.transitionPreview(S.emps || [], S.cfg, (nextRule.value && nextRule.value.from) || '2027-01-01', today()); } catch (e) { return null; } });
+const janQuery = ref('');
+const janOff = ref([]);
+const janConfirm = ref('');
+const janAffected = computed(() => (transition.value ? transition.value.affected : []));
+const janShown = computed(() => { const q = janQuery.value.trim(); return q ? janAffected.value.filter((x) => x.e.name.includes(q)) : janAffected.value; });
+const janSelected = computed(() => janAffected.value.filter((x) => !janOff.value.includes(x.e.id)));
+const janTotalOf = (w) => Math.round(w * 1.3 / 10) * 10;
+function janToggle(id, on) { janOff.value = on ? janOff.value.filter((x) => x !== id) : [...janOff.value, id]; }
+function janRaise() {
+  if (!nextRule.value || !janSelected.value.length) return;
+  if (!/^(تأكيد|تاكيد)$/.test(janConfirm.value.trim())) { toast('اكتب «تأكيد» أولاً لتنفيذ الرفع الجماعي'); return; }
+  const r = window.amanCore.bulkRaiseToRuleMin(S.emps || [], S.cfg, nextRule.value.from, janSelected.value.map((x) => x.e.id), today());
+  lg('رفع جماعي للحد الأدنى الجديد', 'رُفع ' + r.count + ' موظفًا إلى ' + r.min + ' من ' + r.from);
+  janConfirm.value = ''; janOff.value = [];
+  save(); refresh(); loadBulkPreview();
+  toast('تم رفع ' + r.count + ' موظفًا إلى ' + r.min + ' من ' + r.from + ' دفعة واحدة', 1);
+}
 function datedAdd() {
   datedError.value = '';
   try {
@@ -338,7 +356,7 @@ function bankParse(wb) {
 
 const A = {
   saveCfg: () => saveCfg(),
-  datedAdd, datedCorrect, datedImportPayroll,
+  datedAdd, datedCorrect, datedImportPayroll, janRaise, janToggle,
   bulkRaise: () => {
     const p = bulkPreview.value;
     if (!p || !p.ok || !p.count) return toast('لا يوجد موظفون نشطون أجرهم أقل من الحد الأدنى');
@@ -597,17 +615,35 @@ defineExpose({ refresh });
             </table>
           </div>
           <p class="mut">ديسمبر 2026 وما قبله: 2,700 / 16,700 / 11% / 18.75%. من يناير 2027: 3,200 / 19,300 / 11.5% / 19.25%. تغيير يناير لا يعيد حساب ديسمبر.</p>
-          <div v-if="transition" class="mut" style="margin:8px 0">
-            <b>معاينة انتقال يناير 2027:</b>
+          <div v-if="transition && nextRule" class="mut" style="margin:8px 0">
+            <b>معاينة انتقال {{ nextRule.from }}:</b>
             المتأثرون تحت الحد الأدنى الجديد {{ num(transition.affected.length) }} موظفًا ·
             المستحق قبل {{ num(Math.round(transition.beforeTotal)) }} جنيهًا ·
             بعد {{ num(Math.round(transition.afterTotal)) }} جنيهًا ·
             الفرق الشهري {{ num(Math.round(transition.diff)) }} جنيهًا.
-            <div v-if="transition.affected.length" style="max-height:160px;overflow:auto;margin-top:6px">
-              <div v-for="x in transition.affected.slice(0, 30)" :key="x.e.id">{{ x.e.name }} — أجره {{ num(x.after.rawWage) }} ويُحتسب على {{ num(x.after.w) }} · فرق {{ num(Math.round(x.diff)) }} جنيهًا</div>
-              <div v-if="transition.affected.length > 30">و{{ num(transition.affected.length - 30) }} موظفًا آخر في قائمة المراجعة بالتقارير.</div>
+            <p>مش لازم تعدّل حد يدوي: لو ما ضغطتش الزر، الأجر المسجل يفضل زي ما هو واشتراك يناير يتحسب على الحد الأدنى الجديد تلقائيًا. الزر ده بس بيخلي الأجر المسجل نفسه {{ num(nextRule.min) }} من {{ nextRule.from }}.</p>
+            <div v-if="transition.affected.length">
+              <input type="search" v-model="janQuery" placeholder="ابحث في المتأثرين بالاسم" style="width:100%;margin:6px 0">
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0">
+                <span>المحدد: <b>{{ num(janSelected.length) }} من {{ num(transition.affected.length) }}</b></span>
+                <button class="btn s" @click="janOff = []">تحديد الكل</button>
+                <button class="btn s" @click="janOff = transition.affected.map((x) => x.e.id)">إلغاء تحديد الكل</button>
+              </div>
+              <div style="max-height:320px;overflow:auto;border:1px solid var(--bd)">
+                <label v-for="x in janShown" :key="x.e.id" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid var(--bd)">
+                  <input type="checkbox" :checked="!janOff.includes(x.e.id)" @change="A.janToggle(x.e.id, $event.target.checked)">
+                  <span>{{ x.e.name }}</span>
+                  <span style="margin-inline-start:auto">الأجر {{ num(x.after.rawWage) }} ← {{ num(nextRule.min) }} · الشامل {{ num(janTotalOf(x.after.rawWage)) }} ← {{ num(janTotalOf(nextRule.min)) }} · فرق الاشتراك {{ num(Math.round(x.diff)) }} جنيهًا</span>
+                </label>
+                <div v-if="!janShown.length" style="padding:8px">لا أسماء مطابقة للبحث.</div>
+              </div>
+              <label class="mut" style="display:block;margin-top:8px">لتنفيذ الرفع اكتب «تأكيد»</label>
+              <input type="text" v-model="janConfirm" placeholder="تأكيد">
+              <div style="margin-top:8px">
+                <button class="btn" style="white-space:normal;height:auto;max-width:100%;line-height:1.6" :disabled="!janSelected.length" @click="A.janRaise">رفع كل من تحت الحد الأدنى إلى {{ num(nextRule.min) }} من {{ nextRule.from }} دفعة واحدة ({{ num(janSelected.length) }})</button>
+              </div>
+              <p>التنفيذ بينشئ فترة أجر جديدة من {{ nextRule.from }} تحديدًا حتى لو نفذته قبلها أو بعدها، ويقفل الفترة السابقة قبلها بيوم. المستقيلون ومن هم عند الحد أو فوقه مش هيتأثروا، وديسمبر مش هيتغير.</p>
             </div>
-            <p>لن يُرفع الأجر المسجل تلقائيًا؛ الحساب في يناير على الحد الأدنى، والقائمة دي للمراجعة والاعتماد المنفصل.</p>
           </div>
           <h4 style="margin:12px 0 6px">إضافة قاعدة مستقبلية أو تصحيح قاعدة</h4>
           <label class="mut">تاريخ السريان</label><input type="date" v-model="datedForm.from">

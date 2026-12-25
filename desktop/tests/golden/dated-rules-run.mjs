@@ -38,5 +38,18 @@ const statsDec = core.stats([emp], 'c1', cfg, '2026-12-31');
 const statsJan = core.stats([emp], 'c1', cfg, '2027-01-31');
 check('الإحصاءات حسب التاريخ', eq(statsDec.t, 803.25) && eq(statsJan.t, 984));
 
+const bulkEmps = [
+  { id: 'b1', cid: 'c1', name: 'أول تحت الحد', status: 'active', start: '2025-01-01', wage: 2700 },
+  { id: 'b2', cid: 'c1', name: 'ثان تحت الحد', status: 'active', start: '2025-01-01', wage: 3000 },
+  { id: 'b3', cid: 'c1', name: 'مستقيل تحت الحد', status: 'resigned', start: '2025-01-01', end: '2026-12-20', wage: 2700 },
+  { id: 'b4', cid: 'c1', name: 'فوق الحد', status: 'active', start: '2025-01-01', wage: 5000 },
+];
+bulkEmps.forEach((e) => core.ensureWageHist(e));
+const bulk = core.bulkRaiseToRuleMin(bulkEmps, cfg, '2027-01-01', ['b1'], '2026-12-25');
+check('رفع جماعي: المحدد فقط من 2027-01-01 والسابقة تُغلق 2026-12-31', bulk.count === 1 && core.wageAt(bulkEmps[0], '2027-01-01').wage === 3200 && core.wageAt(bulkEmps[0], '2026-12-31').wage === 2700 && bulkEmps[0].wageHist[0].to === '2026-12-31' && bulkEmps[0].wage === 2700);
+check('رفع جماعي: غير المحدد والمستقيل وفوق الحد بلا تغيير', core.wageAt(bulkEmps[1], '2027-01-01').wage === 3000 && bulkEmps[2].wageHist.length === 1 && bulkEmps[3].wageHist.length === 1);
+const bulkAll = core.bulkRaiseToRuleMin(bulkEmps, cfg, '2027-01-01', null, '2027-02-10');
+check('رفع جماعي بعد يناير يبدأ من 2027-01-01 لا يوم التنفيذ', bulkAll.count === 1 && core.wageAt(bulkEmps[1], '2027-01-01').wage === 3200 && core.wageAt(bulkEmps[1], '2026-12-31').wage === 3000);
+
 console.log(`\n${pass} ناجح، ${fail} فاشل`);
 process.exit(fail ? 1 : 0);

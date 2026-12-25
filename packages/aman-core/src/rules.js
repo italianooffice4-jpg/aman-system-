@@ -331,6 +331,21 @@ export function transitionPreview(emps, cfg, fromDate, today) {
   const affected = rows.filter((r) => r.belowMin);
   return { from, rows, affected, beforeTotal: rows.reduce((s, r) => s + r.before.a + r.before.b, 0), afterTotal: rows.reduce((s, r) => s + r.after.a + r.after.b, 0), diff: rows.reduce((s, r) => s + r.diff, 0) };
 }
+export function bulkRaiseToRuleMin(emps, cfg, fromDate, selectedIds, today) {
+  const from = isoDay(fromDate) || RULES_2027.from;
+  const rule = ruleForDate(cfg, from, today);
+  const sel = selectedIds ? new Set(selectedIds) : null;
+  const raised = [];
+  for (const e of emps || []) {
+    if (e.status !== 'active' || (e.end && e.end < from)) continue;
+    if (sel && !sel.has(e.id)) continue;
+    const cur = wageAt(e, from, today);
+    if (!(cur.wage < rule.min)) continue;
+    setWagePeriod(e, { from, wage: rule.min, totalMode: 'auto', reason: 'رفع جماعي للحد الأدنى الجديد', source: rule.source || ('قاعدة من ' + from) }, today);
+    raised.push({ id: e.id, name: e.name, oldWage: cur.wage, newWage: rule.min, from });
+  }
+  return { from, min: rule.min, count: raised.length, raised };
+}
 export function importPayrollWageHistory(emps, pay, today) {
   let added = 0, matched = 0, skipped = 0;
   const byNid = new Map(); (emps || []).forEach((e) => { const n = String(e.nid || '').replace(/\D/g, ''); if (n) byNid.set(n, [...(byNid.get(n) || []), e]); });
