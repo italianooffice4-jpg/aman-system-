@@ -258,9 +258,16 @@ export function normalizeRules(cfg, today) {
   rows.forEach((r, i) => { if (!r.to) r.to = rows[i + 1] ? addDaysIso(rows[i + 1].from, -1) : ''; });
   return rows;
 }
+const _ruleCache = new WeakMap();
 export function ruleForDate(cfg, date, today) {
   const d = isoDay(date) || isoDay(today) || new Date().toISOString().slice(0, 10);
-  const rows = normalizeRules(cfg, today);
+  let rows = null;
+  if (cfg && typeof cfg === 'object') {
+    const sig = JSON.stringify(cfg.rules || null) + '|' + cfg.min + '|' + cfg.max + '|' + cfg.emp + '|' + cfg.er;
+    const hit = _ruleCache.get(cfg);
+    if (hit && hit.sig === sig) rows = hit.rows;
+    else { rows = normalizeRules(cfg, today); _ruleCache.set(cfg, { sig, rows }); }
+  } else rows = normalizeRules(cfg, today);
   return rows.find((r) => r.from <= d && (!r.to || r.to >= d)) || (d < rows[0].from ? rows[0] : rows[rows.length - 1]);
 }
 export function ensureDatedRules(cfg, today) {

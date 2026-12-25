@@ -144,7 +144,6 @@ export function aiBuildFullCtx(input) {
     const tasks = Array.isArray(data.tasks) ? data.tasks : [];
     const pay = Array.isArray(data.pay) ? data.pay : [];
     const comp = {};
-    ((data.cfg && data.cfg.rules) || []).forEach((r) => { if (r) lines.push(`قاعدة اشتراك مؤرخة: من ${safeStr(r.from)} إلى ${safeStr(r.to || 'مفتوحة')} | حد أدنى ${+r.min || 0} | حد أقصى ${+r.max || 0} | عامل ${+r.emp || 0}% | شركة ${+r.er || 0}%`); });
     companies.forEach((c) => { if (c && c.id) comp[c.id] = aiComId(c.id); });
     const lines = [];
     lines.push('--- كل بيانات البرنامج (سياق معقَّم — بلا أسماء ولا أرقام قومية ولا أجور ولا تليفونات) ---');
