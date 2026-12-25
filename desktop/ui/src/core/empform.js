@@ -328,8 +328,9 @@ export async function saveEmployee(m, opts) {
   const ctx = { id: opts.id, rs, orig: e || {} };
   const doMove = moveIntent(m, ctx);
   const fromCid = e ? e.cid : '';
-  if (isNew) { e = {}; Object.assign(e, { id: uid0(), status: 'active', end: '', docs: [], inSt: 'بانتظار التأكيد' }, v); s.emps.push(e); }
-  else Object.assign(e, v);
+  const oldWage = e ? +e.wage || 0 : null;
+  if (isNew) { e = {}; Object.assign(e, { id: uid0(), status: 'active', end: '', docs: [], inSt: 'بانتظار التأكيد' }, v); try { window.amanCore.ensureWageHist(e, e.start && e.start > '2026-12-01' ? e.start : undefined); } catch (x) {} s.emps.push(e); }
+  else { Object.assign(e, v); if (oldWage !== (+v.wage || 0)) { try { window.amanCore.setWagePeriod(e, { from: today0(), wage: +v.wage || 0, reason: 'تعديل أجر من نموذج الموظف', source: 'ملف الموظف' }, today0()); } catch (x) {} } }
 
   if (doMove) {
     const dISO = parseDate(m.moveDate) || today0();

@@ -730,6 +730,7 @@ export const ACTION_MAP = {
   'تغيير الرقم السري': 'auth.password_change',
   'تعيين حالة التأكيد جماعيًا': 'employees.confirm_bulk',
   'تعديل الإعدادات': 'rules.update',
+  'تصحيح قاعدة الاشتراك الحالية': 'rules.correct',
   'تصدير Excel': 'export.xlsx',
   'تسجيل موظف من طلب دخول': 'employees.create_from_request',
   'تسجيل موظف من استمارة دخول': 'employees.create',
@@ -842,7 +843,7 @@ export function convertLog(logEntries, opts = {}) {
 export const EXCLUDED_FROM_VERIFY = {
   top: ['app', 'fm'],
   'tasks[]': ['nf', 'sn', 'doneAt'],
-  'emps[]': ['docs', 'depX'], // depX: قائمة مستندات إضافية (96 موظفاً حياً 2026-12-14) خارج المخطط — كانت سبب انحراف الظل الدائم في emp
+  'emps[]': ['docs', 'depX', 'wageHist'], // wageHist: سجل الأجر المؤرخ في JSON الأساسي — خارج مخطط الظل العلائقي (لا عمود له) فلا يُعد انحرافاً // depX: قائمة مستندات إضافية (96 موظفاً حياً 2026-12-14) خارج المخطط — كانت سبب انحراف الظل الدائم في emp
   // الموجة 2ج — إصلاح الظل: حقول موثقة خارج المخطط دخلت البيانات
   // بعد 2ب (comReg/taxReg لشركتين أثناء اختبار نموذج 2) أو كانت
   // خارج المخطط أصلاً (photo/hist/docs للسيارة، at للكشف) — تُستثنى

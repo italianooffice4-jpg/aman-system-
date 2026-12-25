@@ -144,16 +144,18 @@ export function aiBuildFullCtx(input) {
     const tasks = Array.isArray(data.tasks) ? data.tasks : [];
     const pay = Array.isArray(data.pay) ? data.pay : [];
     const comp = {};
+    ((data.cfg && data.cfg.rules) || []).forEach((r) => { if (r) lines.push(`قاعدة اشتراك مؤرخة: من ${safeStr(r.from)} إلى ${safeStr(r.to || 'مفتوحة')} | حد أدنى ${+r.min || 0} | حد أقصى ${+r.max || 0} | عامل ${+r.emp || 0}% | شركة ${+r.er || 0}%`); });
     companies.forEach((c) => { if (c && c.id) comp[c.id] = aiComId(c.id); });
     const lines = [];
     lines.push('--- كل بيانات البرنامج (سياق معقَّم — بلا أسماء ولا أرقام قومية ولا أجور ولا تليفونات) ---');
+    ((data.cfg && data.cfg.rules) || []).forEach((r) => { if (r) lines.push(`قاعدة اشتراك مؤرخة: من ${safeStr(r.from)} إلى ${safeStr(r.to || 'مفتوحة')} | حد أدنى ${+r.min || 0} | حد أقصى ${+r.max || 0} | عامل ${+r.emp || 0}% | شركة ${+r.er || 0}%`); });
     companies.forEach((c) => {
       if (!c) return;
       lines.push(`شركة: ${aiComId(c.id || c.name || '')} | id=${safeStr(c.id)}`);
     });
     emps.forEach((e) => {
       if (!e) return;
-      lines.push(`موظف: ${aiEmpId(e.id || e.name || '')} | كود: ${safeStr(e.code)} | شركة: ${comp[e.cid] || aiComId(e.cid || '')} | وظيفة: ${safeStr(e.job)} | حالة: ${safeStr(e.status)} | قومي: ${nidLast4(e.nid)} | بداية: ${safeStr(e.start)} | نهاية: ${safeStr(e.end)} | أجر: ${aiWageBucket(e.wage)} | آخر تحديث: ${updStr(e._u)}`);
+      lines.push(`موظف: ${aiEmpId(e.id || e.name || '')} | كود: ${safeStr(e.code)} | شركة: ${comp[e.cid] || aiComId(e.cid || '')} | وظيفة: ${safeStr(e.job)} | حالة: ${safeStr(e.status)} | قومي: ${nidLast4(e.nid)} | بداية: ${safeStr(e.start)} | نهاية: ${safeStr(e.end)} | أجر: ${aiWageBucket(e.wage)} | فترات أجر: ${(Array.isArray(e.wageHist) ? e.wageHist : []).map((w) => safeStr(w.from) + ':' + aiWageBucket(w.wage)).join(',')} | آخر تحديث: ${updStr(e._u)}`);
     });
     try {
       const byU = emps.filter((e) => e && e._u).sort((a, b) => (+b._u) - (+a._u)).slice(0, 5);
