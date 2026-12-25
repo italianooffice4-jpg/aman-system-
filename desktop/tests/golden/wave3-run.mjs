@@ -660,7 +660,7 @@ console.log('\n— W3-8: شاشة الإعدادات —');
     AP: () => saveCtx.S.app,
   };
   runSet(dSet.saveCfg, 'saveCfg', saveCtx)();
-  check('W3-8.1i: saveCfg المستخرج يحدّث S.cfg ويسجّل ويعيد فتح set', JSON.stringify(saveCtx.S.cfg) === JSON.stringify({ emp: 11, er: 18.75, min: 2300, max: 13300 }) && saveCalls.some((c) => c[0] === 'lg' && c[1] === 'تعديل الإعدادات') && saveCalls.some((c) => c[0] === 'go' && c[1] === 'set'), JSON.stringify(saveCtx.S.cfg));
+  check('W3-8.1i: saveCfg المستخرج يحدّث S.cfg ويسجّل ويعيد فتح set', JSON.stringify(saveCtx.S.cfg) === JSON.stringify({ emp: 11, er: 18.75, min: 2300, max: 13300 }) && saveCalls.some((c) => c[0] === 'lg' && c[1] === 'تصحيح قاعدة الاشتراك الحالية') && saveCalls.some((c) => c[0] === 'go' && c[1] === 'set'), JSON.stringify(saveCtx.S.cfg));
   runSet(dSet.saveApp, 'saveApp', saveCtx)();
   const dApp = [];
   diffs(saveCtx.S.app, setCases.applicant, 'applicant', dApp);
@@ -704,7 +704,7 @@ console.log('\n— W3-8: شاشة الإعدادات —');
   const setSfcA = readFileSync(path.join(ROOT, 'android', 'ui', 'src', 'SetPage.vue'), 'utf8');
   check('W3-8.4a: SetPage.vue متطابق بايتاً بين المنصتين', setSfcD === setSfcA);
   check('W3-8.4b: السكربت <script setup lang="ts">', /<script setup lang="ts">/.test(setSfcD));
-  const needSet = ['معدلات الاشتراك والأجور', 'حصة العامل %', 'حصة صاحب العمل %', 'الحد الأدنى للأجر التأميني', 'الحد الأقصى للأجر التأميني', 'القيم الافتراضية تقريبية', 'نسخة احتياطية', 'المظهر', 'بدّل بين الوضع الفاتح والليلي', 'تبديل المظهر', 'المستخدمون', 'إضافة مستخدم', 'بيانات مقدم الطلب (للاستمارات)', 'تُطبع تلقائيًا في خانات «بيانات مقدم الطلب»', 'المكتب', 'مقدم الطلب', 'صفة مقدم الطلب', 'الرقم التأميني', 'رقم التليفون', 'الرقم القومي', 'ترقيم ملفات الموظفين', 'رقم الملف = ترتيب الموظف', 'الأرقام مثبّتة', 'ترقيم تلقائي', 'تثبيت أرقام الملفات الحالية', 'إلغاء التثبيت', 'عرض الموظفين بترتيب الملفات', 'ننصح بالتثبيت بعد ما تكتب الأرقام', 'المساعد الذكي', 'إعداد الذكاء الاصطناعي', 'الأمان والقفل', 'قفل شاشة بـ PIN', 'هذا قفل للواجهة وليس تشفيرًا للبيانات', 'القفل مفعّل', 'غير مفعّل', 'تعيين PIN وتفعيل القفل', 'تغيير الـ PIN', 'قفل الآن', 'إيقاف القفل', 'القفل التلقائي بعد الخمول', 'اقفل البرنامج عند فتحه', 'وضع Kiosk (عرض فقط)', 'الصفحات المسموح عرضها', 'الصفحة الأولى', 'تبديل تلقائي بين الصفحات', 'يستمر وضع Kiosk بعد إعادة تشغيل البرنامج', 'بدء وضع Kiosk', 'إعدادات الطباعة والمسح', 'اختر مرة واحدة والبرنامج يتذكر', 'الماسح الضوئي', 'تحديث قائمة الماسحات', 'مكتبة المستندات والنسخ التلقائي', 'مستندات الموظفين تُحفظ كملفات حقيقية', 'تغيير مكان المكتبة', 'فتح المجلد', 'نسخة احتياطية الآن', 'استرجاع البيانات من المكتبة', 'الشكل القديم', 'المزامنة السحابية (Supabase)', 'رابط المشروع (Project URL)', 'المفتاح العام (anon public key)', 'البريد الإلكتروني', 'كلمة سر الحساب السحابي', 'إنشاء حساب سحابي', 'مزامنة الآن', 'قطع الاتصال', 'id="cl_url"', 'id="cl_key"', 'id="cl_em"', 'id="cl_pw"', 'id="cl_stat"'];
+  const needSet = ['معدلات الاشتراك والأجور', 'حصة العامل %', 'حصة صاحب العمل %', 'الحد الأدنى للأجر التأميني', 'الحد الأقصى للأجر التأميني', 'قواعد الاشتراك المؤرخة', 'نسخة احتياطية', 'المظهر', 'بدّل بين الوضع الفاتح والليلي', 'تبديل المظهر', 'المستخدمون', 'إضافة مستخدم', 'بيانات مقدم الطلب (للاستمارات)', 'تُطبع تلقائيًا في خانات «بيانات مقدم الطلب»', 'المكتب', 'مقدم الطلب', 'صفة مقدم الطلب', 'الرقم التأميني', 'رقم التليفون', 'الرقم القومي', 'ترقيم ملفات الموظفين', 'رقم الملف = ترتيب الموظف', 'الأرقام مثبّتة', 'ترقيم تلقائي', 'تثبيت أرقام الملفات الحالية', 'إلغاء التثبيت', 'عرض الموظفين بترتيب الملفات', 'ننصح بالتثبيت بعد ما تكتب الأرقام', 'المساعد الذكي', 'إعداد الذكاء الاصطناعي', 'الأمان والقفل', 'قفل شاشة بـ PIN', 'هذا قفل للواجهة وليس تشفيرًا للبيانات', 'القفل مفعّل', 'غير مفعّل', 'تعيين PIN وتفعيل القفل', 'تغيير الـ PIN', 'قفل الآن', 'إيقاف القفل', 'القفل التلقائي بعد الخمول', 'اقفل البرنامج عند فتحه', 'وضع Kiosk (عرض فقط)', 'الصفحات المسموح عرضها', 'الصفحة الأولى', 'تبديل تلقائي بين الصفحات', 'يستمر وضع Kiosk بعد إعادة تشغيل البرنامج', 'بدء وضع Kiosk', 'إعدادات الطباعة والمسح', 'اختر مرة واحدة والبرنامج يتذكر', 'الماسح الضوئي', 'تحديث قائمة الماسحات', 'مكتبة المستندات والنسخ التلقائي', 'مستندات الموظفين تُحفظ كملفات حقيقية', 'تغيير مكان المكتبة', 'فتح المجلد', 'نسخة احتياطية الآن', 'استرجاع البيانات من المكتبة', 'الشكل القديم', 'المزامنة السحابية (Supabase)', 'رابط المشروع (Project URL)', 'المفتاح العام (anon public key)', 'البريد الإلكتروني', 'كلمة سر الحساب السحابي', 'إنشاء حساب سحابي', 'مزامنة الآن', 'قطع الاتصال', 'id="cl_url"', 'id="cl_key"', 'id="cl_em"', 'id="cl_pw"', 'id="cl_stat"'];
   const missingSet = needSet.filter((t) => !setSfcD.includes(t));
   check('W3-8.4c: الصفحة تحمل نصوص القديم نفسها (كل البطاقات + التبديل)', missingSet.length === 0, missingSet.join('، '));
   const needActions = ['saveCfg()', 'th()', 'addU()', 'delU(u)', 'saveApp()', 'fnFreeze(', 'sortFn()', 'aiKeyM()', 'amanSwitchSet(false)', 'amanLock.setupPin()', 'amanLock.lock(', 'amanLock.disablePin()', 'amanLock.patch(', 'amanLock.patchK(', 'amanLock.kPage(', 'amanLock.startKiosk()', 'A12.choose()', 'A12.open()', 'A12.migrate()', 'A12.backup()', 'A12.restore()', 'A12.pcSave()', 'A12.pcScanners()', "cloudConnect('login')", "cloudConnect('signup')", 'cloudSync(true)', 'cloudOff()', 'cloudStat()'];
@@ -1298,12 +1298,12 @@ console.log('\n— W3-10: شاشة مطابقة كشوف المرتبات —');
     qpy: mustFindRec(html, /const Q=\(\)=>[^\n]*,TOL=[0-9.]+;/, 'Q/PY/TOL'),
     cn: mustFindRec(html, /const cn=id=>[^\n]*\n/, 'cn'),
     bl: mustFindRec(html, /function bl\(b\)\{[^\n]*\n/, 'bl'),
-    calc: mustFindRec(html, /function calc\(e\)\{[^\n]*\n/, 'calc'),
+    calc: mustFindRec(html, /function calc\(e,date\)\{[^\n]*\n/, 'calc'),
     insIn: mustFindRec(html, /const insIn=\(e,mo\)=>[^\n]*\n/, 'insIn'),
     reconAll: mustFindRec(html, /function reconAll\(mo\)\{[\s\S]*?return\{it,bs,s:\{n,exp:ex,ded:rows\.reduce\(\(a,p\)=>a\+p\.ded,0\)\}\}\}\n/, 'reconAll'),
     tt: mustFindRec(html, /const TT=\{[^\n]*?,GOOD=\['ok'\];\n/, 'TT/GOOD'),
   });
-  const matchingFactory = (parts) => new Function('S', [parts.qpy, parts.cn, parts.bl, parts.calc, parts.insIn, parts.reconAll, parts.tt].join('\n') + '\n;return { reconAll, calc, insIn, TT, GOOD, TOL };');
+  const matchingFactory = (parts) => new Function('S', ["const today=()=>'2026-12-25';", parts.qpy, parts.cn, parts.bl, parts.calc, parts.insIn, parts.reconAll, parts.tt].join('\n') + '\n;return { reconAll, calc, insIn, TT, GOOD, TOL };');
   const buildMState = (fx) => ({
     cfg: { ...fx.cfg },
     companies: fx.companies.map((c) => ({ ...c })),
@@ -1423,7 +1423,7 @@ console.log('\n— W3-10: شاشة مطابقة كشوف المرتبات —');
   const dRecSrc = Object.values(dRec).join('\n');
   const aRecSrc = Object.values(aRec).join('\n');
   check('W3-10.2a: منطق عرض المطابقة المستخرج (R.rec/recList/الموزّع/الإجراءات/fm/kpi) متطابق بين المنصتين', dRecSrc === aRecSrc);
-  const recPieces = [dMatch.qpy, dMatch.cn, dMatch.bl, dMatch.calc, dMatch.insIn, dMatch.reconAll, dMatch.tt, dRec.fm, dRec.esc, dRec.kpi, dRec.rrec, dRec.recList, dRec.disp, dRec.acts, dRec.delP, dRec.clrP].join('\n');
+  const recPieces = ["const today=()=>'2026-12-25';const wageAt=(e,d)=>({wage:+e.wage||0});const calcAt=(e,d)=>calc(e,d);", dMatch.qpy, dMatch.cn, dMatch.bl, dMatch.calc, dMatch.insIn, dMatch.reconAll, dMatch.tt, dRec.fm, dRec.esc, dRec.kpi, dRec.rrec, dRec.recList, dRec.disp, dRec.acts, dRec.delP, dRec.clrP].join('\n');
   const mkRecCtx = () => {
     const goCalls = [];
     const ctx = {
@@ -1620,8 +1620,8 @@ console.log('\n— W3-11: لوحة التحكم (تحقق فقط) —');
   };
   const extractDash = (html) => ({
     qpy: mustFindDash(html, /const Q=\(\)=>[^\n]*,TOL=[0-9.]+;/, 'Q/PY/TOL'),
-    calc: mustFindDash(html, /function calc\(e\)\{[^\n]*\n/, 'calc'),
-    stats: mustFindDash(html, /function stats\(cid\)\{[^\n]*\n/, 'stats'),
+    calc: mustFindDash(html, /function calc\(e,date\)\{[^\n]*\n/, 'calc'),
+    stats: mustFindDash(html, /function stats\(cid,date\)\{[^\n]*\n/, 'stats'),
     insIn: mustFindDash(html, /const insIn=\(e,mo\)=>[^\n]*\n/, 'insIn'),
     fm: mustFindDash(html, /const fm=n=>[^;]+,mny=n=>[^;]+,m2=n=>[^;]+;/, 'fm/mny/m2'),
     today: mustFindDash(html, /const today=\(\)=>new Date\(\)\.toISOString\(\)\.slice\(0,10\),month0=\(\)=>[^;]+;/, 'today/month0'),
@@ -1935,14 +1935,14 @@ console.log('\n— W3-11: لوحة التحكم (تحقق فقط) —');
       const k1 = DH.kpis('', 12), b1 = DH.bars(''), c1 = DH.compare('', 12), m1 = DH.monthly('', 12);
       const k2 = DH.kpis('', 12), b2 = DH.bars(''), c2 = DH.compare('', 12), m2 = DH.monthly('', 12);
       const same = JSON.stringify([k1, b1, c1, m1]) === JSON.stringify([k2, b2, c2, m2]);
-      check('W3-11.6b: تحديثان للوحة بلا تغيير ← moData/series مرة واحدة لكل منهما ونفس النتائج', moCount === 1 && srCount === 1 && same, `mo=${moCount} sr=${srCount} same=${same}`);
+      check('W3-11.6b: تحديثان للوحة بلا تغيير ← moData/series مرة لكل مجموعة أشهر (12 و6) لا لكل تحديث ونفس النتائج', moCount === 2 && srCount === 2 && same, `mo=${moCount} sr=${srCount} same=${same}`);
       // الحفظ هنا يجب أن يكون دفعة مستقلة: دفعة notifySave في 11.6a
       // قد تكون ما زالت معلَّقة (مهلة التجميع 30ms)، فتُفرَغ أولاً حتى
       // يغيّر هذا الحفظ نسخة البيانات فعلاً ويُبطل التخزين.
       await sleep(60);
       notifySave();
       DH.kpis('', 12);
-      check('W3-11.6b2: بعد حفظ ← يُعاد حساب moData/series مرة واحدة', moCount === 2 && srCount === 2, `mo=${moCount} sr=${srCount}`);
+      check('W3-11.6b2: بعد حفظ ← يُعاد حساب moData/series مرة واحدة', moCount === 4 && srCount === 4, `mo=${moCount} sr=${srCount}`);
       dx11.moData = origMo; dx11.series = origSr;
     }
 
@@ -2548,6 +2548,10 @@ console.log('\n— W3-16: عمود رقم الملف في تقرير الموظ�
       dmy: (s) => s,
       esc: (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
       calc: () => ({ w: 0, a: 0, b: 0 }),
+      wageAt: (e) => ({ wage: +e.wage || 0, total: Math.round((+e.wage || 0) * 1.3), totalMode: 'auto', from: e.start || '', known: true }),
+      calcAt: (e) => ({ w: +e.wage || 0, a: 0, b: 0 }),
+      ruleAtDate: () => ({ from: '2000-01-01', min: 2700, max: 16700, emp: 11, er: 18.75 }),
+      today: () => '2026-12-25',
       fetch: () => Promise.reject(new Error('بلا شبكة في الاختبار')),
       document: { createElement: () => ({ style: {}, setAttribute: () => {} }), querySelector: () => null, addEventListener: () => {}, head: { appendChild: () => {} } },
       localStorage: { getItem: () => null, setItem: () => {} },
@@ -2559,7 +2563,7 @@ console.log('\n— W3-16: عمود رقم الملف في تقرير الموظ�
   for (const plat of ['desktop', 'android']) {
     const { src, AmanRpt } = loadReports(plat);
     check(`W3-16a: EMP_COLS يضم عمود رقم الملف نوعه عدد (n) بعد الكود (${plat})`, src.includes("['fno', 'رقم الملف', 'n'") && src.includes('FNM().get(e.id)') && src.indexOf("'fno'") > src.indexOf("['code', 'الكود البنكي'"));
-    check(`W3-16b: الأعمدة الافتراضية لتقرير الموظفين: الاسم، الكود، رقم الملف، الشركة، الوظيفة، … (${plat})`, src.includes("def: ['name', 'code', 'fno', 'co', 'job', 'start', 'status', 'wage']"));
+    check(`W3-16b: الأعمدة الافتراضية لتقرير الموظفين: الاسم، الكود، رقم الملف، الشركة، الوظيفة، … (${plat})`, src.includes("def: ['name', 'code', 'fno', 'co', 'job', 'start', 'status', 'wage', 'wageFrom', 'rule']"));
     const ds = AmanRpt.runSpec({ src: 'emp', cols: F16_DEF, co: '', status: '', q: '', sort: '', dir: 1, group: '' });
     check(`W3-16c: runSpec: العمود الثالث رقم الملف (n) وصفوف الموظفين تحمل الرقم الصحيح (${plat})`, ds && ds.n === 4 && ds.cols.map((c) => c.k).join(',') === F16_DEF.join(',') && ds.cols[2].l === 'رقم الملف' && ds.cols[2].t === 'n' &&
       ds.rows.filter((r) => r.k === 'row').map((r) => r.raw[2]).join(',') === '2,3,1,1' &&

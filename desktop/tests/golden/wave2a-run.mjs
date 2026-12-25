@@ -424,7 +424,7 @@ console.log('\n— G-7: المطابقة فوق SQLite —');
       qpy: mustFind(html, /const Q=\(\)=>[^\n]*,TOL=[0-9.]+;/, 'Q/PY/TOL', file),
       cn: mustFind(html, /const cn=id=>[^\n]*\n/, 'cn', file),
       bl: mustFind(html, /function bl\(b\)\{[^\n]*\n/, 'bl', file),
-      calc: mustFind(html, /function calc\(e\)\{[^\n]*\n/, 'calc', file),
+      calc: mustFind(html, /function calc\(e,date\)\{[^\n]*\n/, 'calc', file),
       insIn: mustFind(html, /const insIn=\(e,mo\)=>[^\n]*\n/, 'insIn', file),
       reconAll: mustFind(html, /function reconAll\(mo\)\{[\s\S]*?return\{it,bs,s:\{n,exp:ex,ded:rows\.reduce\(\(a,p\)=>a\+p\.ded,0\)\}\}\}\n/, 'reconAll', file),
       tt: mustFind(html, /const TT=\{[^\n]*?,GOOD=\['ok'\];\n/, 'TT/GOOD', file),
