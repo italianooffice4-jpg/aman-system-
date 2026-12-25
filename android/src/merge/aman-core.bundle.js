@@ -770,9 +770,12 @@ var amanCore = (() => {
   function ensureDatedData(data, today) {
     const d = data || {};
     d.cfg = ensureDatedRules(d.cfg || {}, today);
+    const td = isoDay(today) || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
     (d.emps || []).forEach((e) => {
       ensureWageHist(e);
-      e.wage = wageAt(e, today || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10), today).wage;
+      if (e._ws !== void 0 && +e.wage !== +e._ws) setWagePeriod(e, { from: td, wage: +e.wage || 0, totalMode: "auto", reason: "\u062A\u0639\u062F\u064A\u0644 \u0623\u062C\u0631" }, td);
+      e.wage = wageAt(e, td, td).wage;
+      e._ws = e.wage;
     });
     return d;
   }
