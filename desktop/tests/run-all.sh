@@ -32,6 +32,7 @@ run "golden (wave2c)" node tests/golden/wave2c-run.mjs
 run "golden (wave3)" node tests/golden/wave3-run.mjs
 run "golden (form2)" node tests/golden/form2-run.mjs
 run "golden (monthly)" node tests/golden/monthly-run.mjs
+run "golden (dated-rules)" node tests/golden/dated-rules-run.mjs
 run "golden (share)" node tests/golden/share-run.mjs
 run "golden (voice)" node tests/golden/voice-run.mjs
 run "golden (nosi-notify)" node tests/golden/nosi-notify-run.mjs

@@ -31,6 +31,8 @@
 //   فعلى الأندرويد تكون النواقص كل الموظفين غالباً، وهذا سلوك
 //   صحيح لا خطأ: التقرير لا ينهار أبداً بغياب الصور.
 
+import { wageAt, ruleForDate, monthEndIso } from './rules.js';
+
 export const MONTHLY_DOC_KIND = { in: 'التحاق', out: 'استقالة' };
 export const MONTHLY_TYPE_LABEL = { in: 'دخول', out: 'خروج' };
 export const MONTHLY_ENTRY_HEADERS = ['الاسم', 'الرقم التأميني', 'الرقم القومي', 'تاريخ الدخول', 'الأجر التأميني', 'الرقم التأميني للشركة'];
@@ -100,7 +102,8 @@ export function monthlyBuild(input = {}) {
       date: String(type === 'in' ? e.start || '' : e.end || ''),
       coNo: coNo(e.cid),
     };
-    if (type === 'in') base.wage = Number(e.wage) || 0;
+    const wp = wageAt(e, base.date || monthEndIso(month)); base.wageFrom = wp.from; base.wageKnown = wp.known; base.total = wp.total;
+    if (type === 'in') base.wage = wp.wage;
     else base.job = String(e.job || '');
     return base;
   });
@@ -114,7 +117,7 @@ export function monthlyBuild(input = {}) {
   const fileBase = `${MONTHLY_TYPE_LABEL[type]}-${label.replace(' ', '-')}`;
   return {
     ok: true, type, month, monthLabel: label, title, rows, missing,
-    counts: { n, missing: missing.length },
+    counts: { n, missing: missing.length }, rule: ruleForDate(input.cfg || {}, month + '-01'),
     fileName: `${fileBase}.xlsx`,
     pdfFileName: `استمارات-${fileBase}.pdf`,
   };
@@ -201,6 +204,12 @@ export function monthlyXlsx(ExcelJS, build, logo) {
     mCell(ws, `A${r}`, build.type === 'in' ? 'لا يوجد داخلون في هذا الشهر' : 'لا يوجد خارجون في هذا الشهر', { font: DATA_FONT, alignment: { horizontal: 'center', vertical: 'middle' } });
   }
   ws.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.25, right: 0.25, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } };
+  const meta = wb.addWorksheet('بيان القاعدة والأجر', { views: [{ rightToLeft: true }] });
+  meta.columns = [{ width: 42 }, { width: 22 }, { width: 18 }, { width: 18 }];
+  const metaRule = build.rule || {};
+  meta.addRow(['قاعدة الاشتراك المستخدمة', `من ${metaRule.from || ''} إلى ${metaRule.to || 'مفتوحة'}`, `عامل ${metaRule.emp ?? ''}%`, `شركة ${metaRule.er ?? ''}%`]);
+  meta.addRow(['الاسم', 'الأجر التأميني', 'الأجر الشامل', 'تاريخ سريان الأجر']);
+  (build.rows || []).forEach((x) => meta.addRow([x.name, x.wage ?? '', x.total ?? '', x.wageFrom || '']));
   return wb;
 }
 

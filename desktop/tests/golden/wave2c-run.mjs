@@ -413,7 +413,7 @@ const upd = (key, value) => { computed[key] = value; };
     const n2 = sql.payroll.match(mo, 'c1');
     eqCheck(`C-1.6b مطابقة ${mo} لنطاق شركة c1 = scoped()`, matchNorm(o2), matchNorm(n2));
   }
-  eqCheck('C-1.7 موظف واحد مع moves = JSON', S.emps.find((e) => e.id === 'e9'), sql.employees.get('e9'), 2);
+  { const a = { ...S.emps.find((e) => e.id === 'e9') }; delete a.wageHist; eqCheck('C-1.7 موظف واحد مع moves = JSON (سجل الأجر خارج الظل)', a, sql.employees.get('e9'), 2); }
   eqCheck('C-1.8 سجل العمليات = S.log (بأسماء جديدة + إخفاء قومي)', oldLog, sql.audit.list({}));
   const rCalc = sql.rules.calc(TODAY);
   check('C-1.9 القاعدة السارية = cfg', rCalc && rCalc.emp === 11 && rCalc.er === 18.75 && rCalc.min === 2700 && rCalc.max === 16700, JSON.stringify(rCalc));

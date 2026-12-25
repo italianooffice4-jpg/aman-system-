@@ -10,6 +10,7 @@
 // عند التطبيق ويرفض إن تغيرت البيانات تحته).
 // بلا Node وبلا DOM وبلا localStorage وبلا شبكة — النواة نقية أو لا شيء.
 import { isMonthEnd, firstOfNextMonth } from './form2.js';
+import { setWagePeriod } from './rules.js';
 
 export const QUALITY_GATE_KEY = 'ins_ai_quality';
 export const QUALITY_LOG_ACTION = 'إصلاح جودة';
@@ -370,7 +371,7 @@ export function applyFix(checkId, item, ctx = {}) {
   } else if (op.kind === 'sync-wage' || op.kind === 'raise-wage-min') {
     const emp = findEmp(ctx.emps, op.empId);
     if (!emp) return { ok: false, error: 'انتهت صلاحية هذا البند — أعد فتح اللوحة' };
-    emp.wage = op.to;
+    setWagePeriod(emp, { from: new Date().toISOString().slice(0,10), wage: op.to, reason: 'إصلاح جودة البيانات', source: op.kind });
   } else if (op.kind === 'shift-start') {
     const emp = findEmp(ctx.emps, op.empId);
     if (!emp) return { ok: false, error: 'انتهت صلاحية هذا البند — أعد فتح اللوحة' };
@@ -420,7 +421,7 @@ export function applyBulkRaiseMin(emps, cfgMin) {
   for (const op of pv.ops) {
     const emp = findEmp(emps, op.empId);
     if (!emp || Number(emp.wage) >= pv.min) continue;
-    emp.wage = op.to;
+    setWagePeriod(emp, { from: new Date().toISOString().slice(0,10), wage: op.to, reason: 'رفع جماعي للحد الأدنى', source: 'إعدادات أمان' });
     applied++;
   }
   if (!applied) return { ok: false, error: 'انتهت صلاحية المعاينة — الأجور فوق الحد الأدنى الآن' };

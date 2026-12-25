@@ -224,6 +224,55 @@ onMounted(() => { if (hasLib.value) { loadLib(); loadPc(); } loadBulkPreview(); 
 // زرار «رفع الكل للحد الأدنى» (C13 جماعي): العدد من معاينة النواة
 // على الحد الأدنى المحفوظ في الإعدادات؛ والتنفيذ عبر بوابة الموافقة
 // (bulk-edit) بمعاينة + تأكيد ثانٍ بكتابة «تأكيد»؛ بلا تنفيذ صامت.
+const datedForm = ref({ from: '2027-01-01', min: 3200, max: 19300, emp: 11.5, er: 19.25, source: '' });
+const datedCorrectId = ref('');
+const datedError = ref('');
+const datedRules = computed(() => { ver.value; try { ensureDated(); return window.amanCore.normalizeRules(S.cfg, today()); } catch (e) { return (cfgVal.value.rules || []); } });
+const nextRule = computed(() => { ver.value; const rs = datedRules.value || []; return rs.find((r) => r.from > today()) || rs.find((r) => r.from === '2027-01-01') || rs[rs.length - 1] || null; });
+const transition = computed(() => { ver.value; try { ensureDated(); return window.amanCore.transitionPreview(S.emps || [], S.cfg, (nextRule.value && nextRule.value.from) || '2027-01-01', today()); } catch (e) { return null; } });
+const janQuery = ref('');
+const janOff = ref([]);
+const janConfirm = ref('');
+const janAffected = computed(() => (transition.value ? transition.value.affected : []));
+const janShown = computed(() => { const q = janQuery.value.trim(); return q ? janAffected.value.filter((x) => x.e.name.includes(q)) : janAffected.value; });
+const janSelected = computed(() => janAffected.value.filter((x) => !janOff.value.includes(x.e.id)));
+const janTotalOf = (w) => Math.round(w * 1.3 / 10) * 10;
+function janToggle(id, on) { janOff.value = on ? janOff.value.filter((x) => x !== id) : [...janOff.value, id]; }
+function janRaise() {
+  if (!nextRule.value || !janSelected.value.length) return;
+  if (!/^(تأكيد|تاكيد)$/.test(janConfirm.value.trim())) { toast('اكتب «تأكيد» أولاً لتنفيذ الرفع الجماعي'); return; }
+  const r = window.amanCore.bulkRaiseToRuleMin(S.emps || [], S.cfg, nextRule.value.from, janSelected.value.map((x) => x.e.id), today());
+  lg('رفع جماعي للحد الأدنى الجديد', 'رُفع ' + r.count + ' موظفًا إلى ' + r.min + ' من ' + r.from);
+  janConfirm.value = ''; janOff.value = [];
+  save(); refresh(); loadBulkPreview();
+  toast('تم رفع ' + r.count + ' موظفًا إلى ' + r.min + ' من ' + r.from + ' دفعة واحدة', 1);
+}
+function datedAdd() {
+  datedError.value = '';
+  try {
+    ensureDated();
+    window.amanCore.addRulePeriod(S.cfg, { ...datedForm.value, min: +datedForm.value.min, max: +datedForm.value.max, emp: +datedForm.value.emp, er: +datedForm.value.er }, today());
+    lg('إضافة قاعدة اشتراك مؤرخة', 'من ' + datedForm.value.from);
+    save(); refresh(); toast('تمت إضافة قاعدة الاشتراك من ' + datedForm.value.from, 1);
+  } catch (e) { datedError.value = 'تعذرت الإضافة: راجع تاريخ السريان والحدين والنسبتين'; }
+}
+function datedCorrect() {
+  datedError.value = '';
+  const id = datedCorrectId.value || (datedRules.value[datedRules.value.length - 1] || {}).id;
+  if (!id) return;
+  try {
+    window.amanCore.correctRulePeriod(S.cfg, id, { min: +datedForm.value.min, max: +datedForm.value.max, emp: +datedForm.value.emp, er: +datedForm.value.er, source: datedForm.value.source }, today());
+    lg('تصحيح قاعدة اشتراك مؤرخة', id);
+    save(); refresh(); toast('تم تصحيح القاعدة المختارة فقط', 1);
+  } catch (e) { datedError.value = 'تعذر التصحيح: راجع القيم المدخلة'; }
+}
+function datedImportPayroll() {
+  ask('استيراد أجور تاريخية من كشوف المرتبات المحفوظة؟ المطابقة بالرقم القومي فقط، ولن تُمس الفترات الصحيحة الموجودة.', () => {
+    const r = window.amanCore.importPayrollWageHistory(S.emps || [], S.pay || [], today());
+    lg('استيراد تاريخي للأجور من كشوف المرتبات', 'أضيفت ' + r.added + ' فترة');
+    save(); refresh(); toast('تم الاستيراد: أضيفت ' + r.added + ' فترة أجر، وتخطينا ' + r.skipped + ' صفًا', 1);
+  });
+}
 const bulkPreview = ref(null);
 const bulkError = ref('');
 const bulkMin = computed(() => { ver.value; const m = (cfgVal.value && +cfgVal.value.min) || 0; return m > 0 ? m : 0; });
@@ -307,6 +356,7 @@ function bankParse(wb) {
 
 const A = {
   saveCfg: () => saveCfg(),
+  datedAdd, datedCorrect, datedImportPayroll, janRaise, janToggle,
   bulkRaise: () => {
     const p = bulkPreview.value;
     if (!p || !p.ok || !p.count) return toast('لا يوجد موظفون نشطون أجرهم أقل من الحد الأدنى');
@@ -551,8 +601,66 @@ defineExpose({ refresh });
         <label class="mut">حصة صاحب العمل %</label><input type="number" step="0.01" id="s_er" :value="cfgVal.er">
         <label class="mut">الحد الأدنى للأجر التأميني</label><input type="number" step="0.01" id="s_min" :value="cfgVal.min">
         <label class="mut">الحد الأقصى للأجر التأميني</label><input type="number" step="0.01" id="s_max" :value="cfgVal.max">
-        <p class="mut">القيم الافتراضية تقريبية، راجع أحدث قرارات الهيئة القومية للتأمين الاجتماعي وعدّلها بما يناسبك.</p>
-        <button class="btn" @click="A.saveCfg"><span v-html="icon('check', 15)"></span> حفظ</button>
+        <p class="mut">الحقول دي هي القاعدة السارية اليوم. زرار الحفظ بيصحح خطأ في القاعدة الحالية فقط، ومش بيغيّر حساب الشهور اللي فاتت.</p>
+        <button class="btn" @click="A.saveCfg"><span v-html="icon('check', 15)"></span> تصحيح القاعدة الحالية</button>
+        <div style="margin-top:14px;border-top:1px solid var(--bd);padding-top:12px">
+          <h4 style="margin:0 0 8px">قواعد الاشتراك المؤرخة</h4>
+          <div style="overflow:auto">
+            <table style="width:100%;border-collapse:collapse;font-size:13px">
+              <thead><tr><th>من</th><th>إلى</th><th>الأدنى</th><th>الأقصى</th><th>عامل</th><th>شركة</th><th>المصدر</th></tr></thead>
+              <tbody><tr v-for="r in datedRules" :key="r.id">
+                <td>{{ r.from === '2000-01-01' ? 'قبل 2027' : r.from }}</td><td>{{ r.to || 'مفتوحة' }}</td>
+                <td>{{ num(r.min) }}</td><td>{{ num(r.max) }}</td><td>{{ r.emp }}%</td><td>{{ r.er }}%</td><td>{{ r.source || '—' }}</td>
+              </tr></tbody>
+            </table>
+          </div>
+          <p class="mut">ديسمبر 2026 وما قبله: 2,700 / 16,700 / 11% / 18.75%. من يناير 2027: 3,200 / 19,300 / 11.5% / 19.25%. تغيير يناير لا يعيد حساب ديسمبر.</p>
+          <div v-if="transition && nextRule" class="mut" style="margin:8px 0">
+            <b>معاينة انتقال {{ nextRule.from }}:</b>
+            المتأثرون تحت الحد الأدنى الجديد {{ num(transition.affected.length) }} موظفًا ·
+            المستحق قبل {{ num(Math.round(transition.beforeTotal)) }} جنيهًا ·
+            بعد {{ num(Math.round(transition.afterTotal)) }} جنيهًا ·
+            الفرق الشهري {{ num(Math.round(transition.diff)) }} جنيهًا.
+            <p>مش لازم تعدّل حد يدوي: لو ما ضغطتش الزر، الأجر المسجل يفضل زي ما هو واشتراك يناير يتحسب على الحد الأدنى الجديد تلقائيًا. الزر ده بس بيخلي الأجر المسجل نفسه {{ num(nextRule.min) }} من {{ nextRule.from }}.</p>
+            <div v-if="transition.affected.length">
+              <input type="search" v-model="janQuery" placeholder="ابحث في المتأثرين بالاسم" style="width:100%;margin:6px 0">
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0">
+                <span>المحدد: <b>{{ num(janSelected.length) }} من {{ num(transition.affected.length) }}</b></span>
+                <button class="btn s" @click="janOff = []">تحديد الكل</button>
+                <button class="btn s" @click="janOff = transition.affected.map((x) => x.e.id)">إلغاء تحديد الكل</button>
+              </div>
+              <div style="max-height:320px;overflow:auto;border:1px solid var(--bd)">
+                <label v-for="x in janShown" :key="x.e.id" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid var(--bd)">
+                  <input type="checkbox" :checked="!janOff.includes(x.e.id)" @change="A.janToggle(x.e.id, $event.target.checked)">
+                  <span>{{ x.e.name }}</span>
+                  <span style="margin-inline-start:auto">الأجر {{ num(x.after.rawWage) }} ← {{ num(nextRule.min) }} · الشامل {{ num(janTotalOf(x.after.rawWage)) }} ← {{ num(janTotalOf(nextRule.min)) }} · فرق الاشتراك {{ num(Math.round(x.diff)) }} جنيهًا</span>
+                </label>
+                <div v-if="!janShown.length" style="padding:8px">لا أسماء مطابقة للبحث.</div>
+              </div>
+              <label class="mut" style="display:block;margin-top:8px">لتنفيذ الرفع اكتب «تأكيد»</label>
+              <input type="text" v-model="janConfirm" placeholder="تأكيد">
+              <div style="margin-top:8px">
+                <button class="btn" style="white-space:normal;height:auto;max-width:100%;line-height:1.6" :disabled="!janSelected.length" @click="A.janRaise">رفع كل من تحت الحد الأدنى إلى {{ num(nextRule.min) }} من {{ nextRule.from }} دفعة واحدة ({{ num(janSelected.length) }})</button>
+              </div>
+              <p>التنفيذ بينشئ فترة أجر جديدة من {{ nextRule.from }} تحديدًا حتى لو نفذته قبلها أو بعدها، ويقفل الفترة السابقة قبلها بيوم. المستقيلون ومن هم عند الحد أو فوقه مش هيتأثروا، وديسمبر مش هيتغير.</p>
+            </div>
+          </div>
+          <h4 style="margin:12px 0 6px">إضافة قاعدة مستقبلية أو تصحيح قاعدة</h4>
+          <label class="mut">تاريخ السريان</label><input type="date" v-model="datedForm.from">
+          <label class="mut">الحد الأدنى</label><input type="number" step="0.01" v-model.number="datedForm.min">
+          <label class="mut">الحد الأقصى</label><input type="number" step="0.01" v-model.number="datedForm.max">
+          <label class="mut">حصة العامل %</label><input type="number" step="0.01" v-model.number="datedForm.emp">
+          <label class="mut">حصة الشركة %</label><input type="number" step="0.01" v-model.number="datedForm.er">
+          <label class="mut">المصدر</label><input type="text" v-model="datedForm.source" placeholder="مثال: منشور الهيئة">
+          <label class="mut">القاعدة المراد تصحيح خطأ فيها</label>
+          <select v-model="datedCorrectId"><option value="">آخر قاعدة</option><option v-for="r in datedRules" :key="r.id" :value="r.id">من {{ r.from }} إلى {{ r.to || 'مفتوحة' }}</option></select>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <button class="btn" @click="A.datedAdd">إضافة قاعدة بتاريخ سريان</button>
+            <button class="btn s" @click="A.datedCorrect">تصحيح القاعدة المختارة</button>
+            <button class="btn s" @click="A.datedImportPayroll">استيراد أجور تاريخية من كشوف المرتبات</button>
+          </div>
+          <p v-if="datedError" class="mut" style="color:var(--bad)">{{ datedError }}</p>
+        </div>
         <div style="margin-top:12px;border-top:1px solid var(--bd);padding-top:12px">
           <h4 style="margin:0 0 6px">رفع أجور من هم تحت الحد الأدنى</h4>
           <p class="mut">الحد الأدنى الحالي (المحفوظ): <b>{{ num(bulkMin) }}</b> · الموظفون النشطون اللي أجرهم المخزّن أقل منه: <b>{{ num(bulkCount) }}</b> موظف.</p>

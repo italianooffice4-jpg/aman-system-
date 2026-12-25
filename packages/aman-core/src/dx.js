@@ -33,7 +33,7 @@ export function createDx(deps) {
   const isoD=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
   const mon6=()=>{const o=[],n=new Date();for(let i=5;i>=0;i--){const x=new Date(n.getFullYear(),n.getMonth()-i,1);o.push(x.getFullYear()+'-'+pad(x.getMonth()+1))}return o};
   const mlab=mo=>new Date(mo+'-01T00:00:00').toLocaleDateString('ar-EG',{month:'short'});
-  const series=()=>{const ms=mon6();return{ms,cnt:ms.map(mo=>S.emps.filter(e=>insIn(e,mo)).length),wage:ms.map(mo=>S.emps.filter(e=>insIn(e,mo)).reduce((a,e)=>a+calc(e).w,0))}};
+  const series=()=>{const ms=mon6();return{ms,cnt:ms.map(mo=>S.emps.filter(e=>insIn(e,mo)).length),wage:ms.map(mo=>S.emps.filter(e=>insIn(e,mo)).reduce((a,e)=>a+calc(e,mo).w,0))}};
   const monN=n=>{const o=[],d=new Date();for(let i=n-1;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1);o.push(x.getFullYear()+'-'+pad(x.getMonth()+1))}return o};
   const mlabY=mo=>new Date(mo+'-01T00:00:00').toLocaleDateString('ar-EG',{month:'short',year:'2-digit'});
   const mlabL=mo=>new Date(mo+'-01T00:00:00').toLocaleDateString('ar-EG',{month:'long',year:'numeric'});
@@ -43,12 +43,12 @@ export function createDx(deps) {
   const niceStep=m=>{if(m<=0)return 1;const r=m/4,p=Math.pow(10,Math.floor(Math.log10(r))),f=r/p;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p};
   const CHM={cnt:{l:'عدد المؤمن عليهم',col:'#0d9488',money:0},wage:{l:'الأجور التأمينية',col:'#8b5cf6',money:1},tot:{l:'إجمالي التأمينات الشهرية',col:'#6366f1',money:1},pay:{l:'الخصومات الفعلية (كشوف المرتبات) مقابل المتوقع',col:'#f59e0b',money:1}};
   const activeIn=mo=>S.emps.filter(e=>insIn(e,mo));
-  const moData=ms=>{const cp=(+S.cfg.emp||0)+(+S.cfg.er||0);return ms.map(mo=>{const l=activeIn(mo),w=l.reduce((s,e)=>s+calc(e).w,0);
+  const moData=ms=>{return ms.map(mo=>{const l=activeIn(mo);let w=0,tot=0,exp=0;for(const e of l){const c=calc(e,mo);w+=c.w;tot+=c.a+c.b;exp+=c.a}
   const pd0=new Date(mo+'-01T00:00:00'),pm=new Date(pd0.getFullYear(),pd0.getMonth()-1,1),pmo=pm.getFullYear()+'-'+pad(pm.getMonth()+1);
   /* الموظف يُحسب مؤمَّناً حتى شهر انتهاء خدمته، فيظهر أثر الخروج في الشهر التالي */
   const hires=S.emps.filter(e=>monthKey(e.start)===mo),leaves=S.emps.filter(e=>e.status!='active'&&monthKey(e.end)===pmo);
   const pb=PY().filter(b=>payMo(b.month)===mo);
-  return{mo,cnt:l.length,wage:w,tot:w*cp/100,hires,leaves,exp:l.reduce((s,e)=>s+calc(e).a,0),act:pb.length?pb.reduce((s,b)=>s+b.rows.reduce((x,r)=>x+(+r.ded||0),0),0):null,hasPay:pb.length>0}})};
+  return{mo,cnt:l.length,wage:w,tot,hires,leaves,exp,act:pb.length?pb.reduce((s,b)=>s+b.rows.reduce((x,r)=>x+(+r.ded||0),0),0):null,hasPay:pb.length>0}})};
   const delta=(c,p,money)=>{if(p==null)return{t:'—',c:'mut'};const d=c-p;if(!d)return{t:'بدون تغيير',c:'mut'};const pc=p?Math.round(d/p*100):null;return{t:(d>0?'▲ +':'▼ −')+(money?compact(Math.abs(d),1):fm(Math.abs(d)))+(pc!=null?' ('+fm(Math.abs(pc))+'٪)':''),c:d>0?'up':'dn'}};
   const mlabC=(mo,i,n)=>{const d=new Date(mo+'-01T00:00:00'),m=d.toLocaleDateString('ar-EG',{month:'short'});return n>6?(i===0||d.getMonth()===0?m+' '+d.toLocaleDateString('ar-EG',{year:'2-digit'}):m):mlabY(mo)};
   const dFmt=(v,money)=>v==null?'—':money?mny(v):fm(v);

@@ -18,6 +18,8 @@
 // (الاثنان يكسران تقسيم الصفحات في الطباعة) — التخطيط متعدد
 // الأعمدة بـ floats وجداول فقط.
 
+import { wageAt, ruleForDate, monthEndIso } from './rules.js';
+
 export const FORM2_DEFAULT_MONTH = '2027-01';
 export const FORM2_DECLARATION_ROLE = 'مدير مسئول';
 export const FORM2_AUTHORITY = 'الهيئة القومية للتأمين الاجتماعي';
@@ -111,12 +113,15 @@ export function form2Build(input = {}) {
     else noIns.push(e);
   }
   withIns.sort((a, b) => (numOf(a.insno) || 0) - (numOf(b.insno) || 0));
+  const rule = ruleForDate(input.cfg || {}, month + '-01', today);
   const rows = withIns.map((e) => {
-    const wage = Number(e.wage) || 0;
+    const at = e.start && e.start > month + '-01' && e.start <= monthEndIso(month) ? e.start : month + '-01';
+    const wp = wageAt(e, at, today);
+    const wage = wp.wage;
     return {
       id: e.id, name: String(e.name || ''), insno: digitsOf(e.insno),
       nid: digitsOf(e.nid), start: String(e.start || ''),
-      wage, total: totalWage(wage),
+      wage, total: wp.total, wageFrom: wp.from, wageKnown: wp.known, totalMode: wp.totalMode,
       noWage: !(wage > 0), noNid: !digitsOf(e.nid), monthEnd: isMonthEnd(e.start),
       proposedStart: isMonthEnd(e.start) ? firstOfNextMonth(e.start) : '',
     };
@@ -148,7 +153,8 @@ export function form2Build(input = {}) {
     ok: true, coId: co.id, month, today,
     issued, issuedLabel: issuedParts.d && issuedParts.m && issuedParts.y ? `${arDigits(issuedParts.d)}/${arDigits(issuedParts.m)}/${arDigits(issuedParts.y)}` : '',
     header, rows,
-    noIns: noIns.map((e) => ({ id: e.id, name: String(e.name || ''), nid: digitsOf(e.nid), start: String(e.start || ''), wage: Number(e.wage) || 0 })),
+    noIns: noIns.map((e) => { const wp = wageAt(e, month + '-01', today); return { id: e.id, name: String(e.name || ''), nid: digitsOf(e.nid), start: String(e.start || ''), wage: wp.wage, wageFrom: wp.from, wageKnown: wp.known }; }),
+    rule,
     monthEnd, counts,
     declaration: form2Declaration(header.appName),
     fileName: form2FileName(header.cName, month),
@@ -349,5 +355,11 @@ export function form2Xlsx(ExcelJS, data, logoBase64, eagleBase64) {
   ws.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:9' };
   ws.pageMargins = { left: 0.25, right: 0.25, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 };
   ws.headerFooter.oddFooter = `تحريراً في: ${data.issuedLabel || ''}`;
+  const meta = wb.addWorksheet('بيان القاعدة والأجر', { views: [{ rightToLeft: true }] });
+  meta.columns = [{ width: 42 }, { width: 22 }, { width: 18 }, { width: 18 }, { width: 30 }];
+  const metaRule = data.rule || {};
+  meta.addRow(['قاعدة الاشتراك المستخدمة', `من ${metaRule.from || ''} إلى ${metaRule.to || 'مفتوحة'}`, `حد أدنى ${metaRule.min ?? ''}`, `حد أقصى ${metaRule.max ?? ''}`, `عامل ${metaRule.emp ?? ''}% / شركة ${metaRule.er ?? ''}%`]);
+  meta.addRow(['الاسم', 'الأجر التأميني', 'الأجر الشامل', 'تاريخ سريان الأجر', 'طريقة الشامل']);
+  (data.rows || []).forEach((x) => meta.addRow([x.name, x.wage, x.total, x.wageFrom || '', x.totalMode === 'manual' ? 'يدوي' : 'تلقائي ×1.3']));
   return wb;
 }

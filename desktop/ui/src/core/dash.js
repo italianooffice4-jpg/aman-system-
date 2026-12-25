@@ -81,7 +81,7 @@ export function kpis(co, per) {
     const pend = Q().filter(q => q.status == QS[0]);
     const d0 = new Date(), cm = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0');
     const added = S.emps.filter(e => e.status == 'active' && String(e.start || '').slice(0, 7) == cm).length;
-    const wageMoney = sr.wage.map(x => x * cp / 100);
+    const wageMoney = dxCached(co, sr.ms).mo.map(x => x.tot);
     const dMoney = wageMoney.length > 1 ? wageMoney[wageMoney.length - 1] - wageMoney[wageMoney.length - 2] : 0;
     return {
       t, cp, sr, wageMoney, pendN: pend.length, totalReq: Q().length, pend,

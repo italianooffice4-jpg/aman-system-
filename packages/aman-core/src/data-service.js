@@ -26,6 +26,10 @@ import {
   inScope,
   ruleAt,
   ruleFromCfg,
+  calcAt,
+  ruleForDate,
+  normalizeRules,
+  toPiasters,
   DEFAULT_RULES,
   CFS,
 } from './rules.js';
@@ -326,8 +330,8 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
       get: (id) => (S().emps || []).find((e) => e.id === id) || null,
       byCompany: (cid) => (S().emps || []).filter((e) => e.cid === cid),
       active: () => (S().emps || []).filter((e) => e.status === 'active'),
-      stats: (cid) => stats(S().emps || [], cid, rules()),
-      calc: (e) => calc(e, rules()),
+      stats: (cid, date) => stats(S().emps || [], cid, rules(), date || new Date().toISOString().slice(0,10)),
+      calc: (e, date) => calcAt(e, rules(), date || new Date().toISOString().slice(0,10)),
       confirm: (e) => cfOf(e),
       stateOf: (e, kind) => stateOf(e, kind, CFS),
       hasProblem: (e, kind) => hasProblem(e, kind, CFS),
@@ -336,7 +340,7 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
     companies: {
       list: () => (S().companies || []).slice(),
       get: (id) => (S().companies || []).find((c) => c.id === id) || null,
-      stats: (cid) => stats(S().emps || [], cid, rules()),
+      stats: (cid, date) => stats(S().emps || [], cid, rules(), date || new Date().toISOString().slice(0,10)),
     },
     requests: {
       list: (status) => {
@@ -374,7 +378,8 @@ export function createDataService(storeOrOpts, hooksArg = {}) {
       },
     },
     rules: {
-      at: (date) => ruleAt([ruleFromCfg(rules())], date),
+      at: (date) => { const r = ruleForDate(rules(), date); return { id: r.id, effective_from: r.from, effective_to: r.to || null, min_piasters: toPiasters(r.min), max_piasters: toPiasters(r.max), emp_bp: Math.round(r.emp * 100), er_bp: Math.round(r.er * 100), note: r.source || '' }; },
+      all: () => normalizeRules(rules()),
       current: () => ruleFromCfg(rules()),
     },
     audit: {

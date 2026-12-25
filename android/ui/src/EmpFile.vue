@@ -23,8 +23,11 @@ const EXTRA = extraFields();
 const mvTo = ref(''), mvDate = ref(''), mvNote = ref(''), mvErr = ref('');
 const ntText = ref(''), ntPin = ref(false), ntErr = ref(''), showArch = ref(false), confirmDel = ref('');
 const tlFilter = ref(''), tlDesc = ref(true);
+const wageForm = ref({ from: '', wage: '', totalMode: 'auto', total: '', reason: '', source: '' });
+const wageErr = ref('');
 
 function resetForms() {
+  wageForm.value = { from: typeof today === 'function' ? today() : new Date().toISOString().slice(0, 10), wage: '', totalMode: 'auto', total: '', reason: '', source: '' }; wageErr.value = '';
   mvTo.value = ''; mvDate.value = isoToDmy(typeof today === 'function' ? today() : new Date().toISOString().slice(0, 10)); mvNote.value = ''; mvErr.value = '';
   ntText.value = ''; ntPin.value = false; ntErr.value = ''; showArch.value = false; confirmDel.value = ''; tlFilter.value = ''; tlDesc.value = true;
 }
@@ -60,7 +63,8 @@ const fnoBadge = computed(() => {
   if (!e.value) return '';
   try { const n = (typeof FNM === 'function' ? FNM().get(e.value.id) : ''); return n || ini(e.value.name); } catch (x) { return ini(e.value.name); }
 });
-const cal = computed(() => (e.value ? calc(e.value) : { w: 0, a: 0, b: 0 }));
+const cal = computed(() => (e.value ? calc(e.value) : { w: 0, a: 0, b: 0, rawWage: 0, total: 0, wageFrom: '', rule: { emp: 0, er: 0 } }));
+const wageHist = computed(() => { lv.value; if (!e.value) return []; try { window.amanCore.ensureWageHist(e.value); } catch (x) {} return [...(e.value.wageHist || [])].sort((a, b) => String(b.from).localeCompare(String(a.from))); });
 const nid = computed(() => (e.value ? nidState(e.value.nid) : { state: 'empty' }));
 const active = computed(() => !!e.value && e.value.status === 'active');
 const dataRows = computed(() => {
@@ -75,8 +79,10 @@ const dataRows = computed(() => {
 });
 const insNotes = computed(() => {
   const x = e.value, o = []; if (!x) return o;
-  if (+x.wage < S.cfg.min) o.push('الأجر أقل من الحد الأدنى (' + mny(S.cfg.min) + ') — يُحتسب التأمين على الحد الأدنى.');
-  if (+x.wage > S.cfg.max) o.push('الأجر أعلى من الحد الأقصى (' + mny(S.cfg.max) + ') — يُحتسب التأمين على الحد الأقصى.');
+  const c = cal.value;
+  if (c.rawWage < c.rule.min) o.push('الأجر أقل من الحد الأدنى الساري (' + mny(c.rule.min) + ') — يُحتسب التأمين على الحد الأدنى، من غير رفع الأجر المسجل تلقائيًا.');
+  if (c.rawWage > c.rule.max) o.push('الأجر أعلى من الحد الأقصى الساري (' + mny(c.rule.max) + ') — يُحتسب التأمين على الحد الأقصى.');
+  if (!c.wageKnown) o.push('الأجر الأقدم من أول فترة معروفة غير معروف؛ المعروض أقرب أجر معروف ويحتاج مراجعة.');
   if (nid.value.state === 'ok' && active.value) {
     if (nid.value.retired) o.push('بلغ سن المعاش بتاريخ ' + isoToDmy(nid.value.retire) + '.');
     else if (nid.value.monthsLeft <= 12) o.push('يبلغ سن المعاش بتاريخ ' + isoToDmy(nid.value.retire) + ' (بعد نحو ' + fm(Math.max(nid.value.monthsLeft, 0)) + ' شهر).');
@@ -104,6 +110,16 @@ function toggleMask() {
   bump(); try { window.AmanUI.refresh(); } catch (x) { /* لا شيء */ }
 }
 function commit() { save(); bump(); }
+function doWagePeriod() {
+  wageErr.value = '';
+  try {
+    if (!wageForm.value.from || !(+wageForm.value.wage >= 0) || wageForm.value.wage === '') throw new Error('bad');
+    window.amanCore.setWagePeriod(e.value, { from: wageForm.value.from, wage: +wageForm.value.wage, totalMode: wageForm.value.totalMode, total: +wageForm.value.total || 0, reason: wageForm.value.reason, source: wageForm.value.source }, today());
+    lg('تسجيل فترة أجر جديدة', e.value.name + ' — من ' + wageForm.value.from + ' أجر ' + wageForm.value.wage, e.value.id);
+    commit(); toast('تم تسجيل فترة الأجر الجديدة وحفظ الفترة السابقة', 1);
+    wageForm.value = { from: today(), wage: '', totalMode: 'auto', total: '', reason: '', source: '' };
+  } catch (x) { wageErr.value = 'راجع تاريخ السريان والأجر التأميني'; }
+}
 function doMove() {
   mvErr.value = '';
   const r = transferEmp(e.value, mvTo.value, mvDate.value, mvNote.value);
@@ -155,11 +171,36 @@ const printForm = () => { const id = e.value.id; emit('close'); try { frmFor(id)
 
           <div v-else-if="tab === 'ins'">
             <div class="ef-calc">
-              <div><small>الأجر الشهري</small><b>{{ money(e.wage) }}</b></div>
-              <div><small>الأجر التأميني المحتسب</small><b>{{ money(cal.w) }}</b></div>
-              <div class="hl"><small>خصم العامل ({{ cfg.emp }}%)</small><b>{{ money2(cal.a) }}</b></div>
-              <div class="hl"><small>حصة صاحب العمل ({{ cfg.er }}%)</small><b>{{ money2(cal.b) }}</b></div>
-              <div class="full"><small>إجمالي السداد الشهري عن الموظف</small><b>{{ money2(cal.a + cal.b) }}</b></div>
+              <div><small>الأجر التأميني المسجل</small><b>{{ money(cal.rawWage) }}</b></div>
+              <div><small>الأجر الشامل</small><b>{{ money(cal.total) }}</b></div>
+              <div><small>تاريخ سريان الأجر</small><b>{{ dmyx(cal.wageFrom) }}</b></div>
+              <div><small>الأجر المحتسب بعد الحدين</small><b>{{ money(cal.w) }}</b></div>
+              <div class="hl"><small>خصم العامل ({{ cal.rule.emp }}%)</small><b>{{ money2(cal.a) }}</b></div>
+              <div class="hl"><small>حصة صاحب العمل ({{ cal.rule.er }}%)</small><b>{{ money2(cal.b) }}</b></div>
+              <div class="full"><small>إجمالي السداد الشهري عن الموظف — قاعدة من {{ dmyx(cal.rule.from) }}</small><b>{{ money2(cal.a + cal.b) }}</b></div>
+            </div>
+            <h4 class="ef-sec">سجل الأجر</h4>
+            <p class="ef-mut">الأجر المعروف يبدأ من ديسمبر 2026 عند الترحيل. الأقدم من أول فترة معروفة غير معروف ولا يُخترع.</p>
+            <div style="overflow:auto">
+              <table style="width:100%;border-collapse:collapse;font-size:13px">
+                <thead><tr><th>من</th><th>إلى</th><th>تأميني</th><th>شامل</th><th>طريقة الشامل</th><th>السبب</th><th>المصدر</th></tr></thead>
+                <tbody><tr v-for="w in wageHist" :key="w.from + w.wage">
+                  <td>{{ dmyx(w.from) }}</td><td>{{ w.to ? dmyx(w.to) : 'حتى الآن' }}</td><td>{{ money(w.wage) }}</td><td>{{ money(w.total) }}</td>
+                  <td>{{ w.totalMode === 'manual' ? 'يدوي' : 'تلقائي ×1.3' }}</td><td>{{ w.reason || '—' }}</td><td>{{ w.source || '—' }}</td>
+                </tr></tbody>
+              </table>
+            </div>
+            <h4 class="ef-sec">تسجيل أجر جديد</h4>
+            <p class="ef-mut">الحفظ بيفتح فترة جديدة من تاريخ السريان وبيقفل الفترة اللي قبلها، ومش بيمسح التاريخ.</p>
+            <div class="ef-g">
+              <div class="ef-f"><label for="ff_wfrom">تاريخ السريان</label><input id="ff_wfrom" type="date" v-model="wageForm.from" class="p-inputtext p-component ef-in" /></div>
+              <div class="ef-f"><label for="ff_wwage">الأجر التأميني</label><input id="ff_wwage" type="number" step="0.01" v-model="wageForm.wage" class="p-inputtext p-component ef-in" dir="ltr" /></div>
+              <div class="ef-f"><label for="ff_wmode">طريقة الأجر الشامل</label><select id="ff_wmode" v-model="wageForm.totalMode" class="p-inputtext p-component ef-in"><option value="auto">تلقائي: التأميني ×1.3 لأقرب 10</option><option value="manual">يدوي لهذه الفترة</option></select></div>
+              <div class="ef-f" v-if="wageForm.totalMode === 'manual'"><label for="ff_wtotal">الأجر الشامل اليدوي</label><input id="ff_wtotal" type="number" step="0.01" v-model="wageForm.total" class="p-inputtext p-component ef-in" dir="ltr" /></div>
+              <div class="ef-f"><label for="ff_wreason">سبب التغيير</label><input id="ff_wreason" v-model="wageForm.reason" class="p-inputtext p-component ef-in" autocomplete="off" /></div>
+              <div class="ef-f"><label for="ff_wsource">المصدر</label><input id="ff_wsource" v-model="wageForm.source" class="p-inputtext p-component ef-in" autocomplete="off" /></div>
+              <div v-if="wageErr" class="ef-msg bad full">{{ wageErr }}</div>
+              <div class="full"><button type="button" class="btn" @click="doWagePeriod">تسجيل فترة الأجر</button></div>
             </div>
             <div v-for="n in insNotes" :key="n" class="ef-note warn">{{ n }}</div>
             <div v-if="nid.state === 'ok'" class="ff-grid">

@@ -98,9 +98,11 @@
     hooked = true;
     const si = Storage.prototype.setItem;
     Storage.prototype.setItem = function(k) {
-      const r = si.apply(this, arguments);
-      if (this === localStorage && k === MAIN_KEY) touch();
-      return r;
+      try {
+        return si.apply(this, arguments);
+      } finally {
+        if (this === localStorage && k === MAIN_KEY) touch();
+      }
     };
   }
 
@@ -111,6 +113,9 @@
     BG_DARK_PRESETS: () => BG_DARK_PRESETS,
     BG_DEFAULTS: () => BG_DEFAULTS,
     BG_LIGHT_PRESETS: () => BG_LIGHT_PRESETS,
+    CARD_DARK_PRESETS: () => CARD_DARK_PRESETS,
+    CARD_DEFAULTS: () => CARD_DEFAULTS,
+    CARD_LIGHT_PRESETS: () => CARD_LIGHT_PRESETS,
     FONTS: () => FONTS,
     NAV_PROTECTED: () => NAV_PROTECTED,
     PREFS_KEY: () => PREFS_KEY,
@@ -121,6 +126,7 @@
     buildCss: () => buildCss,
     clearHistory: () => clearHistory,
     effectiveBackground: () => effectiveBackground,
+    effectiveCard: () => effectiveCard,
     getAlertPrefs: () => getAlertPrefs,
     getForm: () => getForm,
     getHistory: () => getHistory,
@@ -139,12 +145,14 @@
     saveView: () => saveView,
     setAlertPrefs: () => setAlertPrefs,
     setBackground: () => setBackground,
+    setCardColor: () => setCardColor,
     setColors: () => setColors,
     setForm: () => setForm,
     setNavHidden: () => setNavHidden,
     setPrefs: () => setPrefs,
     setTheme: () => setTheme,
-    setViewMode: () => setViewMode
+    setViewMode: () => setViewMode,
+    titleBarColors: () => titleBarColors
   });
   var PREFS_KEY = "ins_ui_prefs";
   var NAV_PROTECTED = ["dash", "set"];
@@ -177,6 +185,27 @@
     { name: "\u0639\u0646\u0628\u0631\u064A \u062F\u0627\u0643\u0646", value: "#1d1508" },
     { name: "\u0623\u062E\u0636\u0631 \u063A\u0627\u0628\u0627\u062A \u062F\u0627\u0643\u0646", value: "#0a2018" }
   ];
+  var CARD_DEFAULTS = { light: "#f8fafc", dark: "#1c182b" };
+  var CARD_LIGHT_PRESETS = [
+    { name: "\u0623\u0628\u064A\u0636 \u0646\u0627\u0639\u0645 (\u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A)", value: "#f8fafc" },
+    { name: "\u0631\u0645\u0627\u062F\u064A \u0645\u0632\u0631\u0642\u0651", value: "#eef2f7" },
+    { name: "\u0631\u0645\u0627\u062F\u064A \u0623\u0639\u0645\u0642", value: "#e2e8f2" },
+    { name: "\u0628\u064A\u062C \u062F\u0627\u0641\u0626", value: "#f3ead9" },
+    { name: "\u0646\u0639\u0646\u0627\u0639\u064A \u0628\u0627\u0647\u062A", value: "#e3f2ec" },
+    { name: "\u0644\u0627\u0641\u0646\u062F\u0631 \u0628\u0627\u0647\u062A", value: "#ebe7f7" }
+  ];
+  var CARD_DARK_PRESETS = [
+    { name: "\u0628\u0646\u0641\u0633\u062C\u064A \u062F\u0627\u0643\u0646 (\u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A)", value: "#1c182b" },
+    { name: "\u0643\u062D\u0644\u064A", value: "#16233d" },
+    { name: "\u0641\u062D\u0645\u064A", value: "#1f2126" },
+    { name: "\u062A\u0631\u0643\u0648\u0627\u0632\u064A \u0639\u0645\u064A\u0642", value: "#12302e" },
+    { name: "\u0639\u0646\u0628\u0631\u064A \u062F\u0627\u0643\u0646", value: "#2a2013" },
+    { name: "\u0623\u062E\u0636\u0631 \u063A\u0627\u0628\u0627\u062A \u062F\u0627\u0643\u0646", value: "#14281e" }
+  ];
+  var CARD_VARS_DEFAULT = {
+    light: "--card:#f8fafc;--surface:#f8fafc;--side:#f8fafc;--elev:#eef2f7;--subtle:#e2e8f0",
+    dark: "--card:#1c182b;--surface:#181524;--side:#13111c;--elev:#201c30;--subtle:#27223b"
+  };
   var FONTS = {
     readex: { name: "Readex Pro (\u0647\u0648\u064A\u0629 \u0623\u0645\u0627\u0646)", css: "'Readex Pro','IBM Plex Sans Arabic','Space Grotesk',Tahoma,sans-serif" },
     cairo: { name: "Cairo (\u0627\u0644\u0642\u062F\u064A\u0645)", css: "Cairo,Tahoma,Arial,sans-serif" },
@@ -193,6 +222,8 @@
     bg: "default",
     bgLight: "",
     bgDark: "",
+    cardLight: "",
+    cardDark: "",
     font: "readex",
     size: 100,
     hideNav: [],
@@ -229,6 +260,8 @@
     if (BGS[o.bg]) p.bg = o.bg;
     if (isHex(o.bgLight)) p.bgLight = o.bgLight.toLowerCase();
     if (isHex(o.bgDark)) p.bgDark = o.bgDark.toLowerCase();
+    if (isHex(o.cardLight)) p.cardLight = o.cardLight.toLowerCase();
+    if (isHex(o.cardDark)) p.cardDark = o.cardDark.toLowerCase();
     if (!p.bgLight && !p.bgDark && p.bg !== "default" && BGS[p.bg]) {
       p.bgLight = BGS[p.bg].l;
       p.bgDark = BGS[p.bg].d;
@@ -297,6 +330,15 @@
       css += `.kpi .ic[style*="#017e84"]{background:linear-gradient(135deg,var(--pri2),${mix("var(--pri2)", 73, "transparent")})!important}`;
     }
     if (p.bgLight || p.bgDark) css += modeVars(`--bg:${p.bgLight || BG_DEFAULTS.light}`, `--bg:${p.bgDark || BG_DEFAULTS.dark}`);
+    if (p.cardLight || p.cardDark) {
+      const vars = (c, mode) => c ? `--card:${c};--surface:${c};--side:${c};--elev:${mix(c, 90, "var(--tx)")};--subtle:${mix(c, 82, "var(--tx)")}` : CARD_VARS_DEFAULT[mode];
+      css += modeVars(vars(p.cardLight, "light"), vars(p.cardDark, "dark"));
+      if (p.cardLight) css += `html:root[data-theme="light"] .fxnav,html:root[data-theme="light"] .fxdock{background:linear-gradient(180deg,${p.cardLight},${mix(p.cardLight, 88, "#94a3b8")})}html:root[data-theme="light"] .fxn-in{background:${p.cardLight}}`;
+      if (p.cardDark) {
+        const grad = `background:linear-gradient(180deg,${mix(p.cardDark, 88, "#ffffff")},${mix(p.cardDark, 92, "#000000")})`;
+        css += `html:root[data-theme="dark"] .fxnav,html:root[data-theme="dark"] .fxdock{${grad}}@media (prefers-color-scheme:dark){html:root:not([data-theme="light"]) .fxnav,html:root:not([data-theme="light"]) .fxdock{${grad}}}`;
+      }
+    }
     if (p.font !== "cairo") {
       const f = FONTS[p.font].css;
       css += `html:root{--p-font-family:${f}}body,.p-component{font-family:${f}}`;
@@ -304,6 +346,24 @@
     if (p.size !== 100) css += `html:root{font-size:${(16 * p.size / 100).toFixed(2)}px}body{font-size:${(14 * p.size / 100).toFixed(2)}px}`;
     if (p.hideNav.length) css += `${p.hideNav.map((id) => `#nav .ni[onclick="nv('${id}')"]`).join(",")}{display:none!important}`;
     return css;
+  }
+  var SIDE_DEFAULTS = { light: "#f8fafc", dark: "#13111c" };
+  var titleBarColors = (p, mode) => ({
+    color: (mode === "dark" ? p.cardDark : p.cardLight) || SIDE_DEFAULTS[mode],
+    symbolColor: mode === "dark" ? "#ecebf2" : "#1d2130"
+  });
+  var tbObserved = false;
+  function notifyTitleBar() {
+    try {
+      if (typeof window === "undefined" || !window.desk || !window.desk.titleBar) return;
+      const mode = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+      window.desk.titleBar(titleBarColors(P, mode));
+      if (!tbObserved && typeof MutationObserver !== "undefined") {
+        tbObserved = true;
+        new MutationObserver(notifyTitleBar).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+      }
+    } catch (e) {
+    }
   }
   function applyPrefs() {
     if (typeof document === "undefined") return;
@@ -315,6 +375,7 @@
     }
     st.textContent = buildCss(P);
     document.documentElement.dataset.amanTheme = P.theme;
+    notifyTitleBar();
   }
   function setPrefs(patch) {
     P = sanitize({ ...P, ...patch });
@@ -337,7 +398,12 @@
     if (mode !== "light" && mode !== "dark" || !isHex(color)) return getPrefs();
     return setPrefs(mode === "dark" ? { bg: "default", bgDark: color } : { bg: "default", bgLight: color });
   }
-  var resetAppearance = () => setPrefs({ theme: "aman", primary: THEMES.aman.pri, secondary: THEMES.aman.pri2, bg: "default", bgLight: "", bgDark: "", font: "readex", size: 100 });
+  var effectiveCard = (p, mode) => mode === "dark" ? p.cardDark || CARD_DEFAULTS.dark : p.cardLight || CARD_DEFAULTS.light;
+  function setCardColor(mode, color) {
+    if (mode !== "light" && mode !== "dark" || !isHex(color)) return getPrefs();
+    return setPrefs(mode === "dark" ? { cardDark: color } : { cardLight: color });
+  }
+  var resetAppearance = () => setPrefs({ theme: "aman", primary: THEMES.aman.pri, secondary: THEMES.aman.pri2, bg: "default", bgLight: "", bgDark: "", cardLight: "", cardDark: "", font: "readex", size: 100 });
   function setNavHidden(id, hidden) {
     if (NAV_PROTECTED.includes(id)) return getPrefs();
     const s = new Set(P.hideNav);
@@ -1848,7 +1914,7 @@
     };
   }
 
-  // ../../../brand-15125/repo/desktop/node_modules/@vue/shared/dist/shared.esm-bundler.js
+  // node_modules/@vue/shared/dist/shared.esm-bundler.js
   // @__NO_SIDE_EFFECTS__
   function makeMap(str) {
     const map2 = /* @__PURE__ */ Object.create(null);
@@ -1924,7 +1990,7 @@
     specialBooleanAttrs + `,async,autofocus,autoplay,controls,default,defer,disabled,inert,loop,open,required,reversed,scoped,seamless,checked,muted,multiple,selected`
   );
 
-  // ../../../brand-15125/repo/desktop/node_modules/@vue/reactivity/dist/reactivity.esm-bundler.js
+  // node_modules/@vue/reactivity/dist/reactivity.esm-bundler.js
   function warn(msg, ...args) {
     console.warn(`[Vue warn] ${msg}`, ...args);
   }
@@ -3751,7 +3817,7 @@
     return value;
   }
 
-  // ../../../brand-15125/repo/desktop/node_modules/@vue/runtime-core/dist/runtime-core.esm-bundler.js
+  // node_modules/@vue/runtime-core/dist/runtime-core.esm-bundler.js
   var stack = [];
   function pushWarningContext(vnode) {
     stack.push(vnode);
@@ -5123,7 +5189,7 @@
     }
   }
 
-  // ../../../brand-15125/repo/desktop/node_modules/vue/dist/vue.runtime.esm-bundler.js
+  // node_modules/vue/dist/vue.runtime.esm-bundler.js
   function initDev() {
     {
       initCustomFormatter();
@@ -5148,7 +5214,7 @@
     if (window.desk && typeof desk.onScanFile === "function") desk.onScanFile(onFile);
   }
 
-  // ../../../brand-15125/repo/desktop/node_modules/vue-demi/lib/index.mjs
+  // node_modules/vue-demi/lib/index.mjs
   var isVue2 = false;
   function set(target, key, val) {
     if (Array.isArray(target)) {
@@ -5167,7 +5233,7 @@
     delete target[key];
   }
 
-  // ../../../brand-15125/repo/desktop/node_modules/pinia/dist/pinia.mjs
+  // node_modules/pinia/dist/pinia.mjs
   var activePinia;
   var setActivePinia = (pinia) => activePinia = pinia;
   var piniaSymbol = true ? /* @__PURE__ */ Symbol("pinia") : (

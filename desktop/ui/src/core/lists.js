@@ -7,11 +7,12 @@ export const normAr = (s) => dig(s).toLowerCase().replace(/[\u064B-\u065F]/g, ''
 export const todayIso = () => (typeof today === 'function' ? today() : new Date().toISOString().slice(0, 10));
 export const dayDiff = (iso, from) => Math.round((new Date(iso + 'T00:00:00') - new Date((from || todayIso()) + 'T00:00:00')) / 864e5);
 export const addMonths = (iso, n) => { const d = new Date(iso + 'T00:00:00'); if (isNaN(d)) return ''; d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); };
-export const clampWage = (w, cfg) => Math.min(Math.max(+w || 0, +cfg.min || 0), +cfg.max || Infinity);
-export function contrib(wage, cfg) {
-  const w = clampWage(wage, cfg);
-  const emp = Math.round(w * (+cfg.emp || 0)) / 100, er = Math.round(w * (+cfg.er || 0)) / 100;
-  return { wage: w, emp, er, total: emp + er };
+export const clampWage = (w, cfg, date) => { const r = date && window.amanCore ? window.amanCore.ruleForDate(cfg, date, todayIso()) : cfg; return Math.min(Math.max(+w || 0, +r.min || 0), +r.max || Infinity); };
+export function contrib(wage, cfg, date) {
+  const rule = date && window.amanCore ? window.amanCore.ruleForDate(cfg, date, todayIso()) : cfg;
+  const w = clampWage(wage, cfg, date);
+  const emp = Math.round(w * (+rule.emp || 0)) / 100, er = Math.round(w * (+rule.er || 0)) / 100;
+  return { wage: w, emp, er, total: emp + er, rule };
 }
 export const isActive = (e) => e.status === 'active';
 export const phoneOf = (e) => { const p = digits(e.phone); return p && p !== WORK_PHONE ? p : ''; };
@@ -73,8 +74,8 @@ export function health(emps, cfg) {
     noIns: act.filter((e) => !digits(e.insno)).length,
     noPhone: act.filter((e) => !phoneOf(e)).length,
     noDocs: act.filter((e) => !(e.docs || []).length).length,
-    atMin: act.filter((e) => +e.wage <= +cfg.min).length,
-    atMax: act.filter((e) => +e.wage >= +cfg.max).length,
+    atMin: act.filter((e) => +e.wage <= +(window.amanCore ? window.amanCore.ruleForDate(cfg, todayIso(), todayIso()).min : cfg.min)).length,
+    atMax: act.filter((e) => +e.wage >= +(window.amanCore ? window.amanCore.ruleForDate(cfg, todayIso(), todayIso()).max : cfg.max)).length,
     pending: pendingReqs(emps, 7).length,
     dups: duplicates(emps).length,
     ununderstood: emps.filter((e) => e.inSt === 'غير مفهوم' || e.outSt === 'غير مفهوم').length,

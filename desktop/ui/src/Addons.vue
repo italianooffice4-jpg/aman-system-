@@ -50,10 +50,10 @@ const toggleList = (k) => { openList.value = openList.value === k ? '' : k; };
 
 // حاسبة واشتراكات شركة
 const calcWage = ref(2700), calcComp = ref(''), calcMonth = ref(L.todayIso().slice(0, 7));
-const calc = computed(() => L.contrib(calcWage.value, cfg.value));
+const calc = computed(() => L.contrib(calcWage.value, cfg.value, calcMonth.value));
 const compContrib = computed(() => {
   const list = act.value.filter((e) => !calcComp.value || e.cid === calcComp.value);
-  const t = list.reduce((a, e) => { const c = L.contrib(e.wage, cfg.value); a.w += c.wage; a.emp += c.emp; a.er += c.er; return a; }, { w: 0, emp: 0, er: 0 });
+  const t = list.reduce((a, e) => { const c = calcAt(e, calcMonth.value); a.w += c.w; a.emp += c.a; a.er += c.b; return a; }, { w: 0, emp: 0, er: 0 });
   return { n: list.length, ...t, total: t.emp + t.er };
 });
 
@@ -238,7 +238,7 @@ const backupDue = computed(() => !lastBackup.value || -L.dayDiff(lastBackup.valu
       <span>الأجر المحسوب {{ money(calc.wage) }} · حصة الموظف {{ money(calc.emp) }} · حصة الشركة {{ money(calc.er) }} · الإجمالي {{ money(calc.total) }}</span>
       <div><label>الشركة <select v-model="calcComp"><option value="">كل الشركات</option><option v-for="c in comps" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
       <label>الشهر <input type="month" v-model="calcMonth"></label>
-      <span>{{ num(compContrib.n) }} موظف · أجور {{ money(compContrib.w) }} · إجمالي اشتراكات {{ money(compContrib.total) }}</span></div>
+      <span>{{ num(compContrib.n) }} موظف · أجور {{ money(compContrib.w) }} · قاعدة {{ calc.rule ? calc.rule.from : '' }} · إجمالي اشتراكات {{ money(compContrib.total) }}</span></div>
     </div>
 
     <div v-if="props.section === 'empfile'" class="card mt"><h4>إجراءات سريعة وقوالب واتساب وخطابات</h4>

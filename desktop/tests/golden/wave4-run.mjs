@@ -1058,7 +1058,7 @@ function extractMatching(html, file) {
     qpy: mustFind(html, /const Q=\(\)=>[^\n]*,TOL=[0-9.]+;/, 'Q/PY/TOL', file),
     cn: mustFind(html, /const cn=id=>[^\n]*\n/, 'cn', file),
     bl: mustFind(html, /function bl\(b\)\{[^\n]*\n/, 'bl', file),
-    calc: mustFind(html, /function calc\(e\)\{[^\n]*\n/, 'calc', file),
+    calc: mustFind(html, /function calc\(e,date\)\{[^\n]*\n/, 'calc', file),
     insIn: mustFind(html, /const insIn=\(e,mo\)=>[^\n]*\n/, 'insIn', file),
     reconAll: mustFind(
       html,
@@ -1071,7 +1071,7 @@ function extractMatching(html, file) {
   const cfsLit = mustFind(html, /const CFS=(\[[^\]]*\]);/, 'CFS', file)
     .replace('const CFS=', '')
     .replace(/;$/, '');
-  const src = [parts.qpy, parts.cn, parts.bl, parts.calc, parts.insIn, parts.reconAll, parts.tt].join('\n');
+  const src = ["const today=()=>'2026-12-25';", parts.qpy, parts.cn, parts.bl, parts.calc, parts.insIn, parts.reconAll, parts.tt].join('\n');
   const factory = new Function('S', `${src}\n;return { reconAll, calc, insIn, TT, GOOD, TOL };`);
   const cfs = new Function(`return ${cfsLit};`)();
   return { factory, src, cfs };

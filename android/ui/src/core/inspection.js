@@ -50,8 +50,11 @@ export function wageRows(ins, emps, cfg) {
   const jan01 = year + '-01-01', jan31 = year + '-01-31';
   const pct = (+cfg.allowancePct || 30) / 100;
   return (emps || []).filter((e) => e.cid === ins.cid && e.start && e.start <= jan31 && (!e.end || e.end >= jan01)).map((e) => {
-    const wage = Math.round(+e.wage || 0), allow = Math.round(wage * pct);
-    return { name: e.name, dept: e.job || '', wage, allow, total: wage + allow };
+    const at = e.start && e.start > jan01 && e.start <= jan31 ? e.start : jan01;
+    const wp = window.amanCore ? window.amanCore.wageAt(e, at, jan31) : { wage: +e.wage || 0, total: Math.round((+e.wage || 0) * 1.3), totalMode: 'auto', from: jan01 };
+    const wage = Math.round(wp.wage || 0);
+    const total = wp.totalMode === 'manual' ? Math.round(wp.total) : wage + Math.round(wage * pct);
+    return { name: e.name, dept: e.job || '', wage, allow: total - wage, total, wageFrom: wp.from, wageKnown: wp.known, totalMode: wp.totalMode };
   });
 }
 export const treasuryTotal = (rows) => rows.reduce((a, r) => a + r.total, 0);
@@ -124,6 +127,12 @@ export async function exportSheetXlsx(kind, ins, compName, cfg, date) {
   const sr = hr + rows.length + 2;
   ws.getCell(last + sr).value = cfg.managerTitle; ws.getCell(last + (sr + 2)).value = 'يعتمد،،،';
   ws.pageSetup = { orientation: 'portrait', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+  const meta = wb.addWorksheet('بيان الأجر والقاعدة', { views: [{ rightToLeft: true }] });
+  meta.columns = [{ width: 42 }, { width: 20 }, { width: 20 }, { width: 20 }];
+  const rule = window.amanCore && typeof S !== 'undefined' ? window.amanCore.ruleForDate(S.cfg, year + '-01-01', year + '-01-31') : null;
+  meta.addRow(['قاعدة اشتراك يناير', rule ? `من ${rule.from} عامل ${rule.emp}% شركة ${rule.er}%` : '', '', '']);
+  meta.addRow(['الاسم', 'الأجر التأميني', 'الإجمالي', 'تاريخ سريان الأجر']);
+  wageRows(ins, S.emps, cfg).forEach((r) => meta.addRow([r.name, r.wage, r.total, r.wageFrom || '']));
   const data = await wb.xlsx.writeBuffer();
   download(title.replace(/\//g, '-') + '.xlsx', new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   toast('تم حفظ ملف Excel', 1);
