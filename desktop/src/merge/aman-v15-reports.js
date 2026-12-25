@@ -9,10 +9,11 @@
   'use strict';
   if (typeof R === 'undefined' || typeof S === 'undefined' || typeof NAV === 'undefined') return;
 
-  const KEY = 'ins_reports', FCKEY = 'ins_rpt_fc';
+  const KEY = 'ins_reports', FCKEY = 'ins_rpt_fc_v2';
   const E = (s) => esc(s);
   const q$ = (s, r) => (r || document).querySelector(s);
   const num = (n) => Number(n || 0).toLocaleString('ar-EG', { maximumFractionDigits: 0 });
+  const pct = (n) => Number(n || 0).toLocaleString('ar-EG', { maximumFractionDigits: 2 });
   const mm = (n) => Number(n || 0).toLocaleString('ar-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const dd = (s) => (s ? (typeof dmy === 'function' ? dmy(s) : s) : '');
   const clamp = (w, lo, hi) => Math.min(Math.max(+w || 0, lo), hi);
@@ -86,7 +87,11 @@
 
   /* ============================ مصادر البيانات والأعمدة (70) ============================ */
   // عمود: [مفتاح, عنوان, نوع (t نص/d تاريخ/m مبلغ/n عدد), دالة القيمة, قابل للتجميع]
-  const shares = (e) => (isAct(e) ? calc(e) : { w: 0, a: 0, b: 0 });
+  let curSnap = '';
+  const reportDate = () => curSnap || new Date().toISOString().slice(0, 10);
+  const insuredAt = (e, d) => !!(e.start && e.start <= d && (!e.end || e.end > d));
+  const shares = (e) => { const d = reportDate(); return (curSnap ? insuredAt(e, d) : isAct(e)) ? calcAt(e, d) : { w: 0, a: 0, b: 0, rawWage: wageAt(e, d).wage, wageFrom: wageAt(e, d).from, rule: ruleAtDate(d) }; };
+  const ruleTxt = (r) => r ? ('من ' + r.from + ' — عامل ' + r.emp + '٪ / شركة ' + r.er + '٪') : '';
   const EMP_COLS = [
     ['name', 'الاسم', 't', (e) => e.name],
     ['code', 'الكود البنكي', 't', (e) => e.code],
@@ -98,7 +103,10 @@
     ['start', 'تاريخ الالتحاق', 'd', (e) => e.start],
     ['end', 'تاريخ الاستقالة', 'd', (e) => (isAct(e) ? '' : e.end)],
     ['status', 'الحالة', 't', (e) => (isAct(e) ? 'مؤمن عليه' : (e.rtype || 'مستقيل')), 1],
-    ['wage', 'الأجر', 'm', (e) => +e.wage || 0],
+    ['wage', 'الأجر', 'm', (e) => wageAt(e, reportDate()).wage],
+    ['totalWage', 'الأجر الشامل', 'm', (e) => wageAt(e, reportDate()).total],
+    ['wageFrom', 'تاريخ سريان الأجر', 'd', (e) => wageAt(e, reportDate()).from],
+    ['rule', 'قاعدة الاشتراك', 't', (e) => ruleTxt(ruleAtDate(reportDate()))],
     ['insw', 'الأجر التأميني', 'm', (e) => shares(e).w],
     ['ded', 'حصة العامل', 'm', (e) => shares(e).a],
     ['erp', 'حصة صاحب العمل', 'm', (e) => shares(e).b],
@@ -133,12 +141,11 @@
     ['insExp', 'انتهاء التأمين', 'd', (c) => c.insExp], ['inspExp', 'انتهاء الفحص', 'd', (c) => c.inspExp]
   ];
   const SRC = {
-    emp: { label: 'الموظفون', cols: EMP_COLS, rows: () => S.emps || [], flt: ['co', 'status', 'q'], def: ['name', 'code', 'fno', 'co', 'job', 'start', 'status', 'wage'] },
+    emp: { label: 'الموظفون', cols: EMP_COLS, rows: () => S.emps || [], flt: ['co', 'status', 'q'], def: ['name', 'code', 'fno', 'co', 'job', 'start', 'status', 'wage', 'wageFrom', 'rule'] },
     req: { label: 'طلبات الدخول', cols: REQ_COLS, rows: () => (typeof Q === 'function' ? Q() : S.reqs || []), flt: ['co', 'status', 'q'], def: ['name', 'job', 'cname', 'hdate', 'status'] },
     comp: { label: 'الشركات (ملخص مالي)', cols: COMP_COLS, rows: () => (S.companies || []).map((c) => ({ id: c.id, name: c.name, s: stats(c.id) })), flt: [], def: ['name', 'act', 'res', 'w', 'a', 'b', 't', 'y'] },
     cars: { label: 'السيارات والتراخيص', cols: CAR_COLS, rows: () => (typeof CS === 'function' ? CS() : S.cars || []), flt: ['q'], def: ['plate', 'type', 'licExp', 'insExp', 'inspExp'] }
   };
-  let curSnap = ''; // تاريخ لقطة التقرير الجاري تشغيله (لا مواصفة الشاشة) لأعمدة الحالة/الخدمة
   const colOf = (src, k) => SRC[src].cols.find((c) => c[0] == k);
   const newSpec = (src) => { src = src || 'emp'; return { id: '', name: '', src, cols: SRC[src].def.slice(), co: '', status: '', q: '', sort: '', dir: 1, group: '', mode: 'all', snap: '', snap2: '', snapState: 'insured', from: '', to: '', basis: 'start', wageMin: '', wageMax: '', job: '', reqSt: '', hasPhone: '', hasCode: '', missing: '', absopen: '', excl: [] }; };
 
@@ -152,8 +159,8 @@
       if (src == 'emp') {
         if ((sp.excl || []).includes(r.id)) return false;
         if (sp.mode == 'snap' && sp.snap && !snapMatch(r, sp.snap, sp.snapState)) return false;
-        if (sp.wageMin !== '' && sp.wageMin != null && (+r.wage || 0) < +sp.wageMin) return false;
-        if (sp.wageMax !== '' && sp.wageMax != null && (+r.wage || 0) > +sp.wageMax) return false;
+        if (sp.wageMin !== '' && sp.wageMin != null && wageAt(r, curSnap || sp.to || new Date().toISOString().slice(0,10)).wage < +sp.wageMin) return false;
+        if (sp.wageMax !== '' && sp.wageMax != null && wageAt(r, curSnap || sp.to || new Date().toISOString().slice(0,10)).wage > +sp.wageMax) return false;
         if (sp.job && r.job != sp.job) return false;
         if (sp.reqSt && r.inSt != sp.reqSt && r.outSt != sp.reqSt) return false;
         const ph = String(r.phone || '').replace(/\D/g, ''); const hasPh = ph && !ph.endsWith('1201087984');
@@ -194,12 +201,12 @@
     const a = snapSet(sp, sp.snap), b = snapSet(sp, sp.snap2);
     const aIds = new Set(a.map((e) => e.id)), bIds = new Set(b.map((e) => e.id));
     const entered = b.filter((e) => !aIds.has(e.id)), left = a.filter((e) => !bIds.has(e.id));
-    const wsum = (l) => l.reduce((s, e) => s + (+e.wage || 0), 0);
-    const cols = [{ k: 'name', l: 'الاسم', t: 't' }, { k: 'co', l: 'الشركة', t: 't' }, { k: 'wage', l: 'الأجر', t: 'm' }, { k: 'chg', l: 'التغيير', t: 't' }];
-    const rows = entered.map((e) => ({ k: 'row', raw: [e.name, cnm(e.cid), +e.wage || 0, 'ظهر'], cells: [e.name, cnm(e.cid), mm(e.wage), 'ظهر'] }))
-      .concat(left.map((e) => ({ k: 'row', raw: [e.name, cnm(e.cid), +e.wage || 0, 'اختفى'], cells: [e.name, cnm(e.cid), mm(e.wage), 'اختفى'] })));
-    rows.push({ k: 'tot', raw: ['الفرق', '', wsum(b) - wsum(a), ''], cells: ['الفرق (' + num(a.length) + ' ← ' + num(b.length) + ')', '', mm(wsum(b) - wsum(a)), ''] });
-    return { title: sp.name || 'مقارنة لقطتين', sub: 'لقطة ' + dd(sp.snap) + ' مقابل لقطة ' + dd(sp.snap2) + (sp.co ? ' • ' + cnm(sp.co) : '') + ' • ' + snapLabel(sp.snapState) + ' • ظهر ' + num(entered.length) + ' • اختفى ' + num(left.length) + ' • العدد ' + num(a.length) + ' ← ' + num(b.length) + ' • الأجور ' + mm(wsum(a)) + ' ← ' + mm(wsum(b)), cols, rows, n: entered.length + left.length };
+    const wsum = (l, d) => l.reduce((s, e) => s + wageAt(e, d).wage, 0);
+    const cols = [{ k: 'name', l: 'الاسم', t: 't' }, { k: 'co', l: 'الشركة', t: 't' }, { k: 'wage', l: 'الأجر', t: 'm' }, { k: 'wageFrom', l: 'تاريخ سريان الأجر', t: 'd' }, { k: 'rule', l: 'قاعدة الاشتراك', t: 't' }, { k: 'chg', l: 'التغيير', t: 't' }];
+    const rows = entered.map((e) => { const w = wageAt(e, sp.snap2); return { k: 'row', raw: [e.name, cnm(e.cid), w.wage, w.from, ruleTxt(ruleAtDate(sp.snap2)), 'ظهر'], cells: [e.name, cnm(e.cid), mm(w.wage), dd(w.from), ruleTxt(ruleAtDate(sp.snap2)), 'ظهر'] }; })
+      .concat(left.map((e) => { const w = wageAt(e, sp.snap); return { k: 'row', raw: [e.name, cnm(e.cid), w.wage, w.from, ruleTxt(ruleAtDate(sp.snap)), 'اختفى'], cells: [e.name, cnm(e.cid), mm(w.wage), dd(w.from), ruleTxt(ruleAtDate(sp.snap)), 'اختفى'] }; }));
+    rows.push({ k: 'tot', raw: ['الفرق', '', wsum(b, sp.snap2) - wsum(a, sp.snap), '', '', ''], cells: ['الفرق (' + num(a.length) + ' ← ' + num(b.length) + ')', '', mm(wsum(b, sp.snap2) - wsum(a, sp.snap)), '', '', ''] });
+    return { title: sp.name || 'مقارنة لقطتين', sub: 'لقطة ' + dd(sp.snap) + ' مقابل لقطة ' + dd(sp.snap2) + (sp.co ? ' • ' + cnm(sp.co) : '') + ' • ' + snapLabel(sp.snapState) + ' • ظهر ' + num(entered.length) + ' • اختفى ' + num(left.length) + ' • العدد ' + num(a.length) + ' ← ' + num(b.length) + ' • الأجور ' + mm(wsum(a, sp.snap)) + ' ← ' + mm(wsum(b, sp.snap2)) + ' • قاعدة الأولى: ' + ruleTxt(ruleAtDate(sp.snap)) + ' • قاعدة الثانية: ' + ruleTxt(ruleAtDate(sp.snap2)), cols, rows, n: entered.length + left.length };
   }
   function dsOf(title, sub, cols, rows) { return { title, sub, cols: cols.map(([k, l, t]) => ({ k, l, t })), rows, n: rows.filter((r) => r.k == 'row').length }; }
   function runMove(sp) {
@@ -225,15 +232,15 @@
     return dsOf(sp.name || 'مكررات محتملة', num(rows.length) + ' سجل مكرر محتمل', [['f', 'وجه التكرار', 's'], ['v', 'القيمة', 's'], ['name', 'الاسم', 's'], ['co', 'الشركة', 's'], ['st', 'الحالة', 's']], rows);
   }
   function runWageDist(sp) {
-    const rows = [], bands = [[0, 2700], [2700, 4000], [4000, 6000], [6000, 10000], [10000, 1e9]];
+    const rows = [], mn = ruleAtDate(new Date().toISOString().slice(0,10)).min, bands = [[0, mn], [mn, 4000], [4000, 6000], [6000, 10000], [10000, 1e9]];
     (S.companies || []).filter((c) => !sp.co || c.id == sp.co).forEach((c) => {
       const em = (S.emps || []).filter((e) => e.cid == c.id && e.status == 'active');
       if (!em.length) return;
-      const avg = em.reduce((a, e) => a + (+e.wage || 0), 0) / em.length;
-      const dist = bands.map(([a, b]) => em.filter((e) => (+e.wage || 0) >= a && (+e.wage || 0) < b).length);
+      const avg = em.reduce((a, e) => a + wageAt(e, new Date().toISOString().slice(0,10)).wage, 0) / em.length;
+      const dist = bands.map(([a, b]) => em.filter((e) => { const w = wageAt(e, new Date().toISOString().slice(0,10)).wage; return w >= a && w < b; }).length);
       rows.push({ k: 'row', cells: [c.name, num(em.length), mm(avg), ...dist.map(num)], raw: [c.name, em.length, avg, ...dist] });
     });
-    return dsOf(sp.name || 'توزيع الأجور ومتوسط كل شركة', 'للنشطين', [['co', 'الشركة', 's'], ['n', 'العدد', 'n'], ['avg', 'المتوسط', 'm'], ['b1', 'حتى 2700', 'n'], ['b2', '2700–4000', 'n'], ['b3', '4000–6000', 'n'], ['b4', '6000–10000', 'n'], ['b5', 'فوق 10000', 'n']], rows);
+    return dsOf(sp.name || 'توزيع الأجور ومتوسط كل شركة', 'للنشطين', [['co', 'الشركة', 's'], ['n', 'العدد', 'n'], ['avg', 'المتوسط', 'm'], ['b1', 'حتى ' + mn, 'n'], ['b2', mn + '–4000', 'n'], ['b3', '4000–6000', 'n'], ['b4', '6000–10000', 'n'], ['b5', 'فوق 10000', 'n']], rows);
   }
   function chartHtml(ds) {
     const counts = {};
@@ -262,7 +269,7 @@
   }
   function autoName(sp, ds) { return ds.title + '-' + new Date().toISOString().slice(0, 10) + (sp.co ? '-' + cnm(sp.co) : ''); }
   function runSpec(sp) {
-    curSnap = (sp.mode == 'snap' || sp.mode == 'compare') ? (sp.snap || '') : '';
+    curSnap = (sp.mode == 'snap' || sp.mode == 'compare') ? (sp.snap || '') : (sp.mode == 'period' ? (sp.to || '') : '');
     if (sp.src == 'emp' && sp.mode == 'compare' && sp.snap && sp.snap2) return runCompare(sp);
     if (sp.src == 'emp' && sp.mode == 'move') return runMove(sp);
     if (sp.src == 'emp' && sp.mode == 'dups') return runDups(sp);
@@ -288,7 +295,7 @@
     } else rows.forEach(body);
     if (rows.length && cols.some((c) => c[2] == 'm' || c[2] == 'n')) line('tot', rows, 'الإجمالي (' + num(rows.length) + ')');
     const co = sp.co ? cnm(sp.co) : '';
-    return { title: sp.name || (def.label + (co ? ' — ' + co : '')), sub: [co, sp.mode == 'snap' && sp.snap && ('لقطة في ' + dd(sp.snap) + ' — ' + snapLabel(sp.snapState)), sp.mode == 'period' && (sp.from || sp.to) && ('فترة ' + (sp.from ? dd(sp.from) : '…') + ' إلى ' + (sp.to ? dd(sp.to) : '…')), sp.mode != 'snap' && sp.status && (sp.status == 'active' ? 'مؤمن عليهم' : sp.status == 'resigned' ? 'مستقيلون' : sp.status), sp.q && ('بحث: ' + sp.q)].filter(Boolean).join(' • '), cols: cols.map((c) => ({ k: c[0], l: c[1], t: c[2] })), rows: out, n: rows.length };
+    return { title: sp.name || (def.label + (co ? ' — ' + co : '')), sub: [co, sp.mode == 'snap' && sp.snap && ('لقطة في ' + dd(sp.snap) + ' — ' + snapLabel(sp.snapState)), sp.mode == 'period' && (sp.from || sp.to) && ('فترة ' + (sp.from ? dd(sp.from) : '…') + ' إلى ' + (sp.to ? dd(sp.to) : '…')), sp.mode != 'snap' && sp.status && (sp.status == 'active' ? 'مؤمن عليهم' : sp.status == 'resigned' ? 'مستقيلون' : sp.status), sp.q && ('بحث: ' + sp.q), 'قاعدة الاشتراك: ' + ruleTxt(ruleAtDate(reportDate()))].filter(Boolean).join(' • '), cols: cols.map((c) => ({ k: c[0], l: c[1], t: c[2] })), rows: out, n: rows.length };
   }
   const tableHtml = (ds) => '<table><thead><tr><th>م</th>' + ds.cols.map((c) => '<th>' + E(c.l) + '</th>').join('') + '</tr></thead><tbody>' +
     (() => { let i = 0; return ds.rows.map((r) => '<tr class="' + r.k + '"><td>' + (r.k == 'row' ? ++i : '') + '</td>' + r.cells.map((v, j) => '<td' + ((ds.cols[j].t == 'm' || ds.cols[j].t == 'n') ? ' class=n' : '') + '>' + E(v) + '</td>').join('') + '</tr>').join('') || '<tr><td colspan="' + (ds.cols.length + 1) + '" style="text-align:center">لا توجد بيانات مطابقة</td></tr>'; })() + '</tbody></table>';
@@ -544,33 +551,33 @@
     const ins = EE.filter((e) => insIn(e, mo));
     const hires = EE.filter((e) => String(e.start || '').slice(0, 7) == mo);
     const leaves = EE.filter((e) => !isAct(e) && String(e.end || '').slice(0, 7) == mo);
-    const tot = ins.reduce((o, e) => { const c = calc(e); o.w += c.w; o.a += c.a; o.b += c.b; return o; }, { w: 0, a: 0, b: 0 });
+    const tot = ins.reduce((o, e) => { const c = calcAt(e, mo); o.w += c.w; o.a += c.a; o.b += c.b; return o; }, { w: 0, a: 0, b: 0 });
     const pend = (typeof Q === 'function' ? Q() : []).filter((r) => r.status == QS[0] && (!co || (r.cid ? r.cid == co : r.cname == cnm(co)))).length;
-    const comps = (S.companies || []).filter((c) => !co || c.id == co).map((c) => { const l = ins.filter((e) => e.cid == c.id); const t = l.reduce((o, e) => { const k = calc(e); o.w += k.w; o.a += k.a; o.b += k.b; return o; }, { w: 0, a: 0, b: 0 }); return { c, n: l.length, h: hires.filter((e) => e.cid == c.id).length, l: leaves.filter((e) => e.cid == c.id).length, ...t }; });
+    const comps = (S.companies || []).filter((c) => !co || c.id == co).map((c) => { const l = ins.filter((e) => e.cid == c.id); const t = l.reduce((o, e) => { const k = calcAt(e, mo); o.w += k.w; o.a += k.a; o.b += k.b; return o; }, { w: 0, a: 0, b: 0 }); return { c, n: l.length, h: hires.filter((e) => e.cid == c.id).length, l: leaves.filter((e) => e.cid == c.id).length, ...t }; });
     const mk = (cols, rows) => { const ds = { cols: cols.map(([k, l, t]) => ({ k, l, t })), rows: [], n: rows.length }; rows.forEach((r) => ds.rows.push({ k: 'row', raw: cols.map((c, i) => (c[2] == 'm' || c[2] == 'n') ? +r[i] || 0 : (r[i] == null ? '' : String(r[i]))), cells: cols.map((c, i) => showV(c[2], r[i])) })); return ds; };
     const dsC = mk([['c', 'الشركة', 't'], ['n', 'المؤمن عليهم خلال الشهر', 'n'], ['h', 'التحاقات', 'n'], ['l', 'استقالات', 'n'], ['w', 'الأجور التأمينية', 'm'], ['a', 'حصة العاملين', 'm'], ['b', 'حصة أصحاب العمل', 'm'], ['t', 'الإجمالي المستحق', 'm']], comps.map((x) => [x.c.name, x.n, x.h, x.l, x.w, x.a, x.b, x.a + x.b]));
-    const dsH = mk([['n', 'الاسم', 't'], ['c', 'الشركة', 't'], ['j', 'الوظيفة', 't'], ['d', 'تاريخ الالتحاق', 'd'], ['w', 'الأجر', 'm']], hires.map((e) => [e.name, cnm(e.cid), e.job, e.start, +e.wage || 0]));
+    const dsH = mk([['n', 'الاسم', 't'], ['c', 'الشركة', 't'], ['j', 'الوظيفة', 't'], ['d', 'تاريخ الالتحاق', 'd'], ['w', 'الأجر', 'm']], hires.map((e) => [e.name, cnm(e.cid), e.job, e.start, wageAt(e, e.start).wage]));
     const dsL = mk([['n', 'الاسم', 't'], ['c', 'الشركة', 't'], ['j', 'الوظيفة', 't'], ['d', 'تاريخ الاستقالة', 'd'], ['t', 'السبب', 't']], leaves.map((e) => [e.name, cnm(e.cid), e.job, e.end, e.rtype || 'استقالة']));
-    const dsR = mk([['n', 'الاسم', 't'], ['c', 'الشركة', 't'], ['j', 'الوظيفة', 't'], ['w', 'الأجر', 'm'], ['i', 'الأجر التأميني', 'm'], ['a', 'حصة العامل', 'm'], ['b', 'حصة صاحب العمل', 'm']], ins.map((e) => { const k = calc(e); return [e.name, cnm(e.cid), e.job, +e.wage || 0, k.w, k.a, k.b]; }));
+    const dsR = mk([['n', 'الاسم', 't'], ['c', 'الشركة', 't'], ['j', 'الوظيفة', 't'], ['w', 'الأجر', 'm'], ['wf', 'تاريخ سريان الأجر', 'd'], ['rule', 'قاعدة الاشتراك', 't'], ['i', 'الأجر التأميني', 'm'], ['a', 'حصة العامل', 'm'], ['b', 'حصة صاحب العمل', 'm']], ins.map((e) => { const k = calcAt(e, mo); return [e.name, cnm(e.cid), e.job, k.rawWage, k.wageFrom, ruleTxt(k.rule), k.w, k.a, k.b]; }));
     const title = 'التقرير الشهري — ' + (typeof my === 'function' ? my(mo) : mo) + (co ? ' — ' + cnm(co) : '');
     const kp = [['المؤمن عليهم خلال الشهر', num(ins.length)], ['التحاقات جديدة', num(hires.length)], ['استقالات', num(leaves.length)], ['طلبات دخول بانتظار الاعتماد', num(pend)], ['الأجور التأمينية', mny(tot.w)], ['المستحق للتأمينات', mny(tot.a + tot.b)]];
     const body = '<div class="kp">' + kp.map(([l, v]) => '<div><b>' + v + '</b><span>' + E(l) + '</span></div>').join('') + '</div>' +
-      '<p class="note">المحتسب: كل من كان مؤمنًا عليه في أي يوم من الشهر، بالأجر الحالي المسجّل بالبرنامج (البرنامج لا يحتفظ بأجور الشهور السابقة).</p>' +
+      '<p class="note">المحتسب: كل من كان مؤمنًا عليه في أي يوم من الشهر، بالأجر وقاعدة الاشتراك الساريين في شهر التقرير (' + E(ruleTxt(ruleAtDate(mo + '-01'))) + '). الأجر الأقدم من أول فترة معروفة يظهر كأقرب أجر معروف ويحتاج مراجعة.</p>' +
       '<h2>ملخص الشركات</h2>' + tableHtml(dsC) + '<h2>الالتحاقات الجديدة (' + num(hires.length) + ')</h2>' + tableHtml(dsH) + '<h2>الاستقالات (' + num(leaves.length) + ')</h2>' + tableHtml(dsL);
     const sheets = [{ name: 'ملخص الشركات', ...dsC }, { name: 'الالتحاقات', ...dsH }, { name: 'الاستقالات', ...dsL }, { name: 'كشف الشهر', ...dsR }];
     const fname = 'تقرير-شهري-' + mo + (co ? '-' + cnm(co) : '');
-    return { title, sub: 'تقرير شهري', body, xlsx: () => saveXlsx(sheets, fname, title), xlsxBytes: () => buildXlsx(sheets, title) };
+    return { title, sub: 'تقرير شهري • قاعدة الاشتراك: ' + ruleTxt(ruleAtDate(mo + '-01')), body, xlsx: () => saveXlsx(sheets, fname, title), xlsxBytes: () => buildXlsx(sheets, title) };
   }
 
   /* ============================ توقع زيادات يناير (73) ============================ */
-  const fcDefaults = () => ({ min: 3200, max: 19300, emp: +((+S.cfg.emp || 0) + 0.5).toFixed(2), er: +S.cfg.er || 0, raise: 0, co: '' });
+  const fcDefaults = () => { const before = ruleAtDate('2026-12-31'), after = ruleAtDate('2027-01-01'); return { min: after.min, max: after.max, emp: after.emp, er: after.er, raise: 0, co: '', _before: before }; };
   const fcGet = () => Object.assign(fcDefaults(), ld(FCKEY, {}));
   function forecast(fc) {
-    const cur = { min: +S.cfg.min, max: +S.cfg.max, emp: +S.cfg.emp, er: +S.cfg.er };
+    const cur = ruleAtDate('2026-12-31');
     const rows = (S.emps || []).filter((e) => isAct(e) && (!fc.co || e.cid == fc.co)).map((e) => {
-      const w0 = clamp(e.wage, cur.min, cur.max), wg1 = (+e.wage || 0) * (1 + (+fc.raise || 0) / 100), w1 = clamp(wg1, +fc.min, +fc.max);
+      const raw = wageAt(e, '2026-12-31').wage, w0 = clamp(raw, cur.min, cur.max), wg1 = raw * (1 + (+fc.raise || 0) / 100), w1 = clamp(wg1, +fc.min, +fc.max);
       const a0 = w0 * cur.emp / 100, b0 = w0 * cur.er / 100, a1 = w1 * fc.emp / 100, b1 = w1 * fc.er / 100;
-      return { e, w0, w1, a0, b0, a1, b1, t0: a0 + b0, t1: a1 + b1, d: a1 + b1 - a0 - b0 };
+      return { e, raw, belowMin: raw < +fc.min, w0, w1, a0, b0, a1, b1, t0: a0 + b0, t1: a1 + b1, d: a1 + b1 - a0 - b0 };
     });
     const sum = (l) => l.reduce((o, r) => { ['w0', 'w1', 'a0', 'b0', 'a1', 'b1', 't0', 't1', 'd'].forEach((k) => { o[k] += r[k]; }); o.n++; return o; }, { w0: 0, w1: 0, a0: 0, b0: 0, a1: 0, b1: 0, t0: 0, t1: 0, d: 0, n: 0 });
     const byCo = (S.companies || []).filter((c) => !fc.co || c.id == fc.co).map((c) => ({ c, ...sum(rows.filter((r) => r.e.cid == c.id)) })).filter((x) => x.n);
@@ -582,10 +589,10 @@
     const dsC = mk([['c', 'الشركة', 't'], ['n', 'المؤمن عليهم', 'n'], ['t0', 'المستحق شهريًا الآن', 'm'], ['t1', 'المتوقع بعد يناير', 'm'], ['d', 'الفرق الشهري', 'm'], ['y', 'الفرق السنوي', 'm']],
       f.byCo.map((x) => ({ v: [x.c.name, x.n, x.t0, x.t1, x.d, x.d * 12] })).concat(f.byCo.length > 1 ? [{ k: 'tot', v: ['الإجمالي', t.n, t.t0, t.t1, t.d, t.d * 12] }] : []));
     const dsE = mk([['n', 'الاسم', 't'], ['c', 'الشركة', 't'], ['wg', 'الأجر', 'm'], ['w0', 'الأجر التأميني الآن', 'm'], ['w1', 'الأجر التأميني بعد يناير', 'm'], ['t0', 'المستحق الآن', 'm'], ['t1', 'المستحق بعد يناير', 'm'], ['d', 'الفرق الشهري', 'm']],
-      f.affected.sort((p, q) => q.d - p.d).map((r) => ({ v: [r.e.name, cnm(r.e.cid), +r.e.wage || 0, r.w0, r.w1, r.t0, r.t1, r.d] })));
+      f.affected.sort((p, q) => q.d - p.d).map((r) => ({ v: [r.e.name, cnm(r.e.cid), r.raw, r.w0, r.w1, r.t0, r.t1, r.d] })));
     const kp = [['المستحق شهريًا الآن', mny(t.t0)], ['المتوقع بعد يناير', mny(t.t1)], ['الفرق شهريًا', (t.d >= 0 ? '+' : '−') + mny(Math.abs(t.d))], ['الفرق سنويًا', (t.d >= 0 ? '+' : '−') + mny(Math.abs(t.d * 12))], ['موظفون تتغير اشتراكاتهم', num(f.affected.length) + ' من ' + num(t.n)]];
     const body = '<div class="kp">' + kp.map(([l, v]) => '<div><b>' + E(v) + '</b><span>' + E(l) + '</span></div>').join('') + '</div>' +
-      '<p class="note">الفروض: الحد الأدنى ' + mny(fc.min) + ' • الحد الأقصى ' + mny(fc.max) + ' • حصة العامل ' + num(fc.emp) + '٪ • حصة صاحب العمل ' + num(fc.er) + '٪' + (+fc.raise ? ' • زيادة أجور ' + num(fc.raise) + '٪' : '') + ' (مقابل الحالي: ' + mny(f.cur.min) + ' / ' + mny(f.cur.max) + ' / ' + num(f.cur.emp) + '٪ / ' + num(f.cur.er) + '٪). تقدير للتخطيط وليس إشعارًا رسميًا؛ يُراجَع مع الهيئة القومية للتأمين الاجتماعي (القانون 148 لسنة 2019).</p>' +
+      '<p class="note">الفروض: الحد الأدنى ' + mny(fc.min) + ' • الحد الأقصى ' + mny(fc.max) + ' • حصة العامل ' + pct(fc.emp) + '٪ • حصة صاحب العمل ' + pct(fc.er) + '٪' + (+fc.raise ? ' • زيادة أجور ' + num(fc.raise) + '٪' : '') + ' (مقابل الحالي: ' + mny(f.cur.min) + ' / ' + mny(f.cur.max) + ' / ' + pct(f.cur.emp) + '٪ / ' + pct(f.cur.er) + '٪). تقدير للتخطيط وليس إشعارًا رسميًا؛ يُراجَع مع الهيئة القومية للتأمين الاجتماعي (القانون 148 لسنة 2019).</p>' +
       '<h2>حسب الشركة</h2>' + tableHtml(dsC) + '<h2>الموظفون الذين تتغير اشتراكاتهم (' + num(f.affected.length) + ')</h2>' + tableHtml(dsE);
     const sheets = [{ name: 'حسب الشركة', ...dsC }, { name: 'الموظفون', ...dsE }];
     return { title: 'توقع زيادات يناير 2027 على الاشتراكات' + (fc.co ? ' — ' + cnm(fc.co) : ''), sub: 'القانون 148 لسنة 2019', body, xlsx: () => saveXlsx(sheets, 'توقع-زيادات-يناير', 'توقع زيادات يناير'), xlsxBytes: () => buildXlsx(sheets, 'توقع زيادات يناير') };
@@ -607,7 +614,8 @@
     const notes = (e.notes || []).filter((x) => !x.arch).sort((a, b) => (!!b.pin - !!a.pin) || (b.t - a.t)).map((x) => [new Date(x.t).toLocaleDateString('ar-EG'), (x.pin ? '📌 ' : '') + x.text, x.u || '']);
     const tl = (S.log || []).filter((l) => l.eid == e.id).slice(0, 40).map((l) => [new Date(l.t).toLocaleString('ar-EG'), l.a || '', l.d || '', l.u || '']);
     const body = sec('البيانات الأساسية', kvh([['الاسم', e.name], ['الكود', e.code], ['رقم الملف', fno ? num(fno) : ''], ['الشركة', cnm(e.cid)], ['الوظيفة', e.job], ['الرقم القومي', e.nid], ['الرقم التأميني', e.insno], ['النوع', n && n.gender], ['تاريخ الميلاد', n && n.birth ? dd(n.birth) : ''], ['السن', age !== '' ? num(age) + ' سنة' : ''], ['الحالة', isAct(e) ? 'مؤمن عليه' : (e.rtype || 'مستقيل')], ['تاريخ الالتحاق', dd(e.start)], ['تاريخ الاستقالة', isAct(e) ? '' : dd(e.end)], ['طلب الالتحاق', e.reqIn ? e.reqIn + (e.reqInDate ? ' — ' + dd(e.reqInDate) : '') : ''], ['طلب الاستقالة', e.reqOut ? e.reqOut + (e.reqOutDate ? ' — ' + dd(e.reqOutDate) : '') : ''], ['انتهاء بطاقة الرقم القومي', dd(e.nidExp)]])) +
-      sec('التأمينات', kvh([['الأجر المسجّل', mny(e.wage)], ['الأجر التأميني', isAct(e) ? mny(c.w) : '—'], ['حصة العامل (' + num(S.cfg.emp) + '٪)', isAct(e) ? mm(c.a) + ' ج.م' : '—'], ['حصة صاحب العمل (' + num(S.cfg.er) + '٪)', isAct(e) ? mm(c.b) + ' ج.م' : '—'], ['الإجمالي الشهري', isAct(e) ? mm(c.a + c.b) + ' ج.م' : '—']])) +
+      sec('التأمينات', kvh([['الأجر المسجّل', mny(c.rawWage)], ['الأجر الشامل', mny(c.total)], ['تاريخ سريان الأجر', dd(c.wageFrom)], ['قاعدة الاشتراك', ruleTxt(c.rule)], ['الأجر التأميني', isAct(e) ? mny(c.w) : '—'], ['حصة العامل (' + pct(c.rule.emp) + '٪)', isAct(e) ? mm(c.a) + ' ج.م' : '—'], ['حصة صاحب العمل (' + pct(c.rule.er) + '٪)', isAct(e) ? mm(c.b) + ' ج.م' : '—'], ['الإجمالي الشهري', isAct(e) ? mm(c.a + c.b) + ' ج.م' : '—']])) +
+      sec('سجل الأجر', (e.wageHist || []).length ? ds(['من', 'إلى', 'تأميني', 'شامل', 'طريقة الشامل', 'السبب', 'المصدر'], [...e.wageHist].sort((a,b)=>String(b.from).localeCompare(String(a.from))).map((w) => [dd(w.from), w.to ? dd(w.to) : 'حتى الآن', mny(w.wage), mny(w.total), w.totalMode == 'manual' ? 'يدوي' : 'تلقائي ×1.3', w.reason || '', w.source || ''])) : '<p class="note">لا توجد فترات أجر مسجلة.</p>') +
       sec('المستندات (' + num(docs.length) + ')', docs.length ? ds(['النوع', 'اسم الملف', 'الحجم'], docs) : '<p class="note">لا توجد مستندات.</p>') +
       (moves.length ? sec('سجل الانتقال بين المنشآت', ds(['التاريخ', 'من', 'إلى', 'ملاحظة'], moves)) : '') +
       (notes.length ? sec('الملاحظات', ds(['التاريخ', 'الملاحظة', 'بواسطة'], notes)) : '') +
@@ -639,7 +647,7 @@
     if (!core || typeof core.form2Build !== 'function') return null;
     const f = ST.f2;
     if (!f.co || !f.issued) return null;
-    const d = core.form2Build({ emps: S.emps || [], companies: S.companies || [], app: AP(), coId: f.co, month: f.mo, issued: f.issued, today: today() });
+    const d = core.form2Build({ emps: S.emps || [], companies: S.companies || [], cfg: S.cfg, app: AP(), coId: f.co, month: f.mo, issued: f.issued, today: today() });
     return d && d.ok ? d : null;
   }
   function tabForm2() {
@@ -736,7 +744,7 @@
     if (!core || typeof core.monthlyBuild !== 'function') { toastX('النواة غير محدَّثة — أعد بناء التطبيق'); return null; }
     const a = ST.acct;
     if (!a.mo) a.mo = monthlyDefaultMo();
-    const b = core.monthlyBuild({ emps: S.emps || [], companies: S.companies || [], month: a.mo, type: a.tp });
+    const b = core.monthlyBuild({ emps: S.emps || [], companies: S.companies || [], cfg: S.cfg, month: a.mo, type: a.tp });
     if (!b || !b.ok) { toastX(b && b.error ? b.error : 'تعذّر بناء التقرير'); return null; }
     ST.acct.build = b;
     return b;
@@ -943,14 +951,14 @@
   }
   function payrollDoc(co, mo) {
     const list = (S.emps || []).filter((e) => (!co || e.cid == co) && insIn(e, mo)).sort((a, b) => cnm(a.cid).localeCompare(cnm(b.cid), 'ar') || String(a.name).localeCompare(String(b.name), 'ar'));
-    const cols = [['name', 'الاسم', 't'], ['code', 'الكود', 't'], ['insno', 'الرقم التأميني', 't'], ['w', 'الأجر', 'm'], ['i', 'الأجر التأميني', 'm'], ['a', 'حصة العامل', 'm'], ['b', 'حصة صاحب العمل', 'm'], ['t', 'الإجمالي', 'm'], ['sg', 'التوقيع', 't']];
-    const raw = list.map((e) => { const k = calc(e); return [e.name, e.code, e.insno, +e.wage || 0, k.w, k.a, k.b, k.a + k.b, '']; });
-    const tot = [0, 0, 0, 0, 0].map((_, i) => raw.reduce((s, r) => s + r[3 + i], 0));
-    const ds = { cols: cols.map(([k, l, t]) => ({ k, l, t })), n: raw.length, rows: raw.map((r) => ({ k: 'row', raw: r, cells: cols.map((c, i) => showV(c[2], r[i])) })).concat(raw.length ? [{ k: 'tot', raw: ['الإجمالي (' + num(raw.length) + ')', '', '', ...tot, ''], cells: ['الإجمالي (' + num(raw.length) + ')', '', '', ...tot.map((v) => mm(v)), ''] }] : []) };
+    const cols = [['name', 'الاسم', 't'], ['code', 'الكود', 't'], ['insno', 'الرقم التأميني', 't'], ['w', 'الأجر', 'm'], ['wf', 'تاريخ سريان الأجر', 'd'], ['rule', 'قاعدة الاشتراك', 't'], ['i', 'الأجر التأميني', 'm'], ['a', 'حصة العامل', 'm'], ['b', 'حصة صاحب العمل', 'm'], ['t', 'الإجمالي', 'm'], ['sg', 'التوقيع', 't']];
+    const raw = list.map((e) => { const k = calcAt(e, mo); return [e.name, e.code, e.insno, k.rawWage, k.wageFrom, ruleTxt(k.rule), k.w, k.a, k.b, k.a + k.b, '']; });
+    const tot = [3, 6, 7, 8, 9].map((i) => raw.reduce((s, r) => s + r[i], 0));
+    const ds = { cols: cols.map(([k, l, t]) => ({ k, l, t })), n: raw.length, rows: raw.map((r) => ({ k: 'row', raw: r, cells: cols.map((c, i) => showV(c[2], r[i])) })).concat(raw.length ? [{ k: 'tot', raw: ['الإجمالي (' + num(raw.length) + ')', '', '', tot[0], '', '', tot[1], tot[2], tot[3], tot[4], ''], cells: ['الإجمالي (' + num(raw.length) + ')', '', '', mm(tot[0]), '', '', mm(tot[1]), mm(tot[2]), mm(tot[3]), mm(tot[4]), ''] }] : []) };
     const t = 'كشف مرتبات — ' + (typeof my === 'function' ? my(mo) : mo) + (co ? ' — ' + cnm(co) : '');
     const sheets = [{ name: 'كشف المرتبات', ...ds }];
     const fname = 'كشف-مرتبات-' + mo + (co ? '-' + cnm(co) : '');
-    return { title: t, sub: 'محتسب بالأجور الحالية المسجّلة بالبرنامج', body: tableHtml(ds) + '<div class="sig"><div>المحاسب</div><div>مدير الموارد البشرية</div><div>المدير العام</div></div>', xlsx: () => saveXlsx(sheets, fname, t), xlsxBytes: () => buildXlsx(sheets, t) };
+    return { title: t, sub: 'محتسب بالأجر وقاعدة الاشتراك الساريين في شهر الكشف: ' + ruleTxt(ruleAtDate(mo + '-01')), body: tableHtml(ds) + '<div class="sig"><div>المحاسب</div><div>مدير الموارد البشرية</div><div>المدير العام</div></div>', xlsx: () => saveXlsx(sheets, fname, t), xlsxBytes: () => buildXlsx(sheets, t) };
   }
   function adminDoc(co) {
     const cs = (S.companies || []).filter((c) => !co || c.id == co), st = co ? stats(co) : stats();
@@ -1026,14 +1034,14 @@
   function tabMonth() {
     return '<div class="card"><h3>تقرير شهري بضغطة زر</h3><div class="rpx-r"><div><label>الشهر</label><input type="month" data-f="mo" value="' + E(ST.mo) + '"></div><div><label>الشركة</label><select data-f="mco">' + coOpts(ST.mco) + '</select></div></div>' +
       '<div class="row"><button type="button" class="btn" data-a="mpreview">إنشاء ومعاينة التقرير</button><button type="button" class="btn s" data-a="mcur">الشهر الحالي</button><button type="button" class="btn s" data-a="mprev">الشهر الماضي</button><button type="button" class="btn s" data-a="mxlsx">تصدير Excel (كل الأوراق)</button></div>' +
-      '<p class="mut">يشمل: ملخص الشركات، الالتحاقات والاستقالات في الشهر، الطلبات المعلقة، وكشف المؤمن عليهم. الأجور المحتسبة هي الأجور الحالية المسجلة.</p></div>';
+      '<p class="mut">يشمل: ملخص الشركات، الالتحاقات والاستقالات في الشهر، الطلبات المعلقة، وكشف المؤمن عليهم. الأجور والقواعد محتسبة كما كانت سارية في شهر التقرير.</p></div>';
   }
   const janKpi = (t, f) => '<div><b>' + mny(t.t0) + '</b><span>المستحق شهريًا الآن</span></div><div><b>' + mny(t.t1) + '</b><span>المتوقع بعد يناير</span></div><div><b>' + (t.d >= 0 ? '+' : '−') + mny(Math.abs(t.d)) + '</b><span>الفرق شهريًا</span></div><div><b>' + (t.d >= 0 ? '+' : '−') + mny(Math.abs(t.d * 12)) + '</b><span>الفرق سنويًا</span></div><div><b>' + num(f.affected.length) + ' / ' + num(t.n) + '</b><span>موظفون تتغير اشتراكاتهم</span></div>';
   function tabJan() {
     const fc = ST.fc || (ST.fc = fcGet()), f = forecast(fc), t = f.tot;
     const inp = (k, l, st) => '<div><label>' + l + '</label><input type="number" step="' + (st || 1) + '" data-f="fc.' + k + '" value="' + E(fc[k]) + '"></div>';
     return '<div class="card"><h3>توقع زيادات يناير على الاشتراكات (القانون 148 لسنة 2019)</h3>' +
-      '<div class="rpx-warn">القيم الافتراضية (حد أدنى ٣٢٠٠، حد أقصى ١٩٣٠٠، حصة العامل +٠٫٥٪) مأخوذة من أخبار منشورة عن قرارات يناير 2027 وليست من الهيئة القومية للتأمين الاجتماعي مباشرة. راجعها وعدّلها قبل الاعتماد؛ هذه الشاشة لا تغيّر إعدادات البرنامج.</div>' +
+      '<div class="rpx-warn">القيم الافتراضية (حد أدنى ٣٢٠٠، حد أقصى ١٩٣٠٠، حصة العامل والشركة +٠٫٥٪ لكل منهما) مأخوذة من أخبار منشورة عن قرارات يناير 2027 وليست من الهيئة القومية للتأمين الاجتماعي مباشرة. راجعها وعدّلها قبل الاعتماد؛ هذه الشاشة لا تغيّر إعدادات البرنامج.</div>' +
       '<div class="rpx-r">' + inp('min', 'الحد الأدنى الجديد') + inp('max', 'الحد الأقصى الجديد') + inp('emp', 'حصة العامل ٪', 0.25) + inp('er', 'حصة صاحب العمل ٪', 0.25) + inp('raise', 'زيادة أجور متوقعة ٪', 0.5) + '<div><label>الشركة</label><select data-f="fc.co">' + coOpts(fc.co) + '</select></div></div>' +
       '<div class="rpx-k" id="rpx-kpi">' + janKpi(t, f) + '</div>' +
       '<div class="row"><button type="button" class="btn" data-a="jpreview">معاينة وطباعة</button><button type="button" class="btn s" data-a="jreset">القيم الافتراضية</button></div></div>';
