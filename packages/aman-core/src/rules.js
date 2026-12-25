@@ -364,6 +364,11 @@ export function importPayrollWageHistory(emps, pay, today) {
 }
 export function ensureDatedData(data, today) {
   const d = data || {}; d.cfg = ensureDatedRules(d.cfg || {}, today);
-  (d.emps || []).forEach((e) => { ensureWageHist(e); e.wage = wageAt(e, today || new Date().toISOString().slice(0, 10), today).wage; });
+  const td = isoDay(today) || new Date().toISOString().slice(0, 10);
+  (d.emps || []).forEach((e) => {
+    ensureWageHist(e);
+    if (e._ws !== undefined && +e.wage !== +e._ws) setWagePeriod(e, { from: td, wage: +e.wage || 0, totalMode: 'auto', reason: 'تعديل أجر' }, td);
+    e.wage = wageAt(e, td, td).wage; e._ws = e.wage;
+  });
   return d;
 }

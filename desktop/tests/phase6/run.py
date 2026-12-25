@@ -79,7 +79,7 @@ with sync_playwright() as p:
     chk('73: التوقع = حساب مستقل (الآن والمتوقع وعدد المؤمن عليهم)', abs(f['t0'] - ex['t0']) < 0.01 and abs(f['t1'] - ex['t1']) < 0.01 and f['n'] == ex['n'] and f['t1'] > f['t0'], (f, ex))
     chk('73: تنبيه أن القيم من أخبار وليست رسمية', 'ليست من الهيئة' in V("document.getElementById('rpx-body').innerText"))
     pg.fill('[data-f="fc.raise"]', '10'); pg.dispatch_event('[data-f="fc.raise"]', 'change'); pg.wait_for_timeout(150)
-    chk('73: تعديل الفروض يعيد الحساب ويُحفظ', V("JSON.parse(localStorage.getItem('ins_rpt_fc')).raise")==10)
+    chk('73: تعديل الفروض يعيد الحساب ويُحفظ', V("JSON.parse(localStorage.getItem('ins_rpt_fc_v2')).raise")==10)
     pg.click('[data-a=jpreview]'); pg.wait_for_timeout(300)
     chk('73/75: معاينة التوقع بها جدول الشركات', 'حسب الشركة' in V("document.getElementById('rpv-f').srcdoc")); pg.keyboard.press('Escape')
     # ---- 77/78: قوالب ----

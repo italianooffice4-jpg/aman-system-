@@ -51,5 +51,9 @@ check('رفع جماعي: غير المحدد والمستقيل وفوق الح
 const bulkAll = core.bulkRaiseToRuleMin(bulkEmps, cfg, '2027-01-01', null, '2027-02-10');
 check('رفع جماعي بعد يناير يبدأ من 2027-01-01 لا يوم التنفيذ', bulkAll.count === 1 && core.wageAt(bulkEmps[1], '2027-01-01').wage === 3200 && core.wageAt(bulkEmps[1], '2026-12-31').wage === 3000);
 
+const editEmp = { id: 'b9', cid: 'c1', name: 'تعديل مباشر', status: 'active', start: '2025-01-01', wage: 3000 };
+core.ensureDatedData({ cfg, emps: [editEmp] }, '2026-12-25'); editEmp.wage = 7777;
+core.ensureDatedData({ cfg, emps: [editEmp] }, '2026-12-25');
+check('تعديل الأجر المباشر ينشئ فترة ولا يُمسح عند الحفظ', editEmp.wage === 7777 && core.wageAt(editEmp, '2026-12-25').wage === 7777);
 console.log(`\n${pass} ناجح، ${fail} فاشل`);
 process.exit(fail ? 1 : 0);
