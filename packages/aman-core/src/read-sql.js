@@ -16,7 +16,7 @@
 //    يحسب الترقيم غير المثبَّت دائماً (EXC-FNO في fileno.js).
 import {
   calc, stats, insIn, reconAll, cfOf, stateOf, hasProblem, inScope,
-  ruleAt, ruleRowToCalc, DEFAULT_RULES, CFS, companyName, sheetLabel,
+  ruleAt, ruleRowToCalc, DEFAULT_RULES, CFS, companyName, sheetLabel, monthEndIso,
 } from './rules.js';
 import {
   empFromRow, companyFromRow, requestFromRow, runFromRow, itemFromRow,
@@ -398,7 +398,7 @@ export function createSqlReader(getDb, opts = {}) {
     },
     match(month, companyId) {
       const d = db();
-      const rule = calcRulesAt(today());
+      const rule = { ...calcRulesAt(today()), rules: rules.all().map((r) => ({ id: r.id, from: r.effective_from, to: r.effective_to ? new Date(new Date(r.effective_to + 'T00:00:00Z') - 864e5).toISOString().slice(0,10) : '', min: r.min_piasters / 100, max: r.max_piasters / 100, emp: r.emp_bp / 100, er: r.er_bp / 100, source: r.note || '' })) };
       // الموجة 2ج — إصلاح الظل: موظفون بترتيب الإدخال (order:'store')
       // لأن reconAll يدفع عناصر it بترتيب data.emps المُدخلة.
       const emps = employees.list({ companyId, pageSize: 0, order: 'store' });
@@ -573,7 +573,7 @@ export function createSqlReader(getDb, opts = {}) {
     // الموظفون بالشركة، وكشوفها بصفوف موظفيها فقط (nid/code).
     adapter(companyId) {
       const d = db();
-      const rule = calcRulesAt(today());
+      const rule = { ...calcRulesAt(today()), rules: rules.all().map((r) => ({ id: r.id, from: r.effective_from, to: r.effective_to ? new Date(new Date(r.effective_to + 'T00:00:00Z') - 864e5).toISOString().slice(0,10) : '', min: r.min_piasters / 100, max: r.max_piasters / 100, emp: r.emp_bp / 100, er: r.er_bp / 100, source: r.note || '' })) };
       // الموجة 2ج — إصلاح الظل: موظفون بترتيب الإدخال (order:'store')
       // لأن dx.moData يرشّح S.emps بترتيب الإدخال (hires/leaves).
       const emps = employees.list({ companyId, pageSize: 0, order: 'store' });
@@ -587,8 +587,8 @@ export function createSqlReader(getDb, opts = {}) {
         }));
       }
       return {
-        S: { emps, pay, cfg: { emp: rule.emp, er: rule.er, min: rule.min, max: rule.max } },
-        calc: (e) => calc(e, rule),
+        S: { emps, pay, cfg: { emp: rule.emp, er: rule.er, min: rule.min, max: rule.max, rules: rule.rules } },
+        calc: (e, mo) => calc(e, mo ? calcRulesAt(monthEndIso(mo)) : rule),
         insIn,
         PY: () => pay,
       };

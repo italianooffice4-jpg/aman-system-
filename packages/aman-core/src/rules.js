@@ -41,12 +41,12 @@ export function calc(e, rules = DEFAULT_RULES) {
 }
 
 // --- حرفي من index.html:197 (مع emps وrules بدل S) ---
-export function stats(emps, cid, rules = DEFAULT_RULES) {
+export function stats(emps, cid, rules = DEFAULT_RULES, date) {
   const l = emps.filter((e) => !cid || e.cid == cid);
   const ac = l.filter((e) => e.status == 'active');
   let w = 0, a = 0, b = 0;
   ac.forEach((e) => {
-    const r = calc(e, rules);
+    const r = date ? calcAt(e, rules, date) : calc(e, rules);
     w += r.w; a += r.a; b += r.b;
   });
   return { n: l.length, act: ac.length, res: l.length - ac.length, w, a, b, t: a + b };
@@ -116,6 +116,7 @@ export const sheetLabel = (sheet, companies) => sheet.lbl || companyName(compani
 // --- حرفي من index.html:390-398 (مع data وrules بدل S وS.cfg) ---
 // data = { emps, pay, companies }؛ وrules = إعدادات الاشتراك العائمة.
 export function reconAll(data, mo, rules = DEFAULT_RULES) {
+  const reconDate = monthEndIso(mo);
   const bs = (data.pay || []).filter((b) => b.month == mo), rows = [];
   bs.forEach((b) => b.rows.forEach((p) => rows.push({ ...p, pc: sheetLabel(b, data.companies || []) })));
   const bn = {}, bc = {}, bnm = {};
@@ -129,14 +130,14 @@ export function reconAll(data, mo, rules = DEFAULT_RULES) {
   (data.emps || []).forEach((e) => {
     const ps = (e.nid && bn[e.nid]) || (e.code && bc[e.code]) || bnm[nm(e.name)] || [];
     ps.forEach((p) => used.add(p));
-    const ins = insIn(e, mo), exp = ins ? calc(e, rules).a : 0, ded = ps.reduce((a, p) => a + p.ded, 0), pw = ps.reduce((a, p) => Math.max(a, p.wage), 0), pcs = [...new Set(ps.map((p) => p.pc))], add = (t, m) => it.push({ t, e, ps, exp, ded, m, pcs, pw });
+    const ins = insIn(e, mo), exp = ins ? calcAt(e, rules, reconDate).a : 0, ded = ps.reduce((a, p) => a + p.ded, 0), pw = ps.reduce((a, p) => Math.max(a, p.wage), 0), pcs = [...new Set(ps.map((p) => p.pc))], add = (t, m) => it.push({ t, e, ps, exp, ded, m, pcs, pw });
     if (ins) {
       n++; ex += exp;
       if (!ps.length) add('missing', 'مؤمن عليه ولم يرد اسمه في أي كشف من الكشوف المرفوعة');
       else if (!(ded > 0)) add('nod', 'موجود في الكشوف لكن لم يُخصم له تأمين');
       else if (ps.filter((p) => p.ded > 0).length > 1) add('dup', 'خصم تأميني مكرر في أكثر من كشف');
       else if (Math.abs(ded - exp) > TOL) add('diff', ded > exp ? 'الخصم في الكشف أكبر من المستحق' : 'الخصم في الكشف أقل من المستحق');
-      else if (pw > 0 && Math.abs(pw - e.wage) > TOL) add('wage', 'الأجر في الكشف يختلف عن السجل');
+      else if (pw > 0 && Math.abs(pw - wageAt(e, reconDate).wage) > TOL) add('wage', 'الأجر في الكشف يختلف عن السجل');
       else add('ok', 'مطابق');
     } else if (ded > 0) add('extra', 'خصم تأميني على موظف غير مؤمن عليه في هذا الشهر');
   });
@@ -231,4 +232,123 @@ export function validateRules(rules) {
     }
   }
   return problems;
+}
+
+// ── القواعد المؤرخة وسجل الأجر (يناير 2027 وما بعده) ─────────────
+// نموذج واحد عام: cfg.rules فترات سريان، وemp.wageHist فترات أجر.
+// cfg.min/max/emp/er وemp.wage يبقون مرآة للقيمة السارية اليوم للتوافق.
+export const RULES_2027 = { from: '2027-01-01', min: 3200, max: 19300, emp: 11.5, er: 19.25, source: 'منشور الهيئة — قواعد يناير 2027' };
+export const isoDay = (d) => { const x = String(d || '').slice(0, 10); return /^\d{4}-\d{2}$/.test(x) ? monthEndIso(x) : x; };
+export function addDaysIso(iso, n) { const d = new Date(isoDay(iso) + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+export const monthEndIso = (mo) => { const [y, m] = String(mo).slice(0, 7).split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
+export const totalWageOf = (wage, mode, total) => mode === 'manual' && +total > 0 ? Math.round(+total) : Math.round(((+wage || 0) * 1.3) / 10) * 10;
+const ruleVals = (r) => ({ min: +r.min || 0, max: +r.max || 0, emp: +r.emp || 0, er: +r.er || 0 });
+export function normalizeRules(cfg, today) {
+  const c = cfg || {}; const td = isoDay(today) || new Date().toISOString().slice(0, 10);
+  let rows = Array.isArray(c.rules) ? c.rules.filter((r) => r && isoDay(r.from)).map((r) => ({ id: r.id || ('rule-' + isoDay(r.from)), from: isoDay(r.from), to: isoDay(r.to), ...ruleVals(r), source: r.source || '' })) : [];
+  if (!rows.length) {
+    const cur = ruleVals(c); const is27 = cur.min === RULES_2027.min && cur.max === RULES_2027.max && cur.emp === RULES_2027.emp && cur.er === RULES_2027.er;
+    const before = is27 && td >= RULES_2027.from ? { min: 2700, max: 16700, emp: 11, er: 18.75 } : (cur.min || cur.max ? cur : { min: 2700, max: 16700, emp: 11, er: 18.75 });
+    rows = [
+      { id: 'rule-before-2027', from: '2000-01-01', to: '2026-12-31', ...before, source: 'القاعدة السارية قبل يناير 2027' },
+      { id: 'rule-2027', ...RULES_2027, to: '' },
+    ];
+  }
+  rows.sort((a, b) => a.from.localeCompare(b.from));
+  rows.forEach((r, i) => { if (!r.to) r.to = rows[i + 1] ? addDaysIso(rows[i + 1].from, -1) : ''; });
+  return rows;
+}
+export function ruleForDate(cfg, date, today) {
+  const d = isoDay(date) || isoDay(today) || new Date().toISOString().slice(0, 10);
+  const rows = normalizeRules(cfg, today);
+  return rows.find((r) => r.from <= d && (!r.to || r.to >= d)) || (d < rows[0].from ? rows[0] : rows[rows.length - 1]);
+}
+export function ensureDatedRules(cfg, today) {
+  const c = cfg || {}; c.rules = normalizeRules(c, today);
+  const r = ruleForDate(c, today || new Date().toISOString().slice(0, 10), today);
+  Object.assign(c, ruleVals(r)); return c;
+}
+function insertPeriod(rows, row) {
+  const from = isoDay(row.from); const next = rows.filter((r) => isoDay(r.from) > from).sort((a, b) => a.from.localeCompare(b.from))[0];
+  const out = [];
+  for (const r of rows) {
+    if (isoDay(r.from) === from) continue;
+    if (isoDay(r.from) < from && (!r.to || isoDay(r.to) >= from)) out.push({ ...r, to: addDaysIso(from, -1) });
+    else out.push({ ...r });
+  }
+  out.push({ ...row, from, to: next ? addDaysIso(next.from, -1) : '' });
+  return out.sort((a, b) => a.from.localeCompare(b.from));
+}
+export function addRulePeriod(cfg, rule, today) {
+  const c = ensureDatedRules(cfg, today);
+  const row = { id: rule.id || ('rule-' + isoDay(rule.from) + '-' + Date.now().toString(36)), from: isoDay(rule.from), ...ruleVals(rule), source: rule.source || '' };
+  if (!row.from || row.min < 0 || row.max < row.min || row.emp < 0 || row.er < 0) throw new Error('قاعدة غير صالحة');
+  c.rules = insertPeriod(c.rules, row); return ensureDatedRules(c, today);
+}
+export function correctRulePeriod(cfg, id, patch, today) {
+  const c = ensureDatedRules(cfg, today); const r = c.rules.find((x) => x.id === id);
+  if (!r) throw new Error('القاعدة غير موجودة');
+  Object.assign(r, ruleVals({ ...r, ...patch })); if (patch.source != null) r.source = patch.source;
+  return ensureDatedRules(c, today);
+}
+export function ensureWageHist(emp, baseDate) {
+  const e = emp || {}; let rows = Array.isArray(e.wageHist) ? e.wageHist.filter((r) => r && isoDay(r.from)).map((r) => ({ from: isoDay(r.from), to: isoDay(r.to), wage: +r.wage || 0, totalMode: r.totalMode === 'manual' ? 'manual' : 'auto', total: totalWageOf(r.wage, r.totalMode, r.total), reason: r.reason || '', source: r.source || '' })) : [];
+  if (!rows.length) {
+    const from = e.start && e.start > (baseDate || '2026-12-01') ? isoDay(e.start) : (baseDate || '2026-12-01');
+    rows = [{ from, to: '', wage: +e.wage || 0, totalMode: 'auto', total: totalWageOf(e.wage), reason: 'الأجر المعروف عند بدء سجل الأجر', source: 'ترحيل ديسمبر 2026' }];
+  }
+  rows.sort((a, b) => a.from.localeCompare(b.from));
+  rows.forEach((r, i) => { if (!r.to && rows[i + 1]) r.to = addDaysIso(rows[i + 1].from, -1); });
+  e.wageHist = rows; return e;
+}
+export function wageAt(emp, date, today) {
+  const e = ensureWageHist(emp); const d = isoDay(date) || isoDay(today) || new Date().toISOString().slice(0, 10);
+  const hit = e.wageHist.find((r) => r.from <= d && (!r.to || r.to >= d));
+  if (hit) return { ...hit, known: true };
+  const fallback = d < e.wageHist[0].from ? e.wageHist[0] : e.wageHist[e.wageHist.length - 1];
+  return { ...fallback, known: false };
+}
+export function setWagePeriod(emp, period, today) {
+  const e = ensureWageHist(emp); const from = isoDay(period.from);
+  if (!from || !(+period.wage >= 0)) throw new Error('فترة أجر غير صالحة');
+  const row = { from, wage: +period.wage || 0, totalMode: period.totalMode === 'manual' ? 'manual' : 'auto', total: totalWageOf(period.wage, period.totalMode, period.total), reason: period.reason || '', source: period.source || '' };
+  e.wageHist = insertPeriod(e.wageHist, row);
+  e.wage = wageAt(e, today || new Date().toISOString().slice(0, 10), today).wage;
+  return e;
+}
+export function calcAt(emp, cfg, date, today) {
+  const d = isoDay(date) || isoDay(today) || new Date().toISOString().slice(0, 10);
+  const wp = wageAt(emp, d, today); const rule = ruleForDate(cfg, d, today);
+  const w = Math.min(Math.max(wp.wage, rule.min), rule.max || wp.wage);
+  return { w, a: w * rule.emp / 100, b: w * rule.er / 100, rawWage: wp.wage, total: wp.total, totalMode: wp.totalMode, wageFrom: wp.from, wageKnown: wp.known, wageReason: wp.reason, wageSource: wp.source, rule, date: d };
+}
+export function transitionPreview(emps, cfg, fromDate, today) {
+  const from = isoDay(fromDate) || RULES_2027.from; const beforeDate = addDaysIso(from, -1);
+  const rows = (emps || []).filter((e) => e.status === 'active' || (!e.end || e.end >= from)).map((e) => {
+    const before = calcAt(e, cfg, beforeDate, today), after = calcAt(e, cfg, from, today);
+    return { e, before, after, diff: (after.a + after.b) - (before.a + before.b), belowMin: after.rawWage < after.rule.min };
+  });
+  const affected = rows.filter((r) => r.belowMin);
+  return { from, rows, affected, beforeTotal: rows.reduce((s, r) => s + r.before.a + r.before.b, 0), afterTotal: rows.reduce((s, r) => s + r.after.a + r.after.b, 0), diff: rows.reduce((s, r) => s + r.diff, 0) };
+}
+export function importPayrollWageHistory(emps, pay, today) {
+  let added = 0, matched = 0, skipped = 0;
+  const byNid = new Map(); (emps || []).forEach((e) => { const n = String(e.nid || '').replace(/\D/g, ''); if (n) byNid.set(n, [...(byNid.get(n) || []), e]); });
+  const sheets = [...(pay || [])].sort((a, b) => String(a.month).localeCompare(String(b.month)));
+  for (const sheet of sheets) {
+    if (!/^\d{4}-\d{2}/.test(String(sheet.month || ''))) continue;
+    for (const row of sheet.rows || []) {
+      const nid = String(row.nid || '').replace(/\D/g, ''); const list = nid ? byNid.get(nid) : null;
+      if (!list || list.length !== 1 || !(+row.wage > 0)) { skipped++; continue; }
+      const e = list[0]; matched++; const from = String(sheet.month).slice(0, 7) + '-01'; const cur = wageAt(e, from, today);
+      if (cur.known && cur.wage === +row.wage) { skipped++; continue; }
+      setWagePeriod(e, { from, wage: +row.wage, totalMode: 'auto', reason: 'استيراد تاريخي من كشف مرتبات', source: 'كشف مرتبات ' + String(sheet.month).slice(0, 7) }, today); added++;
+    }
+  }
+  return { added, matched, skipped };
+}
+export function ensureDatedData(data, today) {
+  const d = data || {}; d.cfg = ensureDatedRules(d.cfg || {}, today);
+  (d.emps || []).forEach((e) => { ensureWageHist(e); e.wage = wageAt(e, today || new Date().toISOString().slice(0, 10), today).wage; });
+  return d;
 }

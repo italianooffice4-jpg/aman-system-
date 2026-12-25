@@ -6,7 +6,7 @@
 // المؤرخة (تغيير cfg يغلق الصف المفتوح ويفتح صفًا جديدًا في المرآة).
 // لا تستدعي save() بنفسها أبدًا — التطبيق يستدعيها كالمعتاد، والمرآة
 // تتبع عبر خطاف save(). كل دالة تعيد {ok:true,...} أو {ok:false,error}.
-import { toPiasters } from './rules.js';
+import { toPiasters, setWagePeriod, ensureWageHist } from './rules.js';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const hasAtMostTwoDecimals = (v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-9;
@@ -30,7 +30,7 @@ export function addEmployee(S, emp, opts = {}) {
   if (emp.cid && !findCompany(S, emp.cid)) return { ok: false, error: `لا توجد شركة بالمعرف ${emp.cid}` };
   const id = emp.id || (typeof opts.uidFn === 'function' ? opts.uidFn() : `emp-${Date.now()}`);
   if (findEmp(S, id)) return { ok: false, error: `موظف بالمعرف ${id} موجود بالفعل` };
-  const row = { ...emp, id, wage: emp.wage ?? 0, status: emp.status || 'active' };
+  const row = { ...emp, id, wage: emp.wage ?? 0, status: emp.status || 'active' }; ensureWageHist(row, row.start && row.start > '2026-12-01' ? row.start : undefined);
   (S.emps || (S.emps = [])).push(row);
   return { ok: true, id, employee: row };
 }
@@ -40,7 +40,7 @@ export function setEmployeeWage(S, id, newWage) {
   const w = validateWage(newWage);
   if (!w.ok) return w;
   const before = { wage: e.wage };
-  e.wage = newWage;
+  setWagePeriod(e, { from: new Date().toISOString().slice(0,10), wage: newWage, reason: 'تعديل أجر', source: 'ملف الموظف' });
   return { ok: true, before, after: { wage: newWage } };
 }
 export function updateEmployee(S, id, patch) {
@@ -54,7 +54,8 @@ export function updateEmployee(S, id, patch) {
     return { ok: false, error: `لا توجد شركة بالمعرف ${patch.cid}` };
   }
   const before = { wage: e.wage, cid: e.cid, status: e.status };
-  Object.assign(e, patch);
+  const wagePatch = patch.wage; Object.assign(e, patch);
+  if (wagePatch !== undefined && wagePatch !== before.wage) setWagePeriod(e, { from: new Date().toISOString().slice(0,10), wage: wagePatch, reason: 'تعديل أجر', source: 'ملف الموظف' });
   return { ok: true, before, after: { wage: e.wage, cid: e.cid, status: e.status } };
 }
 export function resignEmployee(S, id, opts = {}) {
