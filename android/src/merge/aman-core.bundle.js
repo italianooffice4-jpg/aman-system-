@@ -634,9 +634,19 @@ var amanCore = (() => {
     });
     return rows;
   }
+  var _ruleCache = /* @__PURE__ */ new WeakMap();
   function ruleForDate(cfg, date, today) {
     const d = isoDay(date) || isoDay(today) || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-    const rows = normalizeRules(cfg, today);
+    let rows = null;
+    if (cfg && typeof cfg === "object") {
+      const sig = JSON.stringify(cfg.rules || null) + "|" + cfg.min + "|" + cfg.max + "|" + cfg.emp + "|" + cfg.er;
+      const hit = _ruleCache.get(cfg);
+      if (hit && hit.sig === sig) rows = hit.rows;
+      else {
+        rows = normalizeRules(cfg, today);
+        _ruleCache.set(cfg, { sig, rows });
+      }
+    } else rows = normalizeRules(cfg, today);
     return rows.find((r) => r.from <= d && (!r.to || r.to >= d)) || (d < rows[0].from ? rows[0] : rows[rows.length - 1]);
   }
   function ensureDatedRules(cfg, today) {
@@ -3861,14 +3871,18 @@ ${JSON.stringify(sortDeep(rest))}`);
     const activeIn = (mo) => S.emps.filter((e) => insIn2(e, mo));
     const moData = (ms) => {
       return ms.map((mo) => {
-        const l = activeIn(mo), w = l.reduce((s, e) => s + calc2(e, mo).w, 0);
+        const l = activeIn(mo);
+        let w = 0, tot = 0, exp = 0;
+        for (const e of l) {
+          const c = calc2(e, mo);
+          w += c.w;
+          tot += c.a + c.b;
+          exp += c.a;
+        }
         const pd0 = /* @__PURE__ */ new Date(mo + "-01T00:00:00"), pm = new Date(pd0.getFullYear(), pd0.getMonth() - 1, 1), pmo = pm.getFullYear() + "-" + pad(pm.getMonth() + 1);
         const hires = S.emps.filter((e) => monthKey(e.start) === mo), leaves = S.emps.filter((e) => e.status != "active" && monthKey(e.end) === pmo);
         const pb = PY().filter((b) => payMo(b.month) === mo);
-        return { mo, cnt: l.length, wage: w, tot: l.reduce((s, e) => {
-          const c = calc2(e, mo);
-          return s + c.a + c.b;
-        }, 0), hires, leaves, exp: l.reduce((s, e) => s + calc2(e, mo).a, 0), act: pb.length ? pb.reduce((s, b) => s + b.rows.reduce((x, r) => x + (+r.ded || 0), 0), 0) : null, hasPay: pb.length > 0 };
+        return { mo, cnt: l.length, wage: w, tot, hires, leaves, exp, act: pb.length ? pb.reduce((s, b) => s + b.rows.reduce((x, r) => x + (+r.ded || 0), 0), 0) : null, hasPay: pb.length > 0 };
       });
     };
     const delta = (c, p, money) => {
@@ -8234,9 +8248,6 @@ html.pv .msheet{background:#fff;margin:0 auto 8mm;padding:10mm;box-shadow:0 2px 
       const tasks = Array.isArray(data.tasks) ? data.tasks : [];
       const pay = Array.isArray(data.pay) ? data.pay : [];
       const comp = {};
-      (data.cfg && data.cfg.rules || []).forEach((r) => {
-        if (r) lines.push(`\u0642\u0627\u0639\u062F\u0629 \u0627\u0634\u062A\u0631\u0627\u0643 \u0645\u0624\u0631\u062E\u0629: \u0645\u0646 ${safeStr(r.from)} \u0625\u0644\u0649 ${safeStr(r.to || "\u0645\u0641\u062A\u0648\u062D\u0629")} | \u062D\u062F \u0623\u062F\u0646\u0649 ${+r.min || 0} | \u062D\u062F \u0623\u0642\u0635\u0649 ${+r.max || 0} | \u0639\u0627\u0645\u0644 ${+r.emp || 0}% | \u0634\u0631\u0643\u0629 ${+r.er || 0}%`);
-      });
       companies.forEach((c) => {
         if (c && c.id) comp[c.id] = aiComId(c.id);
       });
