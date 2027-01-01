@@ -1,0 +1,28 @@
+// اختبار خزنة الأسرار بخلفية وهمية: لا قيم نصية على القرص، الواجهة لا تقرأ القيمة، أسماء/قيم مرفوضة، حذف، طابور، إعادة التشفير.
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url); const { Vault } = require('../../secrets.js');
+let ok = 0, bad = 0; const chk = (n, c, x = '') => { if (c) { ok++; console.log('✔', n); } else { bad++; console.log('✘', n, x); } };
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vault-')), file = path.join(dir, 's.json');
+const xor = (b) => Buffer.from([...Buffer.from(b)].map((x) => x ^ 0x5a));
+let avail = true, reenc = false, tmpOut = false;
+const backend = { available: async () => avail, encrypt: async (s) => xor(s), decrypt: async (b) => ({ result: xor(b).toString(), shouldReEncrypt: reenc, isTemporarilyUnavailable: tmpOut }) };
+const v = new Vault(file, backend);
+chk('حفظ مفتاح', (await v.set('ai.claude', 'sk-ant-SECRET-123')).ok);
+chk('has يرجع true بلا كشف القيمة', v.has('ai.claude') === true && v.has('ai.openai') === false);
+const raw = fs.readFileSync(file, 'utf8');
+chk('الملف على القرص لا يحوي المفتاح نصًا', !raw.includes('SECRET') && !raw.includes('sk-ant'), raw);
+chk('قراءة داخلية (للعملية الرئيسية) تعيد القيمة', (await v.get('ai.claude')) === 'sk-ant-SECRET-123');
+chk('نسخة جديدة من الخزنة تقرأ نفس الملف', (await new Vault(file, backend).get('ai.claude')) === 'sk-ant-SECRET-123');
+chk('اسم غير صالح مرفوض (مسار/رموز)', !(await v.set('../x', 'a')).ok && !(await v.set('a b', 'a')).ok && (await v.get('../x')) === '');
+chk('قيمة فارغة أو ضخمة مرفوضة', !(await v.set('k1', '')).ok && !(await v.set('k1', 'x'.repeat(5000))).ok);
+avail = false; const r = await v.set('ai.openai', 'sk-1'); chk('التشفير غير متاح ⇒ يرفض ولا يحفظ نصًا صريحًا', !r.ok && r.unavailable && !v.has('ai.openai'));
+avail = true;
+await Promise.all([v.set('a1', 'v1'), v.set('a2', 'v2'), v.set('a3', 'v3'), v.set('a4', 'v4')]);
+chk('كتابات متزامنة لا تضيع (طابور)', ['a1', 'a2', 'a3', 'a4'].every((k) => v.has(k)) && JSON.parse(fs.readFileSync(file, 'utf8')).items.a4);
+tmpOut = true; chk('غير متاح مؤقتًا ⇒ قيمة فارغة لا خطأ', (await v.get('ai.claude')) === ''); tmpOut = false;
+reenc = true; const before = JSON.parse(fs.readFileSync(file, 'utf8')).items['ai.claude'].t; await new Promise((r) => setTimeout(r, 5));
+await v.get('ai.claude'); chk('shouldReEncrypt ⇒ يعيد التشفير', JSON.parse(fs.readFileSync(file, 'utf8')).items['ai.claude'].t > before); reenc = false;
+await v.delete('ai.claude'); chk('حذف', !v.has('ai.claude') && (await v.get('ai.claude')) === '');
+fs.writeFileSync(file, '{ملف تالف'); chk('ملف تالف ⇒ خزنة فارغة بلا استثناء', !(await new Vault(file, backend).status()).count);
+fs.rmSync(dir, { recursive: true, force: true });
+console.log(`\n${ok} نجح • ${bad} فشل`); process.exit(bad ? 1 : 0);

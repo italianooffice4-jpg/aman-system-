@@ -1,0 +1,48 @@
+{
+  "backfillCounts555": {
+    "companies": 7,
+    "employees": 555,
+    "employee_moves": 15,
+    "entry_requests": 71,
+    "payroll_runs": 2,
+    "payroll_items": 400,
+    "tasks": 12,
+    "vehicles": 6,
+    "insurance_rules": 1,
+    "users": 0,
+    "audit_log": 50
+  },
+  "backfill555ms": 114,
+  "backfillCountsSmall": {
+    "companies": 2,
+    "employees": 3,
+    "employee_moves": 1,
+    "entry_requests": 2,
+    "payroll_runs": 2,
+    "payroll_items": 3,
+    "tasks": 2,
+    "vehicles": 1,
+    "insurance_rules": 1,
+    "users": 0,
+    "audit_log": 8
+  },
+  "genesisSmall": {
+    "migrated": 8,
+    "truncated_before": 1796000000000
+  },
+  "lgCalls": {
+    "desktop": 50,
+    "android": 50
+  },
+  "bundleSourceHash": "d86e6d59c72c082c",
+  "migrations": [
+    "0000_nice_dormammu.sql",
+    "0001_tricky_micromax.sql",
+    "0002_wakeful_thanos.sql",
+    "0003_mysterious_norrin_radd.sql",
+    "0004_rainy_talkback.sql",
+    "0005_fts5_trigram.sql",
+    "0006_outbox.sql",
+    "0007_outbox_base.sql"
+  ]
+}

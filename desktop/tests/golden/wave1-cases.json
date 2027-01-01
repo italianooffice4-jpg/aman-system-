@@ -1,0 +1,193 @@
+{
+  "delays": [
+    {
+      "d": 0,
+      "n": 0
+    },
+    {
+      "d": 0,
+      "n": 1
+    },
+    {
+      "d": 0,
+      "n": 2
+    },
+    {
+      "d": 30,
+      "n": 3
+    },
+    {
+      "d": 30,
+      "n": 4
+    },
+    {
+      "d": 900,
+      "n": 5
+    },
+    {
+      "d": 900,
+      "n": 6
+    },
+    {
+      "d": 900,
+      "n": 7
+    },
+    {
+      "d": 3600,
+      "n": 8
+    },
+    {
+      "d": 3600,
+      "n": 9
+    },
+    {
+      "d": 7200,
+      "n": 10
+    },
+    {
+      "d": 10800,
+      "n": 11
+    },
+    {
+      "d": 14400,
+      "n": 12
+    },
+    {
+      "d": 43200,
+      "n": 20
+    },
+    {
+      "d": 86400,
+      "n": 1000
+    }
+  ],
+  "meta": {
+    "iters": 150000,
+    "maxDelaySeconds": 86400,
+    "note": "بيانات وهمية تمامًا — كلمات سر اختبارية فقط، لا علاقة لها بأي حساب حقيقي",
+    "rememberDays": 7,
+    "tag": "pbkdf2$150000$"
+  },
+  "passwords": [
+    {
+      "format": "pbkdf2",
+      "name": "pbkdf2 correct",
+      "needsUpgrade": false,
+      "ok": true,
+      "pw": "s3cret-xyz",
+      "salt": "aabbccddeeff00112233445566778899",
+      "storedPw": "s3cret-xyz"
+    },
+    {
+      "format": "pbkdf2",
+      "name": "pbkdf2 wrong",
+      "needsUpgrade": false,
+      "ok": false,
+      "pw": "wrong-pw",
+      "salt": "aabbccddeeff00112233445566778899",
+      "storedPw": "s3cret-xyz"
+    },
+    {
+      "format": "sha256",
+      "name": "legacy sha256 correct",
+      "needsUpgrade": true,
+      "ok": true,
+      "pw": "old-pass-1",
+      "salt": "00112233445566778899aabbccddeeff",
+      "storedPw": "old-pass-1"
+    },
+    {
+      "format": "sha256",
+      "name": "legacy sha256 wrong",
+      "needsUpgrade": true,
+      "ok": false,
+      "pw": "nope",
+      "salt": "00112233445566778899aabbccddeeff",
+      "storedPw": "old-pass-1"
+    },
+    {
+      "format": "djb2",
+      "name": "legacy djb2 correct",
+      "needsUpgrade": true,
+      "ok": true,
+      "pw": "djb-pass",
+      "salt": "ffeeddccbbaa99887766554433221100",
+      "storedPw": "djb-pass"
+    },
+    {
+      "format": "djb2",
+      "name": "legacy djb2 wrong",
+      "needsUpgrade": true,
+      "ok": false,
+      "pw": "nope",
+      "salt": "ffeeddccbbaa99887766554433221100",
+      "storedPw": "djb-pass"
+    },
+    {
+      "format": "unknown",
+      "name": "unknown format",
+      "needsUpgrade": false,
+      "ok": false,
+      "pw": "whatever",
+      "salt": "aabbccddeeff00112233445566778899",
+      "storedPw": "whatever"
+    },
+    {
+      "format": "empty",
+      "name": "empty hash",
+      "needsUpgrade": false,
+      "ok": false,
+      "pw": "whatever",
+      "salt": "aabbccddeeff00112233445566778899",
+      "storedPw": "whatever"
+    }
+  ],
+  "sessions": [
+    {
+      "name": "remember valid",
+      "now": 1700000000000,
+      "s": {
+        "exp": 2000000000000,
+        "sv": 2,
+        "u": "ashraf"
+      },
+      "want": "ok"
+    },
+    {
+      "name": "remember expired",
+      "now": 1700000000000,
+      "s": {
+        "exp": 1000000000000,
+        "sv": 2,
+        "u": "ashraf"
+      },
+      "want": "expired"
+    },
+    {
+      "name": "remember exactly at expiry",
+      "now": 1700000000000,
+      "s": {
+        "exp": 1700000000000,
+        "sv": 2,
+        "u": "ashraf"
+      },
+      "want": "expired"
+    },
+    {
+      "name": "no expiry session",
+      "now": 1700000000000,
+      "s": {
+        "exp": 0,
+        "sv": 2,
+        "u": "ashraf"
+      },
+      "want": "ok"
+    },
+    {
+      "name": "null session",
+      "now": 1700000000000,
+      "s": null,
+      "want": "none"
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+/* ===================================================================
+   2) شريط الإجراءات السريعة (Navbar) أعلى الشاشة — منطوٍ ويتوسع بالماوس
+   (15.11.32: رجع الانطواء كما اتُّفق أصلاً حتى لا يغطي خانات الشاشة،
+   بلا اهتزاز: بلا تأخير انتقالات، والتوسع أكبر من المنطوي في كل اتجاه
+   فيبقى مؤشر الماوس داخل الشريط فلا يتذبذب فتحاً وغلقاً)
+   =================================================================== */
+.dv-quick, .hq, .dq-grid { display: none !important; }
+/* الشريط مركّب ⇒ أخفِ الـ dock السفلي (يعود لو أوقف المستخدم الشريط ins_nav=0) */
+body.fxn-on .fxdock-wrap, body.fxn-on .fxd-hint { display: none !important; }
+.gsb.fxn-hide { display: none !important; }
+.fxnav-slot { position: relative; flex: 1; min-width: 0; height: 44px; margin-inline: auto 6px; z-index: 30; }
+.fxnav {
+  --D: 38px; --acc: #6ee7ff;
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+  display: inline-flex; align-items: flex-start; gap: 2px; direction: rtl; box-sizing: border-box;
+  padding: 3px 6px; border-radius: 22px; user-select: none; -webkit-user-select: none; white-space: nowrap;
+  background: linear-gradient(180deg, rgba(40,44,62,.92), rgba(18,20,32,.96));
+  border: 1px solid rgba(255,255,255,.09);
+  box-shadow: 0 6px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);
+  transition: box-shadow .25s ease, padding .25s ease, border-radius .25s ease;
+}
+:root[data-theme="light"] .fxnav {
+  background: linear-gradient(180deg, #f8fafc, #e9eef5); border-color: #d3dcea;
+  box-shadow: 0 6px 16px rgba(30,40,80,.12), inset 0 1px 0 rgba(255,255,255,.65);
+}
+.fxnav:hover, .fxnav:focus-within, .fxnav.open {
+  padding: 8px 8px 9px; border-radius: 26px;
+  box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08);
+}
+:root[data-theme="light"] .fxnav:hover, :root[data-theme="light"] .fxnav:focus-within, :root[data-theme="light"] .fxnav.open { box-shadow: 0 16px 34px rgba(30,40,80,.2); }
+
+.fxn-it {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0;
+  min-width: 38px; padding: 0 3px; border: 0; background: none; cursor: pointer; font: inherit; color: #9aa3b8;
+  -webkit-tap-highlight-color: transparent; transition: color .25s, gap .25s ease;
+}
+:root[data-theme="light"] .fxn-it { color: #64708a; }
+.fxnav:hover .fxn-it, .fxnav:focus-within .fxn-it, .fxnav.open .fxn-it { gap: 5px; }
+
+.fxn-ic {
+  width: var(--D); height: var(--D); box-sizing: border-box; display: grid; place-items: center; border-radius: 999px;
+  border: 2px solid transparent; color: inherit; transition: color .25s, border-color .25s, box-shadow .25s, background .25s, transform .25s, filter .25s;
+}
+.fxn-ic svg { width: 21px; height: 21px; }
+/* إضاءة الأيقونة عند مرور الماوس (أو التركيز بلوحة المفاتيح) */
+.fxn-it:hover, .fxn-it:focus-visible, .fxn-search:focus-within { color: var(--acc); }
+.fxn-it:hover .fxn-ic, .fxn-it:focus-visible .fxn-ic, .fxn-search:focus-within .fxn-ic {
+  border-color: var(--acc); transform: translateY(-1px);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--acc) 55%, transparent), inset 0 0 12px color-mix(in srgb, var(--acc) 35%, transparent);
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--acc) 16%, transparent), transparent 70%);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--acc) 65%, transparent));
+}
+.fxn-it:focus-visible { outline: none; }
+/* التسميات مخفية منطوية وتظهر عند التوسع — بلا تأخير (التأخير كان يهزّ الشريط) */
+.fxn-lb {
+  display: block; max-width: 0; max-height: 0; opacity: 0; overflow: hidden; white-space: nowrap;
+  font-size: 12px; font-weight: 600; letter-spacing: .1px;
+  transition: max-width .25s ease, max-height .25s ease, opacity .18s ease;
+}
+.fxnav:hover .fxn-lb, .fxnav:focus-within .fxn-lb, .fxnav.open .fxn-lb { max-width: 170px; max-height: 20px; opacity: 1; }
+
+/* خانة البحث بجانب أيقونتها، منطوية بعرض صفر وتتوسع مع الشريط */
+.fxn-search { flex-direction: row; align-items: center; gap: 4px; }
+.fxn-sw { line-height: 0; max-width: 0; opacity: 0; overflow: hidden; transition: max-width .25s ease, opacity .18s ease; }
+.fxnav:hover .fxn-sw, .fxnav:focus-within .fxn-sw, .fxnav.open .fxn-sw { max-width: 150px; opacity: 1; }
+.fxn-in {
+  width: 124px; height: 30px; box-sizing: border-box; padding: 0 8px; margin: 0; font: inherit; font-size: 12px; font-weight: 600; line-height: 30px;
+  color: var(--tx, #e5e7ef); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 8px; outline: none;
+  transition: border-color .2s, box-shadow .2s, background .2s;
+}
+:root[data-theme="light"] .fxn-in { background: #f8fafc; border-color: #c9d3e2; color: #1e293b; }
+.fxn-in::placeholder { color: #8b93a7; font-weight: 500; }
+.fxn-in:focus { border-color: var(--acc); box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 45%, transparent); }
+
+/* زر الميك داخل مربع بحث الشريط (15.11.22 — أندرويد فقط): بجانب الخانة لا زرار عائم.
+   .fxn-sw صف مرن (خانة + ميك)؛ مع الميك تصغر الخانة حتى لا يُقصّ الزر عند اتساع الشريط. */
+.fxn-sw { display: inline-flex; align-items: center; gap: 4px; }
+.fxn-mic { flex: 0 0 auto; width: 22px; height: 22px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; display: grid; place-items: center; border-radius: 8px; -webkit-tap-highlight-color: transparent; }
+.fxn-mic svg { width: 15px; height: 15px; display: block; }
+.fxn-mic:hover, .fxn-mic:focus-visible { color: var(--acc); outline: none; }
+.fxn-search.has-mic .fxn-in { width: 100px; }
+.fxnav:hover .fxn-search.has-mic .fxn-sw, .fxnav:focus-within .fxn-search.has-mic .fxn-sw, .fxnav.open .fxn-search.has-mic .fxn-sw { max-width: 134px; }
+
+
+@media (max-width: 700px) {   /* الشاشات الضيقة: صف كامل العرض في أعلى الهيدر دائماً */
+  .fxnav-slot { flex: 1 1 100%; order: -1; height: auto; margin: 0; min-width: 0; }
+  /* 15.11.34: بلا أي انتقالات على الموبايل — التوسع/التركيز فوري فلا تتأخر
+     خانة البحث عن إظهار ما يُكتب، ولا يتحرك الشريط أثناء الكتابة.
+     والشريط محصور بعرض الشاشة (max-width) فلا يفيض عن الحواف. */
+  .fxnav, .fxnav:hover, .fxnav:focus-within, .fxnav.open {
+    position: static; transform: none; display: flex; width: 100%; max-width: 100%;
+    justify-content: space-between; padding: 6px 4px; transition: none; overflow: hidden;
+  }
+  .fxn-it { padding: 0 2px; gap: 4px; flex: 1 1 0; min-width: 0; transition: none; }
+  .fxn-ic { width: 32px; height: 32px; transition: none; }
+  .fxn-ic svg { width: 19px; height: 19px; }
+  .fxn-lb { max-width: 100%; max-height: 32px; opacity: 1; color: inherit; font-size: 10.5px; white-space: normal; text-align: center; line-height: 1.25; transition: none; }
+  /* عنصر البحث أوسع من باقي العناصر، وخانته تنكمش داخل عموده (min-width:0)
+     بدل عرض ثابت 60px كان يدفعها نصفها خارج الشاشة (x=0 عند 412، x=-9 عند 360) */
+  /* خانة البحث تحت أيقونة العدسة (كما اتُّفق)، والمايك بجانب الخانة نفسها */
+  .fxn-search { flex: 2.2 1 0; min-width: 0; flex-direction: column; align-items: center; }
+  .fxn-sw { max-width: none; opacity: 1; overflow: hidden; flex: 0 0 auto; width: 100%; min-width: 0; transition: none; }
+  .fxn-mic { width: 26px; height: 30px; }
+  .fxn-in { width: auto; flex: 1 1 auto; min-width: 0; }
+  .fxn-search.has-mic .fxn-in { flex: 1 1 auto; min-width: 0; width: auto; }
+  /* الشاشات الضيقة: توسيع الحقل عند التركيز (134px) كان يفيض عن العمود (61px)
+     فينزلق الميك خارج الشاشة (x=-16) بعد أول بحث صوتي — أبقِ الحقل داخل العمود.
+     (قاعدة .fxn-sw الخاصة أعلى تخصيصاً (0,5,0) من قاعدة .fxn-lb العامة،
+     فلا بد من إلغائها هي أيضاً بنفس التخصيص.) */
+  .fxnav:hover .fxn-lb, .fxnav:focus-within .fxn-lb, .fxnav.open .fxn-lb { max-width: 100%; }
+  .fxnav:hover .fxn-search.has-mic .fxn-sw, .fxnav:focus-within .fxn-search.has-mic .fxn-sw, .fxnav.open .fxn-search.has-mic .fxn-sw { max-width: 100%; }
+}
+
+/* عند تفعيل الشريط (تضيف aman-navbar.js الصنف fxn-dups على #act): أزرار #act
+   المكررة لفعلٍ في الشريط تُخفى، ويبقى غير المكرر (استيراد Excel، طباعة/تصدير،
+   شركة/مهمة/سيارة جديدة) — فلا يظهر صف أزرار مكرر بجانب الشريط ولا يُفقد أي فعل.
+   إن كان الشريط موقوفاً (ins_nav=0) لا يُضاف الصنف فتبقى كل أزرار #act. */
+#act.fxn-dups .btn[onclick*="editE()"],
+#act.fxn-dups .btn[onclick*="editQ()"],
+#act.fxn-dups .btn[onclick*="impP()"] { display: none !important; }
+
+@media print { .fxnav-slot { display: none !important; } }

@@ -1,0 +1,18 @@
+import { createRequire } from 'node:module'; import path from 'node:path';
+const require = createRequire(import.meta.url); const S = require('../../security.js');
+let ok = 0, bad = 0; const chk = (n, c, x = '') => { if (c) { ok++; console.log('✔', n); } else { bad++; console.log('✘', n, x); } };
+chk('IPC: صفحة التطبيق موثوقة', S.trustedSender('app://aman/index.html'));
+chk('IPC: غير موثوق: https/file/about/blob/نطاق آخر', !['https://aman/x', 'file:///c:/x.html', 'about:blank', 'blob:app://aman/1', 'app://evil/index.html', '', 'not a url', undefined].some((u) => S.trustedSender(u)));
+chk('فتح مستند: PDF وصور وExcel مقبولة', ['a.pdf', 'صورة.JPG', 'كشف.xlsx', 'x.docx'].every((n) => S.safeDocName(n).ok));
+chk('فتح مستند: تنفيذية/سكربتات مرفوضة', ['a.exe', 'a.bat', 'a.cmd', 'a.ps1', 'a.lnk', 'a.js', 'a.vbs', 'a.msi', 'a.hta', 'a.scr', 'a.jar', 'a.com', 'a.reg', 'a.url', 'a'].every((n) => !S.safeDocName(n).ok));
+chk('فتح مستند: الامتداد المزدوج a.pdf.exe مرفوض و a.exe.pdf مقبول كـ pdf', !S.safeDocName('a.pdf.exe').ok && S.safeDocName('a.exe.pdf').ok);
+chk('فتح مستند: ملف بنقطة بادئة/نقطة أخيرة (.exe. / "a.exe ")', !S.safeDocName('.exe').ok && !S.safeDocName('a.exe.').ok && !S.safeDocName('a.exe ').ok);
+const dn = S.safeDocName('..\\..\\evil.pdf');
+chk('فتح مستند: يُنظَّف الاسم من الفواصل (لا خروج من مجلد المؤقت)', dn.ok && !/[\\/]/.test(dn.name) && !dn.name.startsWith('.'), JSON.stringify(dn));
+chk('عنوان خدمة: http/https فقط وبلا بيانات اعتماد', S.cleanServiceUrl('http://localhost:11434/') === 'http://localhost:11434' && S.cleanServiceUrl('file:///etc/passwd') === null && S.cleanServiceUrl('http://u:p@h/') === null && S.cleanServiceUrl('javascript:alert(1)') === null && S.cleanServiceUrl('ftp://h/') === null);
+chk('عنوان خدمة: الافتراضي يُستعمل عند الفراغ', S.cleanServiceUrl('', 'http://localhost:11434') === 'http://localhost:11434');
+chk('تنقل: التطبيق مسموح، الخارج خارجي، الباقي ممنوع', S.navDecision('app://aman/index.html') === 'allow' && S.navDecision('https://x.com') === 'external' && S.navDecision('file:///c:/a') === 'deny' && S.navDecision('javascript:alert(1)') === 'deny' && S.navDecision('data:text/html,x') === 'deny' && S.navDecision('app://evil/') === 'deny');
+chk('أذونات: الإشعارات والحافظة مسموحة، الكاميرا والموقع مرفوضة', S.permAllowed('notifications') && !['media', 'geolocation', 'midi', 'usb', 'serial', 'hid', 'openExternal'].some(S.permAllowed));
+chk('within: يمنع .. وجذر شقيق', S.within('/app', '/app/a/b') && !S.within('/app', '/app/../etc') && !S.within('/app', '/app-evil/x') && !S.within('/app', '/app'));
+chk('CSP: تحوي object-src none وbase-uri none وframe-ancestors none ولا wildcard للنصوص', ["object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'"].every((x) => S.CSP.includes(x)) && !/script-src[^;]*\*/.test(S.CSP));
+console.log(`\n${ok} نجح • ${bad} فشل`); process.exit(bad ? 1 : 0);

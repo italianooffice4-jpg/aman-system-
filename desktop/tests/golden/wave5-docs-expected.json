@@ -1,0 +1,19 @@
+{
+  "accuracy": {
+    "classification": 1,
+    "duplicate": 1,
+    "extraction": 1,
+    "overall": 1
+  },
+  "casesSha256": "6418027d93a3fdbe004d9a16867590e2ef159a035c64a7b2aec2c2b0a738704f",
+  "counts": {
+    "classification": 10,
+    "duplicate": 5,
+    "extraction": 10,
+    "total": 15
+  },
+  "failures": [],
+  "thresholds": {
+    "docs": 0.9
+  }
+}

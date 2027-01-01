@@ -1,0 +1,148 @@
+{
+  "delays": [
+    {
+      "d": 0,
+      "n": 0
+    },
+    {
+      "d": 0,
+      "n": 1
+    },
+    {
+      "d": 0,
+      "n": 2
+    },
+    {
+      "d": 30,
+      "n": 3
+    },
+    {
+      "d": 30,
+      "n": 4
+    },
+    {
+      "d": 900,
+      "n": 5
+    },
+    {
+      "d": 900,
+      "n": 6
+    },
+    {
+      "d": 900,
+      "n": 7
+    },
+    {
+      "d": 3600,
+      "n": 8
+    },
+    {
+      "d": 3600,
+      "n": 9
+    },
+    {
+      "d": 7200,
+      "n": 10
+    },
+    {
+      "d": 10800,
+      "n": 11
+    },
+    {
+      "d": 14400,
+      "n": 12
+    },
+    {
+      "d": 43200,
+      "n": 20
+    },
+    {
+      "d": 86400,
+      "n": 1000
+    }
+  ],
+  "lockout": {
+    "after10": 7200,
+    "after3": 30,
+    "after5": 900,
+    "after8": 3600,
+    "afterClear": 0,
+    "max": 86400
+  },
+  "meta": {
+    "iters": 150000,
+    "maxDelaySeconds": 86400,
+    "rememberDays": 7,
+    "tag": "pbkdf2$150000$"
+  },
+  "passwords": [
+    {
+      "name": "pbkdf2 correct",
+      "needsUpgrade": false,
+      "ok": true
+    },
+    {
+      "name": "pbkdf2 wrong",
+      "needsUpgrade": false,
+      "ok": false
+    },
+    {
+      "name": "legacy sha256 correct",
+      "needsUpgrade": true,
+      "ok": true
+    },
+    {
+      "name": "legacy sha256 wrong",
+      "needsUpgrade": true,
+      "ok": false
+    },
+    {
+      "name": "legacy djb2 correct",
+      "needsUpgrade": true,
+      "ok": true
+    },
+    {
+      "name": "legacy djb2 wrong",
+      "needsUpgrade": true,
+      "ok": false
+    },
+    {
+      "name": "unknown format",
+      "needsUpgrade": false,
+      "ok": false
+    },
+    {
+      "name": "empty hash",
+      "needsUpgrade": false,
+      "ok": false
+    }
+  ],
+  "sessRoundTrip": {
+    "legacyValid": "ok",
+    "normalExp": 0,
+    "rememberExpDays": 7,
+    "rememberSv": 2
+  },
+  "sessions": [
+    {
+      "name": "remember valid",
+      "want": "ok"
+    },
+    {
+      "name": "remember expired",
+      "want": "expired"
+    },
+    {
+      "name": "remember exactly at expiry",
+      "want": "expired"
+    },
+    {
+      "name": "no expiry session",
+      "want": "ok"
+    },
+    {
+      "name": "null session",
+      "want": "none"
+    }
+  ]
+}

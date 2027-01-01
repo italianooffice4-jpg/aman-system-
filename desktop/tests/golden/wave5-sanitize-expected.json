@@ -1,0 +1,9 @@
+{
+  "casesSha256": "d9761a266a789150b6d5ba7952b003176ffcd196cdb30aca9165292897f3cbd3",
+  "counts": {
+    "ctx": 4,
+    "injection": 12,
+    "scrub": 6
+  },
+  "failures": []
+}

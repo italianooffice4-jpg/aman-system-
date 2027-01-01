@@ -1,0 +1,669 @@
+{
+  "schema": {
+    "companies": {
+      "id": "text",
+      "name": "text",
+      "no": "text",
+      "sector": "text",
+      "addr": "text",
+      "deleted_at": "ms",
+      "version": "int",
+      "created_at_ms": "ms",
+      "updated_at_ms": "ms",
+      "search_text": "text"
+    },
+    "employees": {
+      "id": "text",
+      "code": "text",
+      "name": "text",
+      "job": "text",
+      "company_id": "text",
+      "insno": "text",
+      "nid": "text",
+      "start_date": "date",
+      "wage_piasters": "money",
+      "status": "text",
+      "end_date": "date",
+      "req_in": "text",
+      "req_in_date": "date",
+      "req_out": "text",
+      "req_out_date": "date",
+      "rtype": "text",
+      "phone": "text",
+      "nat": "text",
+      "qual": "text",
+      "ptype": "text",
+      "addr_b": "text",
+      "addr_d": "text",
+      "addr_g": "text",
+      "addr_s": "text",
+      "addr_v": "text",
+      "sector": "text",
+      "subcode": "text",
+      "dep": "text",
+      "in_st": "text",
+      "in_dt": "date",
+      "in_note": "text",
+      "out_st": "text",
+      "out_dt": "date",
+      "out_note": "text",
+      "notes": "text",
+      "nid_exp": "date",
+      "deleted_at": "ms",
+      "version": "int",
+      "created_at_ms": "ms",
+      "updated_at_ms": "ms",
+      "search_text": "text"
+    },
+    "employee_moves": {
+      "id": "text",
+      "employee_id": "text",
+      "from_company_id": "text",
+      "to_company_id": "text",
+      "from_name": "text",
+      "to_name": "text",
+      "move_date": "date",
+      "note": "text",
+      "by_user": "text",
+      "created_at_ms": "ms",
+      "deleted_at": "ms",
+      "version": "int"
+    },
+    "entry_requests": {
+      "id": "text",
+      "name": "text",
+      "code": "text",
+      "job": "text",
+      "hdate": "date",
+      "cname": "text",
+      "company_id": "text",
+      "status": "text",
+      "deleted_at": "ms",
+      "version": "int",
+      "created_at_ms": "ms",
+      "updated_at_ms": "ms",
+      "search_text": "text"
+    },
+    "payroll_runs": {
+      "id": "text",
+      "month": "text",
+      "file_name": "text",
+      "label": "text",
+      "company_id": "text",
+      "uploaded_at_ms": "ms",
+      "row_count": "int",
+      "deleted_at": "ms",
+      "version": "int"
+    },
+    "payroll_items": {
+      "id": "text",
+      "run_id": "text",
+      "nid": "text",
+      "code": "text",
+      "name": "text",
+      "wage_piasters": "money",
+      "ded_piasters": "money",
+      "deleted_at": "ms",
+      "version": "int"
+    },
+    "insurance_rules": {
+      "id": "text",
+      "effective_from": "date",
+      "effective_to": "date",
+      "min_piasters": "money",
+      "max_piasters": "money",
+      "emp_bp": "int",
+      "er_bp": "int",
+      "note": "text",
+      "created_at_ms": "ms",
+      "deleted_at": "ms",
+      "version": "int"
+    },
+    "vehicles": {
+      "id": "text",
+      "plate": "text",
+      "type": "text",
+      "model": "text",
+      "color": "text",
+      "owner": "text",
+      "chassis": "text",
+      "lic_no": "text",
+      "lic_issue": "date",
+      "licence_exp": "date",
+      "insurance_exp": "date",
+      "inspection_exp": "date",
+      "office": "text",
+      "notes": "text",
+      "deleted_at": "ms",
+      "version": "int",
+      "created_at_ms": "ms",
+      "updated_at_ms": "ms",
+      "search_text": "text"
+    },
+    "tasks": {
+      "id": "text",
+      "title": "text",
+      "notes": "text",
+      "due_date": "date",
+      "time": "text",
+      "priority": "text",
+      "rem": "text",
+      "rep": "text",
+      "done": "bool",
+      "deleted_at": "ms",
+      "version": "int",
+      "created_at_ms": "ms",
+      "updated_at_ms": "ms",
+      "search_text": "text"
+    },
+    "users": {
+      "id": "text",
+      "username": "text",
+      "name": "text",
+      "salt": "text",
+      "hash": "text",
+      "role": "text",
+      "status": "text",
+      "created_at_ms": "ms",
+      "updated_at_ms": "ms",
+      "deleted_at": "ms",
+      "version": "int"
+    },
+    "audit_log": {
+      "id": "uuid",
+      "ts": "ms",
+      "actor_u": "text",
+      "actor_name": "text",
+      "actor_role": "text",
+      "device": "text",
+      "action": "text",
+      "entity_type": "text",
+      "entity_id": "text",
+      "company_id": "text",
+      "before": "json",
+      "after": "json",
+      "meta": "json",
+      "result": "text",
+      "hash_prev": "text",
+      "hash": "text"
+    },
+    "app_meta": {
+      "key": "text",
+      "value": "text"
+    }
+  },
+  "coverage": [
+    {
+      "json": "companies[]",
+      "table": "companies",
+      "column": "id"
+    },
+    {
+      "json": "companies[]",
+      "table": "companies",
+      "column": "name"
+    },
+    {
+      "json": "emps.id",
+      "table": "employees",
+      "column": "id"
+    },
+    {
+      "json": "emps.code",
+      "table": "employees",
+      "column": "code"
+    },
+    {
+      "json": "emps.name",
+      "table": "employees",
+      "column": "name"
+    },
+    {
+      "json": "emps.job",
+      "table": "employees",
+      "column": "job"
+    },
+    {
+      "json": "emps.cid",
+      "table": "employees",
+      "column": "company_id"
+    },
+    {
+      "json": "emps.insno",
+      "table": "employees",
+      "column": "insno"
+    },
+    {
+      "json": "emps.nid",
+      "table": "employees",
+      "column": "nid"
+    },
+    {
+      "json": "emps.start",
+      "table": "employees",
+      "column": "start_date"
+    },
+    {
+      "json": "emps.wage",
+      "table": "employees",
+      "column": "wage_piasters"
+    },
+    {
+      "json": "emps.status",
+      "table": "employees",
+      "column": "status"
+    },
+    {
+      "json": "emps.end",
+      "table": "employees",
+      "column": "end_date"
+    },
+    {
+      "json": "emps.reqIn",
+      "table": "employees",
+      "column": "req_in"
+    },
+    {
+      "json": "emps.reqInDate",
+      "table": "employees",
+      "column": "req_in_date"
+    },
+    {
+      "json": "emps.reqOut",
+      "table": "employees",
+      "column": "req_out"
+    },
+    {
+      "json": "emps.reqOutDate",
+      "table": "employees",
+      "column": "req_out_date"
+    },
+    {
+      "json": "emps.rtype",
+      "table": "employees",
+      "column": "rtype"
+    },
+    {
+      "json": "emps.phone",
+      "table": "employees",
+      "column": "phone"
+    },
+    {
+      "json": "emps.nat",
+      "table": "employees",
+      "column": "nat"
+    },
+    {
+      "json": "emps.qual",
+      "table": "employees",
+      "column": "qual"
+    },
+    {
+      "json": "emps.ptype",
+      "table": "employees",
+      "column": "ptype"
+    },
+    {
+      "json": "emps.addr_b",
+      "table": "employees",
+      "column": "addr_b"
+    },
+    {
+      "json": "emps.addr_d",
+      "table": "employees",
+      "column": "addr_d"
+    },
+    {
+      "json": "emps.addr_g",
+      "table": "employees",
+      "column": "addr_g"
+    },
+    {
+      "json": "emps.addr_s",
+      "table": "employees",
+      "column": "addr_s"
+    },
+    {
+      "json": "emps.addr_v",
+      "table": "employees",
+      "column": "addr_v"
+    },
+    {
+      "json": "emps.sector",
+      "table": "employees",
+      "column": "sector"
+    },
+    {
+      "json": "emps.subcode",
+      "table": "employees",
+      "column": "subcode"
+    },
+    {
+      "json": "emps.dep",
+      "table": "employees",
+      "column": "dep"
+    },
+    {
+      "json": "emps.inSt",
+      "table": "employees",
+      "column": "in_st"
+    },
+    {
+      "json": "emps.inDt",
+      "table": "employees",
+      "column": "in_dt"
+    },
+    {
+      "json": "emps.inNote",
+      "table": "employees",
+      "column": "in_note"
+    },
+    {
+      "json": "emps.outSt",
+      "table": "employees",
+      "column": "out_st"
+    },
+    {
+      "json": "emps.outDt",
+      "table": "employees",
+      "column": "out_dt"
+    },
+    {
+      "json": "emps.outNote",
+      "table": "employees",
+      "column": "out_note"
+    },
+    {
+      "json": "emps.notes",
+      "table": "employees",
+      "column": "notes"
+    },
+    {
+      "json": "emps.nidExp",
+      "table": "employees",
+      "column": "nid_exp"
+    },
+    {
+      "json": "emps._u",
+      "table": "employees",
+      "column": "updated_at_ms"
+    },
+    {
+      "json": "emps.moves",
+      "table": "employee_moves",
+      "column": "employee_id"
+    },
+    {
+      "json": "emps.moves",
+      "table": "employee_moves",
+      "column": "from_company_id"
+    },
+    {
+      "json": "emps.moves",
+      "table": "employee_moves",
+      "column": "to_company_id"
+    },
+    {
+      "json": "emps.moves",
+      "table": "employee_moves",
+      "column": "from_name"
+    },
+    {
+      "json": "emps.moves",
+      "table": "employee_moves",
+      "column": "to_name"
+    },
+    {
+      "json": "emps.moves",
+      "table": "employee_moves",
+      "column": "move_date"
+    },
+    {
+      "json": "reqs.id",
+      "table": "entry_requests",
+      "column": "id"
+    },
+    {
+      "json": "reqs.name",
+      "table": "entry_requests",
+      "column": "name"
+    },
+    {
+      "json": "reqs.code",
+      "table": "entry_requests",
+      "column": "code"
+    },
+    {
+      "json": "reqs.job",
+      "table": "entry_requests",
+      "column": "job"
+    },
+    {
+      "json": "reqs.hdate",
+      "table": "entry_requests",
+      "column": "hdate"
+    },
+    {
+      "json": "reqs.cname",
+      "table": "entry_requests",
+      "column": "cname"
+    },
+    {
+      "json": "reqs.status",
+      "table": "entry_requests",
+      "column": "status"
+    },
+    {
+      "json": "pay.id",
+      "table": "payroll_runs",
+      "column": "id"
+    },
+    {
+      "json": "pay.month",
+      "table": "payroll_runs",
+      "column": "month"
+    },
+    {
+      "json": "pay.file",
+      "table": "payroll_runs",
+      "column": "file_name"
+    },
+    {
+      "json": "pay.lbl",
+      "table": "payroll_runs",
+      "column": "label"
+    },
+    {
+      "json": "pay.rows[].nid",
+      "table": "payroll_items",
+      "column": "nid"
+    },
+    {
+      "json": "pay.rows[].code",
+      "table": "payroll_items",
+      "column": "code"
+    },
+    {
+      "json": "pay.rows[].name",
+      "table": "payroll_items",
+      "column": "name"
+    },
+    {
+      "json": "pay.rows[].wage",
+      "table": "payroll_items",
+      "column": "wage_piasters"
+    },
+    {
+      "json": "pay.rows[].ded",
+      "table": "payroll_items",
+      "column": "ded_piasters"
+    },
+    {
+      "json": "cars.plate",
+      "table": "vehicles",
+      "column": "plate"
+    },
+    {
+      "json": "cars.type",
+      "table": "vehicles",
+      "column": "type"
+    },
+    {
+      "json": "cars.model",
+      "table": "vehicles",
+      "column": "model"
+    },
+    {
+      "json": "cars.color",
+      "table": "vehicles",
+      "column": "color"
+    },
+    {
+      "json": "cars.owner",
+      "table": "vehicles",
+      "column": "owner"
+    },
+    {
+      "json": "cars.chassis",
+      "table": "vehicles",
+      "column": "chassis"
+    },
+    {
+      "json": "cars.licNo",
+      "table": "vehicles",
+      "column": "lic_no"
+    },
+    {
+      "json": "cars.licIssue",
+      "table": "vehicles",
+      "column": "lic_issue"
+    },
+    {
+      "json": "cars.licExp",
+      "table": "vehicles",
+      "column": "licence_exp"
+    },
+    {
+      "json": "cars.insExp",
+      "table": "vehicles",
+      "column": "insurance_exp"
+    },
+    {
+      "json": "cars.inspExp",
+      "table": "vehicles",
+      "column": "inspection_exp"
+    },
+    {
+      "json": "tasks.title",
+      "table": "tasks",
+      "column": "title"
+    },
+    {
+      "json": "tasks.notes",
+      "table": "tasks",
+      "column": "notes"
+    },
+    {
+      "json": "tasks.due",
+      "table": "tasks",
+      "column": "due_date"
+    },
+    {
+      "json": "tasks.pri",
+      "table": "tasks",
+      "column": "priority"
+    },
+    {
+      "json": "tasks.done",
+      "table": "tasks",
+      "column": "done"
+    },
+    {
+      "json": "companies.no",
+      "table": "companies",
+      "column": "no"
+    },
+    {
+      "json": "companies.sector",
+      "table": "companies",
+      "column": "sector"
+    },
+    {
+      "json": "companies.addr",
+      "table": "companies",
+      "column": "addr"
+    }
+  ],
+  "allowedDiffs": {
+    "indexesPgOnly": [
+      "insurance_rules_open_unique"
+    ]
+  },
+  "conversion": {
+    "counts": {
+      "companies": 2,
+      "employees": 6,
+      "employee_moves": 1,
+      "entry_requests": 1,
+      "payroll_runs": 1,
+      "payroll_items": 5,
+      "tasks": 2,
+      "vehicles": 1,
+      "insurance_rules": 1,
+      "users": 1
+    }
+  },
+  "piasters": {
+    "edge": {
+      "e1": {
+        "w": 500000,
+        "a": 55000,
+        "b": 93750
+      },
+      "e2": {
+        "w": 270000,
+        "a": 29700,
+        "b": 50625
+      },
+      "e3": {
+        "w": 1670000,
+        "a": 183700,
+        "b": 313125
+      },
+      "e4": {
+        "w": 400000,
+        "a": 44000,
+        "b": 75000
+      },
+      "e5": {
+        "w": 270001,
+        "a": 29700,
+        "b": 50625
+      },
+      "e6": {
+        "w": 270000,
+        "a": 29700,
+        "b": 50625
+      }
+    }
+  },
+  "softDelete": {
+    "before": 6,
+    "afterDelete": 5,
+    "afterRestore": 6
+  },
+  "rules": {
+    "at": {
+      "at2024": "r-old",
+      "at2026": "seed",
+      "atBefore": null
+    },
+    "validateOk": true
+  },
+  "audit": {
+    "chainOk": true,
+    "tamperedDetected": true,
+    "deletedDetected": true,
+    "insertedDetected": true
+  }
+}

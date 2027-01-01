@@ -1,0 +1,32 @@
+// كل ملفات البرنامج المحلية داخل مكتبة المستندات بدل قرص النظام:
+// ترحيل من userData، حسم مكان المكتبة، ويندوز جديد، تغيير المكتبة.
+import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url); const AP = require('../../apppaths.js');
+let pass = 0, fail = 0; const chk = (n, c) => { c ? pass++ : fail++; console.log(c ? '✔' : '✘', n); };
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aman-libpaths-'));
+const ud = path.join(root, 'userData'), docs = path.join(root, 'Documents'), lib = path.join(root, 'D', 'Aman Library');
+fs.mkdirSync(path.join(ud, 'updates', 'v1'), { recursive: true });
+fs.writeFileSync(path.join(ud, 'aman-config.json'), JSON.stringify({ libraryDir: lib, print: { printer: 'HP' }, scan: { dpi: 300 } }));
+fs.writeFileSync(path.join(ud, 'secrets.json'), '{"v":1,"items":{}}');
+fs.writeFileSync(path.join(ud, 'scan.log'), 's\n'); fs.writeFileSync(path.join(ud, 'ocr.log'), 'o\n');
+fs.writeFileSync(path.join(ud, 'updates', 'v1', 'index.html'), 'upd');
+chk('الحسم من الإعداد القديم', AP.resolveLibraryDir({ userData: ud, documents: docs, env: {} }) === lib);
+chk('رحّل الخمسة', AP.migrateFromUserData(ud, lib).length === 5);
+const P = AP.appPaths(lib);
+chk('الإعداد في المكتبة وبه الطابعة', JSON.parse(fs.readFileSync(P.cfg, 'utf8')).print.printer === 'HP');
+chk('الأسرار والتحديثات والسجلات في المكتبة', fs.existsSync(P.secrets) && fs.existsSync(path.join(P.updates, 'v1', 'index.html')) && fs.existsSync(P.scanLog) && fs.existsSync(P.ocrLog));
+chk('الأصل على قرص النظام لم يُحذف', fs.existsSync(path.join(ud, 'aman-config.json')));
+fs.writeFileSync(P.cfg, JSON.stringify({ libraryDir: lib, print: { printer: 'NEW' } }));
+AP.migrateFromUserData(ud, lib);
+chk('لا كتابة فوق ملف المكتبة', JSON.parse(fs.readFileSync(P.cfg, 'utf8')).print.printer === 'NEW');
+AP.savePointer(ud, lib);
+chk('المؤشر يحسم المكان', AP.resolveLibraryDir({ userData: ud, documents: docs, env: {} }) === lib);
+const ud2 = path.join(root, 'fresh'); fs.mkdirSync(ud2, { recursive: true });
+chk('ويندوز جديد بلا مؤشر: يسأل ولا يخترع مكانًا', AP.resolveLibraryDir({ userData: ud2, documents: docs, env: {} }) === null);
+chk('المكتبة القديمة معروفة كقائمة', AP.isLibrary(lib) === true);
+const def = path.join(docs, 'Aman Library'); fs.mkdirSync(path.join(def, 'المستندات'), { recursive: true });
+chk('الافتراضية القائمة تُوجد تلقائيًا', AP.resolveLibraryDir({ userData: ud2, documents: docs, env: {} }) === def);
+const lib2 = path.join(root, 'E', 'Lib2');
+chk('تغيير المكتبة ينسخ ملفات البرنامج', AP.copyAppFiles(lib, lib2).length === 5 && fs.existsSync(AP.appPaths(lib2).cfg));
+console.log(`\n${pass} نجح • ${fail} فشل`); process.exit(fail ? 1 : 0);

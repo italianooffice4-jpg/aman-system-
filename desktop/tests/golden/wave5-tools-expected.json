@@ -1,0 +1,10 @@
+{
+  "casesSha256": "2c01e309e42c750f0a5fefecf353f57766a9bdf5c493832c42766e546f721e7f",
+  "counts": {
+    "allowlist": 6,
+    "cap": 16,
+    "eval": 7,
+    "parse": 9
+  },
+  "failures": []
+}

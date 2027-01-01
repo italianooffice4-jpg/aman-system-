@@ -1,0 +1,262 @@
+{
+  "syncConflictColumns": [
+    "id",
+    "op_id",
+    "table_name",
+    "row_id",
+    "device_id",
+    "base_version",
+    "local_version",
+    "server_version",
+    "local_payload",
+    "server_payload",
+    "resolution",
+    "status",
+    "created_at_ms",
+    "resolved_at_ms",
+    "resolved_by"
+  ],
+  "docSyncColumns": [
+    "sha256",
+    "name",
+    "size",
+    "status",
+    "created_at_ms",
+    "uploaded_at_ms"
+  ],
+  "bundleSourceHash": "d86e6d59c72c082c",
+  "syncFlipKeys": {
+    "outbox": "ins_sync_outbox",
+    "v8": "ins_sync_v8",
+    "docs": "ins_sync_docs",
+    "review": "ins_sync_review",
+    "alerts": "ins_sync_alerts",
+    "upd": "ins_sync_upd"
+  },
+  "opsW41": [
+    {
+      "op": "update",
+      "table": "employees",
+      "row": "e1",
+      "base": 1,
+      "new": 2,
+      "id": "dev-A-op-1"
+    },
+    {
+      "op": "insert",
+      "table": "employees",
+      "row": "e9",
+      "base": 0,
+      "new": 1,
+      "id": "dev-A-op-2"
+    },
+    {
+      "op": "delete",
+      "table": "employees",
+      "row": "e3",
+      "base": 1,
+      "new": 2,
+      "id": "dev-A-op-3"
+    }
+  ],
+  "conflictUnit": {
+    "disjoint": {
+      "outcome": "merged",
+      "row": {
+        "id": "e1",
+        "job": "سائق",
+        "updated_at_ms": 3000,
+        "version": 3,
+        "wage_piasters": 600000
+      }
+    },
+    "localWins": {
+      "outcome": "local-wins",
+      "row": {
+        "id": "e1",
+        "job": "عامل",
+        "updated_at_ms": 2000,
+        "version": 3,
+        "wage_piasters": 600000
+      }
+    },
+    "serverWins": {
+      "outcome": "server-wins",
+      "row": {
+        "id": "e1",
+        "job": "عامل",
+        "updated_at_ms": 3000,
+        "version": 3,
+        "wage_piasters": 700000
+      }
+    },
+    "review": {
+      "outcome": "review",
+      "row": null
+    },
+    "deleteWins": {
+      "outcome": "delete-wins",
+      "row": {
+        "deleted_at": 2000,
+        "id": "e3",
+        "job": "سائق",
+        "updated_at_ms": 2000,
+        "version": 3,
+        "wage_piasters": 450000
+      }
+    },
+    "deleteConflict": {
+      "outcome": "delete-conflict",
+      "row": null
+    },
+    "bothDeleted": {
+      "outcome": "merged",
+      "row": {
+        "deleted_at": 3000,
+        "id": "e3",
+        "job": "سائق",
+        "updated_at_ms": 3000,
+        "version": 3,
+        "wage_piasters": 450000
+      }
+    }
+  },
+  "mergedDisjoint": {
+    "outcome": "merged",
+    "wage": 6000,
+    "job": "سائق",
+    "version": 3
+  },
+  "mirrorUpdateSites": 5,
+  "w46": {
+    "license": [
+      {
+        "carId": "car-2",
+        "plate": "س ع ص 5678",
+        "licExp": "2026-11-25",
+        "daysLeft": -5,
+        "severity": "r"
+      },
+      {
+        "carId": "car-3",
+        "plate": "ق ر ت 9012",
+        "licExp": "2026-11-30",
+        "daysLeft": 0,
+        "severity": "w"
+      },
+      {
+        "carId": "car-1",
+        "plate": "أ ب ج 1234",
+        "licExp": "2026-12-15",
+        "daysLeft": 15,
+        "severity": "w"
+      },
+      {
+        "carId": "car-4",
+        "plate": "م ن و 3456",
+        "licExp": "2026-12-30",
+        "daysLeft": 30,
+        "severity": "w"
+      }
+    ],
+    "confirm": [
+      {
+        "empId": "e-f",
+        "name": "ليلى",
+        "kind": "in",
+        "waitedDays": 20,
+        "baseDate": "2026-11-10"
+      },
+      {
+        "empId": "e-d",
+        "name": "هدى",
+        "kind": "out",
+        "waitedDays": 15,
+        "baseDate": "2026-11-15"
+      },
+      {
+        "empId": "e-a",
+        "name": "أحمد",
+        "kind": "in",
+        "waitedDays": 10,
+        "baseDate": "2026-11-20"
+      }
+    ],
+    "pay": [
+      {
+        "month": "2026-09",
+        "unmatched": 3,
+        "waitedDays": 10,
+        "oldestAt": "2026-11-20"
+      }
+    ],
+    "reports": [
+      {
+        "kind": "monthly",
+        "periodKey": "2026-11"
+      }
+    ]
+  },
+  "w47": {
+    "buckets": {
+      "dev-c": 0,
+      "dev-h": 9,
+      "dev-e": 14,
+      "dev-b": 19,
+      "dev-k": 52,
+      "dev-f": 95,
+      "owner-pc": 26,
+      "owner-mob": 51,
+      "a1b2c3d4e5f60718": 3,
+      "0011223344556677": 1
+    },
+    "eligible": {
+      "c10": {
+        "eligible": true,
+        "reason": "ok",
+        "bucket": 0
+      },
+      "e10": {
+        "eligible": false,
+        "reason": "not-in-channel",
+        "bucket": 14
+      },
+      "k50": {
+        "eligible": false,
+        "reason": "not-in-channel",
+        "bucket": 52
+      },
+      "owner50": {
+        "eligible": false,
+        "reason": "owner-last",
+        "bucket": 26
+      },
+      "paused": {
+        "eligible": false,
+        "reason": "paused",
+        "bucket": 0
+      }
+    },
+    "agg": {
+      "total": 4,
+      "ok": 1,
+      "failed": 3,
+      "failRate": 0.75
+    },
+    "sig": {
+      "canonical": "{\"version\":\"99.0.0\",\"shellApi\":4,\"date\":\"2026-12-01T00:00:00Z\",\"asset\":\"aman-web-99.0.0.tar.gz\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size\":123456,\"files\":42,\"rollout\":10,\"rolloutPaused\":false,\"notes\":\"ملاحظات الإصدار\"}",
+      "fields": [
+        "version",
+        "shellApi",
+        "date",
+        "asset",
+        "sha256",
+        "size",
+        "files",
+        "rollout",
+        "rolloutPaused",
+        "notes"
+      ]
+    }
+  }
+}
