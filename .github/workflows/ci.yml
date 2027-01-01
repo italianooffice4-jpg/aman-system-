@@ -49,7 +49,7 @@ jobs:
         run: xvfb-run -a bash tests/run-all.sh
       - name: Upload test logs on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-logs
           path: ${{ env.APP_DIR }}/tests/.last-logs/
@@ -90,7 +90,7 @@ jobs:
       - name: Package (unsigned, Windows)
         working-directory: ${{ env.APP_DIR }}
         run: npx electron-builder --win nsis --publish never
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: aman-installer-unsigned
           path: ${{ env.APP_DIR }}/dist/*.exe
