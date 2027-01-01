@@ -35,6 +35,8 @@ jobs:
       - name: Build UI (lint + vite)
         working-directory: ${{ env.APP_DIR }}
         run: npm run ui:build
+      - name: Sync Android UI bundle with desktop build
+        run: cp desktop/src/ui/aman-ui.js desktop/src/ui/aman-ui.css android/src/ui/
       - name: Playwright (python + node) + Chromium
         working-directory: ${{ env.APP_DIR }}
         run: |

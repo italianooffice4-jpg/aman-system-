@@ -57,9 +57,13 @@ with sync_playwright() as p:
     chk('استخراج النوع والميلاد والمحافظة وسن المعاش', n['gender'] == 'ذكر' and n['birth'] == '1990-01-01' and n['gov'] == 'القاهرة' and n['retire'] == '2050-01-01', n)
     chk('النوع: الرقم الثالث عشر زوجي = أنثى', pg.evaluate("EMF.nidState('30001010100022').gender") == 'أنثى')
     cs = pg.evaluate("[EMF.contrib('1000'),EMF.contrib('5000'),EMF.contrib('30000'),EMF.contrib(''),EMF.contrib('-5'),EMF.contrib('٥٠٠٠')]")
-    chk('حساب الاشتراك: أقل من الحد الأدنى', cs[0]['base'] == 2700 and cs[0]['capped'] == 'min')
-    chk('حساب الاشتراك: عادي يطابق calc', abs(cs[1]['emp'] - 5000 * 0.11) < 1e-9 and abs(cs[1]['er'] - 5000 * 0.1875) < 1e-9 and cs[1]['capped'] == '' and pg.evaluate("calc({wage:5000}).a") == cs[1]['emp'])
-    chk('حساب الاشتراك: أعلى من الحد الأقصى', cs[2]['base'] == 16700 and cs[2]['capped'] == 'max')
+    # قواعد مؤرخة: 2026 حدود 2700/16700 ومعدلات 11%/18.75%، ومن 2027 حدود 3200/19300 ومعدلات 11.5%/19.25%
+    import datetime as _dt
+    _y27 = _dt.date.today() >= _dt.date(2027, 1, 1)
+    _mn, _mx, _pe, _pr = (3200, 19300, 0.115, 0.1925) if _y27 else (2700, 16700, 0.11, 0.1875)
+    chk('حساب الاشتراك: أقل من الحد الأدنى', cs[0]['base'] == _mn and cs[0]['capped'] == 'min')
+    chk('حساب الاشتراك: عادي يطابق calc', abs(cs[1]['emp'] - 5000 * _pe) < 1e-9 and abs(cs[1]['er'] - 5000 * _pr) < 1e-9 and cs[1]['capped'] == '' and pg.evaluate("calc({wage:5000}).a") == cs[1]['emp'])
+    chk('حساب الاشتراك: أعلى من الحد الأقصى', cs[2]['base'] == _mx and cs[2]['capped'] == 'max')
     chk('حساب الاشتراك: فارغ/سالب = null وأرقام عربية تعمل', cs[3] is None and cs[4] is None and cs[5]['wage'] == 5000)
 
     # ---------- التحقق وتكرار الموظفين ----------

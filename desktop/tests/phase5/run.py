@@ -92,7 +92,9 @@ with sync_playwright() as p:
     chk('69: رقم قومي مكرر يلتقط الموظفين المكرّرين (2)', ids.get('dup_nid') == 2, ids)
     chk('69: رقم قومي غير صالح (e6)', ids.get('nid_bad') == 1, ids)
     chk('69: استقالة قبل الالتحاق (e8)', ids.get('dates_order') == 1, ids)
-    chk('69: أجر أقل من الحد الأدنى (e4 2500، e6 2000 ⇒ النشط فقط e6)', ids.get('wage_min') == 1, ids)
+    import datetime as _dt5
+    _wm = 3 if _dt5.date.today() >= _dt5.date(2027, 1, 1) else 1  # حد 2027 الأدنى 3200 يلتقط أجورًا أكثر
+    chk('69: أجر أقل من الحد الأدنى', ids.get('wage_min') == _wm, ids)
     chk('69: لا فحص يلتقط موظفًا سليمًا بالخطأ (أحمد خارج dates_order/nid_bad)', V("import('/ui/src/core/contra.js').then(m=>!m.audit().groups.filter(g=>['dates_order','nid_bad','wage_zero'].includes(g.id)).some(g=>g.items.some(i=>i.eid=='e0')))"))
     V("(()=>{const r=a9.assist('اكتشف التناقضات');AmanUI.openReport(r.html.match(/openReport\\('([^']+)'/)[1])})()"); pg.wait_for_timeout(400)
     chk('69: نافذة التقرير مقسَّمة لأقسام بخطورتها', pg.locator('.rp-sec').count() >= 4 and pg.locator('.rp-sec .tag.r').count() >= 2)
