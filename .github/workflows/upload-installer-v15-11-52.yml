@@ -1,0 +1,30 @@
+name: Upload installer to v15.11.52
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  upload-installer:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download installer artifact from run 53129409531
+        uses: actions/download-artifact@v4
+        with:
+          name: aman-installer-unsigned
+          run-id: 53129409531
+          github-token: ${{ github.token }}
+          path: artifact
+      - name: Upload installer exe to existing release v15.11.52
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          find artifact -type f -print
+          exe="$(find artifact -iname '*.exe' | head -n 1)"
+          test -n "$exe"
+          ls -lh "$exe"
+          gh release upload v15.11.52 "$exe" --repo "$GITHUB_REPOSITORY"
+          gh release view v15.11.52 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
