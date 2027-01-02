@@ -91,7 +91,7 @@
   const reportDate = () => curSnap || new Date().toISOString().slice(0, 10);
   const insuredAt = (e, d) => !!(e.start && e.start <= d && (!e.end || e.end > d));
   const shares = (e) => { const d = reportDate(); return (curSnap ? insuredAt(e, d) : isAct(e)) ? calcAt(e, d) : { w: 0, a: 0, b: 0, rawWage: wageAt(e, d).wage, wageFrom: wageAt(e, d).from, rule: ruleAtDate(d) }; };
-  const ruleTxt = (r) => r ? ('من ' + r.from + ' — عامل ' + r.emp + '٪ / شركة ' + r.er + '٪') : '';
+  const ruleTxt = (r) => r ? ('من ' + dd(r.from) + ' — عامل ' + r.emp + '٪ / شركة ' + r.er + '٪') : '';
   const EMP_COLS = [
     ['name', 'الاسم', 't', (e) => e.name],
     ['code', 'الكود البنكي', 't', (e) => e.code],
@@ -316,7 +316,7 @@
   // o: { title, sub, body } أو { sheets:[{label, html}] }
   function docHtml(o, orient, pv) {
     const L = orient == 'landscape';
-    const head = '<div class="hd">' + logoImg() + '<div class="t"><h1>' + E(o.title) + '</h1>' + (o.sub ? '<small>' + E(o.sub) + '</small>' : '') + '</div><div style="text-align:left"><small>تاريخ الإصدار: ' + E(new Date().toLocaleDateString('ar-EG')) + '</small></div></div>';
+    const head = '<div class="hd">' + logoImg() + '<div class="t"><h1>' + E(o.title) + '</h1>' + (o.sub ? '<small>' + E(o.sub) + '</small>' : '') + '</div><div style="text-align:left"><small>تاريخ الإصدار: ' + E(dmy(today())) + '</small></div></div>';
     const body = o.sheets ? o.sheets.map((s) => '<section class="sheet" data-label="' + E(s.label || '') + '">' + s.html + '</section>').join('') : '<div class="page">' + head + o.body + '</div>';
     return '<!DOCTYPE html><html lang="ar" dir="rtl" class="' + (L ? 'l' : 'p') + '"><head><meta charset="utf-8"><title>' + E(o.title) + '</title><style>' + CSS + '@page{size:A4 ' + (L ? 'landscape' : 'portrait') + ';margin:10mm}' + (pv ? PVCSS : '') + '</style></head><body>' + body + '</body></html>';
   }
@@ -611,8 +611,8 @@
     const ds = (cols, rows) => tableHtml({ cols: cols.map((x) => ({ l: x, t: 't' })), rows: rows.map((r) => ({ k: 'row', cells: r })) });
     const docs = (e.docs || []).map((d) => [d.kind || '', d.name || '', d.size ? Math.round(d.size / 1024) + ' ك.ب' : '']);
     const moves = [...(e.moves || [])].sort((a, b) => String(a.date).localeCompare(String(b.date))).map((m) => [dd(m.date), m.fromName || cnm(m.from), m.toName || cnm(m.to), m.note || '']);
-    const notes = (e.notes || []).filter((x) => !x.arch).sort((a, b) => (!!b.pin - !!a.pin) || (b.t - a.t)).map((x) => [new Date(x.t).toLocaleDateString('ar-EG'), (x.pin ? '📌 ' : '') + x.text, x.u || '']);
-    const tl = (S.log || []).filter((l) => l.eid == e.id).slice(0, 40).map((l) => [new Date(l.t).toLocaleString('ar-EG'), l.a || '', l.d || '', l.u || '']);
+    const notes = (e.notes || []).filter((x) => !x.arch).sort((a, b) => (!!b.pin - !!a.pin) || (b.t - a.t)).map((x) => [dts(x.t).slice(0, 10), (x.pin ? '📌 ' : '') + x.text, x.u || '']);
+    const tl = (S.log || []).filter((l) => l.eid == e.id).slice(0, 40).map((l) => [dts(l.t), l.a || '', l.d || '', l.u || '']);
     const body = sec('البيانات الأساسية', kvh([['الاسم', e.name], ['الكود', e.code], ['رقم الملف', fno ? num(fno) : ''], ['الشركة', cnm(e.cid)], ['الوظيفة', e.job], ['الرقم القومي', e.nid], ['الرقم التأميني', e.insno], ['النوع', n && n.gender], ['تاريخ الميلاد', n && n.birth ? dd(n.birth) : ''], ['السن', age !== '' ? num(age) + ' سنة' : ''], ['الحالة', isAct(e) ? 'مؤمن عليه' : (e.rtype || 'مستقيل')], ['تاريخ الالتحاق', dd(e.start)], ['تاريخ الاستقالة', isAct(e) ? '' : dd(e.end)], ['طلب الالتحاق', e.reqIn ? e.reqIn + (e.reqInDate ? ' — ' + dd(e.reqInDate) : '') : ''], ['طلب الاستقالة', e.reqOut ? e.reqOut + (e.reqOutDate ? ' — ' + dd(e.reqOutDate) : '') : ''], ['انتهاء بطاقة الرقم القومي', dd(e.nidExp)]])) +
       sec('التأمينات', kvh([['الأجر المسجّل', mny(c.rawWage)], ['الأجر الشامل', mny(c.total)], ['تاريخ سريان الأجر', dd(c.wageFrom)], ['قاعدة الاشتراك', ruleTxt(c.rule)], ['الأجر التأميني', isAct(e) ? mny(c.w) : '—'], ['حصة العامل (' + pct(c.rule.emp) + '٪)', isAct(e) ? mm(c.a) + ' ج.م' : '—'], ['حصة صاحب العمل (' + pct(c.rule.er) + '٪)', isAct(e) ? mm(c.b) + ' ج.م' : '—'], ['الإجمالي الشهري', isAct(e) ? mm(c.a + c.b) + ' ج.م' : '—']])) +
       sec('سجل الأجر', (e.wageHist || []).length ? ds(['من', 'إلى', 'تأميني', 'شامل', 'طريقة الشامل', 'السبب', 'المصدر'], [...e.wageHist].sort((a,b)=>String(b.from).localeCompare(String(a.from))).map((w) => [dd(w.from), w.to ? dd(w.to) : 'حتى الآن', mny(w.wage), mny(w.total), w.totalMode == 'manual' ? 'يدوي' : 'تلقائي ×1.3', w.reason || '', w.source || ''])) : '<p class="note">لا توجد فترات أجر مسجلة.</p>') +
@@ -689,7 +689,7 @@
       }
       if (d.monthEnd.length) {
         h += '<div class="rpx-warn"><b>تواريخ التحاق في آخر يوم من الشهر (' + num(d.monthEnd.length) + ') — محتمل أن تكون أول الشهر التالي (خلل نقل قديم):</b><ul>'
-          + d.monthEnd.map((e) => '<li>' + E(e.name) + ': ' + E(e.start) + ' ← المقترح ' + E(e.proposed) + '</li>').join('') + '</ul>'
+          + d.monthEnd.map((e) => '<li>' + E(e.name) + ': ' + E(dd(e.start)) + ' ← المقترح ' + E(dd(e.proposed)) + '</li>').join('') + '</ul>'
           + '<div class="row"><button type="button" class="btn xs" data-a="f2quality">مراجعة وتطبيق من لوحة جودة البيانات (C16)</button></div></div>';
       }
       h += '<div class="row" style="margin-top:10px"><button type="button" class="btn" data-a="f2preview">معاينة وطباعة (A4 أفقي)</button> <button type="button" class="btn" data-a="f2xlsx">تصدير Excel (باللوجو)</button></div>';
@@ -830,7 +830,7 @@
         + '<div><b>' + num(b.counts.missing) + '</b><span>نواقص (بلا صورة استمارة)</span></div></div>';
       h += monthlyMissingHtml(b);
       const heads = isIn ? ['الاسم', 'الرقم التأميني', 'الرقم القومي', 'تاريخ الدخول', 'الأجر التأميني', 'الرقم التأميني للشركة'] : ['الاسم', 'الرقم التأميني', 'الرقم القومي', 'تاريخ الخروج', 'الوظيفة', 'الرقم التأميني للشركة'];
-      const ds = { cols: heads.map((l) => ({ l, t: 't' })), rows: b.rows.map((r) => ({ k: 'row', cells: isIn ? [r.name, r.insno, r.nid, r.date, String(r.wage), r.coNo] : [r.name, r.insno, r.nid, r.date, r.job, r.coNo] })) };
+      const ds = { cols: heads.map((l) => ({ l, t: 't' })), rows: b.rows.map((r) => ({ k: 'row', cells: isIn ? [r.name, r.insno, r.nid, dd(r.date), String(r.wage), r.coNo] : [r.name, r.insno, r.nid, dd(r.date), r.job, r.coNo] })) };
       h += tableHtml(ds);
       h += '<div class="row" style="margin-top:10px"><button type="button" class="btn" data-a="acctxlsx">تصدير Excel</button> <button type="button" class="btn" data-a="acctpdf">تصدير PDF (صور الاستمارات)</button></div>'
         + '<p class="mut">صور الاستمارات تُسحب تلقائياً من ملف كل موظف على هذا الجهاز (الديسكتوب). على الأندرويد لا توجد صور محفوظة محلياً — ستظهر كل الأسماء في النواقص، ويمكنك التصدير مع ذلك.</p>';
@@ -1016,7 +1016,7 @@
       '<div><label>النواقص</label><select data-f="missing">' + opt('', 'بدون', sp.missing) + opt('insno', 'ناقص رقم تأميني', sp.missing) + opt('phone', 'ناقص تليفون', sp.missing) + opt('code', 'ناقص كود بنكي', sp.missing) + opt('docs', 'بلا مستندات', sp.missing) + '</select></div></div>' +
       (matched.length ? '<label>استبعاد أسماء من التقرير (' + num((sp.excl || []).length) + ' مستبعد)</label><div class="rpx-sv" style="max-height:180px;overflow:auto">' + matched.map((e) => '<label class="rpx-it"><span>' + E(e.name) + '</span><input type="checkbox" data-excl="' + E(e.id) + '"' + ((sp.excl || []).includes(e.id) ? ' checked' : '') + '></label>').join('') + '</div>' : '');
     return '<div class="rpx-g"><div class="card"><h3>تقارير جاهزة بضغطة</h3><div class="row">' + PRESETS.map(([k, l]) => '<button type="button" class="btn s sm" data-a="preset" data-v="' + k + '">' + l + '</button>').join('') + '</div>' +
-      '<h3>تقاريري المحفوظة</h3>' + (() => { const lg = ld('ins_rpt_log', []); return lg.length ? '<p class="mut">سجل التصدير: ' + lg.slice(0, 3).map((x) => E(x.title) + ' (' + E(new Date(x.at).toLocaleDateString('ar-EG')) + (x.who ? ' • ' + E(x.who) : '') + ')').join('، ') + '</p>' : ''; })() + (sv0.length ? '<div class="rpx-sv">' + sv0.map((r) => '<div class="rpx-it"><div><b>' + E(r.name) + '</b><div class="mut">' + E((SRC[r.src] || {}).label || '') + ' • ' + num(r.cols.length) + ' عمود' + (r.lastExport ? ' • آخر تصدير: ' + E(new Date(r.lastExport).toLocaleDateString('ar-EG')) : '') + (r.sched == 'monthly' ? ' • مجدول شهريًا' : '') + '</div></div><div class="rpx-bt"><button type="button" class="btn sm" data-a="run" data-v="' + E(r.id) + '">تشغيل</button><button type="button" class="btn s sm" data-a="edit" data-v="' + E(r.id) + '">تعديل</button><button type="button" class="btn s sm" data-a="dup" data-v="' + E(r.id) + '">نسخ</button><button type="button" class="btn s sm" data-a="sched" data-v="' + E(r.id) + '">' + (r.sched == 'monthly' ? 'إلغاء الجدولة' : 'جدولة شهرية') + '</button><button type="button" class="btn s sm d" data-a="del" data-v="' + E(r.id) + '">حذف</button></div></div>').join('') + '</div>' : '<p class="mut">لا توجد تقارير محفوظة بعد. صمّم تقريرًا من الجانب الآخر واحفظه باسم.</p>') + '</div>' +
+      '<h3>تقاريري المحفوظة</h3>' + (() => { const lg = ld('ins_rpt_log', []); return lg.length ? '<p class="mut">سجل التصدير: ' + lg.slice(0, 3).map((x) => E(x.title) + ' (' + E(dts(x.at).slice(0, 10)) + (x.who ? ' • ' + E(x.who) : '') + ')').join('، ') + '</p>' : ''; })() + (sv0.length ? '<div class="rpx-sv">' + sv0.map((r) => '<div class="rpx-it"><div><b>' + E(r.name) + '</b><div class="mut">' + E((SRC[r.src] || {}).label || '') + ' • ' + num(r.cols.length) + ' عمود' + (r.lastExport ? ' • آخر تصدير: ' + E(dts(r.lastExport).slice(0, 10)) : '') + (r.sched == 'monthly' ? ' • مجدول شهريًا' : '') + '</div></div><div class="rpx-bt"><button type="button" class="btn sm" data-a="run" data-v="' + E(r.id) + '">تشغيل</button><button type="button" class="btn s sm" data-a="edit" data-v="' + E(r.id) + '">تعديل</button><button type="button" class="btn s sm" data-a="dup" data-v="' + E(r.id) + '">نسخ</button><button type="button" class="btn s sm" data-a="sched" data-v="' + E(r.id) + '">' + (r.sched == 'monthly' ? 'إلغاء الجدولة' : 'جدولة شهرية') + '</button><button type="button" class="btn s sm d" data-a="del" data-v="' + E(r.id) + '">حذف</button></div></div>').join('') + '</div>' : '<p class="mut">لا توجد تقارير محفوظة بعد. صمّم تقريرًا من الجانب الآخر واحفظه باسم.</p>') + '</div>' +
       '<div class="card"><h3>' + (sp.id ? 'تعديل تقرير' : 'تقرير جديد') + '</h3>' +
       '<label>اسم التقرير</label><input data-f="name" value="' + E(sp.name) + '" placeholder="مثال: مستقيلو شركة النيل">' +
       '<div class="rpx-r"><div><label>المصدر</label><select data-f="src">' + Object.keys(SRC).map((k) => opt(k, SRC[k].label, sp.src)).join('') + '</select></div>' +

@@ -7,9 +7,12 @@
 // القرارات المؤكدة (المواصفات + عينات نوفمبر المعتمدة من المستخدم):
 // - التقريران منفصلان: دخول (start في الشهر) وخروج (end في الشهر).
 // - الأعمدة — دخول: الاسم / الرقم التأميني / الرقم القومي / تاريخ
-//   الدخول / الأجر التأميني / الرقم التأميني للشركة. خروج: الاسم /
-//   الرقم التأميني / الرقم القومي / تاريخ الخروج / الوظيفة / الرقم
-//   التأميني للشركة. اسم الشركة لا يظهر في أي تقرير (طلب المستخدم
+//   الدخول / الأجر التأميني / الأجر الشامل / الرقم التأميني للشركة.
+//   خروج: الاسم / الرقم التأميني / الرقم القومي / تاريخ الخروج /
+//   الوظيفة / الأجر التأميني / الأجر الشامل / الرقم التأميني للشركة.
+//   الأجر الشامل (15.11.53) بجانب أجر الاشتراك في التقريرين مع صف
+//   إجمالي محسوب لهما؛ الشامل التلقائي = الاشتراك ×1.3 لأقرب 10
+//   واليدوي كما سُجل في فترة الأجر. اسم الشركة لا يظهر في أي تقرير (طلب المستخدم
 //   2026-12-08) — الرقم التأميني للشركة فقط.
 // - الترتيب: التاريخ تصاعدياً ثم الاسم (مقارنة نقاط الشفرة —
 //   نفس ترتيب عينات نوفمبر المعتمدة حرفياً: 43 دخول و9 خروج).
@@ -35,10 +38,10 @@ import { wageAt, ruleForDate, monthEndIso } from './rules.js';
 
 export const MONTHLY_DOC_KIND = { in: 'التحاق', out: 'استقالة' };
 export const MONTHLY_TYPE_LABEL = { in: 'دخول', out: 'خروج' };
-export const MONTHLY_ENTRY_HEADERS = ['الاسم', 'الرقم التأميني', 'الرقم القومي', 'تاريخ الدخول', 'الأجر التأميني', 'الرقم التأميني للشركة'];
-export const MONTHLY_EXIT_HEADERS = ['الاسم', 'الرقم التأميني', 'الرقم القومي', 'تاريخ الخروج', 'الوظيفة', 'الرقم التأميني للشركة'];
-export const MONTHLY_ENTRY_WIDTHS = [32, 16, 16, 13, 13, 20];
-export const MONTHLY_EXIT_WIDTHS = [32, 16, 16, 13, 16, 20];
+export const MONTHLY_ENTRY_HEADERS = ['الاسم', 'الرقم التأميني', 'الرقم القومي', 'تاريخ الدخول', 'الأجر التأميني', 'الأجر الشامل', 'الرقم التأميني للشركة'];
+export const MONTHLY_EXIT_HEADERS = ['الاسم', 'الرقم التأميني', 'الرقم القومي', 'تاريخ الخروج', 'الوظيفة', 'الأجر التأميني', 'الأجر الشامل', 'الرقم التأميني للشركة'];
+export const MONTHLY_ENTRY_WIDTHS = [32, 16, 16, 13, 13, 13, 20];
+export const MONTHLY_EXIT_WIDTHS = [32, 16, 16, 13, 16, 13, 13, 20];
 export const MONTHLY_HEADER_FILL = 'FF1F3864';
 export const MONTHLY_BORDER_COLOR = 'FFB0B0B0';
 
@@ -103,8 +106,8 @@ export function monthlyBuild(input = {}) {
       coNo: coNo(e.cid),
     };
     const wp = wageAt(e, base.date || monthEndIso(month)); base.wageFrom = wp.from; base.wageKnown = wp.known; base.total = wp.total;
-    if (type === 'in') base.wage = wp.wage;
-    else base.job = String(e.job || '');
+    base.wage = wp.wage;
+    if (type !== 'in') base.job = String(e.job || '');
     return base;
   });
   const missing = picked
@@ -117,7 +120,9 @@ export function monthlyBuild(input = {}) {
   const fileBase = `${MONTHLY_TYPE_LABEL[type]}-${label.replace(' ', '-')}`;
   return {
     ok: true, type, month, monthLabel: label, title, rows, missing,
-    counts: { n, missing: missing.length }, rule: ruleForDate(input.cfg || {}, month + '-01'),
+    counts: { n, missing: missing.length },
+    totals: { wage: rows.reduce((sum, x) => sum + (+x.wage || 0), 0), total: rows.reduce((sum, x) => sum + (+x.total || 0), 0) },
+    rule: ruleForDate(input.cfg || {}, month + '-01'),
     fileName: `${fileBase}.xlsx`,
     pdfFileName: `استمارات-${fileBase}.pdf`,
   };
@@ -139,7 +144,7 @@ function mCell(ws, addr, value, style = {}) {
   if (style.numFmt) c.numFmt = style.numFmt;
   return c;
 }
-const COL_LETTER = ['A', 'B', 'C', 'D', 'E', 'F'];
+const COL_LETTER = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 // صفوف الشعار المحجوزة أعلى الورقة (15.11.26): 3 صفوف × 24pt =
 // 72pt ≈ 96px، والشعار 186×96px موسّطاً أفقياً فوق العنوان —
 // التوسيط يجعل موضعه ثابتاً في الورقة RTL والطباعة الأفقية A4.
@@ -177,7 +182,8 @@ export function monthlyXlsx(ExcelJS, build, logo) {
     ws.addImage(imgId, { tl: { nativeCol, nativeColOff, nativeRow: 0, nativeRowOff: 38100 }, ext: { width: 186, height: 96 } });
   }
   ws.getRow(top + 1).height = 28;
-  ws.mergeCells(`A${top + 1}:F${top + 1}`);
+  const lastCol = COL_LETTER[headers.length - 1];
+  ws.mergeCells(`A${top + 1}:${lastCol}${top + 1}`);
   mCell(ws, `A${top + 1}`, build.title, { font: TITLE_FONT, alignment: { horizontal: 'center', vertical: 'middle' }, border: false });
   ws.getRow(top + 2).height = 30;
   headers.forEach((h, i) => {
@@ -185,8 +191,8 @@ export function monthlyXlsx(ExcelJS, build, logo) {
   });
   let r = top + 3;
   const values = (row) => (isIn
-    ? [row.name, row.insno, row.nid, row.date, row.wage, row.coNo]
-    : [row.name, row.insno, row.nid, row.date, row.job, row.coNo]);
+    ? [row.name, row.insno, row.nid, row.date, row.wage, row.total, row.coNo]
+    : [row.name, row.insno, row.nid, row.date, row.job, row.wage, row.total, row.coNo]);
   for (const row of build.rows) {
     ws.getRow(r).height = 19;
     const vals = values(row);
@@ -198,9 +204,22 @@ export function monthlyXlsx(ExcelJS, build, logo) {
     });
     r++;
   }
+  if (build.rows.length) {
+    // صف إجمالي محسوب: مجموع أجر الاشتراك ومجموع الأجر الشامل.
+    ws.getRow(r).height = 19;
+    const tot = build.totals || { wage: 0, total: 0 };
+    const totVals = isIn ? ['الإجمالي', '', '', '', tot.wage, tot.total, ''] : ['الإجمالي', '', '', '', '', tot.wage, tot.total, ''];
+    totVals.forEach((v, i) => {
+      mCell(ws, `${COL_LETTER[i]}${r}`, v, {
+        font: { ...DATA_FONT, bold: true },
+        alignment: { horizontal: i === 0 ? 'right' : 'center', vertical: 'middle' },
+      });
+    });
+    r++;
+  }
   if (!build.rows.length) {
     ws.getRow(r).height = 19;
-    ws.mergeCells(`A${r}:F${r}`);
+    ws.mergeCells(`A${r}:${lastCol}${r}`);
     mCell(ws, `A${r}`, build.type === 'in' ? 'لا يوجد داخلون في هذا الشهر' : 'لا يوجد خارجون في هذا الشهر', { font: DATA_FONT, alignment: { horizontal: 'center', vertical: 'middle' } });
   }
   ws.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.25, right: 0.25, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } };

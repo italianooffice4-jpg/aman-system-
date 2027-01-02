@@ -205,7 +205,7 @@
         return { type: 'likely', of: d.id, reason: 'نفس الرقم القومي ونفس الصنف (بطاقة) مثل مستند «' + (d.name || d.id) + '»' };
       }
       if (kind === 'كشف مرتبات' && fm.month && dm.month && fm.month === dm.month && fm.total != null && dm.total != null && +fm.total === +dm.total) {
-        return { type: 'likely', of: d.id, reason: 'نفس الشهر ونفس المجموع (كشف ' + fm.month + ') مثل مستند «' + (d.name || d.id) + '»' };
+        return { type: 'likely', of: d.id, reason: 'نفس الشهر ونفس المجموع (كشف ' + (typeof my === 'function' ? my(fm.month) : fm.month) + ') مثل مستند «' + (d.name || d.id) + '»' };
       }
       if (kind === 'رخصة سيارة' && fm.plate && dm.plate && G.normAr(fm.plate) === G.normAr(dm.plate) && fm.expiry && dm.expiry && fm.expiry === dm.expiry) {
         return { type: 'likely', of: d.id, reason: 'نفس اللوحة ونفس تاريخ الانتهاء مثل مستند «' + (d.name || d.id) + '»' };

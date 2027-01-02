@@ -261,7 +261,7 @@
   }
   function syncModal() {
     const s = syncInfo(); if (!s) return;
-    openM(`<h3>☁ المزامنة السحابية</h3><div class=mut>الحساب: ${esc2(s.c.email || '')}</div><div class=mut style='margin-top:6px'>الحالة: ${esc2(s.msg || '—')}${s.t ? ' — ' + new Date(s.t).toLocaleString('ar-EG') : ''}</div><div id=sy_diag style='margin-top:10px;min-height:20px'></div><div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:12px'><button class=btn onclick='cloudSync(true)'>مزامنة الآن</button><button class='btn s' id=sy_t>فحص الإعداد</button><button class='btn s' onclick='closeM();go("set")'>إعدادات المزامنة</button></div><p class=mut style='margin-top:10px'>المستندات المرفوعة لا تُزامَن (البيانات فقط).</p>`, 480);
+    openM(`<h3>☁ المزامنة السحابية</h3><div class=mut>الحساب: ${esc2(s.c.email || '')}</div><div class=mut style='margin-top:6px'>الحالة: ${esc2(s.msg || '—')}${s.t ? ' — ' + dts(s.t) : ''}</div><div id=sy_diag style='margin-top:10px;min-height:20px'></div><div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:12px'><button class=btn onclick='cloudSync(true)'>مزامنة الآن</button><button class='btn s' id=sy_t>فحص الإعداد</button><button class='btn s' onclick='closeM();go("set")'>إعدادات المزامنة</button></div><p class=mut style='margin-top:10px'>المستندات المرفوعة لا تُزامَن (البيانات فقط).</p>`, 480);
     document.getElementById('sy_t').onclick = async () => { const d = document.getElementById('sy_diag'); d.textContent = 'جارٍ الفحص…'; d.textContent = await diagnose(); };
   }
   try { const _cs = cloudSync; cloudSync = async function () { try { return await _cs.apply(this, arguments); } finally { paintChips(); } }; } catch (e) { /* لا شيء */ }

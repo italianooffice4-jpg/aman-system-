@@ -393,7 +393,7 @@
   G.statusCardHtml = function () {
     var st = G.status();
     var state = !st.enabled ? 'متوقفة' : (!st.opened ? 'غير جاهزة' : (st.drift && st.drift.count ? 'منحرفة (' + st.drift.count + ')' : 'فعّالة'));
-    var last = st.lastMirrorAt ? new Date(st.lastMirrorAt).toLocaleString('ar-EG') : '—';
+    var last = st.lastMirrorAt ? dts(st.lastMirrorAt) : '—';
     var drift = st.drift && st.drift.count ? ('<div style="color:var(--bad)">انحراف: ' + esc(st.drift.lastReason || '') + '</div>') : '';
     var v = G.lastVerify;
     var vline = v ? ('<div class=mut>آخر تحقق: ' + (v.ok ? 'مطابق' : 'انحراف — ' + (v.problems || []).slice(0, 2).join('؛ ')) + '</div>') : '';

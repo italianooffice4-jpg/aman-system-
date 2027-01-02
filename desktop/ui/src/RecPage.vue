@@ -34,6 +34,7 @@
 import { ref, computed } from 'vue';
 import Addons from './Addons.vue';
 import { dataVersion } from './core/store.js';
+import { dmy, my, dmyTs } from './core/util.js';
 
 const ver = ref(0);
 const icon = (n, s) => ic(n, s || 16);
@@ -194,7 +195,7 @@ const empsList = computed(() => {
 });
 const reassignSel = ref({});
 const decLabel = (d) => ({ confirm: 'مؤكد', reject: 'مرفوض', reassign: 'معاد إسناده' }[d] || d || '');
-const fmtTs = (ts) => { try { return ts ? new Date(ts).toLocaleString('ar-EG') : '—'; } catch (e) { return '—'; } };
+const fmtTs = (ts) => (ts ? dmyTs(ts) : '—');
 const confTxt = (c) => { try { return (typeof c === 'number') ? c.toFixed(2) : '—'; } catch (e) { return '—'; } };
 Object.assign(A, {
   revConfirm: (k) => reviewDecide(k, 'confirm'),
@@ -214,7 +215,7 @@ defineExpose({ refresh });
       <template v-if="monthCards.length">
         <div v-for="mc in monthCards" :key="mc.m" class="card" style="margin-top:12px;box-shadow:none">
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-            <b style="font-size:16px">شهر {{ mc.m }}</b>
+            <b style="font-size:16px">شهر {{ my(mc.m) }}</b>
             <span class="tag i">{{ num(mc.bs.length) }} كشف · {{ num(mc.rows) }} سطر</span>
             <span style="margin-inline-start:auto;display:flex;gap:8px">
               <button class="btn" @click="A.openRec(mc.m)"><span v-html="icon('layers', 15)"></span> بدء المطابقة الشاملة</button>
@@ -227,7 +228,7 @@ defineExpose({ refresh });
               <td>{{ sheetName(b) }}</td>
               <td>{{ b.file }}</td>
               <td>{{ num(b.rows ? b.rows.length : 0) }}</td>
-              <td>{{ b.at }}</td>
+              <td>{{ dmy(b.at) }}</td>
               <td class="noprint"><button class="btn s ibt d noprint" title="حذف الكشف" @click="A.delP(b.id)"><span v-html="icon('trash', 15)"></span></button></td>
             </tr>
           </table></div>
@@ -238,7 +239,7 @@ defineExpose({ refresh });
     <div v-else>
       <div class="card" style="margin-bottom:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
         <button class="btn sm s noprint" @click="A.recBack"><span v-html="icon('chevR', 14)"></span> رجوع</button>
-        <b>المطابقة الشاملة — شهر {{ rc }}</b>
+        <b>المطابقة الشاملة — شهر {{ my(rc) }}</b>
         <span class="tag i">كل الكشوف كأنها شركة واحدة · {{ num(empsCount) }} موظف مسجل</span>
         <span class="mut">{{ bsLabels }}</span>
       </div>
@@ -249,7 +250,7 @@ defineExpose({ refresh });
         <div class="card kpi"><div class="ic" :style="{ background: kpiBg(badCount ? 'var(--warn)' : 'var(--ok)') }" v-html="icon('alert', 23)"></div><div><b :data-n="badCount">{{ num(badCount) }}</b><span>عدد الملاحظات</span></div></div>
       </div>
       <div v-if="rc && diffReport" class="card mt">
-        <h3><span v-html="icon('clip', 18)"></span> تقرير الفروقات — شهر {{ rc }}</h3>
+        <h3><span v-html="icon('clip', 18)"></span> تقرير الفروقات — شهر {{ my(rc) }}</h3>
         <p class="mut">يُطبع ويُصدَّر مع الصفحة من زر الطباعة / التصدير أعلى الشاشة. العتبة الحالية للتلقائي: {{ confTxt(diffReport.autoThreshold) }} (من الإعدادات — ins_match_conf).</p>
         <div class="chips">
           <span class="tag a">تلقائي: {{ num(diffReport.auto) }}</span>

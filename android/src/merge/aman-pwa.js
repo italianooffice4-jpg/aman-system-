@@ -74,15 +74,18 @@
     var HOME = 'dash', stack = [], replaying = false, exitAt = 0;
     function pageNow() { try { return typeof cur !== 'undefined' && cur ? cur : HOME; } catch (e) { return HOME; } }
     function locked() { try { return window.amanLock && typeof amanLock.isLocked === 'function' && amanLock.isLocked(); } catch (e) { return false; } }
-    function vis(sel) { var x = document.querySelector(sel); return x && x.offsetParent !== null ? x : null; }
+    function shown(x) { if (!x) return false; var r = x.getBoundingClientRect(); if (!r.width || !r.height) return false; var cs = getComputedStyle(x); return cs.display !== 'none' && cs.visibility !== 'hidden'; }
     function closeOverlay() {
+      var det = document.querySelector('details.emp-tools[open], details.emp-rowmenu[open]'); if (det) { det.removeAttribute('open'); return true; }
       var m = document.getElementById('modal'); if (m && m.classList.contains('on')) { try { closeM(); } catch (e) { m.classList.remove('on'); } return true; }
       var d = document.getElementById('drawer'); if (d && d.classList.contains('on')) { try { closeD(); } catch (e) { d.classList.remove('on'); } return true; }
       var s = document.getElementById('side'); if (s && s.classList.contains('show')) { s.classList.remove('show'); document.body.classList.remove('sbo'); return true; }
       var u = document.getElementById('aua'); if (u) { u.remove(); return true; }
-      var dlg = vis('.p-dialog-mask, .p-drawer-mask, .p-overlay-mask, [role="dialog"]');
+      var all = document.querySelectorAll('.ef-ov, .ocr-ov, .at-ov, .dv-modal, .rpv, .ocr-zoom, .at-bellwrap, .p-dialog-mask, .p-drawer-mask, .p-overlay-mask, .p-popover, .p-menu, .p-select-overlay, .p-datepicker-panel, [role="dialog"]');
+      var dlg = null;
+      for (var i = all.length - 1; i >= 0; i--) { if (shown(all[i])) { dlg = all[i]; break; } }
       if (dlg) {
-        var x = dlg.querySelector('.p-dialog-close-button, .p-drawer-close-button, [aria-label="Close"], [aria-label="إغلاق"]');
+        var x = dlg.querySelector('.ef-x, .dv-x, .p-dialog-close-button, .p-drawer-close-button, [aria-label="Close"], [aria-label="إغلاق"]');
         if (x) x.click();
         else ['keydown', 'keyup'].forEach(function (t) { document.dispatchEvent(new KeyboardEvent(t, { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true })); });
         return true;

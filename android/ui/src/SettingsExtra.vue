@@ -8,6 +8,11 @@ import { host } from './core/host.js';
 import { setAlertPrefs } from './core/prefs.js';
 import { KINDS as ALERT_KINDS } from './core/alerts.js';
 import * as ABS from './core/absence.js';
+// part: '' = كل البطاقات (التوافق القديم)؛ أو جزء واحد يُعرض داخل
+// نافذة بطاقته التعريفية في SetPage (15.11.53): appearance / nav /
+// alerts / holidays / shortcuts / scanwatch — نفس الإجراءات بلا حذف.
+const props = defineProps({ part: { type: String, default: '' } });
+const show = (k) => !props.part || props.part === k;
 
 // بطاقات الإعدادات الجديدة: المظهر والألوان والخط والثيمات (15/16)، القوائم وشاشة البداية (17/21)، العرض المفضل (20).
 // الوضع الفاتح/الداكن (22) يبقى بزره القديم؛ هنا نعرض زرًا يستدعي نفس الدالة th().
@@ -51,9 +56,9 @@ function holDel(id) { ABS.removeHoliday(id); holVer.value++; }
 </script>
 
 <template>
-  <div class="grid k3 at-set">
+  <div class="grid k3 at-set" :style="part ? 'display:block' : ''">
     <!-- 15 + 16: المظهر -->
-    <div class="card">
+    <div v-if="show('appearance')" class="card">
       <h3><span v-html="svg('sliders')"></span> المظهر والتخصيص</h3>
       <label class="at-lbl">الثيم</label>
       <div class="at-themes">
@@ -111,7 +116,7 @@ function holDel(id) { ABS.removeHoliday(id); holVer.value++; }
     </div>
 
     <!-- 17 + 21 + 20 -->
-    <div class="card">
+    <div v-if="show('nav')" class="card">
       <h3><span v-html="svg('list')"></span> القوائم والبدء والعرض</h3>
       <label class="at-lbl">القوائم الظاهرة في الشريط الجانبي</label>
       <div class="at-navs">
@@ -135,7 +140,7 @@ function holDel(id) { ABS.removeHoliday(id); holVer.value++; }
       </select>
       <div class="row"><button class="btn s" @click="host.openHelp()">اختصارات لوحة المفاتيح (?)</button></div>
     </div>
-    <div class="card">
+    <div v-if="show('alerts')" class="card">
       <h3>التنبيهات (53–61)</h3>
       <p class="mut">اختر أنواع التنبيهات التي تظهر في الجرس ولوحة التحكم، وعدّل المهل.</p>
       <div class="row">
@@ -144,7 +149,7 @@ function holDel(id) { ABS.removeHoliday(id); holVer.value++; }
       </div>
       <label v-for="k in ALERT_KINDS" :key="k[0]" class="mut" style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" style="width:auto" :checked="alOn(k[0])" @change="alToggle(k[0])" /> {{ k[2] }} <small>(بند {{ k[1] }})</small></label>
     </div>
-    <div class="card">
+    <div v-if="show('holidays')" class="card">
       <h3>الإجازات الرسمية (حالات الانقطاع)</h3>
       <p class="mut">الأيام دي ما بتتحسبش في انقطاع الموظف زي يوم الجمعة، وأي إجراء يقع فيها بيترحل لأول يوم عمل بعدها.</p>
       <div v-for="h in holList" :key="h.id" style="display:flex;gap:8px;align-items:center;margin:4px 0">
@@ -158,8 +163,8 @@ function holDel(id) { ABS.removeHoliday(id); holVer.value++; }
       </div>
       <div class="row"><button type="button" class="btn sm" @click="holAdd">إضافة إجازة</button></div>
     </div>
-    <ShortcutsSettings />
-    <div class="card">
+    <ShortcutsSettings v-if="show('shortcuts')" />
+    <div v-if="show('scanwatch')" class="card">
       <h3>مراقبة مجلد الماسح (66)</h3>
       <p v-if="!swAvail" class="mut">تتطلب نسخة سطح المكتب المحدّثة (مثبّت 15.5 أو أحدث).</p>
       <template v-else>

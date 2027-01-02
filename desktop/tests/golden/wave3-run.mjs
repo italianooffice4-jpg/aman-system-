@@ -1410,6 +1410,7 @@ console.log('\n— W3-10: شاشة مطابقة كشوف المرتبات —');
   const extractRec = (html) => ({
     fm: mustFindRec(html, /const fm=n=>[^;]+,mny=n=>[^;]+,m2=n=>[^;]+;/, 'fm/mny/m2'),
     esc: mustFindRec(html, /const esc=s=>[^\n]*\n/, 'esc'),
+    dates: mustFindRec(html, /const dmy=s=>[^\n]*\nconst fd=s=>[^\n]*\n/, 'dmy/my/fd'),
     kpi: mustFindRec(html, /const kpi=[^\n]*\n/, 'kpi'),
     rrec: sliceRec(html, 'R.rec=()=>{', '\nfunction rpt(){', 'R.rec'),
     recList: sliceRec(html, 'function recList(){', '\nconst _rec=R.rec;', 'recList'),
@@ -1423,7 +1424,7 @@ console.log('\n— W3-10: شاشة مطابقة كشوف المرتبات —');
   const dRecSrc = Object.values(dRec).join('\n');
   const aRecSrc = Object.values(aRec).join('\n');
   check('W3-10.2a: منطق عرض المطابقة المستخرج (R.rec/recList/الموزّع/الإجراءات/fm/kpi) متطابق بين المنصتين', dRecSrc === aRecSrc);
-  const recPieces = ["const today=()=>'2026-12-25';const wageAt=(e,d)=>({wage:+e.wage||0});const calcAt=(e,d)=>calc(e,d);", dMatch.qpy, dMatch.cn, dMatch.bl, dMatch.calc, dMatch.insIn, dMatch.reconAll, dMatch.tt, dRec.fm, dRec.esc, dRec.kpi, dRec.rrec, dRec.recList, dRec.disp, dRec.acts, dRec.delP, dRec.clrP].join('\n');
+  const recPieces = ["const today=()=>'2026-12-25';const wageAt=(e,d)=>({wage:+e.wage||0});const calcAt=(e,d)=>calc(e,d);", dMatch.qpy, dMatch.cn, dMatch.bl, dMatch.calc, dMatch.insIn, dMatch.reconAll, dMatch.tt, dRec.fm, dRec.esc, dRec.dates, dRec.kpi, dRec.rrec, dRec.recList, dRec.disp, dRec.acts, dRec.delP, dRec.clrP].join('\n');
   const mkRecCtx = () => {
     const goCalls = [];
     const ctx = {
@@ -1443,7 +1444,7 @@ console.log('\n— W3-10: شاشة مطابقة كشوف المرتبات —');
   {
     const { F } = mkRecCtx();
     const html = F.R.rec();
-    const need = ['الخطوة 1: رفع كشوف المرتبات (ذاكرة مؤقتة)', 'ارفع كشوف كل الشركات واحدًا تلو الآخر', 'رفع كشف / كشوف جديدة', 'شهر 2026-09', 'كشف سبتمبر — الأولى', 'sheet-a.xlsx', 'كشف سبتمبر — الثانية', 'sheet-b.xlsx', F.fm(2) + ' كشف · ' + F.fm(16) + ' سطر', 'بدء المطابقة الشاملة', 'مسح كشوف الشهر', 'اسم الكشف', 'عدد الأسطر', 'تاريخ الرفع'];
+    const need = ['الخطوة 1: رفع كشوف المرتبات (ذاكرة مؤقتة)', 'ارفع كشوف كل الشركات واحدًا تلو الآخر', 'رفع كشف / كشوف جديدة', 'شهر 09/2026', 'كشف سبتمبر — الأولى', 'sheet-a.xlsx', 'كشف سبتمبر — الثانية', 'sheet-b.xlsx', F.fm(2) + ' كشف · ' + F.fm(16) + ' سطر', 'بدء المطابقة الشاملة', 'مسح كشوف الشهر', 'اسم الكشف', 'عدد الأسطر', 'تاريخ الرفع'];
     const missing = need.filter((t) => !html.includes(t));
     check('W3-10.2b: قائمة الكشوف تحمل نصوص القديم نفسها (العنوان/الشهر/الكشفان/العدد/الأزرار/الأعمدة) وبلا تفاصيل', missing.length === 0 && !html.includes('تفاصيل المطابقة'), missing.join('، '));
   }
@@ -1456,7 +1457,7 @@ console.log('\n— W3-10: شاشة مطابقة كشوف المرتبات —');
     const { ctx, F } = mkRecCtx();
     ctx.RC = mCases.month;
     const html = F.R.rec();
-    const ok = html.includes('المطابقة الشاملة — شهر 2026-09')
+    const ok = html.includes('المطابقة الشاملة — شهر 09/2026')
       && html.includes('كل الكشوف كأنها شركة واحدة · ' + F.fm(15) + ' موظف مسجل')
       && html.includes('كشف سبتمبر — الأولى · كشف سبتمبر — الثانية')
       && html.includes("data-n='" + mExpected.summary.n + "'")

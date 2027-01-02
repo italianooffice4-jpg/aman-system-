@@ -2,6 +2,7 @@
 // صفحة «التقارير المالية» — Vue 3 + PrimeVue. نفس الحسابات (stats) والنصوص؛ إضافة: فلتر شركات فوري، ترتيب بالضغط على العناوين، ونسبة كل شركة من الإجمالي.
 import { ref, computed, onMounted, watch } from 'vue';
 import Addons from './Addons.vue';
+import { dmy, my } from './core/util.js';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import Select from 'primevue/select';
@@ -141,10 +142,10 @@ const rows = computed(() => {
   const all = stats().t || 0;
   return S.companies.filter((c) => !co.value || c.id == co.value).map((c) => {
     const s = stats(c.id);
-    return { id: c.id, name: c.name || '', act: s.act, w: s.w, a: s.a, b: s.b, t: s.t, y: s.t * 12, share: all ? s.t / all * 100 : 0 };
+    return { id: c.id, name: c.name || '', act: s.act, w: s.w, tot: s.tot || 0, totY: (s.tot || 0) * 12, a: s.a, b: s.b, t: s.t, y: s.t * 12, share: all ? s.t / all * 100 : 0 };
   });
 });
-const sum = computed(() => rows.value.reduce((o, r) => ({ act: o.act + r.act, w: o.w + r.w, a: o.a + r.a, b: o.b + r.b, t: o.t + r.t, y: o.y + r.y }), { act: 0, w: 0, a: 0, b: 0, t: 0, y: 0 }));
+const sum = computed(() => rows.value.reduce((o, r) => ({ act: o.act + r.act, w: o.w + r.w, tot: o.tot + r.tot, totY: o.totY + r.totY, a: o.a + r.a, b: o.b + r.b, t: o.t + r.t, y: o.y + r.y }), { act: 0, w: 0, tot: 0, totY: 0, a: 0, b: 0, t: 0, y: 0 }));
 const kpis = computed(() => {
   ver.value;
   const t = co.value ? stats(co.value) : stats();
@@ -152,6 +153,7 @@ const kpis = computed(() => {
 });
 const money = (n) => mny(n);
 const num = (n) => fm(n);
+const dmyOr = (v) => dmy(v) || v;
 const pct = (n) => fm(Math.round(n)) + '٪';
 const icon = (n) => ic(n, 18);
 function refresh() { ver.value++; computeBoard(); }
@@ -174,7 +176,9 @@ defineExpose({ refresh });
         <template #empty>لا توجد شركات</template>
         <Column field="name" header="الشركة" sortable />
         <Column field="act" header="مؤمن عليهم" sortable><template #body="{ data: r }">{{ num(r.act) }}</template><template #footer><b>{{ num(sum.act) }}</b></template></Column>
-        <Column field="w" header="الأجور التأمينية" sortable><template #body="{ data: r }">{{ money(r.w) }}</template><template #footer><b>{{ money(sum.w) }}</b></template></Column>
+        <Column field="w" header="الأجور التأمينية (شهريًا)" sortable><template #body="{ data: r }">{{ money(r.w) }}</template><template #footer><b>{{ money(sum.w) }}</b></template></Column>
+        <Column field="tot" header="الأجر الشامل (شهريًا)" sortable><template #body="{ data: r }">{{ money(r.tot) }}</template><template #footer><b>{{ money(sum.tot) }}</b></template></Column>
+        <Column field="totY" header="الأجر الشامل (سنويًا)" sortable><template #body="{ data: r }">{{ money(r.totY) }}</template><template #footer><b>{{ money(sum.totY) }}</b></template></Column>
         <Column field="a" header="حصة العامل" sortable><template #body="{ data: r }">{{ money(r.a) }}</template><template #footer><b>{{ money(sum.a) }}</b></template></Column>
         <Column field="b" header="حصة صاحب العمل" sortable><template #body="{ data: r }">{{ money(r.b) }}</template><template #footer><b>{{ money(sum.b) }}</b></template></Column>
         <Column field="t" header="الإجمالي الشهري" sortable><template #body="{ data: r }"><b>{{ money(r.t) }}</b></template><template #footer><b>{{ money(sum.t) }}</b></template></Column>
@@ -182,7 +186,7 @@ defineExpose({ refresh });
         <Column field="share" header="النسبة من الإجمالي" sortable><template #body="{ data: r }">{{ pct(r.share) }}</template></Column>
       </DataTable>
     </div>
-    <p class="mut">يُحتسب الخصم على الأجر التأميني بين الحد الأدنى والأقصى المحدّدين في الإعدادات، ويشمل المؤمن عليهم الحاليين فقط.</p>
+    <p class="mut">يُحتسب الخصم على الأجر التأميني بين الحد الأدنى (حسب الوظيفة للسائقين) والأقصى المحدّدين في الإعدادات، ويشمل المؤمن عليهم الحاليين فقط. الأجر الشامل = أجر الاشتراك المحصور ×1.3 لأقرب 10 (أو اليدوي المسجل)، والسنوي = الشهري ×12.</p>
   </div>
   <template v-if="qualityOn">
     <div class="card mt aman-ui">
@@ -191,7 +195,7 @@ defineExpose({ refresh });
       <div v-if="boardLoading && !board" class="mut">جارٍ حساب لوحة جودة البيانات…</div>
       <div v-else-if="board && board.unavailable" class="mut">الحزمة غير محدَّثة — أعد بناء التطبيق لتظهر اللوحة.</div>
       <template v-else-if="board">
-        <p>شهر الكشوف: <b>{{ board.month || '—' }}</b> · إجمالي المخالفات: <b>{{ num(board.totalViolations) }}</b></p>
+        <p>شهر الكشوف: <b>{{ board.month ? my(board.month) : '—' }}</b> · إجمالي المخالفات: <b>{{ num(board.totalViolations) }}</b></p>
         <DataTable :value="board.checks" dataKey="id">
           <template #empty>لا توجد فحوص</template>
           <Column field="id" header="الفحص" />
@@ -207,7 +211,7 @@ defineExpose({ refresh });
               <div v-if="ch.id === 'C16' && c16Groups.length" class="mt">
                 <h5>تصحيح جماعي حسب الشركة والتاريخ — المعاينة تعرض القائمة الكاملة أولاً</h5>
                 <div v-for="g in c16Groups" :key="g.key" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">
-                  <span>{{ g.company }} — {{ g.start }} ← {{ g.proposed }} ({{ num(g.count) }} موظفاً: {{ num(g.active) }} نشط، {{ num(g.resigned) }} مستقيل)</span>
+                  <span>{{ g.company }} — {{ dmy(g.start) }} ← {{ dmy(g.proposed) }} ({{ num(g.count) }} موظفاً: {{ num(g.active) }} نشط، {{ num(g.resigned) }} مستقيل)</span>
                   <Button size="small" label="معاينة وتصحيح جماعي" @click="openBulkShift(g)" />
                 </div>
               </div>
@@ -256,7 +260,7 @@ defineExpose({ refresh });
             <label v-for="ch in bulkPreview.changes" :key="ch.empId" style="display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--bd)">
               <input type="checkbox" :value="ch.empId" v-model="bulkSelected">
               <span>{{ ch.label }}</span>
-              <span class="mut" style="margin-inline-start:auto">{{ ch.from }} ← {{ ch.to }}</span>
+              <span class="mut" style="margin-inline-start:auto">{{ dmyOr(ch.from) }} ← {{ dmyOr(ch.to) }}</span>
             </label>
           </div>
           <div style="display:flex;gap:8px;margin-top:12px">

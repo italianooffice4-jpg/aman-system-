@@ -4,6 +4,7 @@
 import { ref, computed, watch } from 'vue';
 import DashModal from './DashModal.vue';
 import { summary, getDash, setDash, expiryText } from './core/dash.js';
+import { dmy } from './core/util.js';
 
 const props = defineProps({ open: Boolean });
 const emit = defineEmits(['close']);
@@ -43,7 +44,7 @@ function go(p) { emit('close'); try { nv(p); } catch (e) { console.error('[AmanU
           <span class="n">{{ t.title }}</span><small v-if="t.time" class="mut">{{ t.time }}</small>
         </button>
       </template>
-      <p v-else-if="sm.next" class="mut">أقرب موعد قادم: «{{ sm.next.title }}» بتاريخ {{ sm.next.due }}.</p>
+      <p v-else-if="sm.next" class="mut">أقرب موعد قادم: «{{ sm.next.title }}» بتاريخ {{ dmy(sm.next.due) }}.</p>
 
       <template v-if="sm.exp.length">
         <h5 class="dv-sm-h">مستندات السيارات</h5>

@@ -514,6 +514,13 @@ export function normalizeS(S, extra = {}) {
   delete out.app;
   delete out.fm;
   delete out.nosi;
+  // S.insp (التفتيش) وS.absence (حالات الانقطاع) مفاتيح سحابية خارج
+  // مخطط المرآة بلا جداول SQL — بقاؤهما كان يفشل verifyLive دائمًا
+  // فيتراجع كل تحديث ويب (15.11.42 و15.11.52). القاعدة العامة: أي
+  // مفتاح علوي لا تعيد المرآة بناءه يُستثنى، حتى لا يتكرر مع أي
+  // ميزة جديدة تضيف مفتاحًا علويًا.
+  const MIRROR_TOP = new Set(['cfg', 'companies', 'emps', 'reqs', 'pay', 'tasks', 'cars', 'log']);
+  for (const k of Object.keys(out)) if (!MIRROR_TOP.has(k)) delete out[k];
   out.companies = (out.companies || []).map((c) => ({ id: c.id, name: c.name ?? '', no: c.no ?? '', sector: c.sector ?? '', addr: c.addr ?? '' }));
   out.emps = (out.emps || []).map((e) => {
     const n = { id: e.id };
@@ -841,9 +848,9 @@ export function convertLog(logEntries, opts = {}) {
 // في S.log — آليًا. أي حقل بلا عمود وبلا استثناء موثق = فرق غير مفسَّر.
 // الاستثناءات الموثقة (خارج المخطط عمدًا):
 export const EXCLUDED_FROM_VERIFY = {
-  top: ['app', 'fm'],
+  top: ['app', 'fm', 'nosi', 'insp', 'absence'],
   'tasks[]': ['nf', 'sn', 'doneAt'],
-  'emps[]': ['docs', 'depX', 'wageHist'], // wageHist: سجل الأجر المؤرخ في JSON الأساسي — خارج مخطط الظل العلائقي (لا عمود له) فلا يُعد انحرافاً // depX: قائمة مستندات إضافية (96 موظفاً حياً 2026-12-14) خارج المخطط — كانت سبب انحراف الظل الدائم في emp
+  'emps[]': ['docs', 'depX', 'wageHist', 'periods', 'inspMark', 'prevEmpId', 'nextEmpId', 'transferDate'], // wageHist: سجل الأجر المؤرخ في JSON الأساسي — خارج مخطط الظل العلائقي (لا عمود له) فلا يُعد انحرافاً // depX: قائمة مستندات إضافية (96 موظفاً حياً 2026-12-14) خارج المخطط — كانت سبب انحراف الظل الدائم في emp // periods/inspMark/روابط النقل: فترات سابقة وملحوظة التفتيش داخل JSON الأساسي بلا أعمدة في المرآة
   // الموجة 2ج — إصلاح الظل: حقول موثقة خارج المخطط دخلت البيانات
   // بعد 2ب (comReg/taxReg لشركتين أثناء اختبار نموذج 2) أو كانت
   // خارج المخطط أصلاً (photo/hist/docs للسيارة، at للكشف) — تُستثنى
@@ -870,4 +877,230 @@ export function inventoryS(S) {
   }
   const logActions = [...new Set((S.log || []).map((e) => e.a))].sort();
   return { topKeys, fields, logActions };
+}
+
+// ---------- منع تكرار الموظف ودمج المكرر وتنظيف التفتيش (15.11.53) ----------
+// الشخص واحد وملفه واحد: الرقم القومي (14 رقمًا) والرقم التأميني (4 أرقام
+// فأكثر، حتى لا تُطابَق قيم تافهة) لا يتكرران في ملفين. التطابق عند التسجيل
+// يفتح الملف الأصلي لفترة جديدة بدل إنشاء ملف ثانٍ، والمكرر القائم أصلًا
+// يُدمج بهجرة آمنة (mergeDuplicateEmps) في ملف واحد بفتراته.
+const arDigits = (v) => String(v ?? '')
+  .replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632)
+  .replace(/[۰-۹]/g, (c) => c.charCodeAt(0) - 1776)
+  .replace(/\D/g, '');
+export const normNameAr = (s) => String(s ?? '')
+  .replace(/[ً-ٰٟـ]/g, '')
+  .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+  .replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+  .replace(/\s+/g, ' ').trim().toLowerCase();
+const nidKey = (e) => { const d = arDigits(e && e.nid); return d.length === 14 ? d : ''; };
+const insKey = (e) => { const d = arDigits(e && e.insno); return d.length >= 4 ? d : ''; };
+// سلسلة النقل بين الشركات (prevEmpId/nextEmpId): أحدث ملف فيها هو الأصلي
+// الحالي، فالتطابق مع ملف قديم منقول منه يُحسم لصالح آخر السلسلة.
+function chainEnd(emps, e) {
+  let cur = e, guard = 0;
+  while (cur && cur.nextEmpId && guard++ < 50) {
+    const nx = emps.find((x) => x.id === cur.nextEmpId);
+    if (!nx || nx.id === cur.id) break;
+    cur = nx;
+  }
+  return cur;
+}
+const linkedPair = (a, b) => a && b && (a.nextEmpId === b.id || b.nextEmpId === a.id
+  || (a.prevEmpId && a.prevEmpId === b.id) || (b.prevEmpId && b.prevEmpId === a.id));
+// بحث التكرار لأي مدخل تسجيل: يعيد {emp, byNid, byIns, conflict}.
+// conflict = الرقم القومي لشخص والتأميني لشخص آخر — لا يُنشأ ولا يُربط شيء.
+// حالات التسوية المالية ليست ملفات موظفين (بلا أرقام أصلًا) فتُستبعد.
+export function findEmpByNumbers(emps, nid, insno, selfId) {
+  const list = (emps || []).filter((e) => e && !e.settlement && e.id !== selfId);
+  const nd = arDigits(nid), idg = arDigits(insno);
+  const pick = (hits) => {
+    if (!hits.length) return null;
+    const ends = hits.map((e) => chainEnd(list.concat(emps || []), e));
+    return ends.find((e) => e.status === 'active') || ends.sort((a, b) => String(b.start || '').localeCompare(String(a.start || '')))[0];
+  };
+  const byNid = nd.length === 14 ? pick(list.filter((e) => nidKey(e) === nd)) : null;
+  const byIns = idg.length >= 4 ? pick(list.filter((e) => insKey(e) === idg)) : null;
+  if (byNid && byIns && byNid.id !== byIns.id && !linkedPair(byNid, byIns)) {
+    return { emp: null, byNid, byIns, conflict: true };
+  }
+  return { emp: byNid || byIns || null, byNid, byIns, conflict: false };
+}
+// لقطة فترة تأمينية كاملة من ملف موظف (تُحفظ في emp.periods عند فتح فترة
+// جديدة أو دمج ملف مكرر، فلا تضيع الفترة القديمة ولا تُكتب فوقها).
+export function periodSnapshot(e) {
+  if (!e) return null;
+  const p = {};
+  for (const k of ['cid', 'code', 'job', 'wage', 'start', 'end', 'status', 'rtype',
+    'reqIn', 'reqInDate', 'reqInOfficer', 'inSt', 'inDt', 'inNote',
+    'reqOut', 'reqOutDate', 'reqOutOfficer', 'outSt', 'outDt', 'outNote']) {
+    if (e[k] !== undefined && e[k] !== '') p[k] = e[k];
+  }
+  p.empId = e.id;
+  return p;
+}
+// أرشفة الفترة المنتهية داخل نفس الملف قبل بدء فترة جديدة فيه.
+export function archiveEmpPeriod(emp, prev) {
+  if (!emp || !prev || !prev.start) return false;
+  emp.periods = Array.isArray(emp.periods) ? emp.periods : [];
+  const snap = periodSnapshot(prev);
+  const dup = emp.periods.some((p) => p.start === snap.start && (p.end || '') === (snap.end || '') && p.cid === snap.cid);
+  if (!dup) emp.periods.push(snap);
+  emp.periods.sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
+  return !dup;
+}
+const unionBy = (a, b, keyFn) => {
+  const out = [], seen = new Set();
+  for (const x of [...(a || []), ...(b || [])]) {
+    const k = keyFn(x);
+    if (k && seen.has(k)) continue;
+    if (k) seen.add(k);
+    out.push(x);
+  }
+  return out;
+};
+// هجرة دمج المكرر: مجموعات مرتبطة برقم قومي أو تأميني واحد تُدمج في ملف
+// واحد (النشط، وإلا الأحدث) وباقي الملفات تصبح فترات في periods مع دمج
+// المستندات والملاحظات والانتقالات وسجل الأجر، وإعادة توجيه سجل العمليات
+// وسجل أسماء التفتيش للملف الباقي، وتسجيل الدمج في S.log.
+// أمان: لا دمج إن وُجد أكثر من ملف نشط في المجموعة، أو تعارضت الأرقام
+// (قومي واحد وتأميني مختلف أو العكس)، أو كانت الملفات مربوطة بنقل بين
+// الشركات (سلسلة prev/next مقصودة) — تُترك وتُبلَّغ في skipped للمراجعة.
+// idempotent: تشغيلها ثانيةً بعد الدمج لا يغيّر شيئًا.
+export function mergeDuplicateEmps(S, opts = {}) {
+  const report = { merged: [], skipped: [] };
+  if (!S || !Array.isArray(S.emps)) return report;
+  const now = typeof opts.now === 'number' ? opts.now : Date.now();
+  const emps = S.emps.filter((e) => e && !e.settlement);
+  // union-find بالمفاتيح
+  const parent = new Map(emps.map((e) => [e.id, e.id]));
+  const find = (x) => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
+  const union = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent.set(ra, rb); };
+  for (const keyFn of [nidKey, insKey]) {
+    const byKey = new Map();
+    for (const e of emps) {
+      const k = keyFn(e);
+      if (!k) continue;
+      if (byKey.has(k)) union(byKey.get(k), e.id); else byKey.set(k, e.id);
+    }
+  }
+  const groups = new Map();
+  for (const e of emps) {
+    const r = find(e.id);
+    if (!groups.has(r)) groups.set(r, []);
+    groups.get(r).push(e);
+  }
+  const removedIds = new Map(); // id المحذوف ← id الباقي
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const names = group.map((e) => e.name).join(' / ');
+    const nids = new Set(group.map(nidKey).filter(Boolean));
+    const inss = new Set(group.map(insKey).filter(Boolean));
+    if (nids.size > 1 || inss.size > 1) { report.skipped.push({ names, reason: 'أرقام متعارضة داخل المجموعة' }); continue; }
+    if (group.some((a) => group.some((b) => a.id !== b.id && linkedPair(a, b)))) {
+      report.skipped.push({ names, reason: 'ملفات مربوطة بنقل بين الشركات' }); continue;
+    }
+    const actives = group.filter((e) => e.status === 'active');
+    if (actives.length > 1) { report.skipped.push({ names, reason: 'أكثر من ملف نشط — يحتاج مراجعة يدوية' }); continue; }
+    const keeper = actives[0]
+      || [...group].sort((a, b) => String(b.end || b.start || '').localeCompare(String(a.end || a.start || '')))[0];
+    const others = group.filter((e) => e.id !== keeper.id)
+      .sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
+    for (const o of others) {
+      archiveEmpPeriod(keeper, o);
+      for (const p of (o.periods || [])) {
+        if (!keeper.periods.some((x) => x.start === p.start && (x.end || '') === (p.end || '') && x.cid === p.cid)) keeper.periods.push(p);
+      }
+      keeper.docs = unionBy(keeper.docs, o.docs, (d) => d && d.id);
+      keeper.notes = unionBy(keeper.notes, o.notes, (n) => n && (n.id || n.text));
+      keeper.moves = unionBy(keeper.moves, o.moves, (m) => m && m.id);
+      keeper.wageHist = unionBy(keeper.wageHist, o.wageHist, (w) => w && (w.from + '|' + w.wage));
+      if (!keeper.inspMark && o.inspMark) keeper.inspMark = o.inspMark;
+      for (const k of Object.keys(o)) {
+        if (['id', 'docs', 'notes', 'moves', 'wageHist', 'periods', 'status', 'start', 'end'].includes(k)) continue;
+        if ((keeper[k] === undefined || keeper[k] === '' || keeper[k] === null) && o[k] !== undefined && o[k] !== '') keeper[k] = o[k];
+      }
+      removedIds.set(o.id, keeper.id);
+    }
+    keeper.periods.sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
+    keeper._u = now;
+    report.merged.push({ keeperId: keeper.id, name: keeper.name, removedIds: others.map((o) => o.id), periods: keeper.periods.length });
+    S.log = Array.isArray(S.log) ? S.log : [];
+    S.log.unshift({
+      t: now, u: opts.actor || '', a: 'دمج ملف موظف مكرر',
+      d: keeper.name + ' — اتدمجت ' + others.length + ' ملفات مكررة (نفس الرقم القومي/التأميني) في ملف واحد بفتراتها السابقة',
+      eid: keeper.id,
+    });
+  }
+  if (removedIds.size) {
+    S.emps = S.emps.filter((e) => !removedIds.has(e.id));
+    for (const l of (S.log || [])) if (l && removedIds.has(l.eid)) l.eid = removedIds.get(l.eid);
+    for (const ins of ((S.insp && S.insp.list) || [])) {
+      for (const r of (ins.nameReg || [])) if (r && removedIds.has(r.empId)) r.empId = removedIds.get(r.empId);
+      for (const n of (ins.names || [])) if (n && removedIds.has(n.empId)) n.empId = removedIds.get(n.empId);
+    }
+  }
+  return report;
+}
+// تنظيف التفتيش التلقائي: اسم في قائمة تفتيشة ومسجل موظفًا أصلًا (تطابق
+// قوي برقم قومي/تأميني، أو اسم كامل مطابق في نفس الشركة بلا تعارض أرقام)
+// يتشال من القائمة ويتسجل في سجل التفتيشة (nameReg + log) وتتثبت في ملف
+// الموظف ملحوظة إنه داخل بتفتيش بتاريخها ومفتشها. «مناقضة» و«تسوية مالية»
+// لا تُمسّان تلقائيًا (اختيار مقصود يبقي الاسم مفتوحًا/مقفلًا بتسوية).
+export function cleanupInspRegistered(S, opts = {}) {
+  const report = { removed: [] };
+  if (!S || !S.insp || !Array.isArray(S.insp.list) || !Array.isArray(S.emps)) return report;
+  const today = opts.today || new Date().toISOString().slice(0, 10);
+  const dmy = (iso) => { const p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(iso || ''); };
+  const compName = (cid) => { const c = (S.companies || []).find((x) => x.id === cid); return c ? c.name : ''; };
+  for (const ins of S.insp.list) {
+    if (!Array.isArray(ins.names) || !ins.names.length) continue;
+    const keep = [];
+    for (const n of ins.names) {
+      if (!n || n.state === 'مناقضة' || n.state === 'تسوية مالية') { keep.push(n); continue; }
+      let emp = n.empId ? S.emps.find((e) => e.id === n.empId && !e.settlement) : null;
+      if (!emp) {
+        const found = findEmpByNumbers(S.emps, n.nid, n.insno, '');
+        if (found.emp) emp = found.emp;
+        else if (!found.conflict) {
+          const nm = normNameAr(n.name);
+          const nn = arDigits(n.nid), ni = arDigits(n.insno);
+          if (nm.length >= 4) {
+            emp = S.emps.find((e) => !e.settlement && e.cid === ins.cid && normNameAr(e.name) === nm
+              && !(nn.length === 14 && nidKey(e) && nidKey(e) !== nn)
+              && !(ni.length >= 4 && insKey(e) && insKey(e) !== ni)) || null;
+          }
+        }
+      }
+      if (!emp) { keep.push(n); continue; }
+      if (!emp.inspMark) {
+        emp.inspMark = { inspId: ins.id, date: ins.date, inspector: ins.inspector || '', comp: compName(ins.cid), convDate: today };
+      }
+      const noteTxt = 'دخل تأمينات بتفتيشة بتاريخ ' + dmy(ins.date)
+        + (ins.inspector ? '، المفتش ' + ins.inspector : '')
+        + (compName(ins.cid) ? ' — ' + compName(ins.cid) : '')
+        + '، واتسجل موظف واتشال من أسماء التفتيش بتاريخ ' + dmy(today) + '.';
+      emp.notes = Array.isArray(emp.notes) ? emp.notes : [];
+      if (!emp.notes.some((x) => x && x.text === noteTxt)) {
+        emp.notes.push({ id: 'nt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: Date.now(), u: opts.actor || '', text: noteTxt, pin: true, arch: false });
+      }
+      ins.nameReg = Array.isArray(ins.nameReg) ? ins.nameReg : [];
+      if (!ins.nameReg.some((x) => x.id === n.id)) {
+        ins.nameReg.unshift({ id: n.id, name: n.name, state: 'اتسجل موظف واتشال تلقائيًا', date: today, empId: emp.id });
+      }
+      ins.log = Array.isArray(ins.log) ? ins.log : [];
+      ins.log.unshift({ date: today, text: n.name + ' اتسجل موظف أصلًا واتشال من أسماء التفتيش تلقائيًا — تفتيشة ' + dmy(ins.date) + (ins.inspector ? '، المفتش ' + ins.inspector : '') });
+      report.removed.push({ inspId: ins.id, name: n.name, empId: emp.id });
+    }
+    ins.names = keep;
+  }
+  if (report.removed.length) {
+    S.log = Array.isArray(S.log) ? S.log : [];
+    S.log.unshift({
+      t: Date.now(), u: opts.actor || '', a: 'تنظيف أسماء تفتيش مسجلة',
+      d: 'اتشال ' + report.removed.length + ' اسم مسجل موظف أصلًا من قوائم التفتيش واتسجل في سجل كل تفتيشة',
+      eid: '',
+    });
+  }
+  return report;
 }

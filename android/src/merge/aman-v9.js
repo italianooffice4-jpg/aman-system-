@@ -209,7 +209,7 @@ ${kp('إجمالي التأمينات الشهرية',t.t,(()=>{const w=sr.wage.
 </div>
 <div class='dv-row dv-r3 dv-row3'>
 <div class='dvp t'><h4>${ic('clip',18)} طلبات بانتظار المراجعة (${fm(pend.length)})</h4>${pend.slice(0,4).map(r=>`<div class=it><span>${esc(r.name)}</span><button class='btn s sm' onclick="nv('req')">مراجعة</button></div>`).join('')||'<p class=mut>لا توجد طلبات معلّقة.</p>'}</div>
-<div class='dvp dv-ops'><h4>${ic('history',18)} آخر العمليات</h4>${S.log.slice(0,4).map(l=>`<div class=op><b>${esc(l.a)}</b> ${esc(l.d)}<small>${new Date(l.t).toLocaleString('ar-EG')}</small></div>`).join('')||'<p class=mut>لا توجد عمليات بعد</p>'}</div>
+<div class='dvp dv-ops'><h4>${ic('history',18)} آخر العمليات</h4>${S.log.slice(0,4).map(l=>`<div class=op><b>${esc(l.a)}</b> ${esc(l.d)}<small>${dts(l.t)}</small></div>`).join('')||'<p class=mut>لا توجد عمليات بعد</p>'}</div>
 <div class='dvp v dv-ai'><h4>${ic('search',18)} مساعد أمان — اسأل أو اطلب إجراء</h4>
 <div class=chips>${['ملخص اليوم','طلبات الدخول','المقبلون على المعاش','إجمالي التأمينات'].map(x=>`<button class=chip onclick="a9.dashAsk('${x}')">${x}</button>`).join('')}</div>
 <div class=am id=a9am></div><div class=row><input id=a9q placeholder='اسم موظف أو رقم قومي أو سؤال…' autocomplete=off onkeydown="if(event.key=='Enter')a9.dashAsk()"><button class='btn ibt' style='width:40px;height:40px' onclick=a9.dashAsk()>${ic('search',16)}</button></div></div>
@@ -340,7 +340,7 @@ A.dossierPrint=function(id){
   let fno='—';try{fno=String(FNM().get(e.id)).padStart(3,'0')}catch(x){}
   const dit=A.depItems(e),dn=dit.filter(x=>x.on).length;
   const chk=dit.map(x=>`<div class=ci><span class='bx'>${x.on?'✓':''}</span><span>${esc(x.l)}</span></div>`).join('');
-  const long=s=>s?new Date(s+'T00:00:00').toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'}):'—';
+  const long=s=>dmy(s)||'—';
   const row=(a,b,c2,d)=>`<tr><td class=l>${a}</td><td class=v>${b}</td>${c2?`<td class=l>${c2}</td><td class=v>${d}</td>`:''}</tr>`;
   const html=`<!DOCTYPE html><html lang=ar dir=rtl><head><meta charset=utf-8><title>حافظة ملف موظف — أمان</title><style>
 @page{size:A4 portrait;margin:0}*{box-sizing:border-box;margin:0;padding:0}

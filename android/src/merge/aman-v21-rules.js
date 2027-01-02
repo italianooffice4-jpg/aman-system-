@@ -125,7 +125,7 @@
     }
     if (n === 1) {
       var p = res.matches[0];
-      return 'قاعدة «' + res.ruleId + '»: كشف شهر ' + p.month + ' به ' + p.unmatched + ' صف غير مطابق منذ ' + p.waitedDays + ' يوماً';
+      return 'قاعدة «' + res.ruleId + '»: كشف شهر '  + (typeof my === 'function' ? my(p.month) : p.month) + ' به ' + p.unmatched + ' صف غير مطابق منذ ' + p.waitedDays + ' يوماً';
     }
     return 'قاعدة «' + res.ruleId + '»: ' + n + ' كشوف بصفوف غير مطابقة';
   }

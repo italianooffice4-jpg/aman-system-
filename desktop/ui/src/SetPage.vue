@@ -30,8 +30,11 @@
 // هو، والدخول والقفل يُختبَران ذهبياً (W3-8.6) بلا مساس بكودهما.
 // ملاحظة: السكربت بصياغة JS متوافقة (بلا تعليقات أنواع) لأن lint_sfc.py
 // يفحص سكربت SFCs كـ JS؛ تعليقات الأنواع تحتاج تحديث الفاحص أولاً.
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { usePrefs } from './core/bridge.js';
+import { THEMES, FONTS, SIZES } from './core/prefs.js';
 import Addons from './Addons.vue';
+import { dmy, dmyTs } from './core/util.js';
 import SettingsExtra from './SettingsExtra.vue';
 import { previewBulkRaiseMin, applyBulkRaiseMin } from './core/quality.js';
 import { listMonthEndStartGroups, previewBulkShiftStart, applyBulkShiftStart } from './core/quality.js';
@@ -41,6 +44,7 @@ import { previewBankCodePhone, applyBankCodePhone } from './core/quality.js';
 const ver = ref(0);
 const icon = (n, s) => ic(n, s || 16);
 const num = (n) => fm(n);
+const dmyOr = (v) => dmy(v) || v;
 const LOCK_PAGES = [['dash', 'الرئيسية'], ['emp', 'الموظفون'], ['comp', 'الشركات'], ['cars', 'السيارات'], ['req', 'طلبات الدخول'], ['fin', 'التقارير المالية'], ['log', 'السجل'], ['rec', 'مطابقة الكشوف']];
 const IDLE_OPTS = [0, 1, 2, 5, 10, 15, 30, 60];
 const PROV_NAMES = { gemini: 'Gemini (مجاني — Google AI Studio)', openai: 'ChatGPT (OpenAI)', claude: 'Claude (Anthropic)', ollama: 'نموذج محلي مجاني بدون حد (Ollama)' };
@@ -216,7 +220,7 @@ async function loadLib() {
     const D = window.desk;
     const s = await D.libStats();
     if (!s || !s.ok) { libInfoHtml.value = 'تعذر قراءة المكتبة' + ((s && s.err) ? ': ' + s.err : ''); return; }
-    libInfoHtml.value = 'المجلد: <b dir=ltr>' + esc(s.dir) + '</b><br>المستندات: <b>' + s.count + '</b> ملف (' + fmtLib(s.bytes) + ') · آخر نسخة للبيانات: <b>' + (s.dataTime ? new Date(s.dataTime).toLocaleString('ar-EG') : '—') + '</b> · نسخ يومية: <b>' + s.snaps + '</b>';
+    libInfoHtml.value = 'المجلد: <b dir=ltr>' + esc(s.dir) + '</b><br>المستندات: <b>' + s.count + '</b> ملف (' + fmtLib(s.bytes) + ') · آخر نسخة للبيانات: <b>' + (s.dataTime ? dmyTs(s.dataTime) : '—') + '</b> · نسخ يومية: <b>' + s.snaps + '</b>';
     const owners = [...(S.emps || []), ...((typeof CS === 'function' ? CS() : []) || [])];
     libMigN.value = owners.reduce((n, o) => n + (o.docs || []).filter((d) => !d.lib).length, 0);
   } catch (e) { libInfoHtml.value = 'تعذر قراءة المكتبة'; }
@@ -253,11 +257,20 @@ function janToggle(id, on) { janOff.value = on ? janOff.value.filter((x) => x !=
 function janRaise() {
   if (!nextRule.value || !janSelected.value.length) return;
   if (!/^(تأكيد|تاكيد)$/.test(janConfirm.value.trim())) { toast('اكتب «تأكيد» أولاً لتنفيذ الرفع الجماعي'); return; }
-  const r = window.amanCore.bulkRaiseToRuleMin(S.emps || [], S.cfg, nextRule.value.from, janSelected.value.map((x) => x.e.id), today());
-  lg('رفع جماعي للحد الأدنى الجديد', 'رُفع ' + r.count + ' موظفًا إلى ' + r.min + ' من ' + r.from);
-  janConfirm.value = ''; janOff.value = [];
+  const selections = [];
+  for (const x of janSelected.value) {
+    const c = janCustom.value[x.e.id];
+    if (c) {
+      const w = +c.wage;
+      if (!(w > x.targetMin)) { toast('أجر «' + x.e.name + '» المخصص لازم يزيد عن حدّه الأدنى ' + num(x.targetMin) + ' — اكتبه أو ألغِ تعليمه'); return; }
+      selections.push({ id: x.e.id, wage: w });
+    } else selections.push({ id: x.e.id });
+  }
+  const r = window.amanCore.bulkRaiseToRuleMin(S.emps || [], S.cfg, nextRule.value.from, selections, today());
+  lg('رفع جماعي للحد الأدنى الجديد', 'رُفع ' + r.count + ' موظفًا من ' + r.from + (r.rejected && r.rejected.length ? ' · رُفض ' + r.rejected.length : ''));
+  janConfirm.value = ''; janOff.value = []; janCustom.value = {};
   save(); refresh(); loadBulkPreview();
-  toast('تم رفع ' + r.count + ' موظفًا إلى ' + r.min + ' من ' + r.from + ' دفعة واحدة', 1);
+  toast('تم رفع ' + r.count + ' موظفًا من ' + r.from + ' دفعة واحدة' + (r.rejected && r.rejected.length ? ' — ورُفض ' + r.rejected.length + ' أجرهم المخصص لا يتجاوز الحد' : ''), 1);
 }
 function datedAdd() {
   datedError.value = '';
@@ -285,6 +298,52 @@ function datedImportPayroll() {
     save(); refresh(); toast('تم الاستيراد: أضيفت ' + r.added + ' فترة أجر، وتخطينا ' + r.skipped + ' صفًا', 1);
   });
 }
+
+// ── بطاقات Instinct التعريفية (15.11.53): كل قسم بطاقة ملخص + زرار
+// «فتح» ينبثق نافذة إجراءاته. النافذة لا تُغلق بالضغط خارجها أبداً —
+// الإغلاق بزر الإغلاق أو Esc فقط، ولا يُحذف أي إعداد موجود.
+const openCard = ref('');
+const CARD_TITLES = {
+  comp: 'بيانات الشركات', cloud: 'المزامنة السحابية', lib: 'البيانات والنسخ ومكتبة المستندات',
+  wages: 'معدلات الاشتراك والأجور', corrections: 'أدوات التصحيح',
+  appearance: 'المظهر والتخصيص', nav: 'القوائم والبدء والعرض', shortcuts: 'الاختصارات',
+  print: 'الطباعة والمسح', scanwatch: 'مراقبة الماسح',
+  alertsx: 'التنبيهات وقواعدها', sched: 'التنبيهات المجدولة والتقارير وقواعد الموافقة', holidays: 'الإجازات الرسمية',
+  ai: 'المساعد الذكي', voice: 'المساعد الصوتي', wa: 'المشاركة عبر واتساب',
+  users: 'المستخدمون', lock: 'الأمان والقفل',
+  applicant: 'بيانات مقدم الطلب', fileno: 'ترقيم ملفات الموظفين', matching: 'مطابقة المرتبات',
+};
+const prefsVal = usePrefs();
+const themeSummary = computed(() => { const t = THEMES[prefsVal.value.theme]; const f = FONTS[prefsVal.value.font]; const z = SIZES.find((x) => x.k === prefsVal.value.size); return (t ? t.name : '') + ' · ' + (f ? f.name : '') + ' · حجم الخط ' + (z ? z.l : prefsVal.value.size); });
+const navSummary = computed(() => 'قوائم مخفية: ' + num((prefsVal.value.hideNav || []).length) + ' · شاشة البدء: ' + (prefsVal.value.start === 'last' ? 'آخر صفحة' : prefsVal.value.start));
+function onEsc(ev) {
+  if (ev.key !== 'Escape' || !openCard.value) return;
+  // نافذة أخرى فوقنا (موافقة/حفظ) تأخذ Esc وحدها.
+  try { if (document.querySelectorAll('.ef-ov').length > 1) return; } catch (e) { /* لا شيء */ }
+  openCard.value = '';
+}
+onMounted(() => { try { window.addEventListener('keydown', onEsc); } catch (e) { /* لا شيء */ } });
+onUnmounted(() => { try { window.removeEventListener('keydown', onEsc); } catch (e) { /* لا شيء */ } });
+// حدود السائقين في قاعدة يناير: تُقرأ من القاعدة نفسها وتُحفظ بتصحيحها.
+const jobMinsVal = computed(() => { const r = nextRule.value; const jm = (r && r.jobMins) || []; const g = (k, d) => { const x = jm.find((y) => y.key === k); return x ? +x.min : d; }; return { driver1: g('driver1', 3680), driver2: g('driver2', 3520) }; });
+const driverForm = ref({ driver1: 3680, driver2: 3520 });
+function openWages() { driverForm.value = { ...jobMinsVal.value }; openCard.value = 'wages'; }
+function saveDriverMins() {
+  const r = nextRule.value; if (!r) return;
+  const d1 = +driverForm.value.driver1, d2 = +driverForm.value.driver2;
+  if (!(d1 > 0) || !(d2 > 0)) { toast('اكتب حدًا أدنى صحيحًا للسائقين'); return; }
+  try {
+    window.amanCore.correctRulePeriod(S.cfg, r.id, { min: r.min, max: r.max, emp: r.emp, er: r.er, source: r.source, jobMins: [{ key: 'driver1', label: 'سائق درجة أولى', min: d1 }, { key: 'driver2', label: 'سائق درجة ثانية', min: d2 }] }, today());
+    lg('تعديل الحد الأدنى حسب الوظيفة', 'سائق أولى ' + d1 + ' · سائق ثانية ' + d2 + ' من ' + r.from);
+    save(); refresh(); toast('تم حفظ حدود السائقين من ' + r.from, 1);
+  } catch (e) { toast('تعذر حفظ حدود السائقين'); }
+}
+const compName = (cid) => { try { const c = (S.companies || []).find((x) => x.id == cid); return c ? c.name : ''; } catch (e) { return ''; } };
+// اللي هيزيد عن الحد الأدنى: تعليم + كتابة أجره المخصص لكل واحد.
+const janCustom = ref({});
+function janCustomToggle(id, on) { const c = { ...janCustom.value }; if (on) c[id] = c[id] || { wage: '' }; else delete c[id]; janCustom.value = c; }
+function janCustomWage(id, v) { janCustom.value = { ...janCustom.value, [id]: { wage: v } }; }
+
 const bulkPreview = ref(null);
 const bulkError = ref('');
 const bulkMin = computed(() => { ver.value; const m = (cfgVal.value && +cfgVal.value.min) || 0; return m > 0 ? m : 0; });
@@ -369,7 +428,7 @@ function bankParse(wb) {
 const A = {
   goComp: () => nv('comp'),
   saveCfg: () => saveCfg(),
-  datedAdd, datedCorrect, datedImportPayroll, janRaise, janToggle,
+  datedAdd, datedCorrect, datedImportPayroll, janRaise, janToggle, janCustomToggle, janCustomWage, openWages, saveDriverMins,
   bulkRaise: () => {
     const p = bulkPreview.value;
     if (!p || !p.ok || !p.count) return toast('لا يوجد موظفون نشطون أجرهم أقل من الحد الأدنى');
@@ -607,13 +666,160 @@ defineExpose({ refresh });
 
 <template>
   <div>
+    <p class="mut">كل قسم بطاقة تعريفية، والضغط على «فتح» ينبثق شاشة إجراءاته وإعداداته. النوافذ لا تُغلق بالضغط خارجها.</p>
+    <h3 style="margin:18px 0 10px;color:var(--pri2, #F4B400)">الشركات والبيانات</h3>
     <div class="grid k3">
+      <div class="card">
+        <h3><span v-html="icon('building', 18)"></span> بيانات الشركات</h3>
+        <p class="mut">{{ num(compCount) }} شركات · المؤمن عليهم النشطون {{ num(activeCount) }} · الاسم القانوني إيطاليانو HT للملابس الجاهزة</p>
+        <div><button class="btn" @click="openCard = 'comp'">فتح</button></div>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('layers', 18)"></span> المزامنة السحابية</h3>
+        <p class="mut">{{ cloudOn ? 'متصلة — بياناتك واحدة بين الكمبيوتر والهاتف' : 'غير متصلة' }}</p>
+        <div><button class="btn" @click="openCard = 'cloud'">فتح</button></div>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('down', 18)"></span> البيانات والنسخ</h3>
+        <p class="mut">{{ hasLib ? 'مكتبة المستندات والنسخ التلقائي على هذا الجهاز' : 'تتطلب نسخة سطح المكتب' }}</p>
+        <div><button class="btn" @click="openCard = 'lib'">فتح</button></div>
+      </div>
+    </div>
+    <h3 style="margin:18px 0 10px;color:var(--pri2, #F4B400)">الأجور والتأمينات</h3>
+    <div class="grid k3">
+      <div class="card">
+        <h3><span v-html="icon('sliders', 18)"></span> معدلات الاشتراك والأجور</h3>
+        <p class="mut">الحد الأدنى {{ num(cfgVal.min) }} والأقصى {{ num(cfgVal.max) }} · العامل {{ cfgVal.emp }}% والشركة {{ cfgVal.er }}% · سائق أولى {{ num(jobMinsVal.driver1) }} وثانية {{ num(jobMinsVal.driver2) }}</p>
+        <div><button class="btn" @click="A.openWages()">فتح</button></div>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('up', 18)"></span> قواعد يناير والرفع الجماعي</h3>
+        <p class="mut">{{ transition ? num(transition.affected.length) + ' موظفًا تحت حدّه الأدنى · المستحق بعد ' + num(Math.round(transition.afterTotal)) + ' جنيهًا' : 'معاينة الانتقال والرفع الجماعي بمعاينة وتأكيد' }}</p>
+        <div><button class="btn" @click="A.openWages()">فتح</button></div>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('sliders', 18)"></span> أدوات التصحيح</h3>
+        <p class="mut">تواريخ الالتحاق، الأرقام المكررة، الأكواد البنكية والتليفونات، ورفع من هم تحت الحد الحالي</p>
+        <div><button class="btn" @click="openCard = 'corrections'">فتح</button></div>
+      </div>
+    </div>
+    <h3 style="margin:18px 0 10px;color:var(--pri2, #F4B400)">الشكل والاستخدام</h3>
+    <div class="grid k3">
+      <div class="card">
+        <h3><span v-html="icon('moon', 18)"></span> المظهر والتخصيص</h3>
+        <p class="mut">{{ themeSummary }}</p>
+        <div><button class="btn" @click="openCard = 'appearance'">فتح</button></div>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('list', 18)"></span> القوائم والبدء والعرض</h3>
+        <p class="mut">{{ navSummary }}</p>
+        <div><button class="btn" @click="openCard = 'nav'">فتح</button></div>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('list', 18)"></span> الاختصارات</h3>
+        <p class="mut">اختصارات لوحة المفاتيح ولوحة التحكم</p>
+        <div><button class="btn" @click="openCard = 'shortcuts'">فتح</button></div>
+      </div>
+    </div>
+    <h3 style="margin:18px 0 10px;color:var(--pri2, #F4B400)">الطباعة والمستندات</h3>
+    <div class="grid k3">
+      <div class="card">
+        <h3><span v-html="icon('sliders', 18)"></span> الطباعة والمسح</h3>
+        <p class="mut">{{ hasLib ? (pcPrinterSel || 'طابعة') + ' · ' + pcPaperSel : 'تتطلب نسخة سطح المكتب' }}</p>
+        <div><button class="btn" @click="openCard = 'print'">فتح</button></div>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('down', 18)"></span> مراقبة الماسح</h3>
+        <p class="mut">مراقبة مجلد الماسح وجلب آخر مسح</p>
+        <div><button class="btn" @click="openCard = 'scanwatch'">فتح</button></div>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('file', 18)"></span> مكتبة المستندات</h3>
+        <p class="mut">{{ hasLib ? 'مستندات الموظفين على هذا الجهاز بس' : 'تتطلب نسخة سطح المكتب' }}</p>
+        <div><button class="btn" @click="openCard = 'lib'">فتح</button></div>
+      </div>
+    </div>
+    <h3 style="margin:18px 0 10px;color:var(--pri2, #F4B400)">التنبيهات</h3>
+    <div class="grid k3">
+      <div class="card">
+        <h3><span v-html="icon('bell', 18)"></span> التنبيهات وقواعدها</h3>
+        <p class="mut">قواعد التنبيه وحالة التنبيهات الحالية</p>
+        <div><button class="btn" @click="openCard = 'alertsx'">فتح</button></div>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('bell', 18)"></span> التنبيهات المجدولة</h3>
+        <p class="mut">تنبيهات بمواعيد ثابتة ومتابعة دورية وقواعد الموافقة</p>
+        <div><button class="btn" @click="openCard = 'sched'">فتح</button></div>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('form', 18)"></span> الإجازات الرسمية</h3>
+        <p class="mut">قائمة الإجازات المعتمدة في الحساب</p>
+        <div><button class="btn" @click="openCard = 'holidays'">فتح</button></div>
+      </div>
+    </div>
+    <h3 style="margin:18px 0 10px;color:var(--pri2, #F4B400)">المساعد والمشاركة</h3>
+    <div class="grid k3">
+      <div class="card">
+        <h3><span v-html="icon('robot', 18)"></span> المساعد الذكي</h3>
+        <p class="mut">{{ aiProvLabel }} · {{ aiModelText }}</p>
+        <div><button class="btn" @click="openCard = 'ai'">فتح</button></div>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('mic', 18)"></span> المساعد الصوتي</h3>
+        <p class="mut">{{ voiceTtsVal ? 'الرد الصوتي مفعّل' : 'الرد على الشاشة، النطق مقفول' }} · البحث بالرقم القومي {{ voiceSensVal ? 'مفعّل' : 'مقفول' }}</p>
+        <div><button class="btn" @click="openCard = 'voice'">فتح</button></div>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('share', 18)"></span> المشاركة عبر واتساب</h3>
+        <p class="mut">{{ waAcctVal ? 'رقم المحاسب محفوظ' : 'تجهيز النصوص والملفات للإرسال واتساب' }}</p>
+        <div><button class="btn" @click="openCard = 'wa'">فتح</button></div>
+      </div>
+    </div>
+    <h3 style="margin:18px 0 10px;color:var(--pri2, #F4B400)">الحسابات والأمان</h3>
+    <div class="grid k3">
+      <div v-if="isAdmin" class="card">
+        <h3><span v-html="icon('users', 18)"></span> المستخدمون</h3>
+        <p class="mut">{{ num(users.length) }} حسابات وصلاحيات كل مستخدم</p>
+        <div><button class="btn" @click="openCard = 'users'">فتح</button></div>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('check', 18)"></span> الأمان والقفل</h3>
+        <p class="mut">{{ lockCfg ? (lockOn ? 'القفل مفعّل' : 'القفل غير مفعّل') + ' · وضع Kiosk للعرض فقط' : 'غير متاح في هذه النسخة' }}</p>
+        <div><button class="btn" @click="openCard = 'lock'">فتح</button></div>
+      </div>
+    </div>
+    <h3 style="margin:18px 0 10px;color:var(--pri2, #F4B400)">بيانات التشغيل</h3>
+    <div class="grid k3">
+      <div class="card">
+        <h3><span v-html="icon('form', 18)"></span> بيانات مقدم الطلب</h3>
+        <p class="mut">{{ appVal.name || 'بيانات مقدم طلبات التأمينات وموظف التأمينات' }}</p>
+        <div><button class="btn" @click="openCard = 'applicant'">فتح</button></div>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('file', 18)"></span> ترقيم ملفات الموظفين</h3>
+        <p class="mut">{{ fzVal ? 'الأرقام مثبّتة' : 'ترقيم تلقائي بتاريخ الدخول' }}</p>
+        <div><button class="btn" @click="openCard = 'fileno'">فتح</button></div>
+      </div>
+      <div class="card">
+        <h3><span v-html="icon('layers', 18)"></span> مطابقة المرتبات</h3>
+        <p class="mut">مطابقة شيتات المرتبات مع بيانات أمان وعتبة الثقة</p>
+        <div><button class="btn" @click="openCard = 'matching'">فتح</button></div>
+      </div>
+    </div>
+    <div style="text-align:left;margin:10px 0 0"><button class="btn s sm noprint" @click="A.old">الشكل القديم</button></div>
+    <div v-if="openCard" class="ef-ov">
+      <div class="ef-box ef-wide" role="dialog" :aria-label="CARD_TITLES[openCard] || 'الإعدادات'">
+        <div class="ef-h"><b style="flex:1">{{ CARD_TITLES[openCard] || 'الإعدادات' }}</b><button class="btn s sm" aria-label="إغلاق" @click="openCard = ''">✕</button></div>
+        <div class="ef-b">
+          <template v-if="openCard === 'comp'">
       <div class="card">
         <h3><span v-html="icon('building', 18)"></span> بيانات الشركات</h3>
         <p class="mut">الاسم القانوني: <b>إيطاليانو HT للملابس الجاهزة</b> — التسميات الداخلية للشركات للتمييز فقط، والمستندات الرسمية بالاسم القانوني.</p>
         <p>الشركات: <b>{{ num(compCount) }}</b> · المؤمن عليهم النشطون: <b>{{ num(activeCount) }}</b></p>
         <div style="display:flex;gap:8px"><button class="btn" @click="A.goComp"><span v-html="icon('building', 15)"></span> إدارة الشركات</button></div>
       </div>
+          </template>
+          <template v-if="openCard === 'cloud'">
       <div class="card">
         <h3><span v-html="icon('layers', 18)"></span> المزامنة السحابية (Supabase)</h3>
         <p class="mut">تجعل بياناتك واحدة بين الكمبيوتر والهاتف. تعمل في نسخة سطح المكتب ونسخة الهاتف (وليس داخل صفحة Claude). المستندات المرفوعة لا تُزامَن.</p>
@@ -629,6 +835,8 @@ defineExpose({ refresh });
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" @click="A.cloudLogin">دخول</button><button class="btn s" @click="A.cloudSignup">إنشاء حساب سحابي</button></div>
         </template>
       </div>
+          </template>
+          <template v-if="openCard === 'lib'">
       <div v-if="hasLib" class="card" id="libcard" style="grid-column:1/-1">
         <h3><span v-html="icon('down', 18)"></span> مكتبة المستندات والنسخ التلقائي</h3>
         <p class="mut">مستندات الموظفين تُحفظ كملفات حقيقية داخل المجلد: <b>شركة ← موظف ← نوع المستند</b>. وبيانات البرنامج تُنسخ تلقائياً (نسخة حالية + نسخة يومية آخر 30 يوم).</p>
@@ -641,29 +849,9 @@ defineExpose({ refresh });
           <button class="btn s d" @click="A.libRestore">استرجاع البيانات من المكتبة</button>
         </div>
       </div>
-      <div v-if="hasLib" class="card" id="pccard" style="grid-column:1/-1">
-        <h3><span v-html="icon('sliders', 18)"></span> إعدادات الطباعة والمسح</h3>
-        <p class="mut">اختر مرة واحدة والبرنامج يتذكر: الطباعة تتم مباشرة على الطابعة المحفوظة بدون شاشة اختيار، والمسح يتم مباشرة على الماسح المحفوظ.</p>
-        <div id="pc_body" class="mut">
-          <template v-if="!pcLoaded">جارٍ تحميل الطابعات والماسحات…</template>
-          <template v-else>
-            <div class="grid k3" style="gap:10px">
-              <div><label class="mut">الطابعة</label><select id="pc_printer" :value="pcPrinterSel" @change="A.pcSave"><option v-for="p in pcPrinters" :key="p.name" :value="p.name">{{ p.label + (p.isDefault ? ' (الافتراضية)' : '') }}</option><option v-if="!pcPrinters.length" value="">لا توجد طابعات</option></select></div>
-              <div><label class="mut">مقاس الورق</label><select id="pc_paper" :value="pcPaperSel" @change="A.pcSave"><option v-for="v in ['A4', 'A3', 'A5', 'Letter', 'Legal']" :key="v" :value="v">{{ v }}</option></select></div>
-              <div><label class="mut">الطباعة على وجهين</label><select id="pc_duplex" :value="pcDuplexSel" @change="A.pcSave"><option value="auto">تلقائي (حسب الاستمارة)</option><option value="always">دائماً</option><option value="never">أبداً</option></select></div>
-              <div><label class="mut">ألوان الطباعة</label><select id="pc_color" :value="pcColorSel" @change="A.pcSave"><option value="color">ألوان</option><option value="bw">أبيض وأسود</option></select></div>
-              <div><label class="mut">شاشة الطباعة</label><select id="pc_ask" :value="pcAskSel" @change="A.pcSave"><option value="0">مباشرة بدون سؤال</option><option value="1">اسألني قبل كل طباعة (شاشة النظام)</option></select></div>
-              <div></div>
-              <div><label class="mut">الماسح الضوئي</label><select id="pc_scanner" @change="A.pcSave"><option :value="pcScannerId">{{ pcScannerName }}</option></select></div>
-              <div><label class="mut">دقة المسح (DPI)</label><select id="pc_dpi" :value="pcDpiSel" @change="A.pcSave"><option v-for="v in [150, 200, 300, 600]" :key="v" :value="v">{{ v }}</option></select></div>
-              <div><label class="mut">ألوان المسح</label><select id="pc_scol" :value="pcScolSel" @change="A.pcSave"><option value="color">ألوان</option><option value="gray">رمادي</option><option value="bw">أبيض وأسود</option></select></div>
-              <div><label class="mut">طريقة المسح</label><select id="pc_smode" :value="pcSmodeSel" @change="A.pcSave"><option value="direct">مباشر (بدون نوافذ)</option><option value="dialog">نافذة الماسح الخاصة بالتعريف (إن علّق المباشر)</option></select></div>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn s" @click="A.pcScanners">تحديث قائمة الماسحات</button></div>
-            <p class="mut" style="margin-top:8px">نوع الورق الخاص (لامع/ثقيل…) وجودة الطباعة تُضبط مرة واحدة من «تفضيلات الطباعة» للطابعة في Windows، وتُطبَّق تلقائياً.</p>
+      <div v-if="!hasLib" class="card"><p class="mut">مكتبة المستندات والنسخ التلقائي تتطلب نسخة سطح المكتب.</p></div>
           </template>
-        </div>
-      </div>
+          <template v-if="openCard === 'wages'">
       <div class="card">
         <h3><span v-html="icon('sliders', 18)"></span> معدلات الاشتراك والأجور</h3>
         <label class="mut">حصة العامل %</label><input type="number" step="0.01" id="s_emp" :value="cfgVal.emp">
@@ -678,19 +866,27 @@ defineExpose({ refresh });
             <table style="width:100%;border-collapse:collapse;font-size:13px">
               <thead><tr><th>من</th><th>إلى</th><th>الأدنى</th><th>الأقصى</th><th>عامل</th><th>شركة</th><th>المصدر</th></tr></thead>
               <tbody><tr v-for="r in datedRules" :key="r.id">
-                <td>{{ r.from === '2000-01-01' ? 'قبل 2027' : r.from }}</td><td>{{ r.to || 'مفتوحة' }}</td>
+                <td>{{ r.from === '2000-01-01' ? 'قبل 2027' : dmy(r.from) }}</td><td>{{ r.to ? dmy(r.to) : 'مفتوحة' }}</td>
                 <td>{{ num(r.min) }}</td><td>{{ num(r.max) }}</td><td>{{ r.emp }}%</td><td>{{ r.er }}%</td><td>{{ r.source || '—' }}</td>
               </tr></tbody>
             </table>
           </div>
           <p class="mut">ديسمبر 2026 وما قبله: 2,700 / 16,700 / 11% / 18.75%. من يناير 2027: 3,200 / 19,300 / 11.5% / 19.25%. تغيير يناير لا يعيد حساب ديسمبر.</p>
+          <h4 style="margin:12px 0 6px">الحد الأدنى حسب الوظيفة (أجر اشتراك، والشامل ×1.3)</h4>
+          <p class="mut">سائق درجة أولى وسائق درجة ثانية بس لهم حد أعلى، والباقي على الحد الأدنى العام {{ num(nextRule ? nextRule.min : 3200) }}. الحدود دي من {{ nextRule ? dmy(nextRule.from) : '01/01/2027' }} وديسمبر لا يتغير.</p>
+          <div class="grid k3" style="gap:10px">
+            <div><label class="mut">سائق درجة أولى — أجر اشتراك (الشامل {{ num(janTotalOf(+driverForm.driver1 || 0)) }})</label><input type="number" step="1" v-model.number="driverForm.driver1"></div>
+            <div><label class="mut">سائق درجة ثانية — أجر اشتراك (الشامل {{ num(janTotalOf(+driverForm.driver2 || 0)) }})</label><input type="number" step="1" v-model.number="driverForm.driver2"></div>
+            <div><label class="mut">باقي الوظائف</label><input type="number" :value="nextRule ? nextRule.min : 3200" disabled></div>
+          </div>
+          <div style="margin-top:8px"><button class="btn s" @click="A.saveDriverMins">حفظ حدود السائقين</button></div>
           <div v-if="transition && nextRule" class="mut" style="margin:8px 0">
-            <b>معاينة انتقال {{ nextRule.from }}:</b>
+            <b>معاينة انتقال {{ dmy(nextRule.from) }}:</b>
             المتأثرون تحت الحد الأدنى الجديد {{ num(transition.affected.length) }} موظفًا ·
             المستحق قبل {{ num(Math.round(transition.beforeTotal)) }} جنيهًا ·
             بعد {{ num(Math.round(transition.afterTotal)) }} جنيهًا ·
             الفرق الشهري {{ num(Math.round(transition.diff)) }} جنيهًا.
-            <p>مش لازم تعدّل حد يدوي: لو ما ضغطتش الزر، الأجر المسجل يفضل زي ما هو واشتراك يناير يتحسب على الحد الأدنى الجديد تلقائيًا. الزر ده بس بيخلي الأجر المسجل نفسه {{ num(nextRule.min) }} من {{ nextRule.from }}.</p>
+            <p>مش لازم تعدّل حد يدوي: لو ما ضغطتش الزر، الأجر المسجل يفضل زي ما هو واشتراك يناير يتحسب على الحد الأدنى الجديد تلقائيًا. الزر ده بس بيخلي الأجر المسجل نفسه حدّه الأدنى حسب وظيفته (السائق بدرجته أعلى) من {{ dmy(nextRule.from) }}، أو أجره المخصص لو علّمته وكتبته.</p>
             <div v-if="transition.affected.length">
               <input type="search" v-model="janQuery" placeholder="ابحث في المتأثرين بالاسم" style="width:100%;margin:6px 0">
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0">
@@ -699,19 +895,21 @@ defineExpose({ refresh });
                 <button class="btn s" @click="janOff = transition.affected.map((x) => x.e.id)">إلغاء تحديد الكل</button>
               </div>
               <div style="max-height:320px;overflow:auto;border:1px solid var(--bd)">
-                <label v-for="x in janShown" :key="x.e.id" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid var(--bd)">
+                <div v-for="x in janShown" :key="x.e.id" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid var(--bd)">
                   <input type="checkbox" :checked="!janOff.includes(x.e.id)" @change="A.janToggle(x.e.id, $event.target.checked)">
-                  <span>{{ x.e.name }}</span>
-                  <span style="margin-inline-start:auto">الأجر {{ num(x.after.rawWage) }} ← {{ num(nextRule.min) }} · الشامل {{ num(janTotalOf(x.after.rawWage)) }} ← {{ num(janTotalOf(nextRule.min)) }} · فرق الاشتراك {{ num(Math.round(x.diff)) }} جنيهًا</span>
-                </label>
+                  <span>{{ x.e.name }}<span v-if="x.e.job" class="mut"> — {{ x.e.job }}</span><span v-if="compName(x.e.cid)" class="mut"> · {{ compName(x.e.cid) }}</span></span>
+                  <span style="margin-inline-start:auto">الحالي {{ num(x.after.rawWage) }} ← الجديد {{ num(janCustom[x.e.id] && +janCustom[x.e.id].wage ? +janCustom[x.e.id].wage : x.targetMin) }} · الشامل {{ num(janTotalOf(x.after.rawWage)) }} ← {{ num(janTotalOf(janCustom[x.e.id] && +janCustom[x.e.id].wage ? +janCustom[x.e.id].wage : x.targetMin)) }} · فرق الاشتراك {{ num(Math.round(x.diff)) }} جنيهًا</span>
+                  <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto" :checked="!!janCustom[x.e.id]" @change="A.janCustomToggle(x.e.id, $event.target.checked)"> هيزيد عن الحد الأدنى</label>
+                  <input v-if="janCustom[x.e.id]" type="number" step="1" style="width:130px" :placeholder="'أجره فوق ' + num(x.targetMin)" :value="janCustom[x.e.id].wage" @input="A.janCustomWage(x.e.id, $event.target.value)">
+                </div>
                 <div v-if="!janShown.length" style="padding:8px">لا أسماء مطابقة للبحث.</div>
               </div>
               <label class="mut" style="display:block;margin-top:8px">لتنفيذ الرفع اكتب «تأكيد»</label>
               <input type="text" v-model="janConfirm" placeholder="تأكيد">
               <div style="margin-top:8px">
-                <button class="btn" style="white-space:normal;height:auto;max-width:100%;line-height:1.6" :disabled="!janSelected.length" @click="A.janRaise">رفع كل من تحت الحد الأدنى إلى {{ num(nextRule.min) }} من {{ nextRule.from }} دفعة واحدة ({{ num(janSelected.length) }})</button>
+                <button class="btn" style="white-space:normal;height:auto;max-width:100%;line-height:1.6" :disabled="!janSelected.length" @click="A.janRaise">رفع كل من تحت حدّه الأدنى (حسب الوظيفة) من {{ dmy(nextRule.from) }} دفعة واحدة ({{ num(janSelected.length) }})</button>
               </div>
-              <p>التنفيذ بينشئ فترة أجر جديدة من {{ nextRule.from }} تحديدًا حتى لو نفذته قبلها أو بعدها، ويقفل الفترة السابقة قبلها بيوم. المستقيلون ومن هم عند الحد أو فوقه مش هيتأثروا، وديسمبر مش هيتغير.</p>
+              <p>التنفيذ بينشئ فترة أجر جديدة من {{ dmy(nextRule.from) }} تحديدًا حتى لو نفذته قبلها أو بعدها، ويقفل الفترة السابقة قبلها بيوم. المستقيلون ومن هم عند الحد أو فوقه مش هيتأثروا، وديسمبر مش هيتغير.</p>
             </div>
           </div>
           <h4 style="margin:12px 0 6px">إضافة قاعدة مستقبلية أو تصحيح قاعدة</h4>
@@ -722,7 +920,7 @@ defineExpose({ refresh });
           <label class="mut">حصة الشركة %</label><input type="number" step="0.01" v-model.number="datedForm.er">
           <label class="mut">المصدر</label><input type="text" v-model="datedForm.source" placeholder="مثال: منشور الهيئة">
           <label class="mut">القاعدة المراد تصحيح خطأ فيها</label>
-          <select v-model="datedCorrectId"><option value="">آخر قاعدة</option><option v-for="r in datedRules" :key="r.id" :value="r.id">من {{ r.from }} إلى {{ r.to || 'مفتوحة' }}</option></select>
+          <select v-model="datedCorrectId"><option value="">آخر قاعدة</option><option v-for="r in datedRules" :key="r.id" :value="r.id">من {{ dmy(r.from) }} إلى {{ r.to ? dmy(r.to) : 'مفتوحة' }}</option></select>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
             <button class="btn" @click="A.datedAdd">إضافة قاعدة بتاريخ سريان</button>
             <button class="btn s" @click="A.datedCorrect">تصحيح القاعدة المختارة</button>
@@ -730,6 +928,11 @@ defineExpose({ refresh });
           </div>
           <p v-if="datedError" class="mut" style="color:var(--bad)">{{ datedError }}</p>
         </div>
+      </div>
+          </template>
+          <template v-if="openCard === 'corrections'">
+      <div class="card">
+        <h3><span v-html="icon('sliders', 18)"></span> أدوات التصحيح</h3>
         <div style="margin-top:12px;border-top:1px solid var(--bd);padding-top:12px">
           <h4 style="margin:0 0 6px">رفع أجور من هم تحت الحد الأدنى</h4>
           <p class="mut">الحد الأدنى الحالي (المحفوظ): <b>{{ num(bulkMin) }}</b> · الموظفون النشطون اللي أجرهم المخزّن أقل منه: <b>{{ num(bulkCount) }}</b> موظف.</p>
@@ -744,7 +947,7 @@ defineExpose({ refresh });
           <p class="mut">تواريخ الالتحاق اللي واقعة في آخر يوم من الشهر غالباً غلط — المفروض أول الشهر التالي. المجموعات هنا محسوبة من الموظفين على طول، مش محتاجة تشغّل لوحة جودة البيانات. اختر مجموعة وعاين القائمة كاملة قبل التصحيح؛ تقدر تلغي علامة أي اسم مش محتاج تصحيح. التنفيذ بيعرض معاينة وبيحتاج تأكيد بكتابة كلمة «تأكيد».</p>
           <div v-if="!c16Groups.length" class="mut">لا توجد تواريخ التحاق في آخر الشهر حالياً.</div>
           <div v-for="g in c16Groups" :key="g.key" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">
-            <span>{{ g.company }} — {{ g.from }} ← {{ g.to }} ({{ num(g.count) }} موظفاً: {{ num(g.active) }} نشط، {{ num(g.resigned) }} مستقيل)</span>
+            <span>{{ g.company }} — {{ dmy(g.from) }} ← {{ dmy(g.to) }} ({{ num(g.count) }} موظفاً: {{ num(g.active) }} نشط، {{ num(g.resigned) }} مستقيل)</span>
             <button class="btn s" @click="A.c16Open(g)">معاينة وتصحيح جماعي</button>
           </div>
           <div v-if="c16Pending" style="margin-top:12px">
@@ -760,7 +963,7 @@ defineExpose({ refresh });
               <label v-for="ch in c16Preview.changes" :key="ch.empId" style="display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--bd)">
                 <input type="checkbox" :value="ch.empId" v-model="c16Selected">
                 <span>{{ ch.label }}</span>
-                <span class="mut" style="margin-inline-start:auto">{{ ch.from }} ← {{ ch.to }}</span>
+                <span class="mut" style="margin-inline-start:auto">{{ dmyOr(ch.from) }} ← {{ dmyOr(ch.to) }}</span>
               </label>
             </div>
             <div style="display:flex;gap:8px;margin-top:12px">
@@ -791,7 +994,7 @@ defineExpose({ refresh });
               <label v-for="ch in dupPreview.changes" :key="ch.empId" style="display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--bd)">
                 <input type="checkbox" :value="ch.empId" v-model="dupSelected">
                 <span>{{ ch.label }}</span>
-                <span class="mut" style="margin-inline-start:auto">{{ ch.from }} ← {{ ch.to }}</span>
+                <span class="mut" style="margin-inline-start:auto">{{ dmyOr(ch.from) }} ← {{ dmyOr(ch.to) }}</span>
               </label>
             </div>
             <div style="display:flex;gap:8px;margin-top:12px">
@@ -844,67 +1047,54 @@ defineExpose({ refresh });
           <p v-if="bankError" class="mut" style="color:var(--bad)">{{ bankError }}</p>
         </div>
       </div>
+          </template>
+          <template v-if="openCard === 'appearance'">
+      <SettingsExtra part="appearance" />
       <div class="card">
         <h3><span v-html="icon('moon', 18)"></span> المظهر</h3>
         <p class="mut">بدّل بين الوضع الفاتح والليلي من الزر أعلى الشاشة. اختصار البحث السريع: Ctrl + K</p>
         <button class="btn s" @click="A.th"><span v-html="icon('moon', 15)"></span> تبديل المظهر</button>
       </div>
-      <div style="grid-column:1/-1"><SettingsExtra /></div>
-      <div class="card">
-        <h3><span v-html="icon('robot', 18)"></span> المساعد الذكي</h3>
-        <p class="mut">مصدر الذكاء الاصطناعي والنموذج والمفاتيح — تُدار من هنا، وتُحفظ على هذا الجهاز فقط.</p>
-        <p>المصدر: <b>{{ aiProvLabel }}</b> · النموذج: <b>{{ aiModelText }}</b></p>
-        <p v-if="aiExtraSet" class="mut">تعليمات إضافية للمساعد: مكتوبة — تُلحق بكل سؤال.</p>
-        <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="qualityOnVal" @change="A.qualityToggle"> تفعيل لوحة جودة البيانات في التقارير المالية وصفحة صحة النظام في البيانات والنسخ (ins_ai_quality)</label>
-        <div style="display:flex;gap:8px"><button class="btn" @click="A.aiKeyM"><span v-html="icon('sliders', 15)"></span> إعداد الذكاء الاصطناعي</button></div>
-      </div>
-      <div class="card">
-        <h3><span v-html="icon('mic', 18)"></span> المساعد الصوتي</h3>
-        <p class="mut">بحث صوتي وإملاء صوتي على أندرويد (من مربع البحث وفي استمارة إضافة الموظف). الرد يظهر على الشاشة؛ النطق الصوتي اختياري ومقفول افتراضياً لأن العربية تُنطق بلكنة أجنبية.</p>
-        <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="voiceTtsVal" @change="A.voiceTtsToggle"> الرد الصوتي (نطق الإجابات) — مقفول افتراضياً (ins_voice_tts)</label>
-        <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="voiceSensVal" @change="A.voiceSensitiveToggle"> السماح بالبحث الصوتي بالرقم القومي والرقم التأميني — مقفول افتراضياً (ins_voice_sensitive)؛ الصوت قد يُرسل إلى خوادم جوجل عند توفر الإنترنت</label>
-      </div>
-      <div class="card">
-        <h3><span v-html="icon('share', 18)"></span> المشاركة عبر واتساب</h3>
-        <p class="mut">من قائمة «طباعة / تصدير» في أي شاشة اختر «مشاركة»: على أندرويد تفتح ورقة مشاركة النظام (تختار واتساب ثم الشخص من داخل واتساب)، وعلى الديسكتوب يُحفظ الملف ثم يُفتح واتساب ويب. لا إرسال تلقائي أبداً.</p>
-        <label class="mut">رقم واتساب المحاسب (اختياري — ins_wa_acct)</label>
-        <input type="tel" dir="ltr" placeholder="01xxxxxxxxx" :value="waAcctVal" @change="A.waAcctSave">
-        <p v-if="waAcctVal" class="mut">الرقم المحفوظ: <bdi dir="ltr">{{ waAcctVal }}</bdi> — يُفتح شاته مباشرة عند المشاركة من الديسكتوب، وإلا تختار الشات بنفسك.</p>
-      </div>
-      <div v-if="isAdmin" class="card">
-        <h3><span v-html="icon('users', 18)"></span> المستخدمون</h3>
-        <div class="tw"><table><tr><th>الاسم</th><th>المستخدم</th><th>الصلاحية</th><th></th></tr><tr v-for="u in users" :key="u.u"><td>{{ u.name }}</td><td>{{ u.u }}</td><td><span class="tag" :class="u.role === 'مدير' ? 'a' : 'i'">{{ u.role }}</span></td><td><button v-if="u.u !== selfU" class="btn s ibt d" title="حذف" @click="A.delU(u.u)"><span v-html="icon('trash', 15)"></span></button></td></tr></table></div>
-        <div class="row" style="display:flex;margin-top:12px"><button class="btn" @click="A.addU"><span v-html="icon('uplus', 15)"></span> إضافة مستخدم</button></div>
-      </div>
-      <div class="card">
-        <h3><span v-html="icon('form', 18)"></span> بيانات مقدم الطلب (للاستمارات)</h3>
-        <p class="mut">تُطبع تلقائيًا في خانات «بيانات مقدم الطلب».</p>
-        <label class="mut">المكتب</label><input id="ap_office" :value="appVal.office">
-        <label class="mut">مقدم الطلب</label><input id="ap_name" :value="appVal.name">
-        <label class="mut">صفة مقدم الطلب</label><input id="ap_cap" :value="appVal.cap">
-        <label class="mut">الرقم التأميني</label><input id="ap_insno" :value="appVal.insno">
-        <label class="mut">رقم التليفون</label><input id="ap_phone" :value="appVal.phone">
-        <label class="mut">الرقم القومي</label><input id="ap_nid" :value="appVal.nid">
-        <div class="row" style="display:flex;margin-top:12px"><button class="btn" @click="A.saveApp"><span v-html="icon('check', 15)"></span> حفظ</button></div>
-      </div>
-      <div class="card">
-        <h3><span v-html="icon('file', 18)"></span> ترقيم ملفات الموظفين</h3>
-        <p class="mut">رقم الملف = ترتيب الموظف داخل شركته بتاريخ الدخول (الأقدم ثم الأحدث)، ولا علاقة له بكود الموظف. يظهر في أول عمود بجدول المؤمن عليهم، ويمكن البحث به: اكتب «ملف 12» أو استخدم خانة «رقم الملف» مع اختيار الشركة.</p>
-        <p>الحالة: <span class="tag" :class="fzVal ? 'a' : 'i'">{{ fzVal ? 'الأرقام مثبّتة' : 'ترقيم تلقائي' }}</span></p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button v-if="fzVal" class="btn s" @click="A.fnFreeze(0)">إلغاء التثبيت</button>
-          <button v-else class="btn" @click="A.fnFreeze(1)"><span v-html="icon('check', 15)"></span> تثبيت أرقام الملفات الحالية</button>
-          <button class="btn s" @click="A.sortFn"><span v-html="icon('list', 15)"></span> عرض الموظفين بترتيب الملفات</button>
+          </template>
+          <template v-if="openCard === 'nav'">
+      <SettingsExtra part="nav" />
+          </template>
+          <template v-if="openCard === 'shortcuts'">
+      <SettingsExtra part="shortcuts" />
+          </template>
+          <template v-if="openCard === 'print'">
+      <div v-if="hasLib" class="card" id="pccard" style="grid-column:1/-1">
+        <h3><span v-html="icon('sliders', 18)"></span> إعدادات الطباعة والمسح</h3>
+        <p class="mut">اختر مرة واحدة والبرنامج يتذكر: الطباعة تتم مباشرة على الطابعة المحفوظة بدون شاشة اختيار، والمسح يتم مباشرة على الماسح المحفوظ.</p>
+        <div id="pc_body" class="mut">
+          <template v-if="!pcLoaded">جارٍ تحميل الطابعات والماسحات…</template>
+          <template v-else>
+            <div class="grid k3" style="gap:10px">
+              <div><label class="mut">الطابعة</label><select id="pc_printer" :value="pcPrinterSel" @change="A.pcSave"><option v-for="p in pcPrinters" :key="p.name" :value="p.name">{{ p.label + (p.isDefault ? ' (الافتراضية)' : '') }}</option><option v-if="!pcPrinters.length" value="">لا توجد طابعات</option></select></div>
+              <div><label class="mut">مقاس الورق</label><select id="pc_paper" :value="pcPaperSel" @change="A.pcSave"><option v-for="v in ['A4', 'A3', 'A5', 'Letter', 'Legal']" :key="v" :value="v">{{ v }}</option></select></div>
+              <div><label class="mut">الطباعة على وجهين</label><select id="pc_duplex" :value="pcDuplexSel" @change="A.pcSave"><option value="auto">تلقائي (حسب الاستمارة)</option><option value="always">دائماً</option><option value="never">أبداً</option></select></div>
+              <div><label class="mut">ألوان الطباعة</label><select id="pc_color" :value="pcColorSel" @change="A.pcSave"><option value="color">ألوان</option><option value="bw">أبيض وأسود</option></select></div>
+              <div><label class="mut">شاشة الطباعة</label><select id="pc_ask" :value="pcAskSel" @change="A.pcSave"><option value="0">مباشرة بدون سؤال</option><option value="1">اسألني قبل كل طباعة (شاشة النظام)</option></select></div>
+              <div></div>
+              <div><label class="mut">الماسح الضوئي</label><select id="pc_scanner" @change="A.pcSave"><option :value="pcScannerId">{{ pcScannerName }}</option></select></div>
+              <div><label class="mut">دقة المسح (DPI)</label><select id="pc_dpi" :value="pcDpiSel" @change="A.pcSave"><option v-for="v in [150, 200, 300, 600]" :key="v" :value="v">{{ v }}</option></select></div>
+              <div><label class="mut">ألوان المسح</label><select id="pc_scol" :value="pcScolSel" @change="A.pcSave"><option value="color">ألوان</option><option value="gray">رمادي</option><option value="bw">أبيض وأسود</option></select></div>
+              <div><label class="mut">طريقة المسح</label><select id="pc_smode" :value="pcSmodeSel" @change="A.pcSave"><option value="direct">مباشر (بدون نوافذ)</option><option value="dialog">نافذة الماسح الخاصة بالتعريف (إن علّق المباشر)</option></select></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn s" @click="A.pcScanners">تحديث قائمة الماسحات</button></div>
+            <p class="mut" style="margin-top:8px">نوع الورق الخاص (لامع/ثقيل…) وجودة الطباعة تُضبط مرة واحدة من «تفضيلات الطباعة» للطابعة في Windows، وتُطبَّق تلقائياً.</p>
+          </template>
         </div>
-        <p class="mut" style="margin-top:8px">ننصح بالتثبيت بعد ما تكتب الأرقام على الملفات الورقية، حتى لا تتغير الأرقام لو أُضيف موظف بتاريخ دخول أقدم.</p>
       </div>
-      <div class="card">
-        <h3><span v-html="icon('layers', 18)"></span> مطابقة المرتبات</h3>
-        <p class="mut">درجات الثقة: 1.00 رقم قومي · 0.95 كود · 0.70 اسم + شركة (مراجعة، مقبول افتراضياً) · أقل من 0.70 اسم فقط (مراجعة إجبارية). ما دون العتبة يُحال لطابور المراجعة في شاشة المطابقة، وكل قرار يُسجَّل في سجل التدقيق.</p>
-        <label class="mut">عتبة التلقائي (ins_match_conf) — تلقائي ≥ هذه القيمة</label>
-        <input type="number" step="0.05" min="0.05" max="1" :value="matchConfVal" @change="A.matchConfSave">
-        <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="reviewOnVal" @change="A.reviewToggle"> تفعيل طابور مراجعة المطابقة (ins_sync_review)</label>
-      </div>
+      <div v-if="!hasLib" class="card"><p class="mut">إعدادات الطباعة والمسح تتطلب نسخة سطح المكتب.</p></div>
+          </template>
+          <template v-if="openCard === 'scanwatch'">
+      <SettingsExtra part="scanwatch" />
+          </template>
+          <template v-if="openCard === 'alertsx'">
+      <SettingsExtra part="alerts" />
+          </template>
+          <template v-if="openCard === 'sched'">
       <div class="card">
         <h3><span v-html="icon('bell', 18)"></span> التنبيهات المجدولة والتقارير الدورية</h3>
         <p class="mut">الموجة 4 — 4-4 (§4.7): رخصة تنتهي خلال النافذة · طلب بانتظار رسالة تأكيد أكثر من N يوماً · كشف بصفوف غير مطابقة بعد M يوماً. الفحص كل 15 دقيقة وعند الفتح، والتنبيه لا يحجب العمل (لا نوافذ قسرية). التقرير الدوري تذكير يفتح منشئ التقارير — لا إرسال تلقائي.</p>
@@ -938,6 +1128,45 @@ defineExpose({ refresh });
         </div>
         <p v-else class="mut" style="margin-top:10px">لا قواعد بعد — أضف أول قاعدة من النموذج أعلاه.</p>
       </div>
+          </template>
+          <template v-if="openCard === 'holidays'">
+      <SettingsExtra part="holidays" />
+          </template>
+          <template v-if="openCard === 'ai'">
+      <div class="card">
+        <h3><span v-html="icon('robot', 18)"></span> المساعد الذكي</h3>
+        <p class="mut">مصدر الذكاء الاصطناعي والنموذج والمفاتيح — تُدار من هنا، وتُحفظ على هذا الجهاز فقط.</p>
+        <p>المصدر: <b>{{ aiProvLabel }}</b> · النموذج: <b>{{ aiModelText }}</b></p>
+        <p v-if="aiExtraSet" class="mut">تعليمات إضافية للمساعد: مكتوبة — تُلحق بكل سؤال.</p>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="qualityOnVal" @change="A.qualityToggle"> تفعيل لوحة جودة البيانات في التقارير المالية وصفحة صحة النظام في البيانات والنسخ (ins_ai_quality)</label>
+        <div style="display:flex;gap:8px"><button class="btn" @click="A.aiKeyM"><span v-html="icon('sliders', 15)"></span> إعداد الذكاء الاصطناعي</button></div>
+      </div>
+          </template>
+          <template v-if="openCard === 'voice'">
+      <div class="card">
+        <h3><span v-html="icon('mic', 18)"></span> المساعد الصوتي</h3>
+        <p class="mut">بحث صوتي وإملاء صوتي على أندرويد (من مربع البحث وفي استمارة إضافة الموظف). الرد يظهر على الشاشة؛ النطق الصوتي اختياري ومقفول افتراضياً لأن العربية تُنطق بلكنة أجنبية.</p>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="voiceTtsVal" @change="A.voiceTtsToggle"> الرد الصوتي (نطق الإجابات) — مقفول افتراضياً (ins_voice_tts)</label>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="voiceSensVal" @change="A.voiceSensitiveToggle"> السماح بالبحث الصوتي بالرقم القومي والرقم التأميني — مقفول افتراضياً (ins_voice_sensitive)؛ الصوت قد يُرسل إلى خوادم جوجل عند توفر الإنترنت</label>
+      </div>
+          </template>
+          <template v-if="openCard === 'wa'">
+      <div class="card">
+        <h3><span v-html="icon('share', 18)"></span> المشاركة عبر واتساب</h3>
+        <p class="mut">من قائمة «طباعة / تصدير» في أي شاشة اختر «مشاركة»: على أندرويد تفتح ورقة مشاركة النظام (تختار واتساب ثم الشخص من داخل واتساب)، وعلى الديسكتوب يُحفظ الملف ثم يُفتح واتساب ويب. لا إرسال تلقائي أبداً.</p>
+        <label class="mut">رقم واتساب المحاسب (اختياري — ins_wa_acct)</label>
+        <input type="tel" dir="ltr" placeholder="01xxxxxxxxx" :value="waAcctVal" @change="A.waAcctSave">
+        <p v-if="waAcctVal" class="mut">الرقم المحفوظ: <bdi dir="ltr">{{ waAcctVal }}</bdi> — يُفتح شاته مباشرة عند المشاركة من الديسكتوب، وإلا تختار الشات بنفسك.</p>
+      </div>
+          </template>
+          <template v-if="openCard === 'users'">
+      <div v-if="isAdmin" class="card">
+        <h3><span v-html="icon('users', 18)"></span> المستخدمون</h3>
+        <div class="tw"><table><tr><th>الاسم</th><th>المستخدم</th><th>الصلاحية</th><th></th></tr><tr v-for="u in users" :key="u.u"><td>{{ u.name }}</td><td>{{ u.u }}</td><td><span class="tag" :class="u.role === 'مدير' ? 'a' : 'i'">{{ u.role }}</span></td><td><button v-if="u.u !== selfU" class="btn s ibt d" title="حذف" @click="A.delU(u.u)"><span v-html="icon('trash', 15)"></span></button></td></tr></table></div>
+        <div class="row" style="display:flex;margin-top:12px"><button class="btn" @click="A.addU"><span v-html="icon('uplus', 15)"></span> إضافة مستخدم</button></div>
+      </div>
+          </template>
+          <template v-if="openCard === 'lock'">
       <div v-if="lockCfg" class="card" id="lock_card">
         <h3>🔒 الأمان والقفل</h3>
         <p class="mut">قفل شاشة بـ PIN (4–8 أرقام) يظهر عند الخمول أو بـ <kbd>Ctrl L</kbd>. <b>هذا قفل للواجهة وليس تشفيرًا للبيانات</b>؛ يمنع من يمر بجوار جهازك لا من يملك ملفاته.</p>
@@ -959,8 +1188,47 @@ defineExpose({ refresh });
         <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="lockKiosk.auto" @change="A.lockKAuto"> يستمر وضع Kiosk بعد إعادة تشغيل البرنامج (يلزم «تذكرني على هذا الجهاز» عند الدخول)</label>
         <div style="margin-top:12px"><button class="btn" @click="A.lockKiosk">بدء وضع Kiosk</button></div>
       </div>
+      <div v-if="!lockCfg" class="card"><p class="mut">الأمان والقفل غير متاح في هذه النسخة.</p></div>
+          </template>
+          <template v-if="openCard === 'applicant'">
+      <div class="card">
+        <h3><span v-html="icon('form', 18)"></span> بيانات مقدم الطلب (للاستمارات)</h3>
+        <p class="mut">تُطبع تلقائيًا في خانات «بيانات مقدم الطلب».</p>
+        <label class="mut">المكتب</label><input id="ap_office" :value="appVal.office">
+        <label class="mut">مقدم الطلب</label><input id="ap_name" :value="appVal.name">
+        <label class="mut">صفة مقدم الطلب</label><input id="ap_cap" :value="appVal.cap">
+        <label class="mut">الرقم التأميني</label><input id="ap_insno" :value="appVal.insno">
+        <label class="mut">رقم التليفون</label><input id="ap_phone" :value="appVal.phone">
+        <label class="mut">الرقم القومي</label><input id="ap_nid" :value="appVal.nid">
+        <div class="row" style="display:flex;margin-top:12px"><button class="btn" @click="A.saveApp"><span v-html="icon('check', 15)"></span> حفظ</button></div>
+      </div>
+          </template>
+          <template v-if="openCard === 'fileno'">
+      <div class="card">
+        <h3><span v-html="icon('file', 18)"></span> ترقيم ملفات الموظفين</h3>
+        <p class="mut">رقم الملف = ترتيب الموظف داخل شركته بتاريخ الدخول (الأقدم ثم الأحدث)، ولا علاقة له بكود الموظف. يظهر في أول عمود بجدول المؤمن عليهم، ويمكن البحث به: اكتب «ملف 12» أو استخدم خانة «رقم الملف» مع اختيار الشركة.</p>
+        <p>الحالة: <span class="tag" :class="fzVal ? 'a' : 'i'">{{ fzVal ? 'الأرقام مثبّتة' : 'ترقيم تلقائي' }}</span></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button v-if="fzVal" class="btn s" @click="A.fnFreeze(0)">إلغاء التثبيت</button>
+          <button v-else class="btn" @click="A.fnFreeze(1)"><span v-html="icon('check', 15)"></span> تثبيت أرقام الملفات الحالية</button>
+          <button class="btn s" @click="A.sortFn"><span v-html="icon('list', 15)"></span> عرض الموظفين بترتيب الملفات</button>
+        </div>
+        <p class="mut" style="margin-top:8px">ننصح بالتثبيت بعد ما تكتب الأرقام على الملفات الورقية، حتى لا تتغير الأرقام لو أُضيف موظف بتاريخ دخول أقدم.</p>
+      </div>
+          </template>
+          <template v-if="openCard === 'matching'">
+      <div class="card">
+        <h3><span v-html="icon('layers', 18)"></span> مطابقة المرتبات</h3>
+        <p class="mut">درجات الثقة: 1.00 رقم قومي · 0.95 كود · 0.70 اسم + شركة (مراجعة، مقبول افتراضياً) · أقل من 0.70 اسم فقط (مراجعة إجبارية). ما دون العتبة يُحال لطابور المراجعة في شاشة المطابقة، وكل قرار يُسجَّل في سجل التدقيق.</p>
+        <label class="mut">عتبة التلقائي (ins_match_conf) — تلقائي ≥ هذه القيمة</label>
+        <input type="number" step="0.05" min="0.05" max="1" :value="matchConfVal" @change="A.matchConfSave">
+        <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" :checked="reviewOnVal" @change="A.reviewToggle"> تفعيل طابور مراجعة المطابقة (ins_sync_review)</label>
+      </div>
+          </template>
+        </div>
+        <div class="ef-f2"><button class="btn s" @click="openCard = ''">إغلاق</button></div>
+      </div>
     </div>
-    <div style="text-align:left;margin:10px 0 0"><button class="btn s sm noprint" @click="A.old">الشكل القديم</button></div>
   <Addons section="set" />
   </div>
 </template>

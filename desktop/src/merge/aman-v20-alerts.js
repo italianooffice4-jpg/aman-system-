@@ -106,7 +106,7 @@
       list.push({ s: 'w', i: 'clock', t: r.confirm.length === 1 ? '«' + r.confirm[0].name + '» بانتظار رسالة تأكيد منذ أكثر من ' + G.settings().confirmDays + ' أيام' : r.confirm.length + ' موظفين بانتظار رسالة تأكيد منذ أكثر من ' + G.settings().confirmDays + ' أيام (أقدمهم ' + mx + ' يوماً)', g: 'emp', x: 'cfp', k: 'w4-cf' });
     }
     r.pay.forEach(function (p) {
-      list.push({ s: 'w', i: 'layers', t: 'كشف شهر ' + p.month + ' به ' + p.unmatched + ' صف غير مطابق منذ ' + p.waitedDays + ' يوماً', g: 'rec', month: p.month, k: 'w4-pay-' + p.month });
+      list.push({ s: 'w', i: 'layers', t: 'كشف شهر ' + (typeof my === 'function' ? my(p.month) : p.month) + ' به ' + p.unmatched + ' صف غير مطابق منذ ' + p.waitedDays + ' يوماً', g: 'rec', month: p.month, k: 'w4-pay-' + p.month });
     });
     r.reports.forEach(function (rep) {
       list.push({ s: 'i', i: 'sheet', t: (rep.kind === 'weekly' ? 'التقرير الأسبوعي' : 'التقرير الشهري') + ' مستحق — اضغط لتوليده من منشئ التقارير', g: 'rpx', k: 'w4-rpt-' + rep.kind });

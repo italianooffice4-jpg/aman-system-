@@ -31,7 +31,7 @@ check('المتصل: إنذار ثانٍ بعد 10 (12/13/14 ديسمبر)', p.w
 check('استمارة 6 تالت يوم تحرير الثاني وتاريخ الخروج أول يوم انقطاع', p.form6Due === '2026-12-15' && p.exitDate === '2026-12-01');
 check('اعتماد الخروج بعد اليوم 11 لا عند 10', p.eligibleDate === '2026-12-13' && A.planCase(r.c, '2026-12-12').eligible === false && A.planCase(r.c, '2026-12-13').eligible === true);
 const html2 = A.warningHtml(r.c, r.c.warnings[1], S.emps[0], '');
-check('الإنذار الثاني يشير لتاريخ تحرير الأول (7 ديسمبر) لا إرساله', html2.includes('بتاريخ 7-12-2026'));
+check('الإنذار الثاني يشير لتاريخ تحرير الأول (7 ديسمبر) لا إرساله', html2.includes('بتاريخ 07/12/2026'));
 check('الإنذار بلا لوجو/اسم أمان وعلى شركة إيطاليانو HT', !html2.includes('أمان') && html2.includes('ايطاليانو HT'));
 check('مهام التنبيه: قبل الإجراء بيوم والساعة 9 يوم الإجراء', S.tasks.some((t) => t.due === '2026-12-07' && t.time === '09:00') && S.tasks.some((t) => t.due === '2026-12-08' && t.time === '09:00'));
 
@@ -45,7 +45,7 @@ A.addHoliday('2026-12-08', 'إجازة تجريبية');
 const c3 = { id: 'x', empId: 'e9', episodes: [{ start: '2026-12-01' }], warnings: [] };
 check('الإجازة الرسمية ترحّل الإرسال لأول يوم عمل', A.planCase(c3, '2026-12-17').warnings[0].sendDate === '2026-12-09');
 const postal = A.postalHtml([{ name: 'أ', address: 'عنوان أ' }, { name: 'ب', address: 'عنوان ب' }], '2026-12-08', '');
-check('هيدر البريد: إجمالي الخطابات وتحريرًا بتاريخ الإرسال', postal.includes('إجمالي عدد الخطابات 2') && postal.includes('تحريرا في 8 /12/2026'));
+check('هيدر البريد: إجمالي الخطابات وتحريرًا بتاريخ الإرسال', postal.includes('إجمالي عدد الخطابات 2') && postal.includes('تحريرا في 08/12/2026'));
 
 console.log(`\nabsence: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

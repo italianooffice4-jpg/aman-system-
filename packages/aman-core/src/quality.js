@@ -11,6 +11,8 @@
 // بلا Node وبلا DOM وبلا localStorage وبلا شبكة — النواة نقية أو لا شيء.
 import { isMonthEnd, firstOfNextMonth } from './form2.js';
 import { setWagePeriod } from './rules.js';
+// عرض فقط يوم/شهر/سنة — القيم الداخلية (payload/op/changes) ISO كما هي.
+const dmy = (s) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(s || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : String(s || ''); };
 
 export const QUALITY_GATE_KEY = 'ins_ai_quality';
 export const QUALITY_LOG_ACTION = 'إصلاح جودة';
@@ -193,7 +195,7 @@ export function buildQualityBoard(input = {}) {
     const co = (companies || []).find((x) => x && x.id === e.cid);
     items.push({
       key: `C16#${e.id}`, checkId: 'C16', label: e.name || '—',
-      detail: `تاريخ الالتحاق ${e.start} هو آخر يوم في الشهر — المقترح ${proposed} (أول الشهر التالي)`,
+      detail: `تاريخ الالتحاق ${dmy(e.start)} هو آخر يوم في الشهر — المقترح ${dmy(proposed)} (أول الشهر التالي)`,
       empId: e.id || '', empName: e.name || '', company: co ? String(co.name || '') : '',
       status: e.status || '',
       payload: { t: 'month-end-start', empId: e.id || '', start: String(e.start), proposed, companyId: e.cid || '' },
@@ -330,7 +332,7 @@ export function previewFix(checkId, item, ctx = {}) {
     if (!to || String(emp.start) !== String(item.payload.start)) return { ok: false, error: 'انتهت صلاحية هذا البند — تغيّر تاريخ الالتحاق' };
     return {
       ok: true, checkId, title,
-      summary: `يُنقل تاريخ التحاق «${emp.name || ''}» من ${item.payload.start} (آخر يوم في الشهر) إلى ${to} (أول الشهر التالي).`,
+      summary: `يُنقل تاريخ التحاق «${emp.name || ''}» من ${dmy(item.payload.start)} (آخر يوم في الشهر) إلى ${dmy(to)} (أول الشهر التالي).`,
       changes: [{ label: 'تاريخ الالتحاق', from: String(item.payload.start), to }],
       op: { kind: 'shift-start', empId: emp.id, from: String(item.payload.start), to },
     };
@@ -477,7 +479,7 @@ export function previewBulkShiftStart(emps, companyId, from) {
   const to = firstOfNextMonth(f);
   return {
     ok: true, checkId: 'C16', title: QUALITY_FIX_LABELS['shift-start'],
-    summary: `يُنقل تاريخ التحاق ${targets.length} موظفاً من ${f} (آخر يوم في الشهر) إلى ${to} (أول الشهر التالي).`,
+    summary: `يُنقل تاريخ التحاق ${targets.length} موظفاً من ${dmy(f)} (آخر يوم في الشهر) إلى ${dmy(to)} (أول الشهر التالي).`,
     count: targets.length, companyId: cid, from: f, to,
     changes: targets.map((t) => ({ label: t.name + (t.status && t.status !== 'active' ? ' (مستقيل)' : ''), from: f, to, empId: t.id })),
     ops: targets.map((t) => ({ kind: 'shift-start', empId: t.id, from: f, to })),
@@ -499,7 +501,7 @@ export function applyBulkShiftStart(emps, companyId, from, selectedIds) {
     applied++;
   }
   if (!applied) return { ok: false, error: 'انتهت صلاحية المعاينة — تغيّرت التواريخ تحتها' };
-  const detail = `${pv.title} — تصحيح جماعي (C16): نُقل تاريخ التحاق ${applied} موظفاً من ${pv.from} إلى ${pv.to}. ${qualityFixLogToken('C16', 'bulk', 'shift-start')}`;
+  const detail = `${pv.title} — تصحيح جماعي (C16): نُقل تاريخ التحاق ${applied} موظفاً من ${dmy(pv.from)} إلى ${dmy(pv.to)}. ${qualityFixLogToken('C16', 'bulk', 'shift-start')}`;
   return { ok: true, checkId: 'C16', title: pv.title, applied, count: applied, log: { action: QUALITY_LOG_ACTION, detail, eid: '' } };
 }
 
@@ -523,7 +525,7 @@ export function previewBulkDupExitReq(emps) {
     ok: true, checkId: 'dup-exit', title: QUALITY_FIX_LABELS['clear-dup-exit'],
     summary: `يُمسح رقم وتاريخ طلب الاستقالة من ${targets.length} موظفاً نشطاً رقم طلب استقالتهم هو نفسه رقم طلب التحاقهم — طلب الاستقالة نفسه غير حقيقي (غلطة نسخ). المستقيلون لا يتأثرون.`,
     count: targets.length,
-    changes: targets.map((t) => ({ label: `${t.name} — تأميني ${t.insno || '—'} — طلب ${t.req}`, from: `استقالة: ${t.req} (${t.reqOutDate || 'بلا تاريخ'})`, to: 'يُمسح', empId: t.id })),
+    changes: targets.map((t) => ({ label: `${t.name} — تأميني ${t.insno || '—'} — طلب ${t.req}`, from: `استقالة: ${t.req} (${t.reqOutDate ? dmy(t.reqOutDate) : 'بلا تاريخ'})`, to: 'يُمسح', empId: t.id })),
     ops: targets.map((t) => ({ kind: 'clear-dup-exit', empId: t.id })),
   };
 }

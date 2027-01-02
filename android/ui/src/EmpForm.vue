@@ -8,7 +8,7 @@ import { ref, reactive, computed, watch, nextTick, onBeforeUnmount } from 'vue';
 import { getForm, setForm } from './core/prefs.js';
 import {
   toModel, validate, nidState, contrib, suggestInsNo, nameMatches, prefillFrom, sameNameOthers, moveIntent, diffModel, saveEmployee,
-  maskDate, isoToDmy, dig, LABELS, extraFields, rtypes, DOC_KINDS
+  maskDate, isoToDmy, dig, parseDate, LABELS, extraFields, rtypes, DOC_KINDS
 } from './core/empform.js';
 
 const props = defineProps({ open: Boolean, empId: { type: String, default: '' }, reqId: { type: String, default: '' }, prefill: { type: Object, default: null }, inspConv: { type: Boolean, default: false } });
@@ -43,8 +43,15 @@ const acOpen = ref(false);
 const acIdx = ref(-1);
 const box = ref(null);
 
-const isNew = computed(() => !props.empId);
-const ctx = computed(() => ({ id: props.empId, rs: rs.value, orig: orig.value, showRes: showRes.value }));
+// منع التكرار نهائيًا (15.11.53): الرقم القومي/التأميني لشخص واحد في ملف
+// واحد. التطابق مع ملف قائم (نشط أو مستقيل) يمنع إنشاء ملف جديد ويفتح
+// الملف الأصلي — للمستقيل كفترة جديدة تحفظ فترته القديمة في periods.
+const localId = ref('');                   // ملف أصلي فُتح من تنبيه التكرار
+const newPeriod = ref(false);              // فتح الأصلي المستقيل لفترة جديدة
+const prevSnap = ref(null);                // لقطة الفترة المنتهية قبل الحفظ
+const effId = computed(() => localId.value || props.empId);
+const isNew = computed(() => !effId.value);
+const ctx = computed(() => ({ id: effId.value, rs: rs.value, orig: orig.value, showRes: showRes.value }));
 const res = computed(() => validate(m, ctx.value));
 const errs = computed(() => {
   const o = {};
@@ -56,16 +63,16 @@ const warns = computed(() => res.value.warn);
 const nerr = computed(() => Object.keys(res.value.err).length);
 const nid = computed(() => nidState(m.nid));
 const calcR = computed(() => contrib(m.wage));
-const insSug = computed(() => { const s = suggestInsNo(m.nid, m.name, props.empId); return s && dig(m.insno).trim() !== s.value ? s : null; });
-const sameName = computed(() => sameNameOthers(m.name, props.empId));
-const acItems = computed(() => (isNew.value && acOpen.value ? nameMatches(m.name, props.empId) : []));
+const insSug = computed(() => { const s = suggestInsNo(m.nid, m.name, effId.value); return s && dig(m.insno).trim() !== s.value ? s : null; });
+const sameName = computed(() => sameNameOthers(m.name, effId.value));
+const acItems = computed(() => (isNew.value && acOpen.value ? nameMatches(m.name, effId.value) : []));
 const moveOn = computed(() => moveIntent(m, ctx.value));
 const showMove = computed(() => !isNew.value && !rs.value && !!orig.value.cid && !!m.cid && m.cid !== orig.value.cid);
 const changes = computed(() => diffModel(orig.value, m, rs.value, isNew.value, showRes.value));
 const docsExisting = computed(() => (orig.value.docs || []).map(d => ({ ...d, gone: removed.value.includes(d.id) })));
 const warnList = computed(() => Object.keys(warns.value).map(k => (L[k] || (k === 'moveDate' ? 'تاريخ الانتقال' : k)) + ': ' + warns.value[k]));
 const retireTxt = computed(() => (nid.value.state !== 'ok' ? '' : nid.value.retired ? 'بلغ السن' : 'بعد نحو ' + fm(Math.max(nid.value.monthsLeft, 0)) + ' شهر'));
-const title = computed(() => (props.prefill && props.empId ? 'ربط اسم التفتيش بالموظف الموجود' : props.prefill ? 'إكمال بيانات موظف من التفتيش' : props.reqId ? 'تسجيل موظف من طلب دخول' : isNew.value ? 'موظف جديد' : 'تعديل موظف'));
+const title = computed(() => (newPeriod.value ? 'فترة جديدة في ملف الموظف الأصلي' : localId.value ? 'ملف الموظف الأصلي (مسجل أصلًا)' : props.prefill && props.empId ? 'ربط اسم التفتيش بالموظف الموجود' : props.prefill ? 'إكمال بيانات موظف من التفتيش' : props.reqId ? 'تسجيل موظف من طلب دخول' : isNew.value ? 'موظف جديد' : 'تعديل موظف'));
 
 /* دوال تعرض بيانات البرنامج القديم داخل القالب (القالب لا يرى المتغيرات العامة مباشرة) */
 const money = n => mny(n);
@@ -94,10 +101,78 @@ const GEN_JOB = [{ k: 'job' }];
 const GEN_REQ = [{ k: 'start', t: 'date', r: true }, { k: 'reqIn' }, { k: 'reqInDate', t: 'date' }, { k: 'reqInOfficer' }];
 const GEN_RES = [{ k: 'end', t: 'date', r: true }, { k: 'rtype', t: 'select' }, { k: 'reqOut' }, { k: 'reqOutDate', t: 'date' }, { k: 'reqOutOfficer' }];
 
+/* ---------------- منع التكرار وفتح الملف الأصلي ---------------- */
+const core = () => { try { return (typeof window !== 'undefined' && window.amanCore) || null; } catch (e) { return null; } };
+function findDup(nid, insno, selfId) {
+  const c = core();
+  if (c && typeof c.findEmpByNumbers === 'function') return c.findEmpByNumbers(S.emps || [], nid, insno, selfId);
+  // احتياطي محلي بنفس القاعدة لو حزمة النواة لسه ما اتحدثتش
+  const d = (v) => dig(v).replace(/\D/g, '');
+  const list = (S.emps || []).filter((e) => e && !e.settlement && e.id !== selfId);
+  const nd = d(nid), idg = d(insno);
+  const end = (e) => { let cur = e, g = 0; while (cur && cur.nextEmpId && g++ < 50) { const nx = (S.emps || []).find((x) => x.id === cur.nextEmpId); if (!nx) break; cur = nx; } return cur; };
+  const pick = (hits) => { if (!hits.length) return null; const ends = hits.map(end); return ends.find((e) => e.status === 'active') || ends[0]; };
+  const byNid = nd.length === 14 ? pick(list.filter((e) => d(e.nid) === nd)) : null;
+  const byIns = idg.length >= 4 ? pick(list.filter((e) => d(e.insno).length >= 4 && d(e.insno) === idg)) : null;
+  if (byNid && byIns && byNid.id !== byIns.id) return { emp: null, byNid, byIns, conflict: true };
+  return { emp: byNid || byIns || null, byNid, byIns, conflict: false };
+}
+const dup = computed(() => findDup(m.nid, m.insno, effId.value));
+// الحظر عند إنشاء ملف أو تغيير الرقمين لرقم شخص آخر؛ تعديل ملف قائم
+// بأرقامه كما هي لا يُحبس حتى لو فيه مكرر قديم لسه ما اتدمجش.
+const dupBlocks = computed(() => {
+  if (!dup.value.emp && !dup.value.conflict) return false;
+  if (isNew.value) return true;
+  const d = (v) => dig(v).replace(/\D/g, '');
+  return d(m.nid) !== d(orig.value.nid) || d(m.insno) !== d(orig.value.insno);
+});
+function openOriginal(emp) {
+  if (!emp) return;
+  const entered = {};
+  ['cid', 'job', 'wage', 'start', 'reqIn', 'reqInDate', 'reqInOfficer', 'code'].forEach((k) => {
+    if (String(m[k] == null ? '' : m[k]).trim()) entered[k] = m[k];
+  });
+  localId.value = emp.id;
+  newPeriod.value = emp.status !== 'active';
+  prevSnap.value = newPeriod.value ? { ...emp } : null;
+  orig.value = { ...emp };
+  rs.value = false;
+  Object.keys(m).forEach((k) => { delete m[k]; });
+  Object.assign(m, toModel(emp, false, false));
+  // بيانات الفترة الجديدة المُدخلة تتقدم على بيانات الفترة القديمة
+  Object.keys(entered).forEach((k) => { m[k] = entered[k]; });
+  if (newPeriod.value && !entered.start) m.start = isoToDmy(new Date().toISOString().slice(0, 10));
+  Object.keys(touched).forEach((k) => { delete touched[k]; });
+  Object.keys(serverErr).forEach((k) => { delete serverErr[k]; });
+  formErr.value = ''; attempted.value = false; step.value = 'form'; acOpen.value = false;
+  snap.value = ''; // النموذج متغيّر عن الأصلي: الحفظ والإغلاق بتأكيد
+  toast(newPeriod.value
+    ? 'اتفتح ملف «' + emp.name + '» الأصلي لفترة جديدة — فترته القديمة هتتحفظ في ملفه'
+    : 'اتفتح ملف «' + emp.name + '» الأصلي — هو مسجل أصلًا فمش هيتعمل ملف تاني', 1);
+  focusField('start');
+}
+
 /* ---------------- فتح/تهيئة ---------------- */
 function init() {
-  const e = props.empId ? S.emps.find(x => x.id === props.empId) : null;
-  if (props.empId && !e) { toast('الموظف غير موجود'); emit('close'); return; }
+  localId.value = ''; newPeriod.value = false; prevSnap.value = null;
+  // هجرة دمج المكرر القائم (مرة عند أول فتح بعد التحديث، آمنة ومتكررة بلا أثر)
+  let redirectId = '';
+  try {
+    const c = core();
+    if (c && typeof c.mergeDuplicateEmps === 'function') {
+      const rep2 = c.mergeDuplicateEmps(S);
+      if (rep2.merged.length) {
+        save();
+        const hit = rep2.merged.find((x) => x.removedIds.includes(props.empId));
+        if (hit) redirectId = hit.keeperId;
+        toast('اتدمج ' + rep2.merged.length + ' ملف موظف مكرر في ملفه الأصلي بفتراته', 1);
+      }
+    }
+  } catch (err) { console.error('[AmanUI] merge duplicates', err); }
+  const openId = redirectId || props.empId;
+  if (redirectId) localId.value = redirectId; // الحفظ يروح للملف الباقي بعد الدمج
+  const e = openId ? S.emps.find(x => x.id === openId) : null;
+  if (openId && !e) { toast('الموظف غير موجود'); emit('close'); return; }
   orig.value = e ? { ...e } : {};
   rs.value = !!(e && e.status === 'resigned');
   comps.value = S.companies.map(c => ({ id: c.id, name: c.name }));
@@ -107,6 +182,14 @@ function init() {
   // تعبئة من التفتيش: الجديد تتعبى كل خاناته، والموجود أصلًا تتعبى خاناته الفاضية بس
   // عشان بياناته المسجلة (الأجر والتاريخ ورقم الطلب) ما تتكتبش فوقها ببيانات التفتيش.
   if (props.prefill) { Object.keys(props.prefill).forEach((k) => { if (k in m && (!e || !String(m[k] == null ? '' : m[k]).trim())) m[k] = String(props.prefill[k]); }); }
+  // تحويل من التفتيش لموظف مستقيل أصلًا: فترة جديدة في ملفه الأصلي،
+  // لا تعديل على فترة الاستقالة ولا ملف جديد.
+  if (e && e.status !== 'active' && props.prefill) {
+    newPeriod.value = true; prevSnap.value = { ...e }; rs.value = false;
+    Object.keys(m).forEach((k) => { delete m[k]; });
+    Object.assign(m, toModel(e, false, false));
+    Object.keys(props.prefill).forEach((k) => { if (k in m && String(props.prefill[k] == null ? '' : props.prefill[k]).trim()) m[k] = String(props.prefill[k]); });
+  }
   if (!e && props.reqId) {
     const p = prefillFrom({ kind: 'req', id: props.reqId });
     Object.keys(p).forEach((k) => { if (k in m) m[k] = String(p[k]); });
@@ -118,7 +201,7 @@ function init() {
   docKind.value = rs.value ? 'استقالة' : 'التحاق';
   reviewPref.value = getForm().review;
   resetSC();
-  snap.value = JSON.stringify(m);
+  snap.value = newPeriod.value ? '' : JSON.stringify(m);
   nextTick(() => { const el = document.getElementById('f_name'); if (el) el.focus(); });
 }
 const isDirty = () => JSON.stringify(m) !== snap.value || picked.value.length > 0 || removed.value.length > 0 || scN() > 0;
@@ -171,7 +254,7 @@ function onNameBlur() { setTimeout(() => { acOpen.value = false; }, 150); touch(
 function onFiles(ev) { picked.value = [...picked.value, ...Array.from(ev.target.files || [])]; ev.target.value = ''; }
 function dropPicked(i) { picked.value = picked.value.filter((_, j) => j !== i); }
 function toggleGone(id) { removed.value = removed.value.includes(id) ? removed.value.filter(x => x !== id) : [...removed.value, id]; }
-function viewDoc(d) { try { vd(props.empId, d.id); } catch (e) { toast('تعذر فتح المستند'); } }
+function viewDoc(d) { try { vd(effId.value, d.id); } catch (e) { toast('تعذر فتح المستند'); } }
 function scan(mode) { try { scanDoc(mode); } catch (e) { toast('تعذر بدء المسح'); } }
 function latest() { try { scanLatest(); } catch (e) { toast('تعذر جلب آخر مسح'); } }
 function ocrScan() { try { window.a9.ocrScan(); } catch (e) { toast('قراءة البطاقة غير متاحة'); } }
@@ -181,13 +264,28 @@ function openOther(id) { try { prof(id); } catch (e) { /* لا شيء */ } }
 /* ---------------- الحفظ (45 المراجعة ← 39 الأخطاء بجانب الحقول) ---------------- */
 async function onSave() {
   if (busy.value) return;
+  if (dupBlocks.value && dup.value.conflict) {
+    toast('لم يتم الحفظ: الرقم القومي والتأميني بيطابقوا موظفين مختلفين — راجع الرقمين');
+    focusField('nid'); return;
+  }
+  if (dupBlocks.value && dup.value.emp) {
+    toast('لم يتم الحفظ: «' + dup.value.emp.name + '» مسجل أصلًا — افتح ملفه الأصلي بدل ملف جديد');
+    focusField(dup.value.byNid ? 'nid' : 'insno'); return;
+  }
+  if (newPeriod.value && prevSnap.value && prevSnap.value.end) {
+    const sd = parseDate(m.start);
+    if (sd && sd <= prevSnap.value.end) {
+      toast('لم يتم الحفظ: تاريخ بداية الفترة الجديدة لازم يكون بعد نهاية الفترة القديمة (' + isoToDmy(prevSnap.value.end) + ')');
+      focusField('start'); return;
+    }
+  }
   Object.keys(serverErr).forEach((k) => { delete serverErr[k]; });
   formErr.value = '';
   if (step.value === 'form') {
     attempted.value = true;
     const ks = Object.keys(res.value.err);
     if (ks.length) { focusField(ks[0]); toast('لم يتم الحفظ: راجع الحقول المعلَّمة بالأحمر (' + ks.length + ')'); return; }
-    if (!isNew.value && !changes.value.length && !picked.value.length && !removed.value.length && !scN()) { toast('لا توجد تغييرات لحفظها'); finish(); return; }
+    if (!isNew.value && !newPeriod.value && !changes.value.length && !picked.value.length && !removed.value.length && !scN()) { toast('لا توجد تغييرات لحفظها'); finish(); return; }
     if (reviewPref.value) { step.value = 'review'; await nextTick(); if (box.value) box.value.scrollTop = 0; return; }
   }
   await doSave();
@@ -196,12 +294,29 @@ async function doSave() {
   busy.value = true;
   try {
     const files = [...picked.value, ...(typeof SC !== 'undefined' && SC ? SC : [])];
-    const r = await saveEmployee(m, { id: props.empId, rs: rs.value, showRes: showRes.value, files, kind: docKind.value, removeDocs: new Set(removed.value), reqId: props.reqId, inspConv: props.inspConv });
+    const r = await saveEmployee(m, { id: effId.value, rs: rs.value, showRes: showRes.value, files, kind: docKind.value, removeDocs: new Set(removed.value), reqId: props.reqId, inspConv: props.inspConv });
     if (!r.ok) {
       step.value = 'form';
       if (r.field) { serverErr[r.field] = r.err; focusField(r.field); } else formErr.value = r.err;
       toast('لم يتم الحفظ: ' + r.err);
       return;
+    }
+    if (newPeriod.value && prevSnap.value) {
+      // فترة جديدة في نفس الملف: القديمة تُحفظ في periods والحالة ترجع نشطة
+      const c = core();
+      if (c && typeof c.archiveEmpPeriod === 'function') c.archiveEmpPeriod(r.emp, prevSnap.value);
+      else {
+        r.emp.periods = Array.isArray(r.emp.periods) ? r.emp.periods : [];
+        const p = { empId: r.emp.id };
+        ['cid', 'code', 'job', 'wage', 'start', 'end', 'status', 'rtype', 'reqIn', 'reqInDate', 'reqInOfficer', 'inSt', 'inDt', 'reqOut', 'reqOutDate', 'reqOutOfficer', 'outSt', 'outDt']
+          .forEach((k) => { if (prevSnap.value[k] !== undefined && prevSnap.value[k] !== '') p[k] = prevSnap.value[k]; });
+        if (!r.emp.periods.some((x) => x.start === p.start && (x.end || '') === (p.end || ''))) r.emp.periods.push(p);
+      }
+      r.emp.status = 'active'; r.emp.end = ''; r.emp.rtype = '';
+      r.emp.reqOut = ''; r.emp.reqOutDate = ''; r.emp.reqOutOfficer = '';
+      r.emp.outSt = ''; r.emp.outDt = ''; r.emp.outNote = '';
+      if (r.emp.reqIn) { r.emp.inSt = 'بانتظار التأكيد'; r.emp.inDt = ''; }
+      lg('إعادة تعيين — فترة جديدة', r.emp.name + ' — فترة جديدة من ' + isoToDmy(r.emp.start) + ' في نفس الملف الأصلي', r.emp.id);
     }
     save();
     emit('saved', r.emp);
@@ -210,9 +325,11 @@ async function doSave() {
     const alerts = [];
     if (removedReqs.length) alerts.push('كان موجودًا في طلبات الدخول واتحذف منها تلقائيًا' + (removedReqs.length > 1 ? ' (' + removedReqs.length + ' طلبات مطابقة)' : ''));
     if (removedInsp.length) alerts.push('كان موجودًا في التفتيش واتحذف منه تلقائيًا واتعلم في ملفه إنه داخل بتفتيش' + (removedInsp.length > 1 ? ' (' + removedInsp.length + ' أسماء مطابقة)' : ''));
-    toast(r.isNew
-      ? (alerts.length ? 'تم تسجيل الموظف — تنبيه: «' + r.emp.name + '» ' + alerts.join('، و') : 'تمت إضافة الموظف')
-      : 'تم حفظ التعديلات', 1);
+    toast(newPeriod.value
+      ? 'اتسجلت الفترة الجديدة في ملف «' + r.emp.name + '» الأصلي وفترته القديمة محفوظة فيه'
+      : r.isNew
+        ? (alerts.length ? 'تم تسجيل الموظف — تنبيه: «' + r.emp.name + '» ' + alerts.join('، و') : 'تمت إضافة الموظف')
+        : 'تم حفظ التعديلات', 1);
     if (r.docsErr) toast('تم حفظ بيانات الموظف لكن ' + r.docsErr + ' — أعد رفعها من «المستندات»');
     finish();
     try { go(cur); } catch (e) { /* لا شيء */ }
@@ -253,6 +370,7 @@ async function doSave() {
             </tbody>
           </table>
           <p v-else class="ef-mut">لا تغييرات في بيانات الموظف.</p>
+          <div v-if="newPeriod" class="ef-note">هتتسجل فترة جديدة في ملف «{{ orig.name }}» الأصلي من {{ m.start }}، والفترة القديمة هتفضل محفوظة في ملفه — مش هيتعمل ملف تاني.</div>
           <div v-if="moveOn" class="ef-note">سيُسجَّل انتقال من «{{ cname(orig.cid) }}» إلى «{{ cname(m.cid) }}» بتاريخ {{ m.moveDate }}<template v-if="m.moveNote"> — {{ m.moveNote }}</template>.</div>
           <div v-else-if="showMove" class="ef-note">تغيير الشركة سيُحفظ كتصحيح (بدون تسجيل انتقال).</div>
           <div v-if="picked.length || scN()" class="ef-note">مستندات سيتم رفعها ({{ picked.length + scN() }}) بنوع «{{ docKind }}»: {{ picked.map(f => f.name).join('، ') }}<template v-if="scN()"> + ملفات ممسوحة ضوئيًا</template></div>
@@ -311,6 +429,23 @@ async function doSave() {
                 <span>اقتراح: <b dir="ltr">{{ insSug.value }}</b> — {{ insSug.reason }}</span>
                 <button type="button" class="btn s sm" @click="m.insno = insSug.value">استخدم</button>
               </div>
+            </div>
+
+            <div v-if="dup.conflict" class="ef-note bad full">
+              الرقم القومي مسجل لموظف والتأميني لموظف تاني («{{ dup.byNid.name }}» / «{{ dup.byIns.name }}») — راجع الرقمين، ومش هيتحفظ ملف جديد ولا هيتربط بحاجة.
+            </div>
+            <div v-else-if="dup.emp" class="ef-note warn full">
+              <b>الشخص ده مسجل أصلًا:</b> «{{ dup.emp.name }}» في {{ cname(dup.emp.cid) }}
+              ({{ dup.emp.status === 'active' ? 'مؤمن عليه حاليًا' : 'مستقيل' + (dup.emp.end ? ' من ' + dmyx(dup.emp.end) : '') }})
+              — الرقم {{ dup.byNid ? 'القومي' : 'التأميني' }} لا يتكرر في ملف تاني.
+              <button type="button" class="btn sm" style="margin-inline-start:8px" @click="openOriginal(dup.emp)">
+                {{ dup.emp.status === 'active' ? 'فتح ملفه الأصلي' : 'فتح ملفه الأصلي لفترة جديدة' }}
+              </button>
+            </div>
+            <div v-else-if="newPeriod" class="ef-note full">
+              فترة جديدة في ملف «{{ orig.name }}» الأصلي — الفترة القديمة
+              ({{ dmyx(prevSnap && prevSnap.start) }} ← {{ dmyx(prevSnap && prevSnap.end) }})
+              هتتحفظ في ملفه، وراجع الشركة والأجر وتاريخ الالتحاق ورقم الطلب للفترة الجديدة.
             </div>
 
             <div v-if="nid.state === 'ok'" class="ef-nid full">

@@ -99,6 +99,41 @@ export function inspectNosiMessage(text) {
   catch (e) { return { ok: false, error: 'تعذر التحليل' }; }
 }
 
+// إضافة رقم طلب من بطاقة «أرقام تحتاج مراجعة» لموظف اختاره
+// المستخدم بنفسه (بحث + اختيار): الرقم وتاريخ الطلب يتسجلوا في
+// خانة الدخول/الخروج، وحالة التأكيد تتظبط من رسالة الهيئة اللي
+// وصلت أصلاً (إضافة/اكتمال → «تم التأكيد»، قيد المراجعة → «بها
+// مشكلة»، غير مفهوم → «غير مفهوم»)، وبعدها pruneNosiReview في
+// nosiLists بيشيل الرقم من البطاقة تلقائياً. لا كتابة فوق رقم طلب
+// مختلف موجود، ولا تكرار لنفس الرقم عند موظف تاني.
+export function assignNosiReqToEmp(item, empId, kind) {
+  try {
+    const reqNo = String((item && item.reqNo) || '').trim();
+    if (!reqNo || typeof S === 'undefined' || !S || !Array.isArray(S.emps)) return { ok: false, error: 'بيانات غير جاهزة' };
+    const emp = S.emps.find((e) => e && String(e.id) === String(empId));
+    if (!emp) return { ok: false, error: 'الموظف غير موجود' };
+    const k = kind === 'out' ? 'out' : 'in';
+    const numF = k === 'out' ? 'reqOut' : 'reqIn';
+    const dateF = k === 'out' ? 'reqOutDate' : 'reqInDate';
+    const stF = k === 'out' ? 'outSt' : 'inSt';
+    const dtF = k === 'out' ? 'outDt' : 'inDt';
+    const cur = String(emp[numF] || '').trim();
+    if (cur && cur !== reqNo) return { ok: false, error: `عند ${emp.name || 'الموظف'} رقم طلب ${k === 'out' ? 'خروج' : 'دخول'} تاني (${cur}) — عدّله من ملفه الأول` };
+    const dup = S.emps.find((e) => e && String(e.id) !== String(empId) && (String(e.reqIn || '').trim() === reqNo || String(e.reqOut || '').trim() === reqNo));
+    if (dup) return { ok: false, error: `الرقم ${reqNo} مسجل أصلاً عند ${dup.name || 'موظف تاني'}` };
+    emp[numF] = reqNo;
+    if (item.reqDate) emp[dateF] = item.reqDate;
+    const st = String(item.status || '');
+    if (st === 'added' || st === 'completed') { emp[stF] = 'تم التأكيد'; emp[dtF] = dayStr(); }
+    else if (st === 'review') { emp[stF] = 'بها مشكلة'; emp[dtF] = ''; }
+    else if (st === 'ununderstood') { emp[stF] = 'غير مفهوم'; emp[dtF] = ''; }
+    else if (!emp[stF]) emp[stF] = 'بانتظار التأكيد';
+    try { if (typeof lg === 'function') lg('رسايل الهيئة', `أُضيف طلب ${reqNo} (${k === 'out' ? 'خروج' : 'دخول'}) إلى ${emp.name || ''} من بطاقة أرقام تحتاج مراجعة`, emp.id); } catch (e) { /* لا شيء */ }
+    try { if (typeof save === 'function') save(); } catch (e) { /* لا شيء */ }
+    return { ok: true, empName: emp.name || '', kind: k, status: emp[stF] || '' };
+  } catch (e) { return { ok: false, error: 'تعذرت إضافة الرقم للموظف' }; }
+}
+
 // ---------- استقبال SMS (أندرويد فقط — plugin «NosiSms») ----------
 // الوصول للـ plugin آمن على الديسكتوب (window.Capacitor غير موجود
 // فيرجع null وكل الدوال تعيد supported:false).

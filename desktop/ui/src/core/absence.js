@@ -6,8 +6,8 @@ export const isoOf = (d) => d.toISOString().slice(0, 10);
 export const parseD = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '')); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12)) : null; };
 export const addDays = (s, n) => { const d = parseD(s); return d ? isoOf(new Date(d.getTime() + n * DAY)) : ''; };
 export const todayIso = () => { try { return today(); } catch (e) { return isoOf(new Date()); } };
-export const dmy = (s) => { const d = parseD(s); return d ? d.getUTCDate() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCFullYear() : '—'; };
-export const dmySlash = (s) => { const d = parseD(s); return d ? d.getUTCDate() + ' /' + (d.getUTCMonth() + 1) + '/' + d.getUTCFullYear() : '—'; };
+export const dmy = (s) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(s || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : '—'; };
+export const dmySlash = dmy;
 
 export function store() {
   if (!S.absence || typeof S.absence !== 'object') S.absence = { cases: [], holidays: [] };

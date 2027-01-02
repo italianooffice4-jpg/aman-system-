@@ -152,9 +152,9 @@ export async function exportSheetXlsx(kind, ins, compName, cfg, date) {
   const meta = wb.addWorksheet('بيان الأجر والقاعدة', { views: [{ rightToLeft: true }] });
   meta.columns = [{ width: 42 }, { width: 20 }, { width: 20 }, { width: 20 }];
   const rule = window.amanCore && typeof S !== 'undefined' ? window.amanCore.ruleForDate(S.cfg, year + '-01-01', year + '-01-31') : null;
-  meta.addRow(['قاعدة اشتراك يناير', rule ? `من ${rule.from} عامل ${rule.emp}% شركة ${rule.er}%` : '', '', '']);
+  meta.addRow(['قاعدة اشتراك يناير', rule ? `من ${dmy(rule.from)} عامل ${rule.emp}% شركة ${rule.er}%` : '', '', '']);
   meta.addRow(['الاسم', 'الأجر التأميني', 'الإجمالي', 'تاريخ سريان الأجر']);
-  wageRows(ins, S.emps, cfg).forEach((r) => meta.addRow([r.name, r.wage, r.total, r.wageFrom || '']));
+  wageRows(ins, S.emps, cfg).forEach((r) => meta.addRow([r.name, r.wage, r.total, dmy(r.wageFrom)]));
   const data = await wb.xlsx.writeBuffer();
   download(title.replace(/\//g, '-') + '.xlsx', new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   toast('تم حفظ ملف Excel', 1);

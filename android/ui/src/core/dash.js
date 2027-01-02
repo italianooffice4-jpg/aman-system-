@@ -3,6 +3,7 @@
 import { getPrefs, setPrefs } from './prefs.js';
 import { dataVersion } from './store.js';
 import { openAlertTarget } from './alerts.js';
+import { dmyDate, dmyTs } from './util.js';
 
 export const PERIODS = [{ v: 3, l: '٣ أشهر' }, { v: 6, l: '٦ أشهر' }, { v: 12, l: '١٢ شهر' }];
 export const PALETTE = ['#7c3aed', '#0d9488', '#6366f1', '#f59e0b', '#ec4899', '#0ea5e9', '#84cc16', '#ef4444'];
@@ -89,7 +90,7 @@ export function kpis(co, per) {
       cntDelta: dx.dtxt(sr.cnt, 'عن الشهر الماضي') || (added ? '+' + fm(added) + ' هذا الشهر' : ''),
       totDelta: dMoney ? (dMoney > 0 ? '▲ +' : '▼ −') + mny(Math.abs(dMoney)) + ' عن الشهر الماضي' : 'بدون تغيير عن الشهر الماضي',
       hires: D.reduce((s, x) => s + x.hires.length, 0), leaves: D.reduce((s, x) => s + x.leaves.length, 0),
-      ops: S.log.slice(0, 5).map(l => ({ a: l.a, d: l.d, when: new Date(l.t).toLocaleString('ar-EG') })),
+      ops: S.log.slice(0, 5).map(l => ({ a: l.a, d: l.d, when: dmyTs(l.t) })),
       coRows: (co ? S.companies.filter(c => c.id == co) : S.companies).map(c => { const s = stats(c.id); return { id: c.id, name: c.name, act: s.act, res: s.res, a: s.a, b: s.b, t: s.t }; })
     };
   });
@@ -196,7 +197,7 @@ export function summary() {
   const hires = S.emps.filter(e => !e.settlement && String(e.start || '').slice(0, 7) == cm).length;
   const leaves = S.emps.filter(e => !e.settlement && e.status != 'active' && String(e.end || '').slice(0, 7) == cm).length;
   const s = {
-    date: d0.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+    date: d0.toLocaleDateString('ar-EG', { weekday: 'long' }) + ' ' + dmyDate(d0),
     late: late.map(keep), today: td.map(keep), next: soon ? keep(soon) : null,
     pend: pend.length, exp: ex.slice(0, 5), expN: ex.length, alerts: al.length, review: rv.total, hires, leaves
   };

@@ -191,7 +191,7 @@
     // يبقى التحقق sha256 فقط، وتُقال صراحةً لا تُخفى.
     if (info) kv('التحقق من التوقيع', info.sigKey ? (info.sigRequired ? 'مفعَّل — التوقيع إلزامي' : 'مفعَّل') : 'غير مفعَّل بعد (sha256 فقط)');
     if (info && info.sigKeyError) md.appendChild($e('div', 'au-msg warn', 'ملف المفتاح العام للتحديثات غير صالح (' + info.sigKeyError + ') — لن تُقبَل تحديثات حتى يُصلَح.'));
-    if (info && info.lastCheck) kv('آخر فحص', new Date(info.lastCheck).toLocaleString('ar-EG'));
+    if (info && info.lastCheck) kv('آخر فحص', dts(info.lastCheck));
     if (info && info.override) kv('نسخة الواجهة', 'محدَّثة من GitHub (الأصلية ' + info.bundled + ')');
     if (info && info.rolledBack) { const m = $e('div', 'au-msg warn', 'تم الرجوع تلقائيًا للنسخة السابقة لأن الإصدار ' + info.rolledBack.from + ' لم يعمل بشكل سليم. لن يُنزَّل تلقائيًا مرة أخرى.'); md.appendChild(m); }
     if (checking) md.appendChild($e('div', 'au-msg', 'جارٍ الفحص…'));

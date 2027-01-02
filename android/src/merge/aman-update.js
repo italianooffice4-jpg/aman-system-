@@ -95,7 +95,7 @@
     const kv = (k, v) => { const r = $e('div', 'au-kv'); r.appendChild($e('span', '', k)); r.appendChild($e('span', '', v)); md.appendChild(r); };
     kv('الإصدار الحالي', info ? info.version : '—');
     kv('مصدر التحديثات', info && info.repo && !/OWNER\//.test(info.repo) ? 'GitHub: ' + info.repo : 'غير مضبوط');
-    if (info && info.lastCheck) kv('آخر فحص', new Date(info.lastCheck).toLocaleString('ar-EG'));
+    if (info && info.lastCheck) kv('آخر فحص', dts(info.lastCheck));
     if (info && info.override) kv('نسخة الواجهة', 'محدَّثة من GitHub (الأصلية ' + info.bundled + ')');
     if (info && info.rolledBack) { const m = $e('div', 'au-msg warn', 'تم الرجوع تلقائيًا للنسخة السابقة لأن الإصدار ' + info.rolledBack.from + ' لم يعمل بشكل سليم. لن يُنزَّل تلقائيًا مرة أخرى.'); md.appendChild(m); }
     if (checking) md.appendChild($e('div', 'au-msg', 'جارٍ الفحص…'));

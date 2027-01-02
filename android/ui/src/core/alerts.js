@@ -4,6 +4,7 @@
 import { getAlertPrefs } from './prefs.js';
 import { dataVersion } from './store.js';
 import { expiries } from './dash.js';
+import { my } from './util.js';
 
 export const KINDS = [
   ['doc7', '53', 'مستند/ترخيص سيارة ينتهي خلال 7 أيام أو انتهى'],
@@ -111,7 +112,7 @@ export function build(a) {
       if (bad.length) {
         const by = {}; bad.forEach((i) => { by[i.t] = (by[i.t] || 0) + 1; });
         const det = Object.keys(by).map((t) => TT[t][0] + ' ' + fm(by[t])).join('، ');
-        sink.push({ k: 'recon', s: bad.some((i) => TT[i.t][1] === 'r') ? 'r' : 'w', i: 'layers', t: 'كشوف شهر ' + m + ' تختلف عن بيانات البرنامج: ' + fm(bad.length) + ' ملاحظة (' + det + ')', g: 'rec', month: m });
+        sink.push({ k: 'recon', s: bad.some((i) => TT[i.t][1] === 'r') ? 'r' : 'w', i: 'layers', t: 'كشوف شهر ' + my(m) + ' تختلف عن بيانات البرنامج: ' + fm(bad.length) + ' ملاحظة (' + det + ')', g: 'rec', month: m });
       }
     }
   } catch (e) { console.error('[AmanUI] alerts:recon', e); }

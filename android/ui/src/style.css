@@ -445,3 +445,57 @@ body.aman-present .it > span:first-child, body.aman-present .n > b { filter: blu
 .aman-ui .hc-expand{border-top:1px dashed var(--bd);padding-top:6px}
 .aman-ui .hc-note{margin:2px 0;font-size:12.5px;line-height:1.9}
 .aman-ui .hc-all{margin-top:auto;width:100%}
+
+/* ===== رسائل الهيئة ببطاقات Instinct (كحلي/دهبي، يتبع الثيم غامق/فاتح) ===== */
+.aman-ui .nosi-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.aman-ui .nosi-title{flex:none}
+.aman-ui .nosi-title h2{margin:0;font-size:24px;color:#0B2D5B}
+html[data-theme="dark"] .aman-ui .nosi-title h2{color:#F4B400}
+.aman-ui .nosi-title p{margin:2px 0 0}
+.aman-ui .nosi-search{flex:1;min-width:240px;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:0 12px}
+.aman-ui .nosi-search svg{width:18px;height:18px;color:var(--mut);flex:none}
+.aman-ui .nosi-search input{flex:1;border:0;background:none;color:var(--tx);font:inherit;padding:11px 0;outline:none;min-width:0}
+.aman-ui .nosi-paste-btn{flex:none;background:#F4B400;color:#0B2D5B;border:0;border-radius:12px;padding:12px 20px;font:inherit;font-weight:800;cursor:pointer}
+.aman-ui .nosi-paste-btn:hover{filter:brightness(1.06)}
+.aman-ui .nosi-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px;margin-bottom:14px}
+.aman-ui .nosi-kpi{display:flex;align-items:center;gap:14px;padding:16px}
+.aman-ui .nosi-kpi b{display:block;font-size:30px;line-height:1.1;color:#0B2D5B}
+html[data-theme="dark"] .aman-ui .nosi-kpi b{color:var(--tx)}
+.aman-ui .nosi-kpi span{display:block;color:var(--mut);font-size:13px}
+.aman-ui .nosi-kpi small{display:block;font-size:12px;font-weight:700;margin-top:2px}
+.aman-ui .nosi-kpi small.g{color:var(--ok,#16a34a)} .aman-ui .nosi-kpi small.w{color:var(--warn,#d97706)} .aman-ui .nosi-kpi small.r{color:var(--bad,#dc2626)}
+.aman-ui .nosi-ic{flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center}
+.aman-ui .nosi-ic svg{width:26px;height:26px}
+.aman-ui .nosi-ic.sm{width:42px;height:42px;border-radius:12px}
+.aman-ui .nosi-ic.sm svg{width:21px;height:21px}
+.aman-ui .nosi-ic.g{background:#16a34a22;color:var(--ok,#16a34a)}
+.aman-ui .nosi-ic.n{background:#0B2D5B18;color:#0B2D5B}
+html[data-theme="dark"] .aman-ui .nosi-ic.n{background:#F4B40022;color:#F4B400}
+.aman-ui .nosi-ic.w{background:#F4B4002b;color:#b45309}
+html[data-theme="dark"] .aman-ui .nosi-ic.w{color:#F4B400}
+.aman-ui .nosi-ic.r{background:#dc26261c;color:var(--bad,#dc2626)}
+.aman-ui .nosi-cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:1000px){.aman-ui .nosi-cols{grid-template-columns:1fr}}
+.aman-ui .nosi-side{display:grid;gap:14px}
+.aman-ui .nosi-card{padding:16px}
+.aman-ui .nosi-card-h{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.aman-ui .nosi-card-h h3{margin:0;font-size:18px;color:#0B2D5B}
+html[data-theme="dark"] .aman-ui .nosi-card-h h3{color:var(--tx)}
+.aman-ui .nosi-card-h p{margin:1px 0 0;font-size:12.5px}
+.aman-ui .nosi-review{border:1.5px solid #F4B400;background:color-mix(in srgb,#F4B400 7%,var(--card))}
+.aman-ui .nosi-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--bd)}
+.aman-ui .nosi-av{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:#0B2D5B14;color:#0B2D5B}
+html[data-theme="dark"] .aman-ui .nosi-av{background:#F4B4001f;color:#F4B400}
+.aman-ui .nosi-av.q{background:#F4B40033;color:#b45309}
+html[data-theme="dark"] .aman-ui .nosi-av.q{color:#F4B400}
+.aman-ui .nosi-row-main{flex:1;min-width:0;display:grid;gap:1px;text-align:start}
+.aman-ui .nosi-row-main b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aman-ui .nosi-row-main small{color:var(--mut);font-size:12.5px}
+.aman-ui .nosi-assign{flex:none;background:#0B2D5B;color:#fff;border:0;border-radius:10px;padding:9px 14px;font:inherit;font-weight:700;font-size:13px;cursor:pointer}
+.aman-ui .nosi-assign:hover{background:#14365f}
+.aman-ui .nosi-note{margin:12px 0 0;border:1.5px dashed var(--bd);border-radius:12px;padding:11px 14px;font-size:13px;line-height:1.8;color:var(--mut);background:color-mix(in srgb,var(--pri,#0B2D5B) 4%,transparent)}
+.aman-ui .nosi-note.warn{border-color:#F4B400;color:var(--tx);background:color-mix(in srgb,#F4B400 9%,transparent)}
+.aman-ui .nosi-empty{padding:14px 0}
+.aman-ui .nosi-all{width:100%;margin-top:10px}
+.aman-ui .nosi-pick{display:flex;align-items:center;gap:12px;width:100%;text-align:start;font:inherit;color:inherit;background:none;border:0;border-top:1px solid var(--bd);padding:10px 4px;cursor:pointer}
+.aman-ui .nosi-pick:hover{background:color-mix(in srgb,#F4B400 10%,transparent)}

@@ -70,6 +70,7 @@ var amanCore = (() => {
     GOOD: () => GOOD,
     IMPACTFUL_KINDS: () => IMPACTFUL_KINDS,
     IMPACTFUL_KIND_LABELS: () => IMPACTFUL_KIND_LABELS,
+    JOB_MIN_WAGES_2027: () => JOB_MIN_WAGES_2027,
     LATEST_MIGRATION_TAG: () => LATEST_MIGRATION_TAG,
     MATCH_AUTO_DEFAULT: () => MATCH_AUTO_DEFAULT,
     MATCH_CONFIDENCE: () => MATCH_CONFIDENCE,
@@ -179,8 +180,9 @@ var amanCore = (() => {
     applySyncBatch: () => applySyncBatch,
     approvalAuditEntry: () => approvalAuditEntry,
     approvalLogDetail: () => approvalLogDetail,
-    arDigits: () => arDigits,
+    arDigits: () => arDigits2,
     arWordsToNumber: () => arWordsToNumber,
+    archiveEmpPeriod: () => archiveEmpPeriod,
     auditFromRow: () => auditFromRow,
     auditHash: () => auditHash,
     buildApproval: () => buildApproval,
@@ -207,6 +209,7 @@ var amanCore = (() => {
     clampW: () => clampW,
     classifyConfidence: () => classifyConfidence,
     classifyNosiMessage: () => classifyNosiMessage,
+    cleanupInspRegistered: () => cleanupInspRegistered,
     clearPayrollMonth: () => clearPayrollMonth,
     companyFromRow: () => companyFromRow,
     companyName: () => companyName,
@@ -251,6 +254,7 @@ var amanCore = (() => {
     fieldModePending: () => fieldModePending,
     fileNumberMap: () => fileNumberMap,
     fileNumberTotal: () => fileNumberTotal,
+    findEmpByNumbers: () => findEmpByNumbers,
     findRowInStore: () => findRowInStore,
     firstOfNextMonth: () => firstOfNextMonth,
     flipKey: () => flipKey,
@@ -281,6 +285,7 @@ var amanCore = (() => {
     isoWeekKey: () => isoWeekKey,
     itemFromRow: () => itemFromRow,
     itemMatchConfidence: () => itemMatchConfidence,
+    jobMinKey: () => jobMinKey,
     latestPayrollMonth: () => latestPayrollMonth,
     licenseAlerts: () => licenseAlerts,
     listMonthEndStartGroups: () => listMonthEndStartGroups,
@@ -290,6 +295,8 @@ var amanCore = (() => {
     maskNid: () => maskNid,
     maskNidInText: () => maskNidInText,
     matchesConfirmWord: () => matchesConfirmWord,
+    mergeDuplicateEmps: () => mergeDuplicateEmps,
+    minWageFor: () => minWageFor,
     mirrorRowToJson: () => mirrorRowToJson,
     missingSheetCompanies: () => missingSheetCompanies,
     mny: () => mnyDefault,
@@ -303,6 +310,7 @@ var amanCore = (() => {
     monthlyXlsx: () => monthlyXlsx,
     moveFromRow: () => moveFromRow,
     nm: () => nm,
+    normNameAr: () => normNameAr,
     normalizeAr: () => normalizeAr,
     normalizeBankPhone: () => normalizeBankPhone,
     normalizeConfirmWord: () => normalizeConfirmWord,
@@ -340,6 +348,7 @@ var amanCore = (() => {
     parseUpdSettings: () => parseUpdSettings,
     parseUpdatePubkey: () => parseUpdatePubkey,
     payAlerts: () => payAlerts,
+    periodSnapshot: () => periodSnapshot,
     previewAlertRule: () => previewAlertRule,
     previewBankCodePhone: () => previewBankCodePhone,
     previewBulkDupExitReq: () => previewBulkDupExitReq,
@@ -453,20 +462,21 @@ var amanCore = (() => {
     created_at_ms: null
   };
   function calc(e, rules = DEFAULT_RULES) {
-    const w = Math.min(Math.max(+e.wage, rules.min), rules.max);
+    const w = Math.min(Math.max(+e.wage, minWageFor(e, rules)), rules.max);
     return { w, a: w * rules.emp / 100, b: w * rules.er / 100 };
   }
   function stats(emps, cid, rules = DEFAULT_RULES, date) {
     const l = emps.filter((e) => !e.settlement && (!cid || e.cid == cid));
     const ac = l.filter((e) => e.status == "active");
-    let w = 0, a = 0, b = 0;
+    let w = 0, a = 0, b = 0, tot = 0;
     ac.forEach((e) => {
       const r = date ? calcAt(e, rules, date) : calc(e, rules);
       w += r.w;
       a += r.a;
       b += r.b;
+      tot += r.totalMode === "manual" && r.total > 0 ? r.total : totalWageOf(r.w);
     });
-    return { n: l.length, act: ac.length, res: l.length - ac.length, w, a, b, t: a + b };
+    return { n: l.length, act: ac.length, res: l.length - ac.length, w, a, b, t: a + b, tot };
   }
   var insIn = (e, mo) => !e.settlement && (!e.start || e.start <= mo + "-31") && (e.status == "active" || e.end && e.end >= mo + "-01");
   var nm = (s) => String(s || "").replace(/[\s\u064B-\u065F]/g, "").replace(/[أإآ]/g, "\u0627").replace(/ى/g, "\u064A").replace(/ة/g, "\u0647");
@@ -600,7 +610,31 @@ var amanCore = (() => {
     }
     return problems;
   }
-  var RULES_2027 = { from: "2027-01-01", min: 3200, max: 19300, emp: 11.5, er: 19.25, source: "\u0645\u0646\u0634\u0648\u0631 \u0627\u0644\u0647\u064A\u0626\u0629 \u2014 \u0642\u0648\u0627\u0639\u062F \u064A\u0646\u0627\u064A\u0631 2027" };
+  var JOB_MIN_WAGES_2027 = [
+    { key: "driver1", label: "\u0633\u0627\u0626\u0642 \u062F\u0631\u062C\u0629 \u0623\u0648\u0644\u0649", min: 3680 },
+    { key: "driver2", label: "\u0633\u0627\u0626\u0642 \u062F\u0631\u062C\u0629 \u062B\u0627\u0646\u064A\u0629", min: 3520 }
+  ];
+  var normJob = (j) => String(j || "").replace(/[\s\u064B-\u065F]/g, "").replace(/[أإآ]/g, "\u0627").replace(/ى/g, "\u064A").replace(/ة/g, "\u0647").replace(/[٠-٩]/g, (d) => "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669".indexOf(d));
+  function jobMinKey(job) {
+    const j = normJob(job);
+    if (!j.includes("\u0633\u0627\u0626\u0642")) return "";
+    if (/(اولي|الاولي|درجه1|درجة1|1$|١)/.test(j)) return "driver1";
+    if (/(ثانيه|تانيه|الثانيه|التانيه|درجه2|درجة2|2$|٢)/.test(j)) return "driver2";
+    return "";
+  }
+  var jobMinsOf = (r) => {
+    const src = r && Array.isArray(r.jobMins) ? r.jobMins : null;
+    if (!src) return void 0;
+    const out = src.filter((x) => x && x.key && +x.min > 0).map((x) => ({ key: String(x.key), label: String(x.label || x.key), min: +x.min }));
+    return out.length ? out : void 0;
+  };
+  function minWageFor(emp, rule) {
+    const base = +(rule && rule.min) || 0;
+    const key = jobMinKey(emp && emp.job);
+    const hit = key && rule && Array.isArray(rule.jobMins) ? rule.jobMins.find((x) => x.key === key) : null;
+    return hit ? Math.max(base, +hit.min || 0) : base;
+  }
+  var RULES_2027 = { from: "2027-01-01", min: 3200, max: 19300, emp: 11.5, er: 19.25, jobMins: JOB_MIN_WAGES_2027.map((x) => ({ ...x })), source: "\u0645\u0646\u0634\u0648\u0631 \u0627\u0644\u0647\u064A\u0626\u0629 \u2014 \u0642\u0648\u0627\u0639\u062F \u064A\u0646\u0627\u064A\u0631 2027" };
   var isoDay = (d) => {
     const x = String(d || "").slice(0, 10);
     return /^\d{4}-\d{2}$/.test(x) ? monthEndIso(x) : x;
@@ -619,7 +653,10 @@ var amanCore = (() => {
   function normalizeRules(cfg, today) {
     const c = cfg || {};
     const td = isoDay(today) || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-    let rows = Array.isArray(c.rules) ? c.rules.filter((r) => r && isoDay(r.from)).map((r) => ({ id: r.id || "rule-" + isoDay(r.from), from: isoDay(r.from), to: isoDay(r.to), ...ruleVals(r), source: r.source || "" })) : [];
+    let rows = Array.isArray(c.rules) ? c.rules.filter((r) => r && isoDay(r.from)).map((r) => ({ id: r.id || "rule-" + isoDay(r.from), from: isoDay(r.from), to: isoDay(r.to), ...ruleVals(r), jobMins: jobMinsOf(r), source: r.source || "" })) : [];
+    rows.forEach((r) => {
+      if (!r.jobMins && r.from === RULES_2027.from) r.jobMins = JOB_MIN_WAGES_2027.map((x) => ({ ...x }));
+    });
     if (!rows.length) {
       const cur = ruleVals(c);
       const is27 = cur.min === RULES_2027.min && cur.max === RULES_2027.max && cur.emp === RULES_2027.emp && cur.er === RULES_2027.er;
@@ -655,6 +692,7 @@ var amanCore = (() => {
     c.rules = normalizeRules(c, today);
     const r = ruleForDate(c, today || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10), today);
     Object.assign(c, ruleVals(r));
+    c.jobMins = jobMinsOf(r);
     return c;
   }
   function insertPeriod(rows, row) {
@@ -671,7 +709,8 @@ var amanCore = (() => {
   }
   function addRulePeriod(cfg, rule, today) {
     const c = ensureDatedRules(cfg, today);
-    const row = { id: rule.id || "rule-" + isoDay(rule.from) + "-" + Date.now().toString(36), from: isoDay(rule.from), ...ruleVals(rule), source: rule.source || "" };
+    const prev = ruleForDate(c, addDaysIso(isoDay(rule.from) || RULES_2027.from, -1), today);
+    const row = { id: rule.id || "rule-" + isoDay(rule.from) + "-" + Date.now().toString(36), from: isoDay(rule.from), ...ruleVals(rule), jobMins: jobMinsOf(rule) || jobMinsOf(prev), source: rule.source || "" };
     if (!row.from || row.min < 0 || row.max < row.min || row.emp < 0 || row.er < 0) throw new Error("\u0642\u0627\u0639\u062F\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629");
     c.rules = insertPeriod(c.rules, row);
     return ensureDatedRules(c, today);
@@ -682,6 +721,7 @@ var amanCore = (() => {
     if (!r) throw new Error("\u0627\u0644\u0642\u0627\u0639\u062F\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629");
     Object.assign(r, ruleVals({ ...r, ...patch }));
     if (patch.source != null) r.source = patch.source;
+    if (patch.jobMins !== void 0) r.jobMins = jobMinsOf(patch);
     return ensureDatedRules(c, today);
   }
   function ensureWageHist(emp, baseDate) {
@@ -719,15 +759,16 @@ var amanCore = (() => {
     const d = isoDay(date) || isoDay(today) || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
     const wp = wageAt(emp, d, today);
     const rule = ruleForDate(cfg, d, today);
-    const w = Math.min(Math.max(wp.wage, rule.min), rule.max || wp.wage);
-    return { w, a: w * rule.emp / 100, b: w * rule.er / 100, rawWage: wp.wage, total: wp.total, totalMode: wp.totalMode, wageFrom: wp.from, wageKnown: wp.known, wageReason: wp.reason, wageSource: wp.source, rule, date: d };
+    const minApplied = minWageFor(emp, rule);
+    const w = Math.min(Math.max(wp.wage, minApplied), rule.max || wp.wage);
+    return { w, a: w * rule.emp / 100, b: w * rule.er / 100, rawWage: wp.wage, minApplied, jobMinKey: jobMinKey(emp && emp.job), total: wp.total, totalMode: wp.totalMode, wageFrom: wp.from, wageKnown: wp.known, wageReason: wp.reason, wageSource: wp.source, rule, date: d };
   }
   function transitionPreview(emps, cfg, fromDate, today) {
     const from = isoDay(fromDate) || RULES_2027.from;
     const beforeDate = addDaysIso(from, -1);
     const rows = (emps || []).filter((e) => e.status === "active" || (!e.end || e.end >= from)).map((e) => {
       const before = calcAt(e, cfg, beforeDate, today), after = calcAt(e, cfg, from, today);
-      return { e, before, after, diff: after.a + after.b - (before.a + before.b), belowMin: after.rawWage < after.rule.min };
+      return { e, before, after, diff: after.a + after.b - (before.a + before.b), targetMin: after.minApplied, belowMin: after.rawWage < after.minApplied };
     });
     const affected = rows.filter((r) => r.belowMin);
     return { from, rows, affected, beforeTotal: rows.reduce((s, r) => s + r.before.a + r.before.b, 0), afterTotal: rows.reduce((s, r) => s + r.after.a + r.after.b, 0), diff: rows.reduce((s, r) => s + r.diff, 0) };
@@ -735,17 +776,24 @@ var amanCore = (() => {
   function bulkRaiseToRuleMin(emps, cfg, fromDate, selectedIds, today) {
     const from = isoDay(fromDate) || RULES_2027.from;
     const rule = ruleForDate(cfg, from, today);
-    const sel = selectedIds ? new Set(selectedIds) : null;
-    const raised = [];
+    const sel = selectedIds ? new Map(selectedIds.map((x) => x && typeof x === "object" ? [x.id, +x.wage || 0] : [x, 0])) : null;
+    const raised = [], rejected = [];
     for (const e of emps || []) {
       if (e.status !== "active" || e.end && e.end < from) continue;
       if (sel && !sel.has(e.id)) continue;
+      const targetMin = minWageFor(e, rule);
       const cur = wageAt(e, from, today);
-      if (!(cur.wage < rule.min)) continue;
-      setWagePeriod(e, { from, wage: rule.min, totalMode: "auto", reason: "\u0631\u0641\u0639 \u062C\u0645\u0627\u0639\u064A \u0644\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0627\u0644\u062C\u062F\u064A\u062F", source: rule.source || "\u0642\u0627\u0639\u062F\u0629 \u0645\u0646 " + from }, today);
-      raised.push({ id: e.id, name: e.name, oldWage: cur.wage, newWage: rule.min, from });
+      if (!(cur.wage < targetMin)) continue;
+      const custom = sel ? sel.get(e.id) : 0;
+      if (custom && custom <= targetMin) {
+        rejected.push({ id: e.id, name: e.name, wage: custom, targetMin, reason: "\u0627\u0644\u0623\u062C\u0631 \u0627\u0644\u0645\u062E\u0635\u0635 \u0644\u0627 \u064A\u062A\u062C\u0627\u0648\u0632 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649" });
+        continue;
+      }
+      const newWage = custom || targetMin;
+      setWagePeriod(e, { from, wage: newWage, totalMode: "auto", reason: custom ? "\u0631\u0641\u0639 \u062C\u0645\u0627\u0639\u064A \u0644\u0623\u062C\u0631 \u0645\u062E\u0635\u0635 \u0641\u0648\u0642 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649" : "\u0631\u0641\u0639 \u062C\u0645\u0627\u0639\u064A \u0644\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0627\u0644\u062C\u062F\u064A\u062F", source: rule.source || "\u0642\u0627\u0639\u062F\u0629 \u0645\u0646 " + from }, today);
+      raised.push({ id: e.id, name: e.name, oldWage: cur.wage, newWage, targetMin, custom: !!custom, from });
     }
-    return { from, min: rule.min, count: raised.length, raised };
+    return { from, min: rule.min, count: raised.length, raised, rejected };
   }
   function importPayrollWageHistory(emps, pay, today) {
     let added = 0, matched = 0, skipped = 0;
@@ -1384,6 +1432,8 @@ ${canonicalEntry(entry)}`);
     delete out.app;
     delete out.fm;
     delete out.nosi;
+    const MIRROR_TOP = /* @__PURE__ */ new Set(["cfg", "companies", "emps", "reqs", "pay", "tasks", "cars", "log"]);
+    for (const k of Object.keys(out)) if (!MIRROR_TOP.has(k)) delete out[k];
     out.companies = (out.companies || []).map((c) => ({ id: c.id, name: c.name ?? "", no: c.no ?? "", sector: c.sector ?? "", addr: c.addr ?? "" }));
     out.emps = (out.emps || []).map((e) => {
       const n = { id: e.id };
@@ -1708,10 +1758,10 @@ ${canonicalEntry(entry)}`);
     };
   }
   var EXCLUDED_FROM_VERIFY = {
-    top: ["app", "fm"],
+    top: ["app", "fm", "nosi", "insp", "absence"],
     "tasks[]": ["nf", "sn", "doneAt"],
-    "emps[]": ["docs", "depX", "wageHist"],
-    // wageHist: سجل الأجر المؤرخ في JSON الأساسي — خارج مخطط الظل العلائقي (لا عمود له) فلا يُعد انحرافاً // depX: قائمة مستندات إضافية (96 موظفاً حياً 2026-12-14) خارج المخطط — كانت سبب انحراف الظل الدائم في emp
+    "emps[]": ["docs", "depX", "wageHist", "periods", "inspMark", "prevEmpId", "nextEmpId", "transferDate"],
+    // wageHist: سجل الأجر المؤرخ في JSON الأساسي — خارج مخطط الظل العلائقي (لا عمود له) فلا يُعد انحرافاً // depX: قائمة مستندات إضافية (96 موظفاً حياً 2026-12-14) خارج المخطط — كانت سبب انحراف الظل الدائم في emp // periods/inspMark/روابط النقل: فترات سابقة وملحوظة التفتيش داخل JSON الأساسي بلا أعمدة في المرآة
     // الموجة 2ج — إصلاح الظل: حقول موثقة خارج المخطط دخلت البيانات
     // بعد 2ب (comReg/taxReg لشركتين أثناء اختبار نموذج 2) أو كانت
     // خارج المخطط أصلاً (photo/hist/docs للسيارة، at للكشف) — تُستثنى
@@ -1738,6 +1788,247 @@ ${canonicalEntry(entry)}`);
     }
     const logActions = [...new Set((S.log || []).map((e) => e.a))].sort();
     return { topKeys, fields, logActions };
+  }
+  var arDigits = (v) => String(v ?? "").replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632).replace(/[۰-۹]/g, (c) => c.charCodeAt(0) - 1776).replace(/\D/g, "");
+  var normNameAr = (s) => String(s ?? "").replace(/[ً-ٰٟـ]/g, "").replace(/[أإآ]/g, "\u0627").replace(/ى/g, "\u064A").replace(/ة/g, "\u0647").replace(/ؤ/g, "\u0648").replace(/ئ/g, "\u064A").replace(/\s+/g, " ").trim().toLowerCase();
+  var nidKey = (e) => {
+    const d = arDigits(e && e.nid);
+    return d.length === 14 ? d : "";
+  };
+  var insKey = (e) => {
+    const d = arDigits(e && e.insno);
+    return d.length >= 4 ? d : "";
+  };
+  function chainEnd(emps, e) {
+    let cur = e, guard = 0;
+    while (cur && cur.nextEmpId && guard++ < 50) {
+      const nx = emps.find((x) => x.id === cur.nextEmpId);
+      if (!nx || nx.id === cur.id) break;
+      cur = nx;
+    }
+    return cur;
+  }
+  var linkedPair = (a, b) => a && b && (a.nextEmpId === b.id || b.nextEmpId === a.id || a.prevEmpId && a.prevEmpId === b.id || b.prevEmpId && b.prevEmpId === a.id);
+  function findEmpByNumbers(emps, nid, insno, selfId) {
+    const list = (emps || []).filter((e) => e && !e.settlement && e.id !== selfId);
+    const nd = arDigits(nid), idg = arDigits(insno);
+    const pick = (hits) => {
+      if (!hits.length) return null;
+      const ends = hits.map((e) => chainEnd(list.concat(emps || []), e));
+      return ends.find((e) => e.status === "active") || ends.sort((a, b) => String(b.start || "").localeCompare(String(a.start || "")))[0];
+    };
+    const byNid = nd.length === 14 ? pick(list.filter((e) => nidKey(e) === nd)) : null;
+    const byIns = idg.length >= 4 ? pick(list.filter((e) => insKey(e) === idg)) : null;
+    if (byNid && byIns && byNid.id !== byIns.id && !linkedPair(byNid, byIns)) {
+      return { emp: null, byNid, byIns, conflict: true };
+    }
+    return { emp: byNid || byIns || null, byNid, byIns, conflict: false };
+  }
+  function periodSnapshot(e) {
+    if (!e) return null;
+    const p = {};
+    for (const k of [
+      "cid",
+      "code",
+      "job",
+      "wage",
+      "start",
+      "end",
+      "status",
+      "rtype",
+      "reqIn",
+      "reqInDate",
+      "reqInOfficer",
+      "inSt",
+      "inDt",
+      "inNote",
+      "reqOut",
+      "reqOutDate",
+      "reqOutOfficer",
+      "outSt",
+      "outDt",
+      "outNote"
+    ]) {
+      if (e[k] !== void 0 && e[k] !== "") p[k] = e[k];
+    }
+    p.empId = e.id;
+    return p;
+  }
+  function archiveEmpPeriod(emp, prev) {
+    if (!emp || !prev || !prev.start) return false;
+    emp.periods = Array.isArray(emp.periods) ? emp.periods : [];
+    const snap = periodSnapshot(prev);
+    const dup = emp.periods.some((p) => p.start === snap.start && (p.end || "") === (snap.end || "") && p.cid === snap.cid);
+    if (!dup) emp.periods.push(snap);
+    emp.periods.sort((a, b) => String(a.start || "").localeCompare(String(b.start || "")));
+    return !dup;
+  }
+  var unionBy = (a, b, keyFn) => {
+    const out = [], seen = /* @__PURE__ */ new Set();
+    for (const x of [...a || [], ...b || []]) {
+      const k = keyFn(x);
+      if (k && seen.has(k)) continue;
+      if (k) seen.add(k);
+      out.push(x);
+    }
+    return out;
+  };
+  function mergeDuplicateEmps(S, opts = {}) {
+    const report = { merged: [], skipped: [] };
+    if (!S || !Array.isArray(S.emps)) return report;
+    const now = typeof opts.now === "number" ? opts.now : Date.now();
+    const emps = S.emps.filter((e) => e && !e.settlement);
+    const parent = new Map(emps.map((e) => [e.id, e.id]));
+    const find = (x) => {
+      while (parent.get(x) !== x) {
+        parent.set(x, parent.get(parent.get(x)));
+        x = parent.get(x);
+      }
+      return x;
+    };
+    const union = (a, b) => {
+      const ra = find(a), rb = find(b);
+      if (ra !== rb) parent.set(ra, rb);
+    };
+    for (const keyFn of [nidKey, insKey]) {
+      const byKey = /* @__PURE__ */ new Map();
+      for (const e of emps) {
+        const k = keyFn(e);
+        if (!k) continue;
+        if (byKey.has(k)) union(byKey.get(k), e.id);
+        else byKey.set(k, e.id);
+      }
+    }
+    const groups = /* @__PURE__ */ new Map();
+    for (const e of emps) {
+      const r = find(e.id);
+      if (!groups.has(r)) groups.set(r, []);
+      groups.get(r).push(e);
+    }
+    const removedIds = /* @__PURE__ */ new Map();
+    for (const group of groups.values()) {
+      if (group.length < 2) continue;
+      const names = group.map((e) => e.name).join(" / ");
+      const nids = new Set(group.map(nidKey).filter(Boolean));
+      const inss = new Set(group.map(insKey).filter(Boolean));
+      if (nids.size > 1 || inss.size > 1) {
+        report.skipped.push({ names, reason: "\u0623\u0631\u0642\u0627\u0645 \u0645\u062A\u0639\u0627\u0631\u0636\u0629 \u062F\u0627\u062E\u0644 \u0627\u0644\u0645\u062C\u0645\u0648\u0639\u0629" });
+        continue;
+      }
+      if (group.some((a) => group.some((b) => a.id !== b.id && linkedPair(a, b)))) {
+        report.skipped.push({ names, reason: "\u0645\u0644\u0641\u0627\u062A \u0645\u0631\u0628\u0648\u0637\u0629 \u0628\u0646\u0642\u0644 \u0628\u064A\u0646 \u0627\u0644\u0634\u0631\u0643\u0627\u062A" });
+        continue;
+      }
+      const actives = group.filter((e) => e.status === "active");
+      if (actives.length > 1) {
+        report.skipped.push({ names, reason: "\u0623\u0643\u062B\u0631 \u0645\u0646 \u0645\u0644\u0641 \u0646\u0634\u0637 \u2014 \u064A\u062D\u062A\u0627\u062C \u0645\u0631\u0627\u062C\u0639\u0629 \u064A\u062F\u0648\u064A\u0629" });
+        continue;
+      }
+      const keeper = actives[0] || [...group].sort((a, b) => String(b.end || b.start || "").localeCompare(String(a.end || a.start || "")))[0];
+      const others = group.filter((e) => e.id !== keeper.id).sort((a, b) => String(a.start || "").localeCompare(String(b.start || "")));
+      for (const o of others) {
+        archiveEmpPeriod(keeper, o);
+        for (const p of o.periods || []) {
+          if (!keeper.periods.some((x) => x.start === p.start && (x.end || "") === (p.end || "") && x.cid === p.cid)) keeper.periods.push(p);
+        }
+        keeper.docs = unionBy(keeper.docs, o.docs, (d) => d && d.id);
+        keeper.notes = unionBy(keeper.notes, o.notes, (n) => n && (n.id || n.text));
+        keeper.moves = unionBy(keeper.moves, o.moves, (m) => m && m.id);
+        keeper.wageHist = unionBy(keeper.wageHist, o.wageHist, (w) => w && w.from + "|" + w.wage);
+        if (!keeper.inspMark && o.inspMark) keeper.inspMark = o.inspMark;
+        for (const k of Object.keys(o)) {
+          if (["id", "docs", "notes", "moves", "wageHist", "periods", "status", "start", "end"].includes(k)) continue;
+          if ((keeper[k] === void 0 || keeper[k] === "" || keeper[k] === null) && o[k] !== void 0 && o[k] !== "") keeper[k] = o[k];
+        }
+        removedIds.set(o.id, keeper.id);
+      }
+      keeper.periods.sort((a, b) => String(a.start || "").localeCompare(String(b.start || "")));
+      keeper._u = now;
+      report.merged.push({ keeperId: keeper.id, name: keeper.name, removedIds: others.map((o) => o.id), periods: keeper.periods.length });
+      S.log = Array.isArray(S.log) ? S.log : [];
+      S.log.unshift({
+        t: now,
+        u: opts.actor || "",
+        a: "\u062F\u0645\u062C \u0645\u0644\u0641 \u0645\u0648\u0638\u0641 \u0645\u0643\u0631\u0631",
+        d: keeper.name + " \u2014 \u0627\u062A\u062F\u0645\u062C\u062A " + others.length + " \u0645\u0644\u0641\u0627\u062A \u0645\u0643\u0631\u0631\u0629 (\u0646\u0641\u0633 \u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A/\u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A) \u0641\u064A \u0645\u0644\u0641 \u0648\u0627\u062D\u062F \u0628\u0641\u062A\u0631\u0627\u062A\u0647\u0627 \u0627\u0644\u0633\u0627\u0628\u0642\u0629",
+        eid: keeper.id
+      });
+    }
+    if (removedIds.size) {
+      S.emps = S.emps.filter((e) => !removedIds.has(e.id));
+      for (const l of S.log || []) if (l && removedIds.has(l.eid)) l.eid = removedIds.get(l.eid);
+      for (const ins of S.insp && S.insp.list || []) {
+        for (const r of ins.nameReg || []) if (r && removedIds.has(r.empId)) r.empId = removedIds.get(r.empId);
+        for (const n of ins.names || []) if (n && removedIds.has(n.empId)) n.empId = removedIds.get(n.empId);
+      }
+    }
+    return report;
+  }
+  function cleanupInspRegistered(S, opts = {}) {
+    const report = { removed: [] };
+    if (!S || !S.insp || !Array.isArray(S.insp.list) || !Array.isArray(S.emps)) return report;
+    const today = opts.today || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    const dmy2 = (iso) => {
+      const p = String(iso || "").split("-");
+      return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : String(iso || "");
+    };
+    const compName = (cid) => {
+      const c = (S.companies || []).find((x) => x.id === cid);
+      return c ? c.name : "";
+    };
+    for (const ins of S.insp.list) {
+      if (!Array.isArray(ins.names) || !ins.names.length) continue;
+      const keep = [];
+      for (const n of ins.names) {
+        if (!n || n.state === "\u0645\u0646\u0627\u0642\u0636\u0629" || n.state === "\u062A\u0633\u0648\u064A\u0629 \u0645\u0627\u0644\u064A\u0629") {
+          keep.push(n);
+          continue;
+        }
+        let emp = n.empId ? S.emps.find((e) => e.id === n.empId && !e.settlement) : null;
+        if (!emp) {
+          const found = findEmpByNumbers(S.emps, n.nid, n.insno, "");
+          if (found.emp) emp = found.emp;
+          else if (!found.conflict) {
+            const nm2 = normNameAr(n.name);
+            const nn = arDigits(n.nid), ni = arDigits(n.insno);
+            if (nm2.length >= 4) {
+              emp = S.emps.find((e) => !e.settlement && e.cid === ins.cid && normNameAr(e.name) === nm2 && !(nn.length === 14 && nidKey(e) && nidKey(e) !== nn) && !(ni.length >= 4 && insKey(e) && insKey(e) !== ni)) || null;
+            }
+          }
+        }
+        if (!emp) {
+          keep.push(n);
+          continue;
+        }
+        if (!emp.inspMark) {
+          emp.inspMark = { inspId: ins.id, date: ins.date, inspector: ins.inspector || "", comp: compName(ins.cid), convDate: today };
+        }
+        const noteTxt = "\u062F\u062E\u0644 \u062A\u0623\u0645\u064A\u0646\u0627\u062A \u0628\u062A\u0641\u062A\u064A\u0634\u0629 \u0628\u062A\u0627\u0631\u064A\u062E " + dmy2(ins.date) + (ins.inspector ? "\u060C \u0627\u0644\u0645\u0641\u062A\u0634 " + ins.inspector : "") + (compName(ins.cid) ? " \u2014 " + compName(ins.cid) : "") + "\u060C \u0648\u0627\u062A\u0633\u062C\u0644 \u0645\u0648\u0638\u0641 \u0648\u0627\u062A\u0634\u0627\u0644 \u0645\u0646 \u0623\u0633\u0645\u0627\u0621 \u0627\u0644\u062A\u0641\u062A\u064A\u0634 \u0628\u062A\u0627\u0631\u064A\u062E " + dmy2(today) + ".";
+        emp.notes = Array.isArray(emp.notes) ? emp.notes : [];
+        if (!emp.notes.some((x) => x && x.text === noteTxt)) {
+          emp.notes.push({ id: "nt" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: Date.now(), u: opts.actor || "", text: noteTxt, pin: true, arch: false });
+        }
+        ins.nameReg = Array.isArray(ins.nameReg) ? ins.nameReg : [];
+        if (!ins.nameReg.some((x) => x.id === n.id)) {
+          ins.nameReg.unshift({ id: n.id, name: n.name, state: "\u0627\u062A\u0633\u062C\u0644 \u0645\u0648\u0638\u0641 \u0648\u0627\u062A\u0634\u0627\u0644 \u062A\u0644\u0642\u0627\u0626\u064A\u064B\u0627", date: today, empId: emp.id });
+        }
+        ins.log = Array.isArray(ins.log) ? ins.log : [];
+        ins.log.unshift({ date: today, text: n.name + " \u0627\u062A\u0633\u062C\u0644 \u0645\u0648\u0638\u0641 \u0623\u0635\u0644\u064B\u0627 \u0648\u0627\u062A\u0634\u0627\u0644 \u0645\u0646 \u0623\u0633\u0645\u0627\u0621 \u0627\u0644\u062A\u0641\u062A\u064A\u0634 \u062A\u0644\u0642\u0627\u0626\u064A\u064B\u0627 \u2014 \u062A\u0641\u062A\u064A\u0634\u0629 " + dmy2(ins.date) + (ins.inspector ? "\u060C \u0627\u0644\u0645\u0641\u062A\u0634 " + ins.inspector : "") });
+        report.removed.push({ inspId: ins.id, name: n.name, empId: emp.id });
+      }
+      ins.names = keep;
+    }
+    if (report.removed.length) {
+      S.log = Array.isArray(S.log) ? S.log : [];
+      S.log.unshift({
+        t: Date.now(),
+        u: opts.actor || "",
+        a: "\u062A\u0646\u0638\u064A\u0641 \u0623\u0633\u0645\u0627\u0621 \u062A\u0641\u062A\u064A\u0634 \u0645\u0633\u062C\u0644\u0629",
+        d: "\u0627\u062A\u0634\u0627\u0644 " + report.removed.length + " \u0627\u0633\u0645 \u0645\u0633\u062C\u0644 \u0645\u0648\u0638\u0641 \u0623\u0635\u0644\u064B\u0627 \u0645\u0646 \u0642\u0648\u0627\u0626\u0645 \u0627\u0644\u062A\u0641\u062A\u064A\u0634 \u0648\u0627\u062A\u0633\u062C\u0644 \u0641\u064A \u0633\u062C\u0644 \u0643\u0644 \u062A\u0641\u062A\u064A\u0634\u0629",
+        eid: ""
+      });
+    }
+    return report;
   }
 
   // src/normalize.js
@@ -4540,13 +4831,13 @@ ${JSON.stringify(sortDeep(rest))}`);
   var FORM2_TITLE = "\u0637\u0644\u0628 \u0627\u0634\u062A\u0631\u0627\u0643 \u0645\u0646\u0634\u0623\u0629 \u0623\u0648 \u0625\u062E\u0637\u0627\u0631 \u062A\u0639\u062F\u064A\u0644 \u0623\u062C\u0648\u0631 \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645";
   var AR_MONTHS = ["\u064A\u0646\u0627\u064A\u0631", "\u0641\u0628\u0631\u0627\u064A\u0631", "\u0645\u0627\u0631\u0633", "\u0623\u0628\u0631\u064A\u0644", "\u0645\u0627\u064A\u0648", "\u064A\u0648\u0646\u064A\u0648", "\u064A\u0648\u0644\u064A\u0648", "\u0623\u063A\u0633\u0637\u0633", "\u0633\u0628\u062A\u0645\u0628\u0631", "\u0623\u0643\u062A\u0648\u0628\u0631", "\u0646\u0648\u0641\u0645\u0628\u0631", "\u062F\u064A\u0633\u0645\u0628\u0631"];
   var AR_DIGITS = "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669";
-  function arDigits(v) {
+  function arDigits2(v) {
     return String(v == null ? "" : v).replace(/\d/g, (d) => AR_DIGITS[+d]);
   }
   function monthLabelAr(month) {
     const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(month || ""));
     if (!m) return "";
-    return `${AR_MONTHS[+m[2] - 1]} ${arDigits(m[1])}`;
+    return `${AR_MONTHS[+m[2] - 1]} ${arDigits2(m[1])}`;
   }
   function totalWage(wage) {
     const w = Number(wage) || 0;
@@ -4669,7 +4960,7 @@ ${JSON.stringify(sortDeep(rest))}`);
       month,
       today,
       issued,
-      issuedLabel: issuedParts.d && issuedParts.m && issuedParts.y ? `${arDigits(issuedParts.d)}/${arDigits(issuedParts.m)}/${arDigits(issuedParts.y)}` : "",
+      issuedLabel: issuedParts.d && issuedParts.m && issuedParts.y ? `${arDigits2(issuedParts.d)}/${arDigits2(issuedParts.m)}/${arDigits2(issuedParts.y)}` : "",
       header,
       rows,
       noIns: noIns.map((e) => {
@@ -4749,8 +5040,8 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
 <div class="row"><div class="field"><span class="lbl">\u0627\u0633\u0645 \u0627\u0644\u0645\u0646\u0634\u0623\u0629:</span><span class="wbox">${escH(h.cName)}</span></div><div class="field"><span class="lbl">\u0631\u0642\u0645 \u0627\u0644\u0645\u0646\u0634\u0623\u0629:</span><span class="wbox">${escH(h.cNo)}</span></div></div>
 <div class="row"><div class="field"><span class="lbl">\u0645\u0646\u0637\u0642\u0629:</span><span class="wbox"></span></div><div class="field"><span class="lbl">\u0645\u0643\u062A\u0628:</span><span class="wbox"></span></div></div>
 </div>`;
-    const totals = `<div class="totals"><div class="trow"><span class="c">\u0625\u062C\u0645\u0627\u0644\u064A \u0639\u062F\u062F \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645: ${arDigits(data.counts.n)} \u0639\u0627\u0645\u0644\u0627</span><span class="s">\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0623\u062C\u0648\u0631 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A\u0629 \u0627\u0644\u0634\u0647\u0631\u064A\u0629 \u0628\u0639\u062F \u0627\u0644\u062A\u0639\u062F\u064A\u0644: ${arDigits(data.counts.sumW)}</span></div></div>`;
-    const bodyRows = data.rows.map((r) => `<tr><td class="num">${arDigits(r.insno)}</td><td class="name">${escH(r.name)}</td><td class="num">${arDigits(r.wage)}</td><td class="num">${arDigits(r.total)}</td></tr>`).join("") || `<tr><td colspan="4" style="text-align:center;padding:6mm">\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645 \u0641\u064A \u0647\u0630\u0647 \u0627\u0644\u0634\u0631\u0643\u0629</td></tr>`;
+    const totals = `<div class="totals"><div class="trow"><span class="c">\u0625\u062C\u0645\u0627\u0644\u064A \u0639\u062F\u062F \u0627\u0644\u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645: ${arDigits2(data.counts.n)} \u0639\u0627\u0645\u0644\u0627</span><span class="s">\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0623\u062C\u0648\u0631 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A\u0629 \u0627\u0644\u0634\u0647\u0631\u064A\u0629 \u0628\u0639\u062F \u0627\u0644\u062A\u0639\u062F\u064A\u0644: ${arDigits2(data.counts.sumW)}</span></div></div>`;
+    const bodyRows = data.rows.map((r) => `<tr><td class="num">${arDigits2(r.insno)}</td><td class="name">${escH(r.name)}</td><td class="num">${arDigits2(r.wage)}</td><td class="num">${arDigits2(r.total)}</td></tr>`).join("") || `<tr><td colspan="4" style="text-align:center;padding:6mm">\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0624\u0645\u0646 \u0639\u0644\u064A\u0647\u0645 \u0641\u064A \u0647\u0630\u0647 \u0627\u0644\u0634\u0631\u0643\u0629</td></tr>`;
     const table = `<table class="emp">
 <colgroup><col class="c-ins"><col class="c-name"><col class="c-newi"><col class="c-newt"></colgroup>
 <thead>
@@ -6066,10 +6357,10 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
   // src/monthly.js
   var MONTHLY_DOC_KIND = { in: "\u0627\u0644\u062A\u062D\u0627\u0642", out: "\u0627\u0633\u062A\u0642\u0627\u0644\u0629" };
   var MONTHLY_TYPE_LABEL = { in: "\u062F\u062E\u0648\u0644", out: "\u062E\u0631\u0648\u062C" };
-  var MONTHLY_ENTRY_HEADERS = ["\u0627\u0644\u0627\u0633\u0645", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A", "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062F\u062E\u0648\u0644", "\u0627\u0644\u0623\u062C\u0631 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A \u0644\u0644\u0634\u0631\u0643\u0629"];
-  var MONTHLY_EXIT_HEADERS = ["\u0627\u0644\u0627\u0633\u0645", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A", "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062E\u0631\u0648\u062C", "\u0627\u0644\u0648\u0638\u064A\u0641\u0629", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A \u0644\u0644\u0634\u0631\u0643\u0629"];
-  var MONTHLY_ENTRY_WIDTHS = [32, 16, 16, 13, 13, 20];
-  var MONTHLY_EXIT_WIDTHS = [32, 16, 16, 13, 16, 20];
+  var MONTHLY_ENTRY_HEADERS = ["\u0627\u0644\u0627\u0633\u0645", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A", "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062F\u062E\u0648\u0644", "\u0627\u0644\u0623\u062C\u0631 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A", "\u0627\u0644\u0623\u062C\u0631 \u0627\u0644\u0634\u0627\u0645\u0644", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A \u0644\u0644\u0634\u0631\u0643\u0629"];
+  var MONTHLY_EXIT_HEADERS = ["\u0627\u0644\u0627\u0633\u0645", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0642\u0648\u0645\u064A", "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062E\u0631\u0648\u062C", "\u0627\u0644\u0648\u0638\u064A\u0641\u0629", "\u0627\u0644\u0623\u062C\u0631 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A", "\u0627\u0644\u0623\u062C\u0631 \u0627\u0644\u0634\u0627\u0645\u0644", "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u062A\u0623\u0645\u064A\u0646\u064A \u0644\u0644\u0634\u0631\u0643\u0629"];
+  var MONTHLY_ENTRY_WIDTHS = [32, 16, 16, 13, 13, 13, 20];
+  var MONTHLY_EXIT_WIDTHS = [32, 16, 16, 13, 16, 13, 13, 20];
   var MONTHLY_HEADER_FILL = "FF1F3864";
   var MONTHLY_BORDER_COLOR = "FFB0B0B0";
   var AR_MONTHS2 = ["\u064A\u0646\u0627\u064A\u0631", "\u0641\u0628\u0631\u0627\u064A\u0631", "\u0645\u0627\u0631\u0633", "\u0623\u0628\u0631\u064A\u0644", "\u0645\u0627\u064A\u0648", "\u064A\u0648\u0646\u064A\u0648", "\u064A\u0648\u0644\u064A\u0648", "\u0623\u063A\u0633\u0637\u0633", "\u0633\u0628\u062A\u0645\u0628\u0631", "\u0623\u0643\u062A\u0648\u0628\u0631", "\u0646\u0648\u0641\u0645\u0628\u0631", "\u062F\u064A\u0633\u0645\u0628\u0631"];
@@ -6129,8 +6420,8 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
       base.wageFrom = wp.from;
       base.wageKnown = wp.known;
       base.total = wp.total;
-      if (type === "in") base.wage = wp.wage;
-      else base.job = String(e.job || "");
+      base.wage = wp.wage;
+      if (type !== "in") base.job = String(e.job || "");
       return base;
     });
     const missing = picked.filter((e) => !(e.docs || []).some((d) => d && d.kind === kind)).map((e) => ({ id: e.id, name: String(e.name || ""), date: String(type === "in" ? e.start || "" : e.end || "") }));
@@ -6146,6 +6437,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
       rows,
       missing,
       counts: { n, missing: missing.length },
+      totals: { wage: rows.reduce((sum, x) => sum + (+x.wage || 0), 0), total: rows.reduce((sum, x) => sum + (+x.total || 0), 0) },
       rule: ruleForDate(input.cfg || {}, month + "-01"),
       fileName: `${fileBase}.xlsx`,
       pdfFileName: `\u0627\u0633\u062A\u0645\u0627\u0631\u0627\u062A-${fileBase}.pdf`
@@ -6162,7 +6454,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
     if (style.numFmt) c.numFmt = style.numFmt;
     return c;
   }
-  var COL_LETTER = ["A", "B", "C", "D", "E", "F"];
+  var COL_LETTER = ["A", "B", "C", "D", "E", "F", "G", "H"];
   var MONTHLY_LOGO_ROWS = 3;
   function monthlyXlsx(ExcelJS, build, logo) {
     if (!ExcelJS) throw new Error("ExcelJS \u063A\u064A\u0631 \u0645\u062D\u0645\u0651\u0644\u0629");
@@ -6198,14 +6490,15 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
       ws.addImage(imgId, { tl: { nativeCol, nativeColOff, nativeRow: 0, nativeRowOff: 38100 }, ext: { width: 186, height: 96 } });
     }
     ws.getRow(top + 1).height = 28;
-    ws.mergeCells(`A${top + 1}:F${top + 1}`);
+    const lastCol = COL_LETTER[headers.length - 1];
+    ws.mergeCells(`A${top + 1}:${lastCol}${top + 1}`);
     mCell(ws, `A${top + 1}`, build.title, { font: TITLE_FONT, alignment: { horizontal: "center", vertical: "middle" }, border: false });
     ws.getRow(top + 2).height = 30;
     headers.forEach((h, i) => {
       mCell(ws, `${COL_LETTER[i]}${top + 2}`, h, { font: HDR_FONT, fill: HDR_FILL, alignment: { horizontal: "center", vertical: "middle", wrapText: true } });
     });
     let r = top + 3;
-    const values = (row) => isIn ? [row.name, row.insno, row.nid, row.date, row.wage, row.coNo] : [row.name, row.insno, row.nid, row.date, row.job, row.coNo];
+    const values = (row) => isIn ? [row.name, row.insno, row.nid, row.date, row.wage, row.total, row.coNo] : [row.name, row.insno, row.nid, row.date, row.job, row.wage, row.total, row.coNo];
     for (const row of build.rows) {
       ws.getRow(r).height = 19;
       const vals = values(row);
@@ -6217,9 +6510,21 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
       });
       r++;
     }
+    if (build.rows.length) {
+      ws.getRow(r).height = 19;
+      const tot = build.totals || { wage: 0, total: 0 };
+      const totVals = isIn ? ["\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A", "", "", "", tot.wage, tot.total, ""] : ["\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A", "", "", "", "", tot.wage, tot.total, ""];
+      totVals.forEach((v, i) => {
+        mCell(ws, `${COL_LETTER[i]}${r}`, v, {
+          font: { ...DATA_FONT, bold: true },
+          alignment: { horizontal: i === 0 ? "right" : "center", vertical: "middle" }
+        });
+      });
+      r++;
+    }
     if (!build.rows.length) {
       ws.getRow(r).height = 19;
-      ws.mergeCells(`A${r}:F${r}`);
+      ws.mergeCells(`A${r}:${lastCol}${r}`);
       mCell(ws, `A${r}`, build.type === "in" ? "\u0644\u0627 \u064A\u0648\u062C\u062F \u062F\u0627\u062E\u0644\u0648\u0646 \u0641\u064A \u0647\u0630\u0627 \u0627\u0644\u0634\u0647\u0631" : "\u0644\u0627 \u064A\u0648\u062C\u062F \u062E\u0627\u0631\u062C\u0648\u0646 \u0641\u064A \u0647\u0630\u0627 \u0627\u0644\u0634\u0647\u0631", { font: DATA_FONT, alignment: { horizontal: "center", vertical: "middle" } });
     }
     ws.pageSetup = { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.25, right: 0.25, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } };

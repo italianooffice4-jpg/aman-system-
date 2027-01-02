@@ -18,7 +18,7 @@
   const KV = ['ins_users', 'ins_theme', 'ins_scandir', 'ins_ai_prov', 'ins_ai_url', 'ins_ai_model_openai', 'ins_ai_model_claude', 'ins_ai_model_ollama', 'ins_ui_prefs', 'ins_reports', 'ins_rpt_fc'];
   const tx = (m, ok) => { try { toast(m, ok ? 1 : undefined); } catch (e) { /* لا شيء */ } };
   const bytes = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' م.ب' : Math.max(1, Math.round(n / 1024)) + ' ك.ب');
-  const when = (t) => (t ? new Date(t).toLocaleString('ar-EG') : '—');
+  const when = (t) => (t ? dts(t) : '—');
   const LBL = { emps: 'الموظفون', reqs: 'طلبات الدخول', companies: 'الشركات', cars: 'السيارات', tasks: 'المهام', log: 'السجل', pay: 'كشوف المرتبات', _obj: 'الإعدادات' };
 
   /* ---------------- قراءة وكتابة البيانات الحالية ---------------- */

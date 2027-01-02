@@ -9,6 +9,7 @@ import Button from 'primevue/button';
 import Tag from 'primevue/tag';
 import SearchBox from './SearchBox.vue';
 import { maskDate } from './core/empform.js';
+import { dmyTs } from './core/util.js';
 
 const ver = ref(0);
 const q = ref(''), op = ref(''), user = ref(''), from = ref(''), to = ref('');
@@ -24,8 +25,7 @@ const rows = computed(() => {
     (!nq || nz((l.a || '') + ' ' + (l.d || '') + ' ' + (l.u || '')).includes(nq))).map((l, i) => ({ i, t: l.t, a: l.a || '', d: l.d || '', u: l.u || '', eid: l.eid || '', has: !!(l.eid && ids.has(l.eid)) }));
 });
 const bad = computed(() => (from.value && pd(from.value) === null) || (to.value && pd(to.value) === null));
-const DF = new Intl.DateTimeFormat('ar-EG', { dateStyle: 'short', timeStyle: 'medium' });   // مُنشئ واحد (toLocaleString في كل صف بطيء)
-const when = (t) => DF.format(t);
+const when = (t) => dmyTs(t);
 const icon = (n) => ic(n, 18);
 const num = (n) => fm(n);
 const clear = () => { q.value = op.value = user.value = from.value = to.value = ''; };

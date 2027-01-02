@@ -5,15 +5,16 @@ const E = () => S.emps;
 const nidInfo = (e) => (window.a9 && a9.nid && e.nid ? a9.nid(dig(e.nid)) : null);
 const today0 = () => today();
 const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const dmy = (s) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(s || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : String(s || ''); };
 const it = (e, text) => ({ eid: e.id, name: e.name || '—', company: cn(e.cid), text });
 
 const CHECKS = [
-  ['dates_order', 'err', 'تاريخ الاستقالة قبل تاريخ الالتحاق', (e) => (e.start && e.end && e.end < e.start ? [it(e, 'الالتحاق ' + e.start + ' بعد الاستقالة ' + e.end)] : [])],
-  ['active_with_end', 'warn', 'مؤمن عليه حاليًا وله تاريخ استقالة', (e) => (e.status === 'active' && e.end ? [it(e, 'تاريخ الاستقالة ' + e.end + ' مسجَّل لكن الحالة «مؤمن عليه»')] : [])],
+  ['dates_order', 'err', 'تاريخ الاستقالة قبل تاريخ الالتحاق', (e) => (e.start && e.end && e.end < e.start ? [it(e, 'الالتحاق ' + dmy(e.start) + ' بعد الاستقالة ' + dmy(e.end))] : [])],
+  ['active_with_end', 'warn', 'مؤمن عليه حاليًا وله تاريخ استقالة', (e) => (e.status === 'active' && e.end ? [it(e, 'تاريخ الاستقالة ' + dmy(e.end) + ' مسجَّل لكن الحالة «مؤمن عليه»')] : [])],
   ['resigned_no_end', 'warn', 'مستقيل بلا تاريخ استقالة', (e) => (e.status !== 'active' && !e.end ? [it(e, 'الحالة مستقيل ولا يوجد تاريخ')] : [])],
-  ['future_start', 'info', 'تاريخ التحاق في المستقبل', (e) => (e.start && e.start > today0() ? [it(e, 'الالتحاق ' + e.start)] : [])],
+  ['future_start', 'info', 'تاريخ التحاق في المستقبل', (e) => (e.start && e.start > today0() ? [it(e, 'الالتحاق ' + dmy(e.start))] : [])],
   ['nid_bad', 'err', 'رقم قومي غير صالح', (e) => { if (!e.nid) return []; const r = nidInfo(e); return r && !r.valid ? [it(e, 'الرقم ' + e.nid + ' — ' + (r.error || 'غير صالح'))] : []; }],
-  ['young_start', 'warn', 'سن أقل من 16 سنة وقت الالتحاق (من الرقم القومي)', (e) => { const r = nidInfo(e); if (!r || !r.valid || !r.birth || !e.start) return []; const d = new Date(e.start + 'T00:00:00'), b = new Date(r.birth + 'T00:00:00'); let a = d.getFullYear() - b.getFullYear(); if (d < new Date(d.getFullYear(), b.getMonth(), b.getDate())) a--; return a < 16 ? [it(e, 'السن وقت الالتحاق ' + a + ' سنة (الميلاد ' + r.birth + ' والالتحاق ' + e.start + ')')] : []; }],
+  ['young_start', 'warn', 'سن أقل من 16 سنة وقت الالتحاق (من الرقم القومي)', (e) => { const r = nidInfo(e); if (!r || !r.valid || !r.birth || !e.start) return []; const d = new Date(e.start + 'T00:00:00'), b = new Date(r.birth + 'T00:00:00'); let a = d.getFullYear() - b.getFullYear(); if (d < new Date(d.getFullYear(), b.getMonth(), b.getDate())) a--; return a < 16 ? [it(e, 'السن وقت الالتحاق ' + a + ' سنة (الميلاد '  + dmy(r.birth) + ' والالتحاق ' + dmy(e.start) + ')')] : []; }],
   ['wage_zero', 'err', 'أجر فارغ أو صفر', (e) => (e.status === 'active' && !(+e.wage > 0) ? [it(e, 'لا يوجد أجر مسجَّل')] : [])],
   ['wage_min', 'info', 'أجر أقل من الحد الأدنى التأميني (يُحتسب عليه الحد الأدنى)', (e) => (e.status === 'active' && +e.wage > 0 && +e.wage < +S.cfg.min ? [it(e, 'الأجر ' + e.wage + ' والحد الأدنى ' + S.cfg.min)] : [])],
   ['wage_max', 'info', 'أجر أعلى من الحد الأقصى التأميني (يُحتسب عليه الحد الأقصى)', (e) => (e.status === 'active' && +e.wage > +S.cfg.max ? [it(e, 'الأجر ' + e.wage + ' والحد الأقصى ' + S.cfg.max)] : [])],
@@ -22,7 +23,7 @@ const CHECKS = [
   ['req_out_confirmed', 'warn', 'تأكيد الاستقالة «تم» بلا رقم طلب خروج', (e) => (e.outSt === CFS[1] && !String(e.reqOut || '').trim() ? [it(e, 'تأكيد بلا رقم طلب خروج')] : [])],
   ['req_out_active', 'warn', 'طلب خروج مسجَّل لموظف ما زال مؤمنًا عليه', (e) => (e.status === 'active' && String(e.reqOut || '').trim() ? [it(e, 'رقم طلب الخروج ' + e.reqOut)] : [])],
   ['rtype_missing', 'info', 'مستقيل بلا سبب خروج', (e) => (e.status !== 'active' && !e.rtype ? [it(e, 'لم يُحدَّد سبب الخروج')] : [])],
-  ['id_expired', 'warn', 'بطاقة الرقم القومي منتهية', (e) => (e.nidExp && e.nidExp < today0() ? [it(e, 'انتهت في ' + e.nidExp)] : [])]
+  ['id_expired', 'warn', 'بطاقة الرقم القومي منتهية', (e) => (e.nidExp && e.nidExp < today0() ? [it(e, 'انتهت في ' + dmy(e.nidExp))] : [])]
 ];
 
 /* تكرارات تحتاج نظرة على المجموعة كلها */
@@ -62,7 +63,7 @@ export function audit(opts) {
 const SEV = { err: 'خطأ', warn: 'يحتاج مراجعة', info: 'ملاحظة' };
 export const sevLabel = (s) => SEV[s] || s;
 export function toReport(a) {
-  const when = new Date(a.at).toLocaleString('ar-EG');
+  const when = (() => { const d = new Date(a.at), p = (n) => String(n).padStart(2, '0'); return isNaN(d) ? '—' : p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); })();
   return {
     title: 'تقرير تدقيق البيانات', subtitle: 'تم فحص ' + a.employees + ' موظف بـ ' + a.checked + ' فحصًا — ' + when + ' — أخطاء: ' + a.summary.err + ' • مراجعة: ' + a.summary.warn + ' • ملاحظات: ' + a.summary.info + '. التقرير للقراءة فقط ولا يغيّر أي بيان.',
     sections: a.groups.sort((x, y) => ['err', 'warn', 'info'].indexOf(x.sev) - ['err', 'warn', 'info'].indexOf(y.sev)).map((g) => ({ title: g.title + ' (' + g.items.length + ')', sev: g.sev, columns: [{ k: 'name', l: 'الاسم' }, { k: 'company', l: 'الشركة' }, { k: 'text', l: 'التفاصيل' }], rows: g.items }))

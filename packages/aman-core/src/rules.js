@@ -36,7 +36,7 @@ export const SEED_RULE_ROW = {
 
 // --- حرفي من index.html:196 (مع rules بدل S.cfg) ---
 export function calc(e, rules = DEFAULT_RULES) {
-  const w = Math.min(Math.max(+e.wage, rules.min), rules.max);
+  const w = Math.min(Math.max(+e.wage, minWageFor(e, rules)), rules.max);
   return { w, a: (w * rules.emp) / 100, b: (w * rules.er) / 100 };
 }
 
@@ -44,12 +44,15 @@ export function calc(e, rules = DEFAULT_RULES) {
 export function stats(emps, cid, rules = DEFAULT_RULES, date) {
   const l = emps.filter((e) => !e.settlement && (!cid || e.cid == cid));
   const ac = l.filter((e) => e.status == 'active');
-  let w = 0, a = 0, b = 0;
+  let w = 0, a = 0, b = 0, tot = 0;
   ac.forEach((e) => {
     const r = date ? calcAt(e, rules, date) : calc(e, rules);
     w += r.w; a += r.a; b += r.b;
+    // الأجر الشامل بجانب أجر الاشتراك المحصور: اليدوي كما هو،
+    // والتلقائي من الأجر المحصور نفسه (×1.3 لأقرب 10).
+    tot += r.totalMode === 'manual' && r.total > 0 ? r.total : totalWageOf(r.w);
   });
-  return { n: l.length, act: ac.length, res: l.length - ac.length, w, a, b, t: a + b };
+  return { n: l.length, act: ac.length, res: l.length - ac.length, w, a, b, t: a + b, tot };
 }
 
 // --- حرفي من index.html:198 ---
@@ -237,7 +240,37 @@ export function validateRules(rules) {
 // ── القواعد المؤرخة وسجل الأجر (يناير 2027 وما بعده) ─────────────
 // نموذج واحد عام: cfg.rules فترات سريان، وemp.wageHist فترات أجر.
 // cfg.min/max/emp/er وemp.wage يبقون مرآة للقيمة السارية اليوم للتوافق.
-export const RULES_2027 = { from: '2027-01-01', min: 3200, max: 19300, emp: 11.5, er: 19.25, source: 'منشور الهيئة — قواعد يناير 2027' };
+// حد أدنى حسب الوظيفة (أجر اشتراك لا شامل؛ الشامل = ×1.3 لأقرب 10):
+// سائق درجة أولى 3,680 وسائق درجة ثانية 3,520، ودول بس — الباقي على
+// الحد الأدنى العام للقاعدة (3,200 في يناير 2027). الحدود دي مربوطة
+// بقاعدة يناير 2027 فلا تغيّر حساب ديسمبر 2026 وما قبله.
+export const JOB_MIN_WAGES_2027 = [
+  { key: 'driver1', label: 'سائق درجة أولى', min: 3680 },
+  { key: 'driver2', label: 'سائق درجة ثانية', min: 3520 },
+];
+const normJob = (j) => String(j || '').replace(/[\s\u064B-\u065F]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+// مفتاح حد الوظيفة من نص الوظيفة الحر، أو '' لغير السائقين بدرجة.
+export function jobMinKey(job) {
+  const j = normJob(job);
+  if (!j.includes('سائق')) return '';
+  if (/(اولي|الاولي|درجه1|درجة1|1$|١)/.test(j)) return 'driver1';
+  if (/(ثانيه|تانيه|الثانيه|التانيه|درجه2|درجة2|2$|٢)/.test(j)) return 'driver2';
+  return '';
+}
+const jobMinsOf = (r) => {
+  const src = r && Array.isArray(r.jobMins) ? r.jobMins : null;
+  if (!src) return undefined;
+  const out = src.filter((x) => x && x.key && +x.min > 0).map((x) => ({ key: String(x.key), label: String(x.label || x.key), min: +x.min }));
+  return out.length ? out : undefined;
+};
+// الحد الأدنى الساري على موظف بعينه في قاعدة بعينها.
+export function minWageFor(emp, rule) {
+  const base = +(rule && rule.min) || 0;
+  const key = jobMinKey(emp && emp.job);
+  const hit = key && rule && Array.isArray(rule.jobMins) ? rule.jobMins.find((x) => x.key === key) : null;
+  return hit ? Math.max(base, +hit.min || 0) : base;
+}
+export const RULES_2027 = { from: '2027-01-01', min: 3200, max: 19300, emp: 11.5, er: 19.25, jobMins: JOB_MIN_WAGES_2027.map((x) => ({ ...x })), source: 'منشور الهيئة — قواعد يناير 2027' };
 export const isoDay = (d) => { const x = String(d || '').slice(0, 10); return /^\d{4}-\d{2}$/.test(x) ? monthEndIso(x) : x; };
 export function addDaysIso(iso, n) { const d = new Date(isoDay(iso) + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 export const monthEndIso = (mo) => { const [y, m] = String(mo).slice(0, 7).split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
@@ -245,7 +278,9 @@ export const totalWageOf = (wage, mode, total) => mode === 'manual' && +total > 
 const ruleVals = (r) => ({ min: +r.min || 0, max: +r.max || 0, emp: +r.emp || 0, er: +r.er || 0 });
 export function normalizeRules(cfg, today) {
   const c = cfg || {}; const td = isoDay(today) || new Date().toISOString().slice(0, 10);
-  let rows = Array.isArray(c.rules) ? c.rules.filter((r) => r && isoDay(r.from)).map((r) => ({ id: r.id || ('rule-' + isoDay(r.from)), from: isoDay(r.from), to: isoDay(r.to), ...ruleVals(r), source: r.source || '' })) : [];
+  let rows = Array.isArray(c.rules) ? c.rules.filter((r) => r && isoDay(r.from)).map((r) => ({ id: r.id || ('rule-' + isoDay(r.from)), from: isoDay(r.from), to: isoDay(r.to), ...ruleVals(r), jobMins: jobMinsOf(r), source: r.source || '' })) : [];
+  // قواعد محفوظة قبل حدود السائقين: تُلحق بقاعدة يناير 2027 وحدها.
+  rows.forEach((r) => { if (!r.jobMins && r.from === RULES_2027.from) r.jobMins = JOB_MIN_WAGES_2027.map((x) => ({ ...x })); });
   if (!rows.length) {
     const cur = ruleVals(c); const is27 = cur.min === RULES_2027.min && cur.max === RULES_2027.max && cur.emp === RULES_2027.emp && cur.er === RULES_2027.er;
     const before = is27 && td >= RULES_2027.from ? { min: 2700, max: 16700, emp: 11, er: 18.75 } : (cur.min || cur.max ? cur : { min: 2700, max: 16700, emp: 11, er: 18.75 });
@@ -273,7 +308,7 @@ export function ruleForDate(cfg, date, today) {
 export function ensureDatedRules(cfg, today) {
   const c = cfg || {}; c.rules = normalizeRules(c, today);
   const r = ruleForDate(c, today || new Date().toISOString().slice(0, 10), today);
-  Object.assign(c, ruleVals(r)); return c;
+  Object.assign(c, ruleVals(r)); c.jobMins = jobMinsOf(r); return c;
 }
 function insertPeriod(rows, row) {
   const from = isoDay(row.from); const next = rows.filter((r) => isoDay(r.from) > from).sort((a, b) => a.from.localeCompare(b.from))[0];
@@ -288,7 +323,8 @@ function insertPeriod(rows, row) {
 }
 export function addRulePeriod(cfg, rule, today) {
   const c = ensureDatedRules(cfg, today);
-  const row = { id: rule.id || ('rule-' + isoDay(rule.from) + '-' + Date.now().toString(36)), from: isoDay(rule.from), ...ruleVals(rule), source: rule.source || '' };
+  const prev = ruleForDate(c, addDaysIso(isoDay(rule.from) || RULES_2027.from, -1), today);
+  const row = { id: rule.id || ('rule-' + isoDay(rule.from) + '-' + Date.now().toString(36)), from: isoDay(rule.from), ...ruleVals(rule), jobMins: jobMinsOf(rule) || jobMinsOf(prev), source: rule.source || '' };
   if (!row.from || row.min < 0 || row.max < row.min || row.emp < 0 || row.er < 0) throw new Error('قاعدة غير صالحة');
   c.rules = insertPeriod(c.rules, row); return ensureDatedRules(c, today);
 }
@@ -296,6 +332,7 @@ export function correctRulePeriod(cfg, id, patch, today) {
   const c = ensureDatedRules(cfg, today); const r = c.rules.find((x) => x.id === id);
   if (!r) throw new Error('القاعدة غير موجودة');
   Object.assign(r, ruleVals({ ...r, ...patch })); if (patch.source != null) r.source = patch.source;
+  if (patch.jobMins !== undefined) r.jobMins = jobMinsOf(patch);
   return ensureDatedRules(c, today);
 }
 export function ensureWageHist(emp, baseDate) {
@@ -326,32 +363,42 @@ export function setWagePeriod(emp, period, today) {
 export function calcAt(emp, cfg, date, today) {
   const d = isoDay(date) || isoDay(today) || new Date().toISOString().slice(0, 10);
   const wp = wageAt(emp, d, today); const rule = ruleForDate(cfg, d, today);
-  const w = Math.min(Math.max(wp.wage, rule.min), rule.max || wp.wage);
-  return { w, a: w * rule.emp / 100, b: w * rule.er / 100, rawWage: wp.wage, total: wp.total, totalMode: wp.totalMode, wageFrom: wp.from, wageKnown: wp.known, wageReason: wp.reason, wageSource: wp.source, rule, date: d };
+  const minApplied = minWageFor(emp, rule);
+  const w = Math.min(Math.max(wp.wage, minApplied), rule.max || wp.wage);
+  return { w, a: w * rule.emp / 100, b: w * rule.er / 100, rawWage: wp.wage, minApplied, jobMinKey: jobMinKey(emp && emp.job), total: wp.total, totalMode: wp.totalMode, wageFrom: wp.from, wageKnown: wp.known, wageReason: wp.reason, wageSource: wp.source, rule, date: d };
 }
 export function transitionPreview(emps, cfg, fromDate, today) {
   const from = isoDay(fromDate) || RULES_2027.from; const beforeDate = addDaysIso(from, -1);
   const rows = (emps || []).filter((e) => e.status === 'active' || (!e.end || e.end >= from)).map((e) => {
     const before = calcAt(e, cfg, beforeDate, today), after = calcAt(e, cfg, from, today);
-    return { e, before, after, diff: (after.a + after.b) - (before.a + before.b), belowMin: after.rawWage < after.rule.min };
+    return { e, before, after, diff: (after.a + after.b) - (before.a + before.b), targetMin: after.minApplied, belowMin: after.rawWage < after.minApplied };
   });
   const affected = rows.filter((r) => r.belowMin);
   return { from, rows, affected, beforeTotal: rows.reduce((s, r) => s + r.before.a + r.before.b, 0), afterTotal: rows.reduce((s, r) => s + r.after.a + r.after.b, 0), diff: rows.reduce((s, r) => s + r.diff, 0) };
 }
+// رفع جماعي من تاريخ سريان القاعدة: كل محدد يُرفع لحدّه الأدنى حسب
+// وظيفته، أو لأجر مخصص أعلى من الحد إن كُتب له (selections عناصرها
+// id أو {id, wage}). أجر مخصص لا يتجاوز الحد يُرفض ويُبلَّغ، لا يُرفع
+// صامتاً للحد. ديسمبر لا يتغير: الفترة الجديدة من `from` والسابقة
+// تُغلق قبلها بيوم (insertPeriod في setWagePeriod).
 export function bulkRaiseToRuleMin(emps, cfg, fromDate, selectedIds, today) {
   const from = isoDay(fromDate) || RULES_2027.from;
   const rule = ruleForDate(cfg, from, today);
-  const sel = selectedIds ? new Set(selectedIds) : null;
-  const raised = [];
+  const sel = selectedIds ? new Map(selectedIds.map((x) => (x && typeof x === 'object' ? [x.id, +x.wage || 0] : [x, 0]))) : null;
+  const raised = [], rejected = [];
   for (const e of emps || []) {
     if (e.status !== 'active' || (e.end && e.end < from)) continue;
     if (sel && !sel.has(e.id)) continue;
+    const targetMin = minWageFor(e, rule);
     const cur = wageAt(e, from, today);
-    if (!(cur.wage < rule.min)) continue;
-    setWagePeriod(e, { from, wage: rule.min, totalMode: 'auto', reason: 'رفع جماعي للحد الأدنى الجديد', source: rule.source || ('قاعدة من ' + from) }, today);
-    raised.push({ id: e.id, name: e.name, oldWage: cur.wage, newWage: rule.min, from });
+    if (!(cur.wage < targetMin)) continue;
+    const custom = sel ? sel.get(e.id) : 0;
+    if (custom && custom <= targetMin) { rejected.push({ id: e.id, name: e.name, wage: custom, targetMin, reason: 'الأجر المخصص لا يتجاوز الحد الأدنى' }); continue; }
+    const newWage = custom || targetMin;
+    setWagePeriod(e, { from, wage: newWage, totalMode: 'auto', reason: custom ? 'رفع جماعي لأجر مخصص فوق الحد الأدنى' : 'رفع جماعي للحد الأدنى الجديد', source: rule.source || ('قاعدة من ' + from) }, today);
+    raised.push({ id: e.id, name: e.name, oldWage: cur.wage, newWage, targetMin, custom: !!custom, from });
   }
-  return { from, min: rule.min, count: raised.length, raised };
+  return { from, min: rule.min, count: raised.length, raised, rejected };
 }
 export function importPayrollWageHistory(emps, pay, today) {
   let added = 0, matched = 0, skipped = 0;

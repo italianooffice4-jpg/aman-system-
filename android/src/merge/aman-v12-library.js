@@ -109,7 +109,7 @@
     const raw = await D.libLoadData();
     if (!raw) return toast('لا توجد نسخة بيانات في المكتبة');
     let o; try { o = JSON.parse(raw); if (!o.ls || !o.ls[MAIN]) throw 0; } catch (e) { return toast('ملف النسخة في المكتبة غير صالح'); }
-    const when = o.t ? new Date(o.t).toLocaleString('ar-EG') : '—';
+    const when = o.t ? dts(o.t) : '—';
     ask('سيتم استبدال بيانات البرنامج الحالية بآخر نسخة في المكتبة (' + when + '). متأكد؟', () => {
       Object.keys(o.ls).forEach(k => { try { _si.call(localStorage, k, o.ls[k]); } catch (e) {} });
       location.reload();
@@ -147,7 +147,7 @@
     const el = document.getElementById('lib_info'); if (!el) return;
     const s = await D.libStats();
     if (!s || !s.ok) { el.textContent = 'تعذر قراءة المكتبة' + (s && s.err ? ': ' + s.err : ''); return; }
-    el.innerHTML = `المجلد: <b dir=ltr>${esc(s.dir)}</b><br>المستندات: <b>${s.count}</b> ملف (${fmt(s.bytes)}) · آخر نسخة للبيانات: <b>${s.dataTime ? new Date(s.dataTime).toLocaleString('ar-EG') : '—'}</b> · نسخ يومية: <b>${s.snaps}</b>`;
+    el.innerHTML = `المجلد: <b dir=ltr>${esc(s.dir)}</b><br>المستندات: <b>${s.count}</b> ملف (${fmt(s.bytes)}) · آخر نسخة للبيانات: <b>${s.dataTime ? dts(s.dataTime) : '—'}</b> · نسخ يومية: <b>${s.snaps}</b>`;
     const n = oldCount(), b = document.getElementById('lib_mig');
     if (b) { b.style.display = n ? '' : 'none'; b.textContent = 'نقل ' + n + ' مستند قديم للمكتبة'; }
   }

@@ -55,5 +55,24 @@ const editEmp = { id: 'b9', cid: 'c1', name: 'تعديل مباشر', status: 'a
 core.ensureDatedData({ cfg, emps: [editEmp] }, '2026-12-25'); editEmp.wage = 7777;
 core.ensureDatedData({ cfg, emps: [editEmp] }, '2026-12-25');
 check('تعديل الأجر المباشر ينشئ فترة ولا يُمسح عند الحفظ', editEmp.wage === 7777 && core.wageAt(editEmp, '2026-12-25').wage === 7777);
+
+// ── الحد الأدنى حسب الوظيفة (15.11.53): سائق أولى 3680 وثانية 3520
+// أجر اشتراك من يناير 2027 بس، والباقي 3200، وديسمبر لا يتغير.
+const drvCfg = { min: 2700, max: 16700, emp: 11, er: 18.75 };
+const drvEmps = [
+  { id: 'd1', cid: 'c1', name: 'سائق أول', job: 'سائق درجة أولى', status: 'active', start: '2025-01-01', wage: 2700 },
+  { id: 'd2', cid: 'c1', name: 'سائق ثان', job: 'سائق درجة تانية', status: 'active', start: '2025-01-01', wage: 3400 },
+  { id: 'w1', cid: 'c1', name: 'عامل', job: 'عامل إنتاج', status: 'active', start: '2025-01-01', wage: 2700 },
+];
+core.ensureDatedData({ cfg: drvCfg, emps: drvEmps }, '2026-12-25');
+check('سائق أولى: ديسمبر 2700 ويناير يحتسب 3680', core.calcAt(drvEmps[0], drvCfg, '2026-12-31').w === 2700 && core.calcAt(drvEmps[0], drvCfg, '2027-01-01').w === 3680);
+check('سائق ثانية 3400 تحت حدّه 3520 في يناير', core.calcAt(drvEmps[1], drvCfg, '2027-01-01').w === 3520);
+check('غير السائق على 3200 بس', core.calcAt(drvEmps[2], drvCfg, '2027-01-01').w === 3200);
+const drvPv = core.transitionPreview(drvEmps, drvCfg, '2027-01-01', '2026-12-25');
+check('معاينة الرفع: هدف كل واحد حسب وظيفته', drvPv.affected.length === 3 && drvPv.affected.find((x) => x.e.id === 'd1').targetMin === 3680 && drvPv.affected.find((x) => x.e.id === 'd2').targetMin === 3520 && drvPv.affected.find((x) => x.e.id === 'w1').targetMin === 3200);
+const drvRaise = core.bulkRaiseToRuleMin(drvEmps, drvCfg, '2027-01-01', [{ id: 'd1' }, { id: 'w1', wage: 4500 }, { id: 'd2', wage: 3400 }], '2026-12-25');
+check('رفع جماعي: حد الوظيفة والمخصص فوق الحد، والمخصص دون الحد يُرفض', drvRaise.count === 2 && drvRaise.rejected.length === 1 && core.wageAt(drvEmps[0], '2027-01-01').wage === 3680 && core.wageAt(drvEmps[2], '2027-01-01').wage === 4500 && core.wageAt(drvEmps[1], '2027-01-01').wage === 3400);
+check('بعد الرفع ديسمبر ثابت والشامل ×1.3', core.wageAt(drvEmps[0], '2026-12-31').wage === 2700 && core.wageAt(drvEmps[0], '2027-01-01').total === 4780);
+check('إحصاءات يناير تحمل مجموع الأجر الشامل', core.stats(drvEmps, 'c1', drvCfg, '2027-01-31').tot === 4780 + 4580 + 5850);
 console.log(`\n${pass} ناجح، ${fail} فاشل`);
 process.exit(fail ? 1 : 0);

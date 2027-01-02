@@ -184,7 +184,7 @@ const initials = n => ini(n);
 const settleOpen = ref(false);
 const settleFormOpen = ref(false);
 const settleForm = reactive({ id: '', name: '', wage: '', total: '', start: '', end: '', cid: '', inspDate: '' });
-const settleCard = ref(null);
+const settleCardId = ref('');
 const settleDel = ref('');
 const settleList = computed(() => { ver.value; return settlements().map(e => ({ ...e, company: cn(e.cid), calc: settleCalc(e), totalW: e.total || Math.round(e.wage * 1.3 / 10) * 10, calcT: settleCalc(e).t })); });
 const settleTotal = computed(() => settleList.value.reduce((a, e) => a + e.calc.t, 0));
@@ -209,14 +209,30 @@ const settleSave = async () => { const r = saveSettlement(settleForm); if (r.err
   if (settleFiles.out.length) await docUpload(r.id, settleFiles.out, 'استقالة');
   settleFiles.in = []; settleFiles.out = [];
   toast('اتحفظت حالة التسوية المالية', 1); settleReset(); settleFormOpen.value = false; ver.value++; };
+/* بطاقة الحالة نافذة منبثقة (modal) زي بطاقة الموظف: تبويبات منفصلة، ولا تُغلق بالضغط براها.
+   البطاقة مشتقة من القائمة بالمعرّف، فتتحدث فورًا بعد التعديل/رفع مستند وتختفي لو اتحذفت الحالة. */
+const settleCard = computed(() => settleList.value.find(e => e.id === settleCardId.value) || null);
 const settleTab = ref('data');
+const openSettleCard = e => { settleCardId.value = e.id; settleTab.value = 'data'; };
+const closeSettleCard = () => { settleCardId.value = ''; };
+/* Esc ورجوع أندرويد (يرسل Escape على document): يقفل الطبقة الأعلى أولًا — نموذج التعديل ثم البطاقة.
+   capture على window عشان يوصل حدث الرجوع، ونسيب Esc لنافذة قديمة/OCR فوقنا إن وُجدت. */
+const onSettleKey = ev => {
+  if (ev.key !== 'Escape' || (!settleFormOpen.value && !settleCardId.value)) return;
+  const lm = document.getElementById('modal');
+  if ((lm && lm.classList.contains('on')) || document.querySelector('.ocr-ov')) return;
+  ev.stopPropagation(); ev.preventDefault();
+  if (settleFormOpen.value) settleFormOpen.value = false; else closeSettleCard();
+};
+onMounted(() => window.addEventListener('keydown', onSettleKey, true));
+onBeforeUnmount(() => window.removeEventListener('keydown', onSettleKey, true));
 const settlePeriods = computed(() => { ver.value; if (!settleCard.value) return []; const nm = nz(settleCard.value.name); return settleList.value.filter(e => nz(e.name) === nm).sort((a, b) => String(a.start).localeCompare(String(b.start))); });
 const settleDocs = computed(() => { ver.value; return settleCard.value ? docsOf(settleCard.value.id) : []; });
 const settleDocUp = async (kind, ev) => { if (!settleCard.value || !ev.target.files.length) return; await docUpload(settleCard.value.id, [...ev.target.files], kind); ev.target.value = ''; ver.value++; };
 const settleDocDel = async id => { await docRemove(settleCard.value.id, id); ver.value++; };
 const settleRemove = id => { if (settleDel.value !== id) { settleDel.value = id; return; } deleteSettlement(id); settleDel.value = ''; ver.value++; };
 const settlePrint = () => {
-  const rows = settleList.value.map(e => '<tr><td>' + e.name + '</td><td>' + e.company + '</td><td>' + money(e.wage) + '</td><td>' + money(e.total || Math.round(e.wage * 1.3 / 10) * 10) + '</td><td>' + (e.start || '') + '</td><td>' + (e.end || '') + '</td><td>' + (e.inspDate || '') + '</td><td>' + money2(e.calc.a) + '</td><td>' + money2(e.calc.b) + '</td><td>' + money2(e.calc.t) + '</td></tr>').join('');
+  const rows = settleList.value.map(e => '<tr><td>' + e.name + '</td><td>' + e.company + '</td><td>' + money(e.wage) + '</td><td>' + money(e.total || Math.round(e.wage * 1.3 / 10) * 10) + '</td><td>' + dateH(e.start) + '</td><td>' + dateH(e.end) + '</td><td>' + dateH(e.inspDate) + '</td><td>' + money2(e.calc.a) + '</td><td>' + money2(e.calc.b) + '</td><td>' + money2(e.calc.t) + '</td></tr>').join('');
   printHtml('حالات التسوية المالية', '<p>اشتراك شهر واحد إجمالي حصة العامل والشركة، والتحمل كله على الشركة.</p><table><tr><th>الاسم</th><th>الشركة</th><th>أجر الاشتراك</th><th>الأجر الشامل</th><th>الدخول</th><th>الخروج</th><th>تاريخ التفتيشة</th><th>حصة العامل</th><th>حصة الشركة</th><th>الإجمالي على الشركة</th></tr>' + rows + '<tr><th colspan="9">الإجمالي</th><th>' + money2(settleTotal.value) + '</th></tr></table>');
 };
 watch(() => settleForm.wage, (w, old) => { const auto = v => Math.round((+v || 0) * 1.3 / 10) * 10; if (!settleForm.total || +settleForm.total === auto(old)) settleForm.total = auto(w) || ''; });
@@ -262,35 +278,6 @@ defineExpose({ refresh });
         <Button size="small" label="+ تسجيل حالة جديدة" @click="settleNew" />
         <Button size="small" severity="secondary" outlined label="طباعة كشف" :disabled="!settleList.length" @click="settlePrint" />
         <span class="mut2">الإجمالي على الشركة: <b>{{ money2(settleTotal) }}</b></span>
-      </div>
-      <div v-if="settleCard" class="emp-stat" style="margin-top:10px">
-        <small>بطاقة حالة تسوية مالية</small>
-        <b>{{ settleCard.name }}</b>
-        <div class="mut2">الشركة: {{ settleCard.company }} · أجر الاشتراك: {{ money(settleCard.wage) }} · الأجر الشامل: {{ money(settleCard.total || Math.round(settleCard.wage * 1.3 / 10) * 10) }}</div>
-        <div class="mut2">الدخول: <span v-html="dateH(settleCard.start)"></span> · الخروج: <span v-html="dateH(settleCard.end)"></span></div>
-        <div class="mut2">دخل في تفتيشة بتاريخ: <template v-if="settleCard.inspDate"><span v-html="dateH(settleCard.inspDate)"></span></template><template v-else>غير مسجل — عدّل الحالة وأضف تاريخ التفتيشة</template></div>
-        <div class="mut2">شهر واحد على الشركة: <b>{{ money2(settleCard.calc.t) }}</b> (حصة عامل {{ money2(settleCard.calc.a) }} + حصة شركة {{ money2(settleCard.calc.b) }})</div>
-        <div class="tb">
-          <button type="button" class="dp-b" :class="{ on: settleTab === 'data' }" @click="settleTab = 'data'">البيانات والسجل الزمني</button>
-          <button type="button" class="dp-b" :class="{ on: settleTab === 'docs' }" @click="settleTab = 'docs'">مستندات ({{ num(settleDocs.length) }})</button>
-        </div>
-        <div v-if="settleTab === 'data'">
-          <div class="mut2">السجل الزمني — {{ num(settlePeriods.length) }} فترة:</div>
-          <div v-for="p in settlePeriods" :key="p.id" class="mut2">· دخول <span v-html="dateH(p.start)"></span> · خروج <span v-html="dateH(p.end)"></span> · تفتيشة <template v-if="p.inspDate"><span v-html="dateH(p.inspDate)"></span></template><template v-else>غير مسجلة</template> · {{ p.company }} · شهر واحد على الشركة {{ money2(p.calc.t) }}</div>
-        </div>
-        <div v-else>
-          <p v-if="!settleDocs.length" class="mut2">لا مستندات بعد — ارفع صور استمارتي الدخول والخروج.</p>
-          <div v-for="d in settleDocs" :key="d.id" class="dp-r"><span class="dp-t">{{ d.kind || 'أخرى' }} · {{ d.name }}</span><button type="button" class="dp-b" @click="settleDocDel(d.id)">حذف</button></div>
-          <div class="mut2">استمارة الدخول: <label>اختيار ملف <input type="file" accept="image/*,.pdf" multiple @change="settleDocUp('التحاق', $event)" /></label>
-            <button type="button" class="dp-b" @click="settleScan('card', 'in', 'flat')">مسح ضوئي</button>
-            <button type="button" class="dp-b" @click="settleScan('card', 'in', 'adf')">تغذية تلقائية</button>
-            <button type="button" class="dp-b" @click="settleLatest('card', 'in')">جلب آخر مسح</button></div>
-          <div class="mut2">استمارة الخروج: <label>اختيار ملف <input type="file" accept="image/*,.pdf" multiple @change="settleDocUp('استقالة', $event)" /></label>
-            <button type="button" class="dp-b" @click="settleScan('card', 'out', 'flat')">مسح ضوئي</button>
-            <button type="button" class="dp-b" @click="settleScan('card', 'out', 'adf')">تغذية تلقائية</button>
-            <button type="button" class="dp-b" @click="settleLatest('card', 'out')">جلب آخر مسح</button></div>
-        </div>
-        <button type="button" class="dp-b" @click="settleCard = null">إغلاق البطاقة</button>
       </div>
     </div>
     <div v-if="!settleOpen" class="chips2">
@@ -414,7 +401,7 @@ defineExpose({ refresh });
         <template #empty>لا توجد حالات تسوية مالية بعد</template>
         <Column field="name" header="الاسم" sortable>
           <template #body="{ data: e }">
-            <div class="who2" title="فتح بطاقة الحالة" @click="settleCard = settleCard && settleCard.id === e.id ? null : e">
+            <div class="who2" title="فتح بطاقة الحالة" @click="openSettleCard(e)">
               <div class="av fnbox">{{ initials(e.name) }}</div>
               <div><b>{{ e.name }}</b><div class="mut2">حالة تسوية مالية</div></div>
             </div>
@@ -431,7 +418,7 @@ defineExpose({ refresh });
           <template #body="{ data: e }">
             <details class="emp-rowmenu"><summary title="إجراءات الحالة">⋯</summary>
               <div class="emp-menu">
-                <button type="button" @click="settleCard = e">فتح البطاقة</button>
+                <button type="button" @click="openSettleCard(e)">فتح البطاقة</button>
                 <button type="button" @click="settleEdit(e)">تعديل</button>
                 <button type="button" class="danger" @click="settleRemove(e.id)">{{ settleDel === e.id ? 'تأكيد الحذف' : 'حذف' }}</button>
               </div>
@@ -441,6 +428,56 @@ defineExpose({ refresh });
       </DataTable>
     </div>
   </div>
+  <!-- بطاقة حالة التسوية: نافذة منبثقة بتبويبات منفصلة زي بطاقة الموظف، بلا إغلاق بالضغط براها -->
+  <Teleport to="body">
+    <div v-if="settleCard" class="aman-ui ef-ov">
+      <div class="ef-box ef-wide" data-settle-card role="dialog" aria-modal="true" :aria-label="'بطاقة حالة تسوية مالية ' + settleCard.name">
+        <div class="ef-h ff-head">
+          <div class="av fnbox">{{ initials(settleCard.name) }}</div>
+          <div class="ff-who">
+            <b>{{ settleCard.name }}</b>
+            <span class="ef-mut">حالة تسوية مالية · {{ settleCard.company }}</span>
+          </div>
+          <span class="ef-sp"></span>
+          <button type="button" class="ef-lnk" @click="settleEdit(settleCard)">تعديل</button>
+          <button type="button" class="ef-x" aria-label="إغلاق" @click="closeSettleCard">×</button>
+        </div>
+        <div class="ff-tabs">
+          <button type="button" class="ff-tab" :class="{ on: settleTab === 'data' }" @click="settleTab = 'data'">البيانات</button>
+          <button type="button" class="ff-tab" :class="{ on: settleTab === 'tl' }" @click="settleTab = 'tl'">السجل الزمني</button>
+          <button type="button" class="ff-tab" :class="{ on: settleTab === 'docs' }" @click="settleTab = 'docs'">المستندات ({{ num(settleDocs.length) }})</button>
+        </div>
+        <div class="ef-b">
+          <div v-if="settleTab === 'data'">
+            <div class="mut2">الشركة: {{ settleCard.company }} · أجر الاشتراك: {{ money(settleCard.wage) }} · الأجر الشامل: {{ money(settleCard.total || Math.round(settleCard.wage * 1.3 / 10) * 10) }}</div>
+            <div class="mut2">الدخول: <span v-html="dateH(settleCard.start)"></span> · الخروج: <span v-html="dateH(settleCard.end)"></span></div>
+            <div class="mut2">دخل في تفتيشة بتاريخ: <template v-if="settleCard.inspDate"><span v-html="dateH(settleCard.inspDate)"></span></template><template v-else>غير مسجل — عدّل الحالة وأضف تاريخ التفتيشة</template></div>
+            <div class="mut2">شهر واحد على الشركة: <b>{{ money2(settleCard.calc.t) }}</b> (حصة عامل {{ money2(settleCard.calc.a) }} + حصة شركة {{ money2(settleCard.calc.b) }})</div>
+          </div>
+          <div v-else-if="settleTab === 'tl'">
+            <div class="mut2">السجل الزمني — {{ num(settlePeriods.length) }} فترة:</div>
+            <div v-for="p in settlePeriods" :key="p.id" class="mut2">· دخول <span v-html="dateH(p.start)"></span> · خروج <span v-html="dateH(p.end)"></span> · تفتيشة <template v-if="p.inspDate"><span v-html="dateH(p.inspDate)"></span></template><template v-else>غير مسجلة</template> · {{ p.company }} · شهر واحد على الشركة {{ money2(p.calc.t) }}</div>
+          </div>
+          <div v-else>
+            <p v-if="!settleDocs.length" class="mut2">لا مستندات بعد — ارفع صور استمارتي الدخول والخروج.</p>
+            <div v-for="d in settleDocs" :key="d.id" class="dp-r"><span class="dp-t">{{ d.kind || 'أخرى' }} · {{ d.name }}</span><button type="button" class="dp-b" @click="settleDocDel(d.id)">حذف</button></div>
+            <div class="mut2">استمارة الدخول: <label>اختيار ملف <input type="file" accept="image/*,.pdf" multiple @change="settleDocUp('التحاق', $event)" /></label>
+              <button type="button" class="dp-b" @click="settleScan('card', 'in', 'flat')">مسح ضوئي</button>
+              <button type="button" class="dp-b" @click="settleScan('card', 'in', 'adf')">تغذية تلقائية</button>
+              <button type="button" class="dp-b" @click="settleLatest('card', 'in')">جلب آخر مسح</button></div>
+            <div class="mut2">استمارة الخروج: <label>اختيار ملف <input type="file" accept="image/*,.pdf" multiple @change="settleDocUp('استقالة', $event)" /></label>
+              <button type="button" class="dp-b" @click="settleScan('card', 'out', 'flat')">مسح ضوئي</button>
+              <button type="button" class="dp-b" @click="settleScan('card', 'out', 'adf')">تغذية تلقائية</button>
+              <button type="button" class="dp-b" @click="settleLatest('card', 'out')">جلب آخر مسح</button></div>
+          </div>
+        </div>
+        <div class="ef-f2">
+          <Button label="تعديل" @click="settleEdit(settleCard)" />
+          <Button severity="secondary" outlined label="إغلاق البطاقة" @click="closeSettleCard" />
+        </div>
+      </div>
+    </div>
+  </Teleport>
   <Teleport to="body">
     <div v-if="settleFormOpen" class="aman-ui ef-ov">
       <div class="ef-box" role="dialog" aria-modal="true" aria-label="تسجيل حالة تسوية مالية">

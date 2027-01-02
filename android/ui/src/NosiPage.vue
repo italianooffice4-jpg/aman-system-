@@ -1,22 +1,172 @@
-<!-- شاشة «رسايل الهيئة» (NOSI) —
-// تستقبل رسايل الهيئة SMS وتطبق قواعدها على الموظفين:
-//   «تم إضافة المؤمن عليه» / «تم اكتمال الطلب» → «تم التأكيد»
-//   «قيد المراجعة» → «بها مشكلة»
-//   «تم الغاء الطلب» → كشف «طلبات ملغاة»
-//   رقم طلب غير موجود → كشف «طلبات مش موجودة» (بتاريخ الطلب من الرسالة)
-// الطرق الثلاث: استقبال أوتوماتيك عند وصول رسالة (أندرويد + إذن SMS)،
-// وفحص رسايل الهيئة القديمة في صندوق الرسايل (backfill)، ولصق يدوي
-// (بديل احتياطي — ويشتغل على الديسكتوب كمان).
-// التنفيذ عبر بوابة الموافقة (bulk-edit) بمعاينة + تأكيد بكتابة
-// «تأكيد» — نفس نمط C13/C16 في SetPage.vue؛ بلا تنفيذ صامت.
-// تُنسخ هذه الشاشة كما هي إلى android/ui/src/NosiPage.vue
-// (الملفان متطابقان بايتاً بايتاً — فحصا W3-2.4/W4-8.4g).
-// التسجيل في التنقّل يُحدَّد صباحاً من ملف الشاشات (انظر DESIGN.md §7).
--->
+<!-- شاشة «رسائل الهيئة» (NOSI) — بطاقات Instinct المعتمدة (page-5):
+     ملخص فوق (رسائل هذا الشهر / اتطابقت بموظف / أرقام تحتاج مراجعة /
+     بانتظار التأكيد)، «آخر الرسائل» كل رسالة مربوطة بموظفها وطلبها
+     وحالتها، «أرقام تحتاج مراجعة» بزرار «ابحث وضيفه لموظف» وملحوظة
+     الحذف التلقائي عند الإضافة، و«طلبات بلا رسالة بعد».
+     تحتها كل وظائف الشاشة الأصلية بلا حذف: الحالة والأذونات، فحص
+     الرسايل القديمة، لصق رسالة جديدة، المعاينة والتطبيق بموافقة،
+     بانتظار المراجعة، وكشف الطلبات الملغاة (والمش موجودة ظاهرة
+     موسومة داخل بطاقة المراجعة نفسها).
+     قواعد المعالجة كما هي: «تم إضافة المؤمن عليه»/«تم اكتمال الطلب»
+     → «تم التأكيد»، «قيد المراجعة» → «بها مشكلة»، «تم الغاء الطلب»
+     → كشف الملغي، ورقم غير موجود/غامض → بطاقة المراجعة.
+     تُنسخ هذه الشاشة كما هي إلى android/ui/src/NosiPage.vue
+     (الملفان متطابقان بايتاً بايتاً — فحصا W3-2.4/W4-8.4g). -->
 <template>
-  <div class="page">
-    <h2 style="margin:0 0 4px">رسايل الهيئة</h2>
-    <p class="mut">رسايل الهيئة القومية للتأمين الاجتماعي (SMS) بتتعالج هنا بنفس القواعد كل يوم: تأكيد الإضافة والاستقالة، و«بها مشكلة» لقيد المراجعة، وكشف للملغي وللطلبات المش موجودة في أمان.</p>
+  <div class="page aman-ui nosi-page">
+    <!-- الترويسة: العنوان + بحث + لصق رسالة جديدة -->
+    <div class="nosi-head">
+      <div class="nosi-title">
+        <h2>رسائل الهيئة</h2>
+        <p class="mut">رسائل التأمينات الواصلة ومطابقتها بالموظفين</p>
+      </div>
+      <div class="nosi-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <input v-model="q" type="search" placeholder="ابحث بالاسم أو الرقم القومي أو رقم الطلب..." />
+      </div>
+      <button class="nosi-paste-btn" type="button" @click="goPaste">لصق رسالة جديدة</button>
+    </div>
+
+    <!-- بطاقات الملخص -->
+    <div class="nosi-sum">
+      <div class="card nosi-kpi">
+        <span class="nosi-ic g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg></span>
+        <div><b>{{ num(summary.month) }}</b><span>رسالة هذا الشهر</span><small class="g" v-if="summary.lastAt">آخرها {{ relDay(summary.lastAt) }}</small><small v-else>لسه ما وصلتش رسائل الشهر ده</small></div>
+      </div>
+      <div class="card nosi-kpi">
+        <span class="nosi-ic n"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z" /><path d="m9 12 2 2 4-4" /></svg></span>
+        <div><b>{{ num(summary.matched) }}</b><span>اتطابقت بموظف</span><small class="g">دخول وخروج مؤكدين</small></div>
+      </div>
+      <div class="card nosi-kpi">
+        <span class="nosi-ic w"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 2.5 20h19z" /><path d="M12 10v4M12 17.5v.5" /></svg></span>
+        <div><b>{{ num(summary.review) }}</b><span>أرقام تحتاج مراجعة</span><small class="w">مش موجودة في أمان لسه</small></div>
+      </div>
+      <div class="card nosi-kpi">
+        <span class="nosi-ic r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span>
+        <div><b>{{ num(summary.waiting) }}</b><span>بانتظار التأكيد</span><small class="r">طلبات بلا رسالة بعد</small></div>
+      </div>
+    </div>
+
+    <!-- آخر الرسائل + (أرقام تحتاج مراجعة / طلبات بلا رسالة بعد) -->
+    <div class="nosi-cols">
+      <div class="card nosi-card">
+        <div class="nosi-card-h">
+          <span class="nosi-ic g sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg></span>
+          <div><h3>آخر الرسائل</h3><p class="mut">كل رسالة مربوطة بموظفها وطلبها</p></div>
+        </div>
+        <div v-if="!lastMsgs.length" class="mut nosi-empty">{{ q ? 'لا توجد رسائل مطابقة للبحث.' : 'لسه ما وصلتش رسائل هيئة معالَجة.' }}</div>
+        <div v-for="m in shownMsgs" :key="m.key" class="nosi-row">
+          <span class="nosi-av">{{ m.initial }}</span>
+          <div class="nosi-row-main">
+            <b>{{ m.name }}</b>
+            <small>{{ m.label }} — طلب رقم {{ m.reqNo }} — {{ relDay(m.at || m.reqDate) }}</small>
+          </div>
+          <span class="tag" :class="m.tagCls">{{ m.tag }}</span>
+        </div>
+        <button v-if="lastMsgs.length > 6" class="btn s nosi-all" type="button" @click="showAllMsgs = !showAllMsgs">{{ showAllMsgs ? 'عرض أقل' : 'عرض الكل (' + num(lastMsgs.length) + ')' }}</button>
+        <p class="nosi-note">كل رسالة بتتطابق بالموظف نفسه، والغامض منها بيروح بطاقة «أرقام تحتاج مراجعة».</p>
+      </div>
+
+      <div class="nosi-side">
+        <div class="card nosi-card nosi-review">
+          <div class="nosi-card-h">
+            <span class="nosi-ic w sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 2.5 20h19z" /><path d="M12 10v4M12 17.5v.5" /></svg></span>
+            <div><h3>أرقام تحتاج مراجعة</h3><p class="mut">جات رسالتها والرقم مش موجود في أمان</p></div>
+          </div>
+          <div v-if="!reviewItems.length" class="mut nosi-empty">{{ q ? 'لا توجد أرقام مطابقة للبحث.' : 'لا توجد أرقام تحتاج مراجعة.' }}</div>
+          <div v-for="x in shownReview" :key="x.src + x.reqNo + x.reqDate + (x.status || '')" class="nosi-row">
+            <span class="nosi-av q">؟</span>
+            <div class="nosi-row-main">
+              <b>طلب رقم {{ x.reqNo }}</b>
+              <small>{{ x.label }} — وصلت {{ relDay(x.at || x.reqDate) }}<template v-if="x.reason"> · {{ x.reason }}</template></small>
+              <small v-if="x.employees && x.employees.length">{{ x.employees.map((e) => (e.name || '—') + (e.kind === 'in' ? ' (دخول)' : e.kind === 'out' ? ' (خروج)' : '')).join('، ') }}</small>
+            </div>
+            <button class="nosi-assign" type="button" @click="openPicker(x)">ابحث وضيفه لموظف</button>
+          </div>
+          <button v-if="reviewItems.length > 6" class="btn s nosi-all" type="button" @click="showAllReview = !showAllReview">{{ showAllReview ? 'عرض أقل' : 'عرض الكل (' + num(reviewItems.length) + ')' }}</button>
+          <p class="nosi-note warn">أول ما تضيف الرقم لموظف في أمان، يتشال من البطاقة دي لوحده — اللي بيفضل هنا اللي لسه مش موجود فعلاً.</p>
+        </div>
+
+        <div class="card nosi-card">
+          <div class="nosi-card-h">
+            <span class="nosi-ic w sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span>
+            <div><h3>طلبات بلا رسالة بعد</h3><p class="mut">{{ num(pendingReqsList.length) }} طلب دخول وخروج مستنيين تأكيد الهيئة</p></div>
+          </div>
+          <div v-if="!pendingReqsList.length" class="mut nosi-empty">{{ q ? 'لا توجد طلبات مطابقة للبحث.' : 'لا توجد طلبات بانتظار التأكيد.' }}</div>
+          <div v-for="p in shownPending" :key="p.empId + p.kind + p.no" class="nosi-row">
+            <span class="nosi-av">{{ p.initial }}</span>
+            <div class="nosi-row-main">
+              <b>{{ p.name }}</b>
+              <small>طلب {{ p.kind }} {{ p.no }}<template v-if="p.date"> — من {{ relDay(p.date) }}</template></small>
+            </div>
+            <span class="tag w">{{ p.st }}</span>
+          </div>
+          <button v-if="pendingReqsList.length > 6" class="btn s nosi-all" type="button" @click="showAllPending = !showAllPending">{{ showAllPending ? 'عرض أقل' : 'عرض الكل (' + num(pendingReqsList.length) + ')' }}</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- بانتظار المراجعة (وضع يدوي) -->
+    <div class="card" style="margin-top:12px" v-if="pending.length">
+      <h4 style="margin:0 0 6px">بانتظار المراجعة ({{ num(pending.length) }})</h4>
+      <p class="mut">التطبيق التلقائي متوقف — دي رسايل وصلت ولسه ما اتطبقتش. عاينها وطبقها من هنا.</p>
+      <button class="btn" :disabled="busy" @click="applyPending">معاينة وتطبيق الكل</button>
+    </div>
+
+    <!-- لصق يدوي -->
+    <div class="card" id="nosi-paste" style="margin-top:12px">
+      <h4 style="margin:0 0 6px">معالجة رسالة باللصق</h4>
+      <p class="mut">الصق نص رسالة الهيئة هنا (بديل احتياطي — ويشتغل على الديسكتوب كمان).</p>
+      <textarea ref="pasteBox" v-model="pasteText" rows="3" style="width:100%" placeholder="مثال: CS-20261203-18751993 قيد المراجعة"></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <button class="btn" :disabled="!pasteText.trim() || busy" @click="inspectPaste">تحليل الرسالة</button>
+        <button class="btn" :disabled="!preview || !preview.ok || busy" @click="applyPreview(preview, 'paste')">تطبيق بعد المعاينة</button>
+      </div>
+      <div v-if="pasteInfo" class="mut" style="margin-top:8px">{{ pasteInfo }}</div>
+    </div>
+
+    <!-- المعاينة (قائمة اختيار — نمط C16) -->
+    <div class="card" style="margin-top:12px" v-if="preview && preview.ok">
+      <h4 style="margin:0 0 6px">المعاينة</h4>
+      <p class="mut">{{ preview.summary }}</p>
+      <div v-if="preview.changes && preview.changes.length">
+        <div style="display:flex;gap:8px;margin:6px 0">
+          <button class="btn" @click="selectAll(true)">تحديد الكل</button>
+          <button class="btn" @click="selectAll(false)">إلغاء تحديد الكل</button>
+          <span class="mut">المحدد: {{ num(selectedCount) }} من {{ num(preview.changes.length) }}</span>
+        </div>
+        <div v-for="ch in preview.changes" :key="ch.empId + ch.reqNo" style="display:flex;gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--bd)">
+          <input type="checkbox" :checked="isSelected(ch.empId)" @change="toggleEmp(ch.empId, $event.target.checked)" />
+          <span>{{ ch.label }}</span>
+          <span class="mut">{{ ch.msgStatus }} · طلب {{ ch.reqNo }} · {{ dmy(ch.reqDate) }}</span>
+          <span>{{ ch.from }} ← {{ ch.to }}</span>
+        </div>
+      </div>
+      <div v-if="preview.cancelled && preview.cancelled.length" class="mut" style="margin-top:6px">
+        ملغي ({{ num(preview.cancelled.length) }}): {{ preview.cancelled.map((x) => x.reqNo).join('، ') }}
+      </div>
+      <div v-if="preview.unknown && preview.unknown.length" class="mut" style="margin-top:6px">
+        غير موجود ({{ num(preview.unknown.length) }}): {{ preview.unknown.map((x) => x.reqNo).join('، ') }}
+      </div>
+      <div v-if="preview.ambiguous && preview.ambiguous.length" class="mut" style="margin-top:6px">
+        يحتاج مراجعة ({{ num(preview.ambiguous.length) }}): {{ preview.ambiguous.map((x) => x.reqNo + ' — ' + (x.reason || '')).join('؛ ') }}
+      </div>
+      <div v-if="preview.skipped && preview.skipped.length" class="mut" style="margin-top:6px">
+        متخطَّى ({{ num(preview.skipped.length) }}): {{ preview.skipped.map((x) => (x.reqNo || '') + ' — ' + (x.reason || '')).join('؛ ') }}
+      </div>
+      <div style="margin-top:10px">
+        <button class="btn" :disabled="busy" @click="applyPreview(preview, previewSource)">تطبيق المعاينة (تأكيد بكتابة «تأكيد»)</button>
+      </div>
+    </div>
+    <p v-if="preview && !preview.ok" class="mut" style="color:var(--bad);margin-top:12px">{{ preview.error }}</p>
+
+    <!-- فحص الرسايل القديمة (backfill) -->
+    <div class="card" style="margin-top:12px" v-if="sms.supported">
+      <h4 style="margin:0 0 6px">رسايل الهيئة القديمة</h4>
+      <p class="mut">أول مرة تفعل الميزة، افحص صندوق الرسايل عشان تعالج كل رسايل الهيئة القديمة مرة واحدة (الأحدث يكسب لنفس الطلب). إعادة الفحص آمنة — الرسايل اللي اتعالجت قبل كده بتتخطَّى.</p>
+      <button class="btn" :disabled="busy" @click="scanInbox">فحص رسايل الهيئة القديمة</button>
+      <p v-if="scanError" class="mut" style="color:var(--bad)">{{ scanError }}</p>
+    </div>
 
     <!-- الحالة -->
     <div class="card" style="margin-top:12px">
@@ -39,98 +189,51 @@
           <input type="checkbox" :checked="autoApply" @change="toggleAuto($event.target.checked)" />
           تطبيق تلقائي لما رسالة جديدة توصل
         </label>
-        <span class="mut">آخر فحص للرسايل القديمة: {{ lastScan || 'لم يتم بعد' }}</span>
+        <span class="mut">آخر فحص للرسايل القديمة: {{ lastScan ? dmyTs(lastScan) : 'لم يتم بعد' }}</span>
       </div>
       <p class="mut" style="margin:8px 0 0">معالَجات مسجلة: {{ num(lists.processedCount) }} · طلبات ملغاة: {{ num(lists.cancelledCount) }} · طلبات مش موجودة: {{ num(lists.unknownCount) }} · أرقام تحتاج مراجعة: {{ num(lists.ambiguousCount) }}</p>
     </div>
 
-    <!-- فحص الرسايل القديمة (backfill) -->
-    <div class="card" style="margin-top:12px" v-if="sms.supported">
-      <h4 style="margin:0 0 6px">رسايل الهيئة القديمة</h4>
-      <p class="mut">أول مرة تفعل الميزة، افحص صندوق الرسايل عشان تعالج كل رسايل الهيئة القديمة مرة واحدة (الأحدث يكسب لنفس الطلب). إعادة الفحص آمنة — الرسايل اللي اتعالجت قبل كده بتتخطَّى.</p>
-      <button class="btn" :disabled="busy" @click="scanInbox">فحص رسايل الهيئة القديمة</button>
-      <p v-if="scanError" class="mut" style="color:var(--bad)">{{ scanError }}</p>
-    </div>
-
-    <!-- لصق يدوي -->
-    <div class="card" style="margin-top:12px">
-      <h4 style="margin:0 0 6px">معالجة رسالة باللصق</h4>
-      <p class="mut">الصق نص رسالة الهيئة هنا (بديل احتياطي — ويشتغل على الديسكتوب كمان).</p>
-      <textarea v-model="pasteText" rows="3" style="width:100%" placeholder="مثال: CS-20261203-18751993 قيد المراجعة"></textarea>
-      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-        <button class="btn" :disabled="!pasteText.trim() || busy" @click="inspectPaste">تحليل الرسالة</button>
-        <button class="btn" :disabled="!preview || !preview.ok || busy" @click="applyPreview(preview, 'paste')">تطبيق بعد المعاينة</button>
-      </div>
-      <div v-if="pasteInfo" class="mut" style="margin-top:8px">{{ pasteInfo }}</div>
-    </div>
-
-    <!-- المعاينة (قائمة اختيار — نمط C16) -->
-    <div class="card" style="margin-top:12px" v-if="preview && preview.ok">
-      <h4 style="margin:0 0 6px">المعاينة</h4>
-      <p class="mut">{{ preview.summary }}</p>
-      <div v-if="preview.changes && preview.changes.length">
-        <div style="display:flex;gap:8px;margin:6px 0">
-          <button class="btn" @click="selectAll(true)">تحديد الكل</button>
-          <button class="btn" @click="selectAll(false)">إلغاء تحديد الكل</button>
-          <span class="mut">المحدد: {{ num(selectedCount) }} من {{ num(preview.changes.length) }}</span>
-        </div>
-        <div v-for="ch in preview.changes" :key="ch.empId + ch.reqNo" style="display:flex;gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--bd)">
-          <input type="checkbox" :checked="isSelected(ch.empId)" @change="toggleEmp(ch.empId, $event.target.checked)" />
-          <span>{{ ch.label }}</span>
-          <span class="mut">{{ ch.msgStatus }} · طلب {{ ch.reqNo }} · {{ ch.reqDate }}</span>
-          <span>{{ ch.from }} ← {{ ch.to }}</span>
-        </div>
-      </div>
-      <div v-if="preview.cancelled && preview.cancelled.length" class="mut" style="margin-top:6px">
-        ملغي ({{ num(preview.cancelled.length) }}): {{ preview.cancelled.map((x) => x.reqNo).join('، ') }}
-      </div>
-      <div v-if="preview.unknown && preview.unknown.length" class="mut" style="margin-top:6px">
-        غير موجود ({{ num(preview.unknown.length) }}): {{ preview.unknown.map((x) => x.reqNo).join('، ') }}
-      </div>
-      <div v-if="preview.ambiguous && preview.ambiguous.length" class="mut" style="margin-top:6px">
-        يحتاج مراجعة ({{ num(preview.ambiguous.length) }}): {{ preview.ambiguous.map((x) => x.reqNo + ' — ' + (x.reason || '')).join('؛ ') }}
-      </div>
-      <div v-if="preview.skipped && preview.skipped.length" class="mut" style="margin-top:6px">
-        متخطَّى ({{ num(preview.skipped.length) }}): {{ preview.skipped.map((x) => (x.reqNo || '') + ' — ' + (x.reason || '')).join('؛ ') }}
-      </div>
-      <div style="margin-top:10px">
-        <button class="btn" :disabled="busy" @click="applyPreview(preview, previewSource)">تطبيق المعاينة (تأكيد بكتابة «تأكيد»)</button>
-      </div>
-    </div>
-    <p v-if="preview && !preview.ok" class="mut" style="color:var(--bad);margin-top:12px">{{ preview.error }}</p>
-
-    <!-- بانتظار المراجعة (وضع يدوي) -->
-    <div class="card" style="margin-top:12px" v-if="pending.length">
-      <h4 style="margin:0 0 6px">بانتظار المراجعة ({{ num(pending.length) }})</h4>
-      <p class="mut">التطبيق التلقائي متوقف — دي رسايل وصلت ولسه ما اتطبقتش. عاينها وطبقها من هنا.</p>
-      <button class="btn" :disabled="busy" @click="applyPending">معاينة وتطبيق الكل</button>
-    </div>
-
-    <!-- الكشوف -->
+    <!-- كشف الطلبات الملغاة -->
     <div class="card" style="margin-top:12px">
       <h4 style="margin:0 0 6px">طلبات ملغاة ({{ num(lists.cancelledCount) }})</h4>
-      <div v-if="!lists.cancelled.length" class="mut">لا توجد طلبات ملغاة.</div>
-      <div v-for="x in lists.cancelled" :key="x.reqNo + x.reqDate" style="padding:4px 0;border-top:1px solid var(--bd)">
-        طلب {{ x.reqNo }} · تاريخ الطلب {{ x.reqDate }} · {{ x.statusAr || 'تم الغاء الطلب' }}
+      <div v-if="!shownCancelled.length" class="mut">{{ q ? 'لا توجد طلبات ملغاة مطابقة للبحث.' : 'لا توجد طلبات ملغاة.' }}</div>
+      <div v-for="x in shownCancelled" :key="x.reqNo + x.reqDate" class="nosi-row">
+        <span class="nosi-av q">✕</span>
+        <div class="nosi-row-main">
+          <b>طلب رقم {{ x.reqNo }}</b>
+          <small>تاريخ الطلب {{ dmy(x.reqDate) }} · {{ x.statusAr || 'تم الغاء الطلب' }}</small>
+        </div>
+        <span class="tag r">ملغي</span>
       </div>
     </div>
-    <div class="card" style="margin-top:12px">
-      <h4 style="margin:0 0 6px">طلبات مش موجودة في أمان ({{ num(lists.unknownCount) }})</h4>
-      <div v-if="!lists.unknown.length" class="mut">لا توجد طلبات غير موجودة.</div>
-      <div v-for="x in lists.unknown" :key="x.reqNo + x.reqDate" style="padding:4px 0;border-top:1px solid var(--bd)">
-        طلب {{ x.reqNo }} · تاريخ الطلب {{ x.reqDate }} · {{ x.statusAr || '' }}
+  </div>
+
+  <!-- نافذة «ابحث وضيفه لموظف» — لا تُغلق بالضغط خارجها -->
+  <div v-if="picker" class="aman-ui ef-ov">
+    <div class="ef-box" style="width:min(560px,100%)">
+      <div class="ef-h">
+        <b>ابحث وضيفه لموظف</b>
+        <span class="ef-sub">طلب رقم {{ picker.item.reqNo }} · {{ picker.item.label }}</span>
+        <span class="ef-sp"></span>
+        <button class="ef-x" type="button" aria-label="إغلاق" @click="picker = null">×</button>
       </div>
-    </div>
-    <!-- أرقام تحتاج مراجعة (15.11.14) — قايمة دائمة من S.nosi.ambiguous:
-         أي رسالة مينفعش تتطبق بشكل قاطع (مكرر حقيقي أو دخول/خروج غير
-         محسوم) بتتسجل هنا وتفضل ظاهرة عبر الجلسات وبعد تطبيق
-         تصحيحات تانية — بلا اختفاء. -->
-    <div class="card" style="margin-top:12px">
-      <h4 style="margin:0 0 6px">أرقام تحتاج مراجعة ({{ num(lists.ambiguousCount) }})</h4>
-      <div v-if="!lists.ambiguous.length" class="mut">لا توجد أرقام تحتاج مراجعة.</div>
-      <div v-for="x in lists.ambiguous" :key="x.reqNo + x.reqDate + (x.status || '')" style="padding:4px 0;border-top:1px solid var(--bd)">
-        طلب {{ x.reqNo }} · تاريخ الطلب {{ x.reqDate }} · {{ x.statusAr || '' }} · {{ x.reason || '' }}
-        <div class="mut" v-if="x.employees && x.employees.length">{{ x.employees.map((e) => (e.name || '—') + (e.kind === 'in' ? ' (دخول)' : e.kind === 'out' ? ' (خروج)' : '')).join('، ') }}</div>
+      <div class="ef-b">
+        <div class="ef-mvk" style="margin:10px 0">
+          <label><input type="radio" value="in" v-model="picker.kind" /> طلب دخول</label>
+          <label><input type="radio" value="out" v-model="picker.kind" /> طلب خروج</label>
+        </div>
+        <input ref="pickerBox" v-model="picker.q" class="p-inputtext p-component ef-in" placeholder="ابحث باسم الموظف أو الرقم القومي أو رقم الملف..." />
+        <div v-if="!pickerEmps.length" class="mut" style="margin-top:10px">لا يوجد موظف مطابق — اكتب جزء من الاسم.</div>
+        <button v-for="e in pickerEmps" :key="e.id" type="button" class="nosi-pick" @click="assignTo(e)">
+          <span class="nosi-av">{{ initialOf(e.name) }}</span>
+          <span class="nosi-row-main"><b>{{ e.name || '—' }}</b><small>{{ pickerSub(e) }}</small></span>
+          <span class="tag w">ضيف الرقم هنا</span>
+        </button>
+        <p class="mut" style="margin-top:10px">الرقم وتاريخ الطلب هيتسجلوا عند الموظف، وحالة التأكيد هتتظبط من رسالة الهيئة اللي وصلت، والرقم هيتشال من بطاقة «أرقام تحتاج مراجعة» لوحده.</p>
+      </div>
+      <div class="ef-f2">
+        <button class="btn s" type="button" @click="picker = null">إلغاء</button>
       </div>
     </div>
   </div>
@@ -140,11 +243,13 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import Addons from './Addons.vue';
+import { dmy, dmyTs } from './core/util.js';
+import { normAr, digits, todayIso, dayDiff } from './core/lists.js';
 import {
   nosiCoreReady, nosiLists, nosiAuto, setNosiAuto, nosiLastScan,
   previewNosiMessages, applyNosiMessages, inspectNosiMessage,
   nosiSmsSupported, nosiSmsPermissions, requestNosiSmsPermissions,
-  scanNosiInbox, onNosiEvent, nosiPendingStored, takeNosiPending,
+  scanNosiInbox, onNosiEvent, nosiPendingStored, takeNosiPending, assignNosiReqToEmp,
 } from './core/nosi.js';
 
 const sms = ref({ supported: false, reason: '' });
@@ -161,6 +266,14 @@ const previewSource = ref(''); // 'inbox' | 'paste' | 'pending'
 const previewMessages = ref([]);
 const selected = ref(new Set());
 const pending = ref([]);
+const q = ref('');
+const ver = ref(0);
+const showAllMsgs = ref(false);
+const showAllReview = ref(false);
+const showAllPending = ref(false);
+const picker = ref(null); // { item, kind: 'in'|'out', q }
+const pasteBox = ref(null);
+const pickerBox = ref(null);
 let unsubEvent = null;
 
 const selectedCount = computed(() => selected.value.size);
@@ -178,6 +291,7 @@ function selectAll(on) {
 }
 
 function refresh() {
+  ver.value++;
   try { lists.value = nosiLists(); } catch (e) { /* لا شيء */ }
   try { autoApply.value = nosiAuto(); } catch (e) { /* لا شيء */ }
   try { lastScan.value = nosiLastScan(); } catch (e) { /* لا شيء */ }
@@ -286,6 +400,131 @@ function onNosiEventRefresh() {
   refresh();
   try { pending.value = nosiPendingStored(); } catch (e) { /* لا شيء */ }
 }
+
+
+// ---------- بطاقات Instinct: ملخص + آخر الرسائل + مراجعة + منتظرة ----------
+const emps = computed(() => { ver.value; try { return (typeof S !== 'undefined' && S && Array.isArray(S.emps)) ? S.emps : []; } catch (e) { return []; } });
+const empById = computed(() => new Map(emps.value.map((e) => [String(e.id), e])));
+const initialOf = (name) => String(name || '؟').trim().charAt(0) || '؟';
+function relDay(iso) {
+  const d = String(iso || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return d || '—';
+  const diff = -dayDiff(d, todayIso());
+  if (diff <= 0) return 'اليوم';
+  if (diff === 1) return 'أمس';
+  if (diff === 2) return 'منذ يومين';
+  if (diff < 30) return 'منذ ' + num(diff) + ' أيام';
+  return dmy(d);
+}
+const matchQ = (parts) => {
+  const needle = normAr(q.value);
+  if (!needle) return true;
+  const hay = normAr(parts.filter(Boolean).join(' '));
+  return hay.includes(needle) || digits(parts.join(' ')).includes(digits(q.value)) && !!digits(q.value);
+};
+const kindOfReq = (emp, reqNo, reqDate) => {
+  if (!emp) return '';
+  const inM = String(emp.reqIn || '').trim() === String(reqNo);
+  const outM = String(emp.reqOut || '').trim() === String(reqNo);
+  if (inM && outM) return emp.reqOutDate === reqDate && emp.reqInDate !== reqDate ? 'خروج' : 'دخول';
+  return inM ? 'دخول' : outM ? 'خروج' : '';
+};
+const STATUS_LABEL = { added: 'تأكيد دخول', completed: 'تأكيد خروج', review: 'قيد المراجعة', cancelled: 'إلغاء طلب', ununderstood: 'رسالة غير مفهومة' };
+function msgLabel(p, emp) {
+  const kind = kindOfReq(emp, p.reqNo, p.reqDate);
+  if (p.outcome === 'confirm' && kind) return 'تأكيد ' + kind;
+  if (p.outcome === 'problem') return 'قيد المراجعة' + (kind ? ' — ' + kind : '');
+  return STATUS_LABEL[p.status] || 'رسالة هيئة';
+}
+const OUTCOME_TAG = {
+  confirm: ['تم التأكيد', 'a'], problem: ['بها مشكلة', 'r'], ununderstood: ['غير مفهوم', 'w'],
+  cancelled: ['ملغي', 'r'], unknown: ['مش موجودة', 'w'], ambiguous: ['تحتاج مراجعة', 'w'],
+};
+const processedSorted = computed(() => (lists.value.processed || []).slice().reverse()
+  .sort((a, b) => String(b.at || b.reqDate || '').localeCompare(String(a.at || a.reqDate || ''))));
+const lastMsgs = computed(() => processedSorted.value.filter((p) => p.empId).map((p) => {
+  const emp = p.empId ? empById.value.get(String(p.empId)) : null;
+  const tag = OUTCOME_TAG[p.outcome] || ['معالَجة', ''];
+  return {
+    ...p, emp,
+    name: emp ? (emp.name || '—') : 'طلب رقم ' + p.reqNo,
+    initial: emp ? initialOf(emp.name) : '؟',
+    label: msgLabel(p, emp), tag: tag[0], tagCls: tag[1],
+  };
+}).filter((m) => matchQ([m.name, m.reqNo, m.emp && m.emp.nid, m.label])));
+const shownMsgs = computed(() => (showAllMsgs.value ? lastMsgs.value : lastMsgs.value.slice(0, 6)));
+
+// أرقام تحتاج مراجعة = الغامض + المش موجودة في أمان (الاتنين
+// بيتنقّوا تلقائياً أول ما الرقم يتضاف لموظف — pruneNosiReview).
+const reviewItems = computed(() => {
+  const amb = (lists.value.ambiguous || []).map((x) => ({ ...x, src: 'ambiguous', label: (STATUS_LABEL[x.status] || 'رسالة هيئة') + ' · غامض' }));
+  const unk = (lists.value.unknown || []).map((x) => ({ ...x, src: 'unknown', label: (STATUS_LABEL[x.status] || x.statusAr || 'رسالة هيئة') + ' · مش موجودة' }));
+  return [...amb, ...unk]
+    .sort((a, b) => String(b.at || b.reqDate || '').localeCompare(String(a.at || a.reqDate || '')))
+    .filter((x) => matchQ([x.reqNo, x.label, x.reason, (x.employees || []).map((e) => e.name).join(' ')]));
+});
+const shownReview = computed(() => (showAllReview.value ? reviewItems.value : reviewItems.value.slice(0, 6)));
+
+// طلبات بلا رسالة بعد: طلب دخول/خروج برقم وحالته لسه مش «تم التأكيد».
+const pendingReqsAll = computed(() => {
+  const out = [];
+  for (const e of emps.value) {
+    if (String(e.reqIn || '').trim() && e.inSt !== 'تم التأكيد') out.push({ empId: e.id, name: e.name || '—', nid: e.nid || '', initial: initialOf(e.name), kind: 'دخول', no: String(e.reqIn).trim(), date: e.reqInDate || '', st: e.inSt || 'بانتظار التأكيد' });
+    if (String(e.reqOut || '').trim() && e.outSt !== 'تم التأكيد') out.push({ empId: e.id, name: e.name || '—', nid: e.nid || '', initial: initialOf(e.name), kind: 'خروج', no: String(e.reqOut).trim(), date: e.reqOutDate || '', st: e.outSt || 'بانتظار التأكيد' });
+  }
+  return out.sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999')));
+});
+const pendingReqsList = computed(() => pendingReqsAll.value.filter((p) => matchQ([p.name, p.no, p.nid])));
+const shownPending = computed(() => (showAllPending.value ? pendingReqsList.value : pendingReqsList.value.slice(0, 6)));
+const shownCancelled = computed(() => (lists.value.cancelled || []).filter((x) => matchQ([x.reqNo, x.statusAr])));
+
+const summary = computed(() => {
+  const month = todayIso().slice(0, 7);
+  const inMonth = (lists.value.processed || []).filter((p) => String(p.at || '').slice(0, 7) === month);
+  return {
+    month: inMonth.length,
+    matched: inMonth.filter((p) => p.empId).length,
+    review: (lists.value.ambiguousCount || 0) + (lists.value.unknownCount || 0),
+    waiting: pendingReqsAll.value.length,
+    lastAt: processedSorted.value.length ? (processedSorted.value[0].at || processedSorted.value[0].reqDate || '') : '',
+  };
+});
+
+function goPaste() {
+  try { document.getElementById('nosi-paste')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { /* لا شيء */ }
+  setTimeout(() => { try { pasteBox.value?.focus(); } catch (e) { /* لا شيء */ } }, 350);
+}
+function openPicker(item) {
+  picker.value = { item, kind: item.status === 'completed' ? 'out' : 'in', q: '' };
+  setTimeout(() => { try { pickerBox.value?.focus(); } catch (e) { /* لا شيء */ } }, 50);
+}
+const pickerEmps = computed(() => {
+  if (!picker.value) return [];
+  const needle = normAr(picker.value.q);
+  const dig = digits(picker.value.q);
+  const list = !needle ? emps.value.slice(0, 8)
+    : emps.value.filter((e) => normAr([e.name, e.code, e.job].filter(Boolean).join(' ')).includes(needle)
+      || (dig && (digits(e.nid).includes(dig) || digits(e.insno).includes(dig) || String(e.code || '') === dig)));
+  return list.slice(0, 12);
+});
+function pickerSub(e) {
+  const cur = picker.value && picker.value.kind === 'out' ? e.reqOut : e.reqIn;
+  const bits = [];
+  if (e.code) bits.push('ملف ' + e.code);
+  if (e.job) bits.push(e.job);
+  bits.push(cur ? 'عنده طلب ' + (picker.value.kind === 'out' ? 'خروج' : 'دخول') + ' ' + cur : 'خانة طلب ' + (picker.value.kind === 'out' ? 'الخروج' : 'الدخول') + ' فاضية');
+  return bits.join(' · ');
+}
+function assignTo(e) {
+  if (!picker.value) return;
+  const item = picker.value.item;
+  const r = assignNosiReqToEmp(item, e.id, picker.value.kind);
+  if (!r.ok) { toast(r.error || 'تعذرت الإضافة'); return; }
+  picker.value = null;
+  refresh(); // التنقية بتشيل الرقم من بطاقة المراجعة تلقائياً
+  toast('اتضاف طلب ' + item.reqNo + ' لـ ' + (r.empName || e.name || 'الموظف') + (r.status ? ' — ' + r.status : '') + '، واتشال من أرقام تحتاج مراجعة');
+}
+
 
 onMounted(async () => {
   refresh();

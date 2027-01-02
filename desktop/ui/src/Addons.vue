@@ -5,6 +5,7 @@ import { ref, computed } from 'vue';
 import * as L from './core/lists.js';
 import { retireInfo } from './core/alerts.js';
 import * as ABS from './core/absence.js';
+import { dmy, my, dmyTs } from './core/util.js';
 
 const props = defineProps({ section: { type: String, default: 'dash' }, empId: { type: String, default: '' }, tab: { type: String, default: '' } });
 const ver = ref(0);
@@ -72,7 +73,7 @@ function archiveOld() {
 }
 function empPdf() {
   if (!sel.value) return; const e = sel.value;
-  const rows = [['الاسم', disp(e)], ['الشركة', cname(e.cid)], ['الوظيفة', e.job || '—'], ['الرقم التأميني', e.insno || '—'], ['الأجر', money(e.wage)], ['الالتحاق', e.start || '—'], ['الخروج', e.end || '—'], ['مدة التأمين', fm(L.serviceMonths(e)) + ' شهر'], ['طلب الدخول', (e.reqIn || '—') + ' ' + (e.inSt || '')], ['طلب الخروج', (e.reqOut || '—') + ' ' + (e.outSt || '')], ['المستندات', (e.docs || []).map((d) => d.kind || d.name || 'مستند').join('، ') || 'لا يوجد']];
+  const rows = [['الاسم', disp(e)], ['الشركة', cname(e.cid)], ['الوظيفة', e.job || '—'], ['الرقم التأميني', e.insno || '—'], ['الأجر', money(e.wage)], ['الالتحاق', dmy(e.start) || '—'], ['الخروج', dmy(e.end) || '—'], ['مدة التأمين', fm(L.serviceMonths(e)) + ' شهر'], ['طلب الدخول', (e.reqIn || '—') + ' ' + (e.inSt || '')], ['طلب الخروج', (e.reqOut || '—') + ' ' + (e.outSt || '')], ['المستندات', (e.docs || []).map((d) => d.kind || d.name || 'مستند').join('، ') || 'لا يوجد']];
   L.printHtml('ملف موظف — ' + disp(e), '<table>' + rows.filter((r) => r[1] && r[1] !== '—').map((r) => '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('') + '</table>', stampOn.value ? stampTxt.value : '');
 }
 function empCard() {
@@ -124,9 +125,9 @@ const compMap = computed(() => comps.value.map((c) => { const list = act.value.f
 const payMonths = computed(() => [...new Set((S.pay || []).map((b) => b.month))].sort());
 const payA = ref(''), payB = ref('');
 const payDiff = computed(() => (payA.value && payB.value ? L.comparePay(S.pay, payA.value, payB.value) : []));
-const exportComp = (c) => L.exportXlsx('شركة ' + c.name, ['الاسم', 'الوظيفة', 'الرقم التأميني', 'الأجر', 'الالتحاق', 'الحالة'], emps.value.filter((e) => e.cid === c.id).map((e) => [disp(e), e.job || '', e.insno || '', e.wage || 0, e.start || '', e.status === 'active' ? 'مؤمن عليه' : 'مستقيل']), 'تصدير شركة كاملة');
-const exportWeek = () => L.exportXlsx(L.getSet('reportName','') || 'طلبات الأسبوع المعلقة', ['الاسم', 'الشركة', 'النوع', 'رقم الطلب', 'التاريخ', 'موظف التأمينات', 'الحالة', 'العمر بالأيام'], pendWeek.value.map((p) => [disp(p.e), cname(p.e.cid), p.kind, p.no, p.date, p.kind === 'دخول' ? (p.e.reqInOfficer || '') : (p.e.reqOutOfficer || ''), p.st, p.age]));
-const exportLog = () => L.exportXlsx('سجل العمليات', ['الوقت', 'الإجراء', 'التفاصيل', 'المستخدم'], (S.log || []).map((x) => [new Date(x.t).toLocaleString('ar-EG'), x.a, x.d, x.u || '']));
+const exportComp = (c) => L.exportXlsx('شركة ' + c.name, ['الاسم', 'الوظيفة', 'الرقم التأميني', 'الأجر', 'الالتحاق', 'الحالة'], emps.value.filter((e) => e.cid === c.id).map((e) => [disp(e), e.job || '', e.insno || '', e.wage || 0, dmy(e.start), e.status === 'active' ? 'مؤمن عليه' : 'مستقيل']), 'تصدير شركة كاملة');
+const exportWeek = () => L.exportXlsx(L.getSet('reportName','') || 'طلبات الأسبوع المعلقة', ['الاسم', 'الشركة', 'النوع', 'رقم الطلب', 'التاريخ', 'موظف التأمينات', 'الحالة', 'العمر بالأيام'], pendWeek.value.map((p) => [disp(p.e), cname(p.e.cid), p.kind, p.no, dmy(p.date), p.kind === 'دخول' ? (p.e.reqInOfficer || '') : (p.e.reqOutOfficer || ''), p.st, p.age]));
+const exportLog = () => L.exportXlsx('سجل العمليات', ['الوقت', 'الإجراء', 'التفاصيل', 'المستخدم'], (S.log || []).map((x) => [dmyTs(x.t), x.a, x.d, x.u || '']));
 function exportIcs() {
   const ev = pend.value.map((p) => ({ date: p.date, title: 'طلب ' + p.kind + ' معلّق: ' + p.e.name + ' (' + p.no + ')' }));
   try { ABS.cases().filter((c) => !c.closed).forEach((c) => { const plan = ABS.planCase(c); (plan.steps || []).forEach((s) => ev.push({ date: s.date, title: 'انقطاع: ' + (s.label || 'إجراء') })); }); } catch (e) {}
@@ -232,9 +233,9 @@ const backupDue = computed(() => !lastBackup.value || -L.dayDiff(lastBackup.valu
           <button type="button" class="hc-row" @click="goPage('cars')"><span>تراخيص سيارات قريبة</span><span class="tag w">{{ num(carAlerts.length) }}</span></button>
           <button type="button" class="hc-row" @click="goPage('frm')"><span>قرب موعد نموذج 2</span><span class="tag" :class="form2Due ? 'w' : 'a'">{{ form2Due ? 'قريب' : 'لا' }}</span></button>
           <button type="button" class="hc-row" @click="goPage('req')"><span>طلبات معلقة من أسبوع</span><span class="tag r">{{ num(pendWeek.length) }}</span></button>
-          <div v-for="x in probation.slice(0, 2)" :key="'pr' + x.e.id" class="hc-sub"><button class="btn sm" @click="openEmp(x.e)">{{ disp(x.e) }}</button> نهاية اختبار/عقد {{ x.contract || x.end }}</div>
-          <div v-for="x in retireSoon.slice(0, 2)" :key="'rt' + x.e.id" class="hc-sub"><button class="btn sm" @click="openEmp(x.e)">{{ disp(x.e) }}</button> يبلغ سن المعاش {{ x.date }}</div>
-          <div v-for="c in carAlerts.slice(0, 2)" :key="'car' + c.plate + c.what" class="hc-sub"><button class="btn sm" @click="goPage('cars')">{{ c.what }} سيارة {{ c.plate }} ينتهي {{ c.date }} ({{ num(c.days) }} يوم)</button></div>
+          <div v-for="x in probation.slice(0, 2)" :key="'pr' + x.e.id" class="hc-sub"><button class="btn sm" @click="openEmp(x.e)">{{ disp(x.e) }}</button> نهاية اختبار/عقد {{ dmy(x.contract || x.end) }}</div>
+          <div v-for="x in retireSoon.slice(0, 2)" :key="'rt' + x.e.id" class="hc-sub"><button class="btn sm" @click="openEmp(x.e)">{{ disp(x.e) }}</button> يبلغ سن المعاش {{ dmy(x.date) }}</div>
+          <div v-for="c in carAlerts.slice(0, 2)" :key="'car' + c.plate + c.what" class="hc-sub"><button class="btn sm" @click="goPage('cars')">{{ c.what }} سيارة {{ c.plate }} ينتهي {{ dmy(c.date) }} ({{ num(c.days) }} يوم)</button></div>
           <p class="mut hc-note">شركات بلا حركة شهر: <button v-for="c in noMove" :key="c.id" class="btn sm" @click="goPage('comp')">{{ c.name }}</button><span v-if="!noMove.length">لا يوجد</span></p>
           <button type="button" class="btn hc-all" @click="openBell">عرض الكل</button>
         </div>
@@ -266,7 +267,7 @@ const backupDue = computed(() => !lastBackup.value || -L.dayDiff(lastBackup.valu
       <span>الأجر المحسوب {{ money(calc.wage) }} · حصة الموظف {{ money(calc.emp) }} · حصة الشركة {{ money(calc.er) }} · الإجمالي {{ money(calc.total) }}</span>
       <div><label>الشركة <select v-model="calcComp"><option value="">كل الشركات</option><option v-for="c in comps" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
       <label>الشهر <input type="month" v-model="calcMonth"></label>
-      <span>{{ num(compContrib.n) }} موظف · أجور {{ money(compContrib.w) }} · قاعدة {{ calc.rule ? calc.rule.from : '' }} · إجمالي اشتراكات {{ money(compContrib.total) }}</span></div>
+      <span>{{ num(compContrib.n) }} موظف · أجور {{ money(compContrib.w) }} · قاعدة {{ calc.rule ? dmy(calc.rule.from) : '' }} · إجمالي اشتراكات {{ money(compContrib.total) }}</span></div>
     </div>
 
     <div v-if="props.section === 'empfile' && sel && props.tab === 'data'" class="card mt">
@@ -302,7 +303,7 @@ const backupDue = computed(() => !lastBackup.value || -L.dayDiff(lastBackup.valu
 
     <div v-if="props.section === 'empfile' && sel && props.tab === 'tl'" class="card mt">
       <h4>سجل تعديلات الموظف</h4>
-      <div v-for="(x, i) in selLog" :key="i" class="mut">{{ new Date(x.t).toLocaleString('ar-EG') }} — {{ x.a }}: {{ x.d }}</div>
+      <div v-for="(x, i) in selLog" :key="i" class="mut">{{ dmyTs(x.t) }} — {{ x.a }}: {{ x.d }}</div>
       <p v-if="!selLog.length" class="mut">لا تعديلات مسجلة.</p>
     </div>
 
@@ -338,8 +339,8 @@ const backupDue = computed(() => !lastBackup.value || -L.dayDiff(lastBackup.valu
         <b>{{ x.c.name }}</b> — {{ num(x.n) }} مؤمن عليه — أجور {{ money(x.wages) }}
         <button class="btn sm" @click="exportComp(x.c)">تصدير الشركة كاملة Excel</button>
       </div>
-      <label v-if="props.section === 'rec'">كشف أول <select v-model="payA"><option value="">اختر</option><option v-for="m in payMonths" :key="m">{{ m }}</option></select></label>
-      <label v-if="props.section === 'rec'">كشف تاني <select v-model="payB"><option value="">اختر</option><option v-for="m in payMonths" :key="m">{{ m }}</option></select></label>
+      <label v-if="props.section === 'rec'">كشف أول <select v-model="payA"><option value="">اختر</option><option v-for="m in payMonths" :key="m" :value="m">{{ my(m) }}</option></select></label>
+      <label v-if="props.section === 'rec'">كشف تاني <select v-model="payB"><option value="">اختر</option><option v-for="m in payMonths" :key="m" :value="m">{{ my(m) }}</option></select></label>
       <div v-for="(r, i) in payDiff.slice(0, 30)" :key="i" class="mut">{{ r.type }} — {{ present ? 'موظف' : r.name }} — {{ money(r.wage) }}<span v-if="r.wage2"> ← {{ money(r.wage2) }}</span></div>
     </div>
 
@@ -378,6 +379,6 @@ const backupDue = computed(() => !lastBackup.value || -L.dayDiff(lastBackup.valu
     <div v-if="props.section === 'req'" class="card mt"><h4>طلبات الأسبوع المعلّقة</h4><p class="mut">{{ num(pendWeek.length) }} طلب معلّق من أسبوع أو أكتر</p><button class="btn sm" @click="exportWeek">تصدير طلبات الأسبوع المعلّقة Excel بهوية أمان</button></div>
     <div v-if="props.section === 'log'" class="card mt"><h4>تصدير السجل</h4><button class="btn sm" @click="exportLog">تصدير سجل العمليات Excel بهوية أمان</button></div>
     <div v-if="props.section === 'abs'" class="card mt"><h4>تقويم الإجراءات</h4><button class="btn sm" @click="exportIcs">تصدير تقويم إجراءات الانقطاع والطلبات المعلّقة</button></div>
-    <div v-if="props.section === 'cars'" class="card mt"><h4>تنبيهات تراخيص السيارات</h4><label>تنبيه قبل (يوم) <input type="number" v-model.number="alertDays" style="width:80px"></label> <button class="btn sm" @click="saveVisual">حفظ مدة التنبيه</button><div v-for="c in carAlerts" :key="c.plate + c.what" class="mut">{{ c.what }} سيارة {{ c.plate }} ينتهي {{ c.date }} ({{ num(c.days) }} يوم)</div><p v-if="!carAlerts.length" class="mut">لا تراخيص قربت تنتهي في المدة دي.</p></div>
+    <div v-if="props.section === 'cars'" class="card mt"><h4>تنبيهات تراخيص السيارات</h4><label>تنبيه قبل (يوم) <input type="number" v-model.number="alertDays" style="width:80px"></label> <button class="btn sm" @click="saveVisual">حفظ مدة التنبيه</button><div v-for="c in carAlerts" :key="c.plate + c.what" class="mut">{{ c.what }} سيارة {{ c.plate }} ينتهي {{ dmy(c.date) }} ({{ num(c.days) }} يوم)</div><p v-if="!carAlerts.length" class="mut">لا تراخيص قربت تنتهي في المدة دي.</p></div>
   </div>
 </template>
