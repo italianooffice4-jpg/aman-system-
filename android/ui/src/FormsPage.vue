@@ -424,6 +424,8 @@ async function onImport(ev) {
       }
       const dataUrl = html ? '' : await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); });
       lib().push({ id: uid(), name, cat: '', kind: 'excel', html, dataUrl });
+    } else if (ext === 'doc') {
+      return toast('الملف بصيغة Word القديمة (.doc) — افتحه في Word واحفظه .docx ثم استورده');
     } else {
       return toast('الصيغة دي مش مدعومة، استورد Word (.docx) أو PDF أو Excel');
     }
@@ -439,7 +441,7 @@ defineExpose({ refresh: bump });
   <div class="card aman-ui noprint">
     <div class="emp-head">
       <h2>مكتبة النماذج</h2><span class="ef-sp"></span>
-      <label class="btn sm" style="cursor:pointer">استيراد نموذج<input type="file" accept=".docx,.pdf,.xlsx,.xls" hidden @change="onImport" /></label>
+      <label class="btn sm" style="cursor:pointer">استيراد نموذج<input type="file" accept=".docx,.doc,.pdf,.xlsx,.xls" hidden @change="onImport" /></label>
       <button type="button" class="btn sm" @click="openNew">+ نموذج جديد</button>
     </div>
     <div class="tb">

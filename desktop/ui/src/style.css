@@ -458,7 +458,8 @@ html[data-theme="dark"] .aman-ui .nosi-title h2{color:#F4B400}
 .aman-ui .nosi-paste-btn{flex:none;background:#F4B400;color:#0B2D5B;border:0;border-radius:12px;padding:12px 20px;font:inherit;font-weight:800;cursor:pointer}
 .aman-ui .nosi-paste-btn:hover{filter:brightness(1.06)}
 .aman-ui .nosi-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px;margin-bottom:14px}
-.aman-ui .nosi-kpi{display:flex;align-items:center;gap:14px;padding:16px}
+.aman-ui .nosi-kpi{display:flex;align-items:center;gap:14px;padding:16px;font:inherit;color:inherit;text-align:start;cursor:pointer;width:100%}
+.aman-ui .nosi-kpi.on{border-color:#F4B400;box-shadow:inset 0 0 0 1px #F4B400}
 .aman-ui .nosi-kpi b{display:block;font-size:30px;line-height:1.1;color:#0B2D5B}
 html[data-theme="dark"] .aman-ui .nosi-kpi b{color:var(--tx)}
 .aman-ui .nosi-kpi span{display:block;color:var(--mut);font-size:13px}
@@ -498,4 +499,6 @@ html[data-theme="dark"] .aman-ui .nosi-av.q{color:#F4B400}
 .aman-ui .nosi-empty{padding:14px 0}
 .aman-ui .nosi-all{width:100%;margin-top:10px}
 .aman-ui .nosi-pick{display:flex;align-items:center;gap:12px;width:100%;text-align:start;font:inherit;color:inherit;background:none;border:0;border-top:1px solid var(--bd);padding:10px 4px;cursor:pointer}
+.aman-ui .nosi-open{background:none;border:0;font:inherit;color:inherit;cursor:pointer;padding:0}
+.aman-ui .nosi-open:hover b{color:var(--pri)}
 .aman-ui .nosi-pick:hover{background:color-mix(in srgb,#F4B400 10%,transparent)}

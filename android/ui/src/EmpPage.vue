@@ -15,6 +15,8 @@ import { getAdv, setAdv, distinctJobs } from './core/search.js';
 import { listViews, saveView, removeView } from './core/prefs.js';
 import { settlements, settleCalc, migrateSettlements, saveSettlement, deleteSettlement } from './core/settlement.js';
 import { printHtml } from './core/lists.js';
+import { host } from './core/host.js';
+import { parseDataSheet } from './core/datasheet.js';
 import { upload as docUpload, listOf as docsOf, remove as docRemove } from './core/docs.js';
 
 const ver = ref(0);
@@ -151,6 +153,15 @@ const cfSev = s => (s === CFS[1] ? 'success' : s === CFS[0] ? 'warn' : s === CFS
 const rowClass = r => (r.active ? '' : 'row-out');
 
 /* ---------- ربط الدوال القديمة ---------- */
+const sheetInput = ref(null);
+const onSheet = async (ev) => {
+  const file = ev.target.files && ev.target.files[0]; ev.target.value = '';
+  if (!file) return;
+  const r = parseDataSheet(await file.text(), S.companies);
+  if (r.error) return toast(r.error);
+  if (!host.openEmpForm) return toast('شاشة الموظف مش جاهزة دلوقتي');
+  host.openEmpForm('', { prefill: r.prefill, sheetPhoto: r.photo, sheetKind: r.docKind });
+};
 const L = {
   prof: id => prof(id), form: id => frmFor(id), docs: id => docs(id), edit: id => editE(id),
   toggle: id => toggle(id), del: id => delE(id), cf: id => cfEdit(id),
@@ -260,10 +271,12 @@ defineExpose({ refresh });
           <button type="button" @click="togglePanel('views')">العروض المحفوظة<template v-if="views.length"> ({{ views.length }})</template></button>
           <button type="button" @click="L.sortFn">ترتيب الملفات</button>
           <button type="button" @click="L.bulk">حالة التأكيد للمعروض</button>
+          <button type="button" @click="sheetInput && sheetInput.click()">تسجيل من ورقة بيانات</button>
           <button type="button" @click="L.old">الشكل القديم</button>
         </div>
       </details>
       <Button size="small" label="+ إضافة موظف" @click="L.add" />
+      <input ref="sheetInput" type="file" accept=".json,application/json" hidden @change="onSheet" />
     </div>
     <div class="emp-stats">
       <button type="button" class="emp-stat" :class="{ on: st === 'active' }" title="عرض المؤمن عليهم فقط" @click="statFilter('active')"><small>المؤمن عليهم · {{ stats.scope }}</small><b class="g">{{ num(stats.active) }}</b></button>
@@ -448,27 +461,51 @@ defineExpose({ refresh });
           <button type="button" class="ff-tab" :class="{ on: settleTab === 'docs' }" @click="settleTab = 'docs'">المستندات ({{ num(settleDocs.length) }})</button>
         </div>
         <div class="ef-b">
-          <div v-if="settleTab === 'data'">
-            <div class="mut2">الشركة: {{ settleCard.company }} · أجر الاشتراك: {{ money(settleCard.wage) }} · الأجر الشامل: {{ money(settleCard.total || Math.round(settleCard.wage * 1.3 / 10) * 10) }}</div>
-            <div class="mut2">الدخول: <span v-html="dateH(settleCard.start)"></span> · الخروج: <span v-html="dateH(settleCard.end)"></span></div>
-            <div class="mut2">دخل في تفتيشة بتاريخ: <template v-if="settleCard.inspDate"><span v-html="dateH(settleCard.inspDate)"></span></template><template v-else>غير مسجل — عدّل الحالة وأضف تاريخ التفتيشة</template></div>
-            <div class="mut2">شهر واحد على الشركة: <b>{{ money2(settleCard.calc.t) }}</b> (حصة عامل {{ money2(settleCard.calc.a) }} + حصة شركة {{ money2(settleCard.calc.b) }})</div>
+          <div v-if="settleTab === 'data'" class="ff-sections">
+            <section class="ff-sec wage">
+              <h4>الأجر وقيمة التسوية</h4>
+              <div class="ff-row"><span>شهر واحد على الشركة</span><b>{{ money2(settleCard.calc.t) }}</b></div>
+              <div class="ff-row"><span>حصة العامل</span><b>{{ money2(settleCard.calc.a) }}</b></div>
+              <div class="ff-row"><span>حصة الشركة</span><b>{{ money2(settleCard.calc.b) }}</b></div>
+              <div class="ff-row"><span>أجر الاشتراك</span><b>{{ money(settleCard.wage) }}</b></div>
+              <div class="ff-row"><span>الأجر الشامل</span><b>{{ money(settleCard.total || Math.round(settleCard.wage * 1.3 / 10) * 10) }}</b></div>
+            </section>
+            <section class="ff-sec">
+              <h4>بيانات الحالة</h4>
+              <div class="ff-row"><span>الشركة</span><b>{{ settleCard.company }}</b></div>
+              <div class="ff-row"><span>الدخول</span><b v-html="dateH(settleCard.start)"></b></div>
+              <div class="ff-row"><span>الخروج</span><b v-html="dateH(settleCard.end)"></b></div>
+              <div class="ff-row"><span>دخل في تفتيشة بتاريخ</span><b v-if="settleCard.inspDate" v-html="dateH(settleCard.inspDate)"></b><b v-else>غير مسجل — عدّل الحالة وأضف تاريخ التفتيشة</b></div>
+            </section>
           </div>
           <div v-else-if="settleTab === 'tl'">
-            <div class="mut2">السجل الزمني — {{ num(settlePeriods.length) }} فترة:</div>
-            <div v-for="p in settlePeriods" :key="p.id" class="mut2">· دخول <span v-html="dateH(p.start)"></span> · خروج <span v-html="dateH(p.end)"></span> · تفتيشة <template v-if="p.inspDate"><span v-html="dateH(p.inspDate)"></span></template><template v-else>غير مسجلة</template> · {{ p.company }} · شهر واحد على الشركة {{ money2(p.calc.t) }}</div>
+            <h4 class="ef-sec">السجل الزمني — {{ num(settlePeriods.length) }} فترة</h4>
+            <div class="ff-tl">
+              <div v-for="p in settlePeriods" :key="p.id" class="ff-ev t-hire">
+                <b>دخول <span v-html="dateH(p.start)"></span> · خروج <span v-html="dateH(p.end)"></span></b>
+                <div class="ff-det">تفتيشة <template v-if="p.inspDate"><span v-html="dateH(p.inspDate)"></span></template><template v-else>غير مسجلة</template> · {{ p.company }} · شهر واحد على الشركة {{ money2(p.calc.t) }}</div>
+              </div>
+            </div>
           </div>
           <div v-else>
             <p v-if="!settleDocs.length" class="mut2">لا مستندات بعد — ارفع صور استمارتي الدخول والخروج.</p>
-            <div v-for="d in settleDocs" :key="d.id" class="dp-r"><span class="dp-t">{{ d.kind || 'أخرى' }} · {{ d.name }}</span><button type="button" class="dp-b" @click="settleDocDel(d.id)">حذف</button></div>
-            <div class="mut2">استمارة الدخول: <label>اختيار ملف <input type="file" accept="image/*,.pdf" multiple @change="settleDocUp('التحاق', $event)" /></label>
-              <button type="button" class="dp-b" @click="settleScan('card', 'in', 'flat')">مسح ضوئي</button>
-              <button type="button" class="dp-b" @click="settleScan('card', 'in', 'adf')">تغذية تلقائية</button>
-              <button type="button" class="dp-b" @click="settleLatest('card', 'in')">جلب آخر مسح</button></div>
-            <div class="mut2">استمارة الخروج: <label>اختيار ملف <input type="file" accept="image/*,.pdf" multiple @change="settleDocUp('استقالة', $event)" /></label>
-              <button type="button" class="dp-b" @click="settleScan('card', 'out', 'flat')">مسح ضوئي</button>
-              <button type="button" class="dp-b" @click="settleScan('card', 'out', 'adf')">تغذية تلقائية</button>
-              <button type="button" class="dp-b" @click="settleLatest('card', 'out')">جلب آخر مسح</button></div>
+            <div v-for="d in settleDocs" :key="d.id" class="ff-note"><div class="ff-row"><span><b>{{ d.kind || 'أخرى' }}</b> · {{ d.name }}</span><button type="button" class="dp-b" @click="settleDocDel(d.id)">حذف</button></div></div>
+            <div class="ff-sections">
+              <section class="ff-sec">
+                <h4>استمارة الدخول</h4>
+                <label>اختيار ملف <input type="file" accept="image/*,.pdf" multiple @change="settleDocUp('التحاق', $event)" /></label>
+                <div class="ef-scan"><button type="button" class="btn s sm" @click="settleScan('card', 'in', 'flat')">مسح ضوئي</button>
+                  <button type="button" class="btn s sm" @click="settleScan('card', 'in', 'adf')">تغذية تلقائية</button>
+                  <button type="button" class="btn s sm" @click="settleLatest('card', 'in')">جلب آخر مسح</button></div>
+              </section>
+              <section class="ff-sec">
+                <h4>استمارة الخروج</h4>
+                <label>اختيار ملف <input type="file" accept="image/*,.pdf" multiple @change="settleDocUp('استقالة', $event)" /></label>
+                <div class="ef-scan"><button type="button" class="btn s sm" @click="settleScan('card', 'out', 'flat')">مسح ضوئي</button>
+                  <button type="button" class="btn s sm" @click="settleScan('card', 'out', 'adf')">تغذية تلقائية</button>
+                  <button type="button" class="btn s sm" @click="settleLatest('card', 'out')">جلب آخر مسح</button></div>
+              </section>
+            </div>
           </div>
         </div>
         <div class="ef-f2">

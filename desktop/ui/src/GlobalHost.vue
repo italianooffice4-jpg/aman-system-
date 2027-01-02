@@ -17,7 +17,7 @@ import { markAllRead } from './core/notify.js';
 // تطبيق Vue صغير دائم التركيب خارج #view: الإشعارات (51)، الجرس (52)، البحث السريع (46/48)، الاختصارات (84).
 const bellOpen = ref(false), helpOpen = ref(false), searchOpen = ref(false), seq = ref(false), sumOpen = ref(false);
 // المرحلة 3: نموذج الموظف (EmpForm) وملفه (EmpFile). أي خطأ داخلهما يُغلقهما ويفتح الشكل القديم دون تعطيل باقي الواجهة.
-const formS = reactive({ open: false, id: '', reqId: '', prefill: null, inspConv: false, onSaved: null });
+const formS = reactive({ open: false, id: '', reqId: '', prefill: null, inspConv: false, onSaved: null, sheetPhoto: null, sheetKind: '' });
 const fileS = reactive({ open: false, id: '', tab: 'data' });
 const docS = reactive({ open: false, id: '' });
 const repS = ref(null);
@@ -25,7 +25,7 @@ const legacyFns = () => window.amanLegacy || {};
 function openDocs(id) { formS.open = false; fileS.open = false; try { if (window.a9 && a9.ctx) a9.ctx.emp = id; SC = []; } catch (e) { /* لا شيء */ } Object.assign(docS, { open: true, id }); }
 function docsLegacy() { const id = docS.id; docS.open = false; try { const l = legacyFns(); if (l.docs) l.docs(id); } catch (e) { console.error('[AmanUI]', e); } }
 function openReport(spec) { repS.value = typeof spec === 'string' ? ((window.amanReports && window.amanReports.get(spec)) || null) : spec; }
-function openForm(id, o) { fileS.open = false; Object.assign(formS, { open: true, id: id || '', reqId: (o && o.reqId) || '', prefill: (o && o.prefill) || null, inspConv: !!(o && o.inspConv), onSaved: (o && o.onSaved) || null }); }
+function openForm(id, o) { fileS.open = false; Object.assign(formS, { open: true, id: id || '', reqId: (o && o.reqId) || '', prefill: (o && o.prefill) || null, inspConv: !!(o && o.inspConv), onSaved: (o && o.onSaved) || null, sheetPhoto: (o && o.sheetPhoto) || null, sheetKind: (o && o.sheetKind) || '' }); }
 function openFile(id, tab) { formS.open = false; Object.assign(fileS, { open: true, id, tab: tab || 'data' }); }
 function formLegacy() { const { id, reqId } = formS; formS.open = false; const l = legacyFns(); try { if (reqId && l.regQ) l.regQ(reqId); else if (l.editE) l.editE(id || undefined); } catch (e) { console.error('[AmanUI]', e); } }
 function fileLegacy() { const id = fileS.id; fileS.open = false; try { const l = legacyFns(); if (l.prof) l.prof(id); } catch (e) { console.error('[AmanUI]', e); } }
@@ -93,7 +93,7 @@ onBeforeUnmount(() => {
   <QuickSearch :open="searchOpen" @close="searchOpen = false" />
   <ShortcutsHelp :open="helpOpen" @close="helpOpen = false" />
   <DailySummary :open="sumOpen" @close="sumOpen = false" />
-  <EmpForm :open="formS.open" :emp-id="formS.id" :req-id="formS.reqId" :prefill="formS.prefill" :insp-conv="formS.inspConv" @close="formS.open = false" @saved="(emp) => { if (formS.onSaved) formS.onSaved(emp); }" @legacy="formLegacy" />
+  <EmpForm :open="formS.open" :emp-id="formS.id" :req-id="formS.reqId" :prefill="formS.prefill" :insp-conv="formS.inspConv" :sheet-photo="formS.sheetPhoto" :sheet-kind="formS.sheetKind" @close="formS.open = false" @saved="(emp) => { if (formS.onSaved) formS.onSaved(emp); }" @legacy="formLegacy" />
   <EmpFile :open="fileS.open" :emp-id="fileS.id" :tab="fileS.tab" @close="fileS.open = false" @edit="fileEdit" @legacy="fileLegacy" />
   <DocsGallery :open="docS.open" :emp-id="docS.id" @close="docS.open = false" @legacy="docsLegacy" />
   <ReportDialog :spec="repS" @close="repS = null" />

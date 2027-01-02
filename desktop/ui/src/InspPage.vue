@@ -96,7 +96,7 @@ const TABS = [
   { k: 'remaining', l: 'لسه وواقف على إيه' },
   { k: 'log', l: 'السجل' },
 ];
-function openInsp(x, t) { runMaintenance(true); selId.value = x.id; tab.value = t || 'names'; pickedNames.value = []; }
+function openInsp(x, t) { runMaintenance(true); selId.value = x.id; tab.value = t || 'names'; pickedNames.value = []; openCards.value = []; }
 function closeWin() { selId.value = ''; }
 function onEsc(e) { if (e.key === 'Escape' && selId.value) closeWin(); }
 onMounted(() => { runMaintenance(true); window.addEventListener('keydown', onEsc); });
@@ -147,6 +147,8 @@ function enterNext(e) {
 // أسماء المفتش
 const newName = ref({ name: '', dept: '', nid: '', wage: '' });
 const pickedNames = ref([]);
+const openCards = ref([]);
+const toggleCard = (id) => { openCards.value = openCards.value.includes(id) ? openCards.value.filter((x) => x !== id) : [...openCards.value, id]; };
 const sharedReq = ref({ date: '', officer: '' });
 function addName() {
   if (!sel.value || !newName.value.name.trim()) return toast('اكتب الاسم');
@@ -389,10 +391,10 @@ const setLines = (obj, key, v) => { obj[key] = v.split('\n').map((s) => s.trim()
           </div>
 
           <div class="grid k4">
-            <div class="card kpi"><div><b>{{ stats(sel).total }}</b><span>كل الأسماء</span></div></div>
-            <div class="card kpi"><div><b>{{ stats(sel).registered }}</b><span>اتسجلوا موظفين</span></div></div>
-            <div class="card kpi"><div><b>{{ stats(sel).remaining }}</b><span>لسه ما اتسجلوش</span></div></div>
-            <div class="card kpi"><div><b>{{ stats(sel).disputed }}</b><span>مناقضة</span></div></div>
+            <button type="button" class="card kpi insp-kpi" :class="{ on: tab === 'names' }" @click="tab = 'names'"><div><b>{{ stats(sel).total }}</b><span>كل الأسماء</span></div></button>
+            <button type="button" class="card kpi insp-kpi" :class="{ on: tab === 'registered' }" @click="tab = 'registered'"><div><b>{{ stats(sel).registered }}</b><span>اتسجلوا موظفين</span></div></button>
+            <button type="button" class="card kpi insp-kpi" :class="{ on: tab === 'remaining' }" @click="tab = 'remaining'"><div><b>{{ stats(sel).remaining }}</b><span>لسه ما اتسجلوش</span></div></button>
+            <button type="button" class="card kpi insp-kpi" :class="{ on: tab === 'remaining' && stats(sel).disputed }" @click="tab = 'remaining'"><div><b>{{ stats(sel).disputed }}</b><span>مناقضة</span></div></button>
           </div>
 
           <!-- تبويب الأسماء -->
@@ -424,6 +426,10 @@ const setLines = (obj, key, v) => { obj[key] = v.split('\n').map((s) => s.trim()
                 <div class="mut">{{ blocker(n) }}</div>
                 <span v-if="findExisting(n).emp" class="tag a">مسجل موظف أصلًا في {{ cname(findExisting(n).emp.cid) }} — التحويل هيفتح ملفه الأصلي</span>
                 <span v-else-if="findExisting(n).conflict" class="tag r">الرقم القومي والتأميني لموظفين مختلفين</span>
+                <div class="insp-card-f"><span></span>
+                  <button type="button" class="btn s sm" :aria-expanded="openCards.includes(n.id)" @click="toggleCard(n.id)">{{ openCards.includes(n.id) ? 'إغلاق البطاقة' : 'فتح البطاقة' }}</button>
+                </div>
+                <template v-if="openCards.includes(n.id)">
                 <div class="ef-g" style="margin-top:8px" @keydown.enter="enterNext">
                   <div class="ef-f"><label>الاسم</label><input v-model="n.name" class="p-inputtext p-component ef-in" @change="commit('اتعدل الاسم')" /></div>
                   <div class="ef-f"><label>القسم / الوظيفة</label><input v-model="n.dept" class="p-inputtext p-component ef-in" @change="commit()" /></div>
@@ -454,6 +460,7 @@ const setLines = (obj, key, v) => { obj[key] = v.split('\n').map((s) => s.trim()
                   <div class="ef-f"><label>قيمة الشهر المدفوع</label><input v-model.number="n.settle.amount" type="number" class="p-inputtext p-component ef-in" @change="commit()" /></div>
                   <div class="ef-f full"><label>ملاحظة الظرف الخاص</label><input v-model="n.settle.note" class="p-inputtext p-component ef-in" @change="commit()" /></div>
                 </div>
+                </template>
               </div>
             </div>
           </div>
@@ -595,7 +602,7 @@ const setLines = (obj, key, v) => { obj[key] = v.split('\n').map((s) => s.trim()
 </template>
 
 <style scoped>
-.insp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
+.insp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; align-items: start; }
 .insp-card { background: var(--card); border: 1px solid var(--bd); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 6px; }
 .insp-card.disputed { border-inline-start: 4px solid #dc2626; background: #dc26260d; }
 .insp-card-h { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
@@ -610,7 +617,10 @@ const setLines = (obj, key, v) => { obj[key] = v.split('\n').map((s) => s.trim()
 .insp-bar { height: 6px; border-radius: 4px; background: var(--bd); overflow: hidden; }
 .insp-bar i { display: block; height: 100%; background: var(--pri); border-radius: 4px; }
 .insp-pin { border: 1px dashed var(--warn, #d97706); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
-.insp-ov { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); z-index: 900; overflow-y: auto; padding: 18px 12px; }
+/* تحت طبقة ملف/نموذج الموظف (.ef-ov عند 39) عشان «فتح الملف» من تبويباتها يظهر فوقها */
+.insp-ov { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); z-index: 38; overflow-y: auto; padding: 18px 12px; }
+.insp-kpi { font: inherit; color: inherit; text-align: inherit; cursor: pointer; width: 100%; }
+.insp-kpi.on { border-color: var(--pri); box-shadow: inset 0 0 0 1px var(--pri); }
 .insp-win { max-width: 1180px; margin: 0 auto; background: var(--bg); border: 1px solid var(--bd); border-radius: 18px; padding: 18px; color: var(--tx); }
 .insp-win-h { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
 .insp-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }

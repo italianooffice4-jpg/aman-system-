@@ -11,7 +11,7 @@ import {
   maskDate, isoToDmy, dig, parseDate, LABELS, extraFields, rtypes, DOC_KINDS
 } from './core/empform.js';
 
-const props = defineProps({ open: Boolean, empId: { type: String, default: '' }, reqId: { type: String, default: '' }, prefill: { type: Object, default: null }, inspConv: { type: Boolean, default: false } });
+const props = defineProps({ open: Boolean, empId: { type: String, default: '' }, reqId: { type: String, default: '' }, prefill: { type: Object, default: null }, inspConv: { type: Boolean, default: false }, sheetPhoto: { type: Object, default: null }, sheetKind: { type: String, default: '' } });
 const emit = defineEmits(['close', 'legacy', 'saved']);
 
 const L = LABELS();
@@ -72,7 +72,7 @@ const changes = computed(() => diffModel(orig.value, m, rs.value, isNew.value, s
 const docsExisting = computed(() => (orig.value.docs || []).map(d => ({ ...d, gone: removed.value.includes(d.id) })));
 const warnList = computed(() => Object.keys(warns.value).map(k => (L[k] || (k === 'moveDate' ? 'تاريخ الانتقال' : k)) + ': ' + warns.value[k]));
 const retireTxt = computed(() => (nid.value.state !== 'ok' ? '' : nid.value.retired ? 'بلغ السن' : 'بعد نحو ' + fm(Math.max(nid.value.monthsLeft, 0)) + ' شهر'));
-const title = computed(() => (newPeriod.value ? 'فترة جديدة في ملف الموظف الأصلي' : localId.value ? 'ملف الموظف الأصلي (مسجل أصلًا)' : props.prefill && props.empId ? 'ربط اسم التفتيش بالموظف الموجود' : props.prefill ? 'إكمال بيانات موظف من التفتيش' : props.reqId ? 'تسجيل موظف من طلب دخول' : isNew.value ? 'موظف جديد' : 'تعديل موظف'));
+const title = computed(() => (newPeriod.value ? 'فترة جديدة في ملف الموظف الأصلي' : localId.value ? 'ملف الموظف الأصلي (مسجل أصلًا)' : props.prefill && props.empId ? 'ربط اسم التفتيش بالموظف الموجود' : props.sheetPhoto || props.sheetKind ? 'تسجيل من ورقة بيانات' : props.prefill ? 'إكمال بيانات موظف من التفتيش' : props.reqId ? 'تسجيل موظف من طلب دخول' : isNew.value ? 'موظف جديد' : 'تعديل موظف'));
 
 /* دوال تعرض بيانات البرنامج القديم داخل القالب (القالب لا يرى المتغيرات العامة مباشرة) */
 const money = n => mny(n);
@@ -198,7 +198,17 @@ function init() {
   Object.keys(serverErr).forEach((k) => { delete serverErr[k]; });
   formErr.value = ''; attempted.value = false; step.value = 'form'; confirmClose.value = false; busy.value = false;
   picked.value = []; removed.value = []; acOpen.value = false; acIdx.value = -1;
-  docKind.value = rs.value ? 'استقالة' : 'التحاق';
+  docKind.value = props.sheetKind || (rs.value ? 'استقالة' : 'التحاق');
+  // صورة الاستمارة جاية مع ورقة البيانات: تتجهز ملفًا مرفقًا يترفع مع الحفظ
+  if (props.sheetPhoto && props.sheetPhoto.dataUrl) {
+    try {
+      const [head, b64] = props.sheetPhoto.dataUrl.split(',');
+      const mime = (head.match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
+      const bin = atob(b64); const buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      picked.value = [new File([buf], props.sheetPhoto.name || 'استمارة.jpg', { type: mime })];
+    } catch (e) { /* صورة تالفة: التسجيل يكمل بلا مرفق */ }
+  }
   reviewPref.value = getForm().review;
   resetSC();
   snap.value = newPeriod.value ? '' : JSON.stringify(m);

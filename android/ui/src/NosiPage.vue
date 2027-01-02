@@ -29,46 +29,47 @@
 
     <!-- بطاقات الملخص -->
     <div class="nosi-sum">
-      <div class="card nosi-kpi">
+      <button type="button" class="card nosi-kpi" :class="{ on: kpiView === 'month' }" :aria-pressed="kpiView === 'month'" @click="goKpi('month')">
         <span class="nosi-ic g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg></span>
         <div><b>{{ num(summary.month) }}</b><span>رسالة هذا الشهر</span><small class="g" v-if="summary.lastAt">آخرها {{ relDay(summary.lastAt) }}</small><small v-else>لسه ما وصلتش رسائل الشهر ده</small></div>
-      </div>
-      <div class="card nosi-kpi">
+      </button>
+      <button type="button" class="card nosi-kpi" :class="{ on: kpiView === 'matched' }" :aria-pressed="kpiView === 'matched'" @click="goKpi('matched')">
         <span class="nosi-ic n"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z" /><path d="m9 12 2 2 4-4" /></svg></span>
         <div><b>{{ num(summary.matched) }}</b><span>اتطابقت بموظف</span><small class="g">دخول وخروج مؤكدين</small></div>
-      </div>
-      <div class="card nosi-kpi">
+      </button>
+      <button type="button" class="card nosi-kpi" :class="{ on: kpiView === 'review' }" :aria-pressed="kpiView === 'review'" @click="goKpi('review')">
         <span class="nosi-ic w"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 2.5 20h19z" /><path d="M12 10v4M12 17.5v.5" /></svg></span>
         <div><b>{{ num(summary.review) }}</b><span>أرقام تحتاج مراجعة</span><small class="w">مش موجودة في أمان لسه</small></div>
-      </div>
-      <div class="card nosi-kpi">
+      </button>
+      <button type="button" class="card nosi-kpi" :class="{ on: kpiView === 'waiting' }" :aria-pressed="kpiView === 'waiting'" @click="goKpi('waiting')">
         <span class="nosi-ic r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span>
         <div><b>{{ num(summary.waiting) }}</b><span>بانتظار التأكيد</span><small class="r">طلبات بلا رسالة بعد</small></div>
-      </div>
+      </button>
     </div>
 
     <!-- آخر الرسائل + (أرقام تحتاج مراجعة / طلبات بلا رسالة بعد) -->
     <div class="nosi-cols">
-      <div class="card nosi-card">
+      <div class="card nosi-card" id="nosi-last">
         <div class="nosi-card-h">
           <span class="nosi-ic g sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg></span>
           <div><h3>آخر الرسائل</h3><p class="mut">كل رسالة مربوطة بموظفها وطلبها</p></div>
         </div>
-        <div v-if="!lastMsgs.length" class="mut nosi-empty">{{ q ? 'لا توجد رسائل مطابقة للبحث.' : 'لسه ما وصلتش رسائل هيئة معالَجة.' }}</div>
+        <div v-if="!lastMsgsView.length" class="mut nosi-empty">{{ q ? 'لا توجد رسائل مطابقة للبحث.' : kpiView === 'month' ? 'لسه ما وصلتش رسائل الشهر ده.' : kpiView === 'matched' ? 'لسه مفيش رسائل اتطابقت بموظف واتأكدت.' : 'لسه ما وصلتش رسائل هيئة معالَجة.' }}</div>
         <div v-for="m in shownMsgs" :key="m.key" class="nosi-row">
           <span class="nosi-av">{{ m.initial }}</span>
-          <div class="nosi-row-main">
+          <button type="button" class="nosi-row-main nosi-open" title="فتح ملف الموظف" @click="openEmp(m.empId)">
             <b>{{ m.name }}</b>
             <small>{{ m.label }} — طلب رقم {{ m.reqNo }} — {{ relDay(m.at || m.reqDate) }}</small>
-          </div>
+          </button>
           <span class="tag" :class="m.tagCls">{{ m.tag }}</span>
         </div>
-        <button v-if="lastMsgs.length > 6" class="btn s nosi-all" type="button" @click="showAllMsgs = !showAllMsgs">{{ showAllMsgs ? 'عرض أقل' : 'عرض الكل (' + num(lastMsgs.length) + ')' }}</button>
+        <p v-if="kpiView === 'month' || kpiView === 'matched'" class="nosi-note">{{ kpiView === 'month' ? 'معروض رسائل هذا الشهر فقط' : 'معروض اللي اتطابقت بموظف واتأكدت فقط' }} — اضغط بطاقتها فوق تاني لعرض الكل.</p>
+        <button v-if="lastMsgsView.length > 6" class="btn s nosi-all" type="button" @click="showAllMsgs = !showAllMsgs">{{ showAllMsgs ? 'عرض أقل' : 'عرض الكل (' + num(lastMsgsView.length) + ')' }}</button>
         <p class="nosi-note">كل رسالة بتتطابق بالموظف نفسه، والغامض منها بيروح بطاقة «أرقام تحتاج مراجعة».</p>
       </div>
 
       <div class="nosi-side">
-        <div class="card nosi-card nosi-review">
+        <div class="card nosi-card nosi-review" id="nosi-review">
           <div class="nosi-card-h">
             <span class="nosi-ic w sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 2.5 20h19z" /><path d="M12 10v4M12 17.5v.5" /></svg></span>
             <div><h3>أرقام تحتاج مراجعة</h3><p class="mut">جات رسالتها والرقم مش موجود في أمان</p></div>
@@ -76,18 +77,18 @@
           <div v-if="!reviewItems.length" class="mut nosi-empty">{{ q ? 'لا توجد أرقام مطابقة للبحث.' : 'لا توجد أرقام تحتاج مراجعة.' }}</div>
           <div v-for="x in shownReview" :key="x.src + x.reqNo + x.reqDate + (x.status || '')" class="nosi-row">
             <span class="nosi-av q">؟</span>
-            <div class="nosi-row-main">
+            <button type="button" class="nosi-row-main nosi-open" title="ابحث وضيفه لموظف" @click="openPicker(x)">
               <b>طلب رقم {{ x.reqNo }}</b>
               <small>{{ x.label }} — وصلت {{ relDay(x.at || x.reqDate) }}<template v-if="x.reason"> · {{ x.reason }}</template></small>
               <small v-if="x.employees && x.employees.length">{{ x.employees.map((e) => (e.name || '—') + (e.kind === 'in' ? ' (دخول)' : e.kind === 'out' ? ' (خروج)' : '')).join('، ') }}</small>
-            </div>
+            </button>
             <button class="nosi-assign" type="button" @click="openPicker(x)">ابحث وضيفه لموظف</button>
           </div>
           <button v-if="reviewItems.length > 6" class="btn s nosi-all" type="button" @click="showAllReview = !showAllReview">{{ showAllReview ? 'عرض أقل' : 'عرض الكل (' + num(reviewItems.length) + ')' }}</button>
           <p class="nosi-note warn">أول ما تضيف الرقم لموظف في أمان، يتشال من البطاقة دي لوحده — اللي بيفضل هنا اللي لسه مش موجود فعلاً.</p>
         </div>
 
-        <div class="card nosi-card">
+        <div class="card nosi-card" id="nosi-waiting">
           <div class="nosi-card-h">
             <span class="nosi-ic w sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span>
             <div><h3>طلبات بلا رسالة بعد</h3><p class="mut">{{ num(pendingReqsList.length) }} طلب دخول وخروج مستنيين تأكيد الهيئة</p></div>
@@ -95,10 +96,10 @@
           <div v-if="!pendingReqsList.length" class="mut nosi-empty">{{ q ? 'لا توجد طلبات مطابقة للبحث.' : 'لا توجد طلبات بانتظار التأكيد.' }}</div>
           <div v-for="p in shownPending" :key="p.empId + p.kind + p.no" class="nosi-row">
             <span class="nosi-av">{{ p.initial }}</span>
-            <div class="nosi-row-main">
+            <button type="button" class="nosi-row-main nosi-open" title="فتح ملف الموظف" @click="openEmp(p.empId)">
               <b>{{ p.name }}</b>
               <small>طلب {{ p.kind }} {{ p.no }}<template v-if="p.date"> — من {{ relDay(p.date) }}</template></small>
-            </div>
+            </button>
             <span class="tag w">{{ p.st }}</span>
           </div>
           <button v-if="pendingReqsList.length > 6" class="btn s nosi-all" type="button" @click="showAllPending = !showAllPending">{{ showAllPending ? 'عرض أقل' : 'عرض الكل (' + num(pendingReqsList.length) + ')' }}</button>
@@ -245,6 +246,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue';
 import Addons from './Addons.vue';
 import { dmy, dmyTs } from './core/util.js';
 import { normAr, digits, todayIso, dayDiff } from './core/lists.js';
+import { host } from './core/host.js';
 import {
   nosiCoreReady, nosiLists, nosiAuto, setNosiAuto, nosiLastScan,
   previewNosiMessages, applyNosiMessages, inspectNosiMessage,
@@ -271,6 +273,7 @@ const ver = ref(0);
 const showAllMsgs = ref(false);
 const showAllReview = ref(false);
 const showAllPending = ref(false);
+const kpiView = ref('');
 const picker = ref(null); // { item, kind: 'in'|'out', q }
 const pasteBox = ref(null);
 const pickerBox = ref(null);
@@ -452,7 +455,13 @@ const lastMsgs = computed(() => processedSorted.value.filter((p) => p.empId).map
     label: msgLabel(p, emp), tag: tag[0], tagCls: tag[1],
   };
 }).filter((m) => matchQ([m.name, m.reqNo, m.emp && m.emp.nid, m.label])));
-const shownMsgs = computed(() => (showAllMsgs.value ? lastMsgs.value : lastMsgs.value.slice(0, 6)));
+const isConfirm = (p) => p.outcome === 'confirm' || (!p.outcome && (p.status === 'added' || p.status === 'completed'));
+const lastMsgsView = computed(() => {
+  if (kpiView.value === 'month') { const m = todayIso().slice(0, 7); return lastMsgs.value.filter((x) => String(x.at || '').slice(0, 7) === m); }
+  if (kpiView.value === 'matched') return lastMsgs.value.filter(isConfirm);
+  return lastMsgs.value;
+});
+const shownMsgs = computed(() => (showAllMsgs.value ? lastMsgsView.value : lastMsgsView.value.slice(0, 6)));
 
 // أرقام تحتاج مراجعة = الغامض + المش موجودة في أمان (الاتنين
 // بيتنقّوا تلقائياً أول ما الرقم يتضاف لموظف — pruneNosiReview).
@@ -483,13 +492,22 @@ const summary = computed(() => {
   const inMonth = (lists.value.processed || []).filter((p) => String(p.at || '').slice(0, 7) === month);
   return {
     month: inMonth.length,
-    matched: inMonth.filter((p) => p.empId).length,
+    // «اتطابقت بموظف» إجمالي المؤكد المربوط بموظف، مش شهر واحد — كانت بتتحسب من رسائل الشهر فتطلع صفر أول كل شهر
+    matched: (lists.value.processed || []).filter((p) => p.empId && isConfirm(p)).length,
     review: (lists.value.ambiguousCount || 0) + (lists.value.unknownCount || 0),
     waiting: pendingReqsAll.value.length,
     lastAt: processedSorted.value.length ? (processedSorted.value[0].at || processedSorted.value[0].reqDate || '') : '',
   };
 });
 
+function goKpi(k) {
+  kpiView.value = kpiView.value === k ? '' : k;
+  if (k === 'review') showAllReview.value = true;
+  if (k === 'waiting') showAllPending.value = true;
+  const id = k === 'review' ? 'nosi-review' : k === 'waiting' ? 'nosi-waiting' : 'nosi-last';
+  try { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* لا شيء */ }
+}
+function openEmp(id) { if (id && host.openEmpFile) host.openEmpFile(id); else toast('ملف الموظف مش جاهز دلوقتي'); }
 function goPaste() {
   try { document.getElementById('nosi-paste')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { /* لا شيء */ }
   setTimeout(() => { try { pasteBox.value?.focus(); } catch (e) { /* لا شيء */ } }, 350);
