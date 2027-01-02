@@ -80,8 +80,11 @@ with sync_playwright() as p:
         pg.on('pageerror', lambda e: errs.append(str(e))); pg.add_init_script(seed(emps).replace('\n', ' ')); pg.goto(f'http://localhost:{WEB}/index.html'); pg.wait_for_timeout(2400); return pg
     A_ = dev([emp('e1', 'أحمد'), emp('e2', 'منى')]); B_ = dev([])
     ev = lambda pg, js: pg.evaluate(js)
-    def connect(pg, choose=None):
+    def open_sync(pg):
         ev(pg, "go('set')"); pg.wait_for_timeout(1200)
+        ev(pg, "(()=>{const c=[...document.querySelectorAll('#view .card')].find(x=>x.textContent.includes('المزامنة السحابية'));const b=c&&[...c.querySelectorAll('button')].find(x=>x.textContent.trim()==='فتح');if(b)b.click()})()"); pg.wait_for_timeout(400)
+    def connect(pg, choose=None):
+        open_sync(pg)
         pg.fill('#cl_url', f'http://localhost:{API}'); pg.fill('#cl_key', 'anon-key'); pg.fill('#cl_em', 'office@x.com'); pg.fill('#cl_pw', 'secret1')
         pg.click('#view button:text-is("دخول")'); pg.wait_for_timeout(1500)
         if choose: pg.evaluate(f"cloudDo('{choose}')"); pg.wait_for_timeout(1500)
@@ -140,7 +143,7 @@ with sync_playwright() as p:
     ev(A_, "closeM()"); ev(A_, "const c=CL.get();c.at='bad';CL.set(c)"); A_.click('.fxb-it[data-k="sync"] button'); A_.wait_for_timeout(400); A_.click('#sy_t'); A_.wait_for_timeout(1500)
     chk('فحص الإعداد: جلسة/مفتاح غير صالح ⇒ تلميح عربي', 'غير صالحة' in A_.inner_text('#sy_diag'), A_.inner_text('#sy_diag'))
     # 10) حساب بكلمة سر خاطئة
-    C_ = dev([]); ev(C_, "go('set')"); C_.wait_for_timeout(1200); C_.fill('#cl_url', f'http://localhost:{API}'); C_.fill('#cl_key', 'k'); C_.fill('#cl_em', 'x@y.z'); C_.fill('#cl_pw', 'wrongpw'); C_.click('#view button:text-is("دخول")'); C_.wait_for_timeout(1200)
+    C_ = dev([]); open_sync(C_); C_.fill('#cl_url', f'http://localhost:{API}'); C_.fill('#cl_key', 'k'); C_.fill('#cl_em', 'x@y.z'); C_.fill('#cl_pw', 'wrongpw'); C_.click('#view button:text-is("دخول")'); C_.wait_for_timeout(1200)
     chk('كلمة سر سحابية خاطئة: رسالة خطأ ولا اتصال', ev(C_, "!CL.get()") and 'Invalid login' in C_.inner_text('body'), C_.inner_text('body')[-200:])
     chk('لا أخطاء JS غير ملتقطة', not errs, errs)
     b.close()
