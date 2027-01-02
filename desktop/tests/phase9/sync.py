@@ -135,7 +135,8 @@ with sync_playwright() as p:
     ev(A_, "S.emps.find(e=>e.id=='e1').job='أثناء-المزامنة';save()"); DB['delay'] = 0; A_.wait_for_timeout(9000)
     chk('تعديل أثناء مزامنة جارية يُرفع تلقائيًا بعد انتهائها (بدون انتظار 45 ث)', any(e['id'] == 'e1' and e['job'] == 'أثناء-المزامنة' for e in DB['row']['data']['emps']), [(e['id'], e['job']) for e in DB['row']['data']['emps']])
     chk('ولم يضع التعديل محليًا', ev(A_, "S.emps.find(e=>e.id=='e1').job") == 'أثناء-المزامنة')
-    # 9) شريط الحالة السريع + الفحص
+    # 9) شريط الحالة السريع + الفحص — نافذة بطاقة المزامنة ما زالت مفتوحة وتحجب الشريط، تُغلق أولًا كما يفعل المستخدم
+    if A_.locator('.ef-ov button[aria-label="إغلاق"]').count(): A_.click('.ef-ov button[aria-label="إغلاق"]'); A_.wait_for_selector('.ef-ov', state='detached')
     A_.wait_for_selector('.fxb-it[data-k="sync"] button', state='attached')
     chk('زر حالة المزامنة يظهر ويعرض «متزامن»', not ev(A_, "document.querySelector('.fxb-it[data-k=\"sync\"] button').hidden") and 'متزامن' in ev(A_, "document.querySelector('.fxb-it[data-k=\"sync\"] .fxb-lb').textContent"), ev(A_, "document.querySelector('.fxb-it[data-k=\"sync\"]').textContent"))
     A_.click('.fxb-it[data-k="sync"] button'); A_.wait_for_timeout(400); A_.click('#sy_t'); A_.wait_for_timeout(1500)
