@@ -318,6 +318,8 @@ console.log('\n[14] الإعدادات: الشكل الجديد افتراضيً
   const { page, errors } = await open(browser, { prelude: null });
   await page.evaluate(() => nv('set'));
   await sleep(page, 800);
+  await page.evaluate(() => { const c = [...document.querySelectorAll('#view .card')].find((x) => x.textContent.includes('المزامنة السحابية')); const b = c && [...c.querySelectorAll('button')].find((x) => x.textContent.trim() === 'فتح'); if (b) b.click(); });
+  await sleep(page, 400);
   const r = await page.evaluate(() => ({ txt: document.getElementById('view').textContent, fields: ['cl_url', 'cl_key', 'cl_em', 'cl_pw'].every(id => { const i = document.getElementById(id); return i && !i.disabled; }) }));
   ok('الإعدادات تفتح بالشكل الجديد افتراضيًا (بلا مفتاح محفوظ)', r.txt.includes('الحماية والمظهر والنسخة الاحتياطية') && r.txt.includes('دليل الاستخدام'), r.txt.slice(0, 200));
   ok('حقول دخول المزامنة كاملة وقابلة للإدخال في الشكل الجديد', r.fields && r.txt.includes('المزامنة السحابية (Supabase)'), r.fields);

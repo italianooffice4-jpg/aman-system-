@@ -1968,7 +1968,7 @@ ${canonicalEntry(entry)}`);
     const report = { removed: [] };
     if (!S || !S.insp || !Array.isArray(S.insp.list) || !Array.isArray(S.emps)) return report;
     const today = opts.today || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-    const dmy2 = (iso) => {
+    const dmy3 = (iso) => {
       const p = String(iso || "").split("-");
       return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : String(iso || "");
     };
@@ -2003,7 +2003,7 @@ ${canonicalEntry(entry)}`);
         if (!emp.inspMark) {
           emp.inspMark = { inspId: ins.id, date: ins.date, inspector: ins.inspector || "", comp: compName(ins.cid), convDate: today };
         }
-        const noteTxt = "\u062F\u062E\u0644 \u062A\u0623\u0645\u064A\u0646\u0627\u062A \u0628\u062A\u0641\u062A\u064A\u0634\u0629 \u0628\u062A\u0627\u0631\u064A\u062E " + dmy2(ins.date) + (ins.inspector ? "\u060C \u0627\u0644\u0645\u0641\u062A\u0634 " + ins.inspector : "") + (compName(ins.cid) ? " \u2014 " + compName(ins.cid) : "") + "\u060C \u0648\u0627\u062A\u0633\u062C\u0644 \u0645\u0648\u0638\u0641 \u0648\u0627\u062A\u0634\u0627\u0644 \u0645\u0646 \u0623\u0633\u0645\u0627\u0621 \u0627\u0644\u062A\u0641\u062A\u064A\u0634 \u0628\u062A\u0627\u0631\u064A\u062E " + dmy2(today) + ".";
+        const noteTxt = "\u062F\u062E\u0644 \u062A\u0623\u0645\u064A\u0646\u0627\u062A \u0628\u062A\u0641\u062A\u064A\u0634\u0629 \u0628\u062A\u0627\u0631\u064A\u062E " + dmy3(ins.date) + (ins.inspector ? "\u060C \u0627\u0644\u0645\u0641\u062A\u0634 " + ins.inspector : "") + (compName(ins.cid) ? " \u2014 " + compName(ins.cid) : "") + "\u060C \u0648\u0627\u062A\u0633\u062C\u0644 \u0645\u0648\u0638\u0641 \u0648\u0627\u062A\u0634\u0627\u0644 \u0645\u0646 \u0623\u0633\u0645\u0627\u0621 \u0627\u0644\u062A\u0641\u062A\u064A\u0634 \u0628\u062A\u0627\u0631\u064A\u062E " + dmy3(today) + ".";
         emp.notes = Array.isArray(emp.notes) ? emp.notes : [];
         if (!emp.notes.some((x) => x && x.text === noteTxt)) {
           emp.notes.push({ id: "nt" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: Date.now(), u: opts.actor || "", text: noteTxt, pin: true, arch: false });
@@ -2013,7 +2013,7 @@ ${canonicalEntry(entry)}`);
           ins.nameReg.unshift({ id: n.id, name: n.name, state: "\u0627\u062A\u0633\u062C\u0644 \u0645\u0648\u0638\u0641 \u0648\u0627\u062A\u0634\u0627\u0644 \u062A\u0644\u0642\u0627\u0626\u064A\u064B\u0627", date: today, empId: emp.id });
         }
         ins.log = Array.isArray(ins.log) ? ins.log : [];
-        ins.log.unshift({ date: today, text: n.name + " \u0627\u062A\u0633\u062C\u0644 \u0645\u0648\u0638\u0641 \u0623\u0635\u0644\u064B\u0627 \u0648\u0627\u062A\u0634\u0627\u0644 \u0645\u0646 \u0623\u0633\u0645\u0627\u0621 \u0627\u0644\u062A\u0641\u062A\u064A\u0634 \u062A\u0644\u0642\u0627\u0626\u064A\u064B\u0627 \u2014 \u062A\u0641\u062A\u064A\u0634\u0629 " + dmy2(ins.date) + (ins.inspector ? "\u060C \u0627\u0644\u0645\u0641\u062A\u0634 " + ins.inspector : "") });
+        ins.log.unshift({ date: today, text: n.name + " \u0627\u062A\u0633\u062C\u0644 \u0645\u0648\u0638\u0641 \u0623\u0635\u0644\u064B\u0627 \u0648\u0627\u062A\u0634\u0627\u0644 \u0645\u0646 \u0623\u0633\u0645\u0627\u0621 \u0627\u0644\u062A\u0641\u062A\u064A\u0634 \u062A\u0644\u0642\u0627\u0626\u064A\u064B\u0627 \u2014 \u062A\u0641\u062A\u064A\u0634\u0629 " + dmy3(ins.date) + (ins.inspector ? "\u060C \u0627\u0644\u0645\u0641\u062A\u0634 " + ins.inspector : "") });
         report.removed.push({ inspId: ins.id, name: n.name, empId: emp.id });
       }
       ins.names = keep;
@@ -4478,9 +4478,10 @@ ${JSON.stringify(sortDeep(rest))}`);
           d,
           `SELECT COUNT(*) AS n,
           SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS act,
-          SUM(CASE WHEN status = 'active' THEN MIN(MAX(COALESCE(wage_piasters, 0), ?), ?) ELSE 0 END) AS wP
+          SUM(CASE WHEN status = 'active' THEN MIN(MAX(COALESCE(wage_piasters, 0), ?), ?) ELSE 0 END) AS wP,
+          SUM(CASE WHEN status = 'active' THEN ROUND((MIN(MAX(COALESCE(wage_piasters, 0), ?), ?) / 100.0) * 1.3 / 10) * 10 ELSE 0 END) AS tot
          FROM employees WHERE deleted_at IS NULL AND (? IS NULL OR company_id = ?)`,
-          [minP, maxP, companyId || null, companyId || null]
+          [minP, maxP, minP, maxP, companyId || null, companyId || null]
         );
         const n = r?.n || 0;
         const act = r?.act || 0;
@@ -4488,7 +4489,7 @@ ${JSON.stringify(sortDeep(rest))}`);
         const w = wP / 100;
         const a = wP * rule.emp / 1e4;
         const b = wP * rule.er / 1e4;
-        return { n, act, res: n - act, w, a, b, t: a + b };
+        return { n, act, res: n - act, w, a, b, t: a + b, tot: r?.tot || 0 };
       },
       // stats() النواة فوق صفوف SQL (مرجع المقارنة في C-2).
       statsViaRows(companyId) {
@@ -5144,6 +5145,10 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
   }
 
   // src/quality.js
+  var dmy2 = (s) => {
+    const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(s || ""));
+    return m ? m[3] + "/" + m[2] + "/" + m[1] : String(s || "");
+  };
   var QUALITY_GATE_KEY = "ins_ai_quality";
   var QUALITY_LOG_ACTION = "\u0625\u0635\u0644\u0627\u062D \u062C\u0648\u062F\u0629";
   var AI_QUOTA_KEY = "ins_ai_quota_day";
@@ -5348,7 +5353,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
         key: `C16#${e.id}`,
         checkId: "C16",
         label: e.name || "\u2014",
-        detail: `\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0644\u062A\u062D\u0627\u0642 ${e.start} \u0647\u0648 \u0622\u062E\u0631 \u064A\u0648\u0645 \u0641\u064A \u0627\u0644\u0634\u0647\u0631 \u2014 \u0627\u0644\u0645\u0642\u062A\u0631\u062D ${proposed} (\u0623\u0648\u0644 \u0627\u0644\u0634\u0647\u0631 \u0627\u0644\u062A\u0627\u0644\u064A)`,
+        detail: `\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0644\u062A\u062D\u0627\u0642 ${dmy2(e.start)} \u0647\u0648 \u0622\u062E\u0631 \u064A\u0648\u0645 \u0641\u064A \u0627\u0644\u0634\u0647\u0631 \u2014 \u0627\u0644\u0645\u0642\u062A\u0631\u062D ${dmy2(proposed)} (\u0623\u0648\u0644 \u0627\u0644\u0634\u0647\u0631 \u0627\u0644\u062A\u0627\u0644\u064A)`,
         empId: e.id || "",
         empName: e.name || "",
         company: co ? String(co.name || "") : "",
@@ -5500,7 +5505,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
         ok: true,
         checkId,
         title,
-        summary: `\u064A\u064F\u0646\u0642\u0644 \u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062A\u062D\u0627\u0642 \xAB${emp.name || ""}\xBB \u0645\u0646 ${item.payload.start} (\u0622\u062E\u0631 \u064A\u0648\u0645 \u0641\u064A \u0627\u0644\u0634\u0647\u0631) \u0625\u0644\u0649 ${to} (\u0623\u0648\u0644 \u0627\u0644\u0634\u0647\u0631 \u0627\u0644\u062A\u0627\u0644\u064A).`,
+        summary: `\u064A\u064F\u0646\u0642\u0644 \u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062A\u062D\u0627\u0642 \xAB${emp.name || ""}\xBB \u0645\u0646 ${dmy2(item.payload.start)} (\u0622\u062E\u0631 \u064A\u0648\u0645 \u0641\u064A \u0627\u0644\u0634\u0647\u0631) \u0625\u0644\u0649 ${dmy2(to)} (\u0623\u0648\u0644 \u0627\u0644\u0634\u0647\u0631 \u0627\u0644\u062A\u0627\u0644\u064A).`,
         changes: [{ label: "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0644\u062A\u062D\u0627\u0642", from: String(item.payload.start), to }],
         op: { kind: "shift-start", empId: emp.id, from: String(item.payload.start), to }
       };
@@ -5633,7 +5638,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
       ok: true,
       checkId: "C16",
       title: QUALITY_FIX_LABELS["shift-start"],
-      summary: `\u064A\u064F\u0646\u0642\u0644 \u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062A\u062D\u0627\u0642 ${targets.length} \u0645\u0648\u0638\u0641\u0627\u064B \u0645\u0646 ${f} (\u0622\u062E\u0631 \u064A\u0648\u0645 \u0641\u064A \u0627\u0644\u0634\u0647\u0631) \u0625\u0644\u0649 ${to} (\u0623\u0648\u0644 \u0627\u0644\u0634\u0647\u0631 \u0627\u0644\u062A\u0627\u0644\u064A).`,
+      summary: `\u064A\u064F\u0646\u0642\u0644 \u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062A\u062D\u0627\u0642 ${targets.length} \u0645\u0648\u0638\u0641\u0627\u064B \u0645\u0646 ${dmy2(f)} (\u0622\u062E\u0631 \u064A\u0648\u0645 \u0641\u064A \u0627\u0644\u0634\u0647\u0631) \u0625\u0644\u0649 ${dmy2(to)} (\u0623\u0648\u0644 \u0627\u0644\u0634\u0647\u0631 \u0627\u0644\u062A\u0627\u0644\u064A).`,
       count: targets.length,
       companyId: cid,
       from: f,
@@ -5656,7 +5661,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
       applied++;
     }
     if (!applied) return { ok: false, error: "\u0627\u0646\u062A\u0647\u062A \u0635\u0644\u0627\u062D\u064A\u0629 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u2014 \u062A\u063A\u064A\u0651\u0631\u062A \u0627\u0644\u062A\u0648\u0627\u0631\u064A\u062E \u062A\u062D\u062A\u0647\u0627" };
-    const detail = `${pv.title} \u2014 \u062A\u0635\u062D\u064A\u062D \u062C\u0645\u0627\u0639\u064A (C16): \u0646\u064F\u0642\u0644 \u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062A\u062D\u0627\u0642 ${applied} \u0645\u0648\u0638\u0641\u0627\u064B \u0645\u0646 ${pv.from} \u0625\u0644\u0649 ${pv.to}. ${qualityFixLogToken("C16", "bulk", "shift-start")}`;
+    const detail = `${pv.title} \u2014 \u062A\u0635\u062D\u064A\u062D \u062C\u0645\u0627\u0639\u064A (C16): \u0646\u064F\u0642\u0644 \u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062A\u062D\u0627\u0642 ${applied} \u0645\u0648\u0638\u0641\u0627\u064B \u0645\u0646 ${dmy2(pv.from)} \u0625\u0644\u0649 ${dmy2(pv.to)}. ${qualityFixLogToken("C16", "bulk", "shift-start")}`;
     return { ok: true, checkId: "C16", title: pv.title, applied, count: applied, log: { action: QUALITY_LOG_ACTION, detail, eid: "" } };
   }
   function bulkDupExitReqTargets(emps) {
@@ -5671,7 +5676,7 @@ html.pv .f2-page{background:#fff;margin:0 auto;padding:5mm 7mm;box-shadow:0 2px 
       title: QUALITY_FIX_LABELS["clear-dup-exit"],
       summary: `\u064A\u064F\u0645\u0633\u062D \u0631\u0642\u0645 \u0648\u062A\u0627\u0631\u064A\u062E \u0637\u0644\u0628 \u0627\u0644\u0627\u0633\u062A\u0642\u0627\u0644\u0629 \u0645\u0646 ${targets.length} \u0645\u0648\u0638\u0641\u0627\u064B \u0646\u0634\u0637\u0627\u064B \u0631\u0642\u0645 \u0637\u0644\u0628 \u0627\u0633\u062A\u0642\u0627\u0644\u062A\u0647\u0645 \u0647\u0648 \u0646\u0641\u0633\u0647 \u0631\u0642\u0645 \u0637\u0644\u0628 \u0627\u0644\u062A\u062D\u0627\u0642\u0647\u0645 \u2014 \u0637\u0644\u0628 \u0627\u0644\u0627\u0633\u062A\u0642\u0627\u0644\u0629 \u0646\u0641\u0633\u0647 \u063A\u064A\u0631 \u062D\u0642\u064A\u0642\u064A (\u063A\u0644\u0637\u0629 \u0646\u0633\u062E). \u0627\u0644\u0645\u0633\u062A\u0642\u064A\u0644\u0648\u0646 \u0644\u0627 \u064A\u062A\u0623\u062B\u0631\u0648\u0646.`,
       count: targets.length,
-      changes: targets.map((t) => ({ label: `${t.name} \u2014 \u062A\u0623\u0645\u064A\u0646\u064A ${t.insno || "\u2014"} \u2014 \u0637\u0644\u0628 ${t.req}`, from: `\u0627\u0633\u062A\u0642\u0627\u0644\u0629: ${t.req} (${t.reqOutDate || "\u0628\u0644\u0627 \u062A\u0627\u0631\u064A\u062E"})`, to: "\u064A\u064F\u0645\u0633\u062D", empId: t.id })),
+      changes: targets.map((t) => ({ label: `${t.name} \u2014 \u062A\u0623\u0645\u064A\u0646\u064A ${t.insno || "\u2014"} \u2014 \u0637\u0644\u0628 ${t.req}`, from: `\u0627\u0633\u062A\u0642\u0627\u0644\u0629: ${t.req} (${t.reqOutDate ? dmy2(t.reqOutDate) : "\u0628\u0644\u0627 \u062A\u0627\u0631\u064A\u062E"})`, to: "\u064A\u064F\u0645\u0633\u062D", empId: t.id })),
       ops: targets.map((t) => ({ kind: "clear-dup-exit", empId: t.id }))
     };
   }

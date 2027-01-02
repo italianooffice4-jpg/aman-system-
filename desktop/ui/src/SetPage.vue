@@ -667,7 +667,7 @@ defineExpose({ refresh });
 <template>
   <div>
     <p class="mut">كل قسم بطاقة تعريفية، والضغط على «فتح» ينبثق شاشة إجراءاته وإعداداته. النوافذ لا تُغلق بالضغط خارجها.</p>
-    <h3 style="margin:18px 0 10px;color:var(--pri2, #F4B400)">الشركات والبيانات</h3>
+    <h3 style="margin:18px 0 10px;color:var(--pri2)">الشركات والبيانات</h3>
     <div class="grid k3">
       <div class="card">
         <h3><span v-html="icon('building', 18)"></span> بيانات الشركات</h3>
@@ -685,7 +685,7 @@ defineExpose({ refresh });
         <div><button class="btn" @click="openCard = 'lib'">فتح</button></div>
       </div>
     </div>
-    <h3 style="margin:18px 0 10px;color:var(--pri2, #F4B400)">الأجور والتأمينات</h3>
+    <h3 style="margin:18px 0 10px;color:var(--pri2)">الأجور والتأمينات</h3>
     <div class="grid k3">
       <div class="card">
         <h3><span v-html="icon('sliders', 18)"></span> معدلات الاشتراك والأجور</h3>
@@ -703,7 +703,7 @@ defineExpose({ refresh });
         <div><button class="btn" @click="openCard = 'corrections'">فتح</button></div>
       </div>
     </div>
-    <h3 style="margin:18px 0 10px;color:var(--pri2, #F4B400)">الشكل والاستخدام</h3>
+    <h3 style="margin:18px 0 10px;color:var(--pri2)">الشكل والاستخدام</h3>
     <div class="grid k3">
       <div class="card">
         <h3><span v-html="icon('moon', 18)"></span> المظهر والتخصيص</h3>
@@ -721,7 +721,7 @@ defineExpose({ refresh });
         <div><button class="btn" @click="openCard = 'shortcuts'">فتح</button></div>
       </div>
     </div>
-    <h3 style="margin:18px 0 10px;color:var(--pri2, #F4B400)">الطباعة والمستندات</h3>
+    <h3 style="margin:18px 0 10px;color:var(--pri2)">الطباعة والمستندات</h3>
     <div class="grid k3">
       <div class="card">
         <h3><span v-html="icon('sliders', 18)"></span> الطباعة والمسح</h3>
@@ -739,7 +739,7 @@ defineExpose({ refresh });
         <div><button class="btn" @click="openCard = 'lib'">فتح</button></div>
       </div>
     </div>
-    <h3 style="margin:18px 0 10px;color:var(--pri2, #F4B400)">التنبيهات</h3>
+    <h3 style="margin:18px 0 10px;color:var(--pri2)">التنبيهات</h3>
     <div class="grid k3">
       <div class="card">
         <h3><span v-html="icon('bell', 18)"></span> التنبيهات وقواعدها</h3>
@@ -757,7 +757,7 @@ defineExpose({ refresh });
         <div><button class="btn" @click="openCard = 'holidays'">فتح</button></div>
       </div>
     </div>
-    <h3 style="margin:18px 0 10px;color:var(--pri2, #F4B400)">المساعد والمشاركة</h3>
+    <h3 style="margin:18px 0 10px;color:var(--pri2)">المساعد والمشاركة</h3>
     <div class="grid k3">
       <div class="card">
         <h3><span v-html="icon('robot', 18)"></span> المساعد الذكي</h3>
@@ -775,7 +775,7 @@ defineExpose({ refresh });
         <div><button class="btn" @click="openCard = 'wa'">فتح</button></div>
       </div>
     </div>
-    <h3 style="margin:18px 0 10px;color:var(--pri2, #F4B400)">الحسابات والأمان</h3>
+    <h3 style="margin:18px 0 10px;color:var(--pri2)">الحسابات والأمان</h3>
     <div class="grid k3">
       <div v-if="isAdmin" class="card">
         <h3><span v-html="icon('users', 18)"></span> المستخدمون</h3>
@@ -788,7 +788,7 @@ defineExpose({ refresh });
         <div><button class="btn" @click="openCard = 'lock'">فتح</button></div>
       </div>
     </div>
-    <h3 style="margin:18px 0 10px;color:var(--pri2, #F4B400)">بيانات التشغيل</h3>
+    <h3 style="margin:18px 0 10px;color:var(--pri2)">بيانات التشغيل</h3>
     <div class="grid k3">
       <div class="card">
         <h3><span v-html="icon('form', 18)"></span> بيانات مقدم الطلب</h3>

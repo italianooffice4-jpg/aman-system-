@@ -217,7 +217,7 @@ console.log('\n[5] الأسهم في جداول DataTable — طلبات الد�
   await page.evaluate(([emps, comps]) => { S.emps = emps; S.companies = comps; }, [EMPS, COMPANIES]);
   await page.evaluate(() => nv('fin'));
   await waitGrid(page, 3);
-  await tableArrowChecks(page, 'Vue Fin', 3, 8);
+  await tableArrowChecks(page, 'Vue Fin', 3, 10);
   ok('Vue Fin: بدون أخطاء JS', errors.filter((e) => !NOISE.test(e)).length === 0, errors.filter((e) => !NOISE.test(e)));
   await page.close();
 }

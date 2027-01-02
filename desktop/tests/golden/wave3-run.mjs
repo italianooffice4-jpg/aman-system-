@@ -710,7 +710,7 @@ console.log('\n— W3-8: شاشة الإعدادات —');
   const needActions = ['saveCfg()', 'th()', 'addU()', 'delU(u)', 'saveApp()', 'fnFreeze(', 'sortFn()', 'aiKeyM()', 'amanSwitchSet(false)', 'amanLock.setupPin()', 'amanLock.lock(', 'amanLock.disablePin()', 'amanLock.patch(', 'amanLock.patchK(', 'amanLock.kPage(', 'amanLock.startKiosk()', 'A12.choose()', 'A12.open()', 'A12.migrate()', 'A12.backup()', 'A12.restore()', 'A12.pcSave()', 'A12.pcScanners()', "cloudConnect('login')", "cloudConnect('signup')", 'cloudSync(true)', 'cloudOff()', 'cloudStat()'];
   const missingAct = needActions.filter((t) => !setSfcD.includes(t));
   check('W3-8.4d: الصفحة تستدعي إجراءات القديم نفسها (حفظ/نسخ/مستخدمون/سحابة/قفل/مكتبة/طباعة)', missingAct.length === 0, missingAct.join('، '));
-  check('W3-8.4e: الصفحة تضم بطاقات SettingsExtra الملحقة أصلاً', setSfcD.includes("import SettingsExtra from './SettingsExtra.vue';") && setSfcD.includes('<SettingsExtra />'));
+  check('W3-8.4e: الصفحة تضم بطاقات SettingsExtra الملحقة أصلاً', setSfcD.includes("import SettingsExtra from './SettingsExtra.vue';") && setSfcD.includes('<SettingsExtra part='));
   check('W3-8.4f: الصفحة تعرّف refresh للواجهة', setSfcD.includes('defineExpose({ refresh })'));
   check('W3-8.4g: لا لون حرفي سداسي في SetPage.vue إطلاقاً', !/#[0-9a-fA-F]{6}/.test(setSfcD));
   const dataD3 = readFileSync(path.join(ROOT, 'desktop', 'src', 'merge', 'aman-v15-data.js'), 'utf8');
@@ -2303,7 +2303,7 @@ console.log('\n— W3-13: التنقل بالأسهم بين خلايا الجد
     check(`W3-13.4c: install.js (${plat}) يثبّت الاثنين بعد المدمج`, inst.includes("import { installGridNav } from './gridnav.js';") && inst.includes("import { installCustomShortcuts } from './custom-shortcuts.js';") && inst.includes("safe('gridnav', installGridNav)") && inst.includes("safe('custom-shortcuts', installCustomShortcuts)"));
     check(`W3-13.4d: main.js (${plat}) يصدّر gridnav وcustomShortcuts في AmanCore`, main.includes("import * as gridnav from './core/gridnav.js';") && main.includes("import * as customShortcuts from './core/custom-shortcuts.js';") && main.includes('gridnav, customShortcuts,'));
     check(`W3-13.4e: RecPage.vue (${plat}) — جدولا rec شبكيان (قائمة الكشوف + التفاصيل)`, (recSfc.match(/<table data-gridnav tabindex="0">/g) || []).length === 2);
-    check(`W3-13.4f: بطاقة الاختصارات مرة واحدة فقط — في SettingsExtra.vue لا في SetPage.vue (${plat})`, !setSfc.includes("import ShortcutsSettings from './ShortcutsSettings.vue';") && !setSfc.includes('<ShortcutsSettings />') && extraSfc.includes("import ShortcutsSettings from './ShortcutsSettings.vue';") && extraSfc.includes('<ShortcutsSettings />'));
+    check(`W3-13.4f: بطاقة الاختصارات مرة واحدة فقط — في SettingsExtra.vue لا في SetPage.vue (${plat})`, !setSfc.includes("import ShortcutsSettings from './ShortcutsSettings.vue';") && (setSfc.match(/<SettingsExtra part="shortcuts" \/>/g) || []).length === 1 && extraSfc.includes("import ShortcutsSettings from './ShortcutsSettings.vue';") && extraSfc.includes('<ShortcutsSettings v-if="show(\'shortcuts\')" />'));
     check(`W3-13.4g: ShortcutsHelp.vue (${plat}) — يعرض الربطات المخصصة مع المدمجة`, helpSfc.includes('listCustomShortcuts') && helpSfc.includes('formatCombo') && helpSfc.includes('(مخصص)'));
     check(`W3-13.4h: index.html (${plat}) — جداول rec (تفاصيل + قائمة كشوف) وemp وreq وfin وlog وcompTable شبكية`, (html.match(/<table data-gridnav tabindex=0>/g) || []).length === 7);
     const dataSfc = readFileSync(path.join(ROOT, plat, 'src', 'merge', 'aman-v15-data.js'), 'utf8');

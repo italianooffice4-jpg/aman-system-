@@ -298,9 +298,10 @@ export function createSqlReader(getDb, opts = {}) {
         d,
         `SELECT COUNT(*) AS n,
           SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS act,
-          SUM(CASE WHEN status = 'active' THEN MIN(MAX(COALESCE(wage_piasters, 0), ?), ?) ELSE 0 END) AS wP
+          SUM(CASE WHEN status = 'active' THEN MIN(MAX(COALESCE(wage_piasters, 0), ?), ?) ELSE 0 END) AS wP,
+          SUM(CASE WHEN status = 'active' THEN ROUND((MIN(MAX(COALESCE(wage_piasters, 0), ?), ?) / 100.0) * 1.3 / 10) * 10 ELSE 0 END) AS tot
          FROM employees WHERE deleted_at IS NULL AND (? IS NULL OR company_id = ?)`,
-        [minP, maxP, companyId || null, companyId || null],
+        [minP, maxP, minP, maxP, companyId || null, companyId || null],
       );
       const n = r?.n || 0;
       const act = r?.act || 0;
@@ -309,7 +310,7 @@ export function createSqlReader(getDb, opts = {}) {
       const w = wP / 100;
       const a = (wP * rule.emp) / 10000;
       const b = (wP * rule.er) / 10000;
-      return { n, act, res: n - act, w, a, b, t: a + b };
+      return { n, act, res: n - act, w, a, b, t: a + b, tot: r?.tot || 0 };
     },
     // stats() النواة فوق صفوف SQL (مرجع المقارنة في C-2).
     statsViaRows(companyId) {
